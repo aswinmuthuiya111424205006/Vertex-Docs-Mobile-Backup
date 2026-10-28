@@ -1,0 +1,61 @@
+# ==========================================
+# Vertex Docs Mobile — Monorepo .gitignore
+# ==========================================
+
+# --- Environment & Secrets ---
+.env
+.env.*
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+*.cert
+*.pfx
+
+# --- Node.js / Backend ---
+node_modules/
+dist/
+uploads/
+storage/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- Prisma ---
+*.db
+*.db-journal
+
+# --- Flutter & Dart ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.widget_preview/
+app.*.symbols
+app.*.map.json
+android/app/debug
+android/app/profile
+android/app/release
+
+# --- Android Studio / IntelliJ / IDE ---
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# --- Operating System Artifacts ---
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+*.swp
+*.bak
