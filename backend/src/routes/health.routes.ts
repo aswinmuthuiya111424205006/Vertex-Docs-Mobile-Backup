@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../lib/prisma";
+import { S3Service } from "../services/s3.service";
 
 export const healthRouter = Router();
 
@@ -19,5 +20,6 @@ healthRouter.get("/", async (_req: Request, res: Response) => {
     timestamp: new Date().toISOString(),
     uptimeSeconds: Math.floor(process.uptime()),
     database: dbStatus,
+    cloudStorage: S3Service.getStatus(),
   });
 });

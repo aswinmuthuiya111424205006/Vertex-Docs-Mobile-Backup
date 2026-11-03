@@ -1,0 +1,386 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../constants/api_endpoints.dart';
+import '../storage/preference_storage.dart';
+import '../storage/token_storage.dart';
+import 'api_exceptions.dart';
+
+class ApiClient {
+  static final http.Client _client = http.Client();
+
+  // Callback to notify app on critical authorization loss (forces re-login)
+  static void Function()? onAuthenticationLost;
+
+  static Future<String> _resolveUrl(String path) async {
+    final baseUrl = await PreferenceStorage.getBaseUrl();
+    final cleanBase = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
+    final cleanPath = path.startsWith('/') ? path : '/$path';
+    return '$cleanBase$cleanPath';
+  }
+
+  static Future<Map<String, String>> _getHeaders({
+    bool requiresAuth = true,
+    Map<String, String>? extraHeaders,
+  }) async {
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+
+    if (requiresAuth) {
+      final token = await TokenStorage.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+    }
+
+    if (extraHeaders != null) {
+      headers.addAll(extraHeaders);
+    }
+
+    return headers;
+  }
+
+  static Never _handleNetworkError(dynamic e, String url) {
+    if (kDebugMode) {
+      debugPrint('[ApiClient] Network error on $url [${e.runtimeType}]: $e');
+    }
+    if (e is TimeoutException) {
+      throw NetworkException(
+        'Connection timed out reaching server ($url). Verify server is running and reachable.',
+      );
+    }
+    if (e is SocketException) {
+      throw NetworkException(
+        'Unable to connect to backend server ($url). Check your network, server IP, or USB connection.',
+      );
+    }
+    if (e is http.ClientException) {
+      throw NetworkException(
+        'Connection failed reaching $url. Ensure server is running and port 5000 is open.',
+      );
+    }
+    if (e is HttpException) {
+      throw NetworkException('HTTP protocol communication error with server.');
+    }
+    if (e is FormatException) {
+      throw NetworkException('Invalid response format received from backend server.');
+    }
+    if (e is ApiException) {
+      throw e;
+    }
+    throw NetworkException('Network error connecting to $url: $e');
+  }
+
+  static dynamic _handleResponse(http.Response response) {
+    dynamic body;
+    try {
+      body = jsonDecode(response.body);
+    } catch (_) {
+      body = {'message': response.body};
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return body;
+    }
+
+    String message = 'Request failed with status ${response.statusCode}';
+    String errorType = 'Error';
+    List<dynamic>? errors;
+
+    if (body is Map) {
+      if (body.containsKey('error')) {
+        errorType = body['error'].toString();
+      }
+      if (body.containsKey('errors') && body['errors'] is List) {
+        errors = body['errors'] as List<dynamic>;
+        if (errors.isNotEmpty) {
+          final first = errors.first;
+          if (first is Map && first.containsKey('message')) {
+            message = first['message'].toString();
+          } else {
+            message = errors.map((e) => e.toString()).join(', ');
+          }
+        }
+      } else if (body.containsKey('message')) {
+        message = body['message'].toString();
+      }
+    }
+
+    // Specific HTTP status translations
+    if (response.statusCode == 409) {
+      message = body is Map && body.containsKey('message')
+          ? body['message'].toString()
+          : 'A user with this email address already exists.';
+    } else if (response.statusCode == 401) {
+      throw UnauthorizedException(message);
+    } else if (response.statusCode >= 500) {
+      message = 'Internal server error occurred. Please try again later.';
+    }
+
+    if (kDebugMode) {
+      debugPrint('[ApiClient] HTTP ${response.statusCode} ($errorType): $message');
+    }
+
+    throw ApiException(
+      statusCode: response.statusCode,
+      errorType: errorType,
+      message: message,
+      errors: errors,
+    );
+  }
+
+  static Future<dynamic> get(
+    String path, {
+    bool requiresAuth = true,
+    Map<String, String>? headers,
+  }) async {
+    String? resolvedUrl;
+    try {
+      resolvedUrl = await _resolveUrl(path);
+      final finalHeaders = await _getHeaders(
+        requiresAuth: requiresAuth,
+        extraHeaders: headers,
+      );
+      final response = await _client
+          .get(Uri.parse(resolvedUrl), headers: finalHeaders)
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          final retriedHeaders = await _getHeaders(
+            requiresAuth: true,
+            extraHeaders: headers,
+          );
+          final retryResponse = await _client
+              .get(Uri.parse(resolvedUrl), headers: retriedHeaders)
+              .timeout(const Duration(seconds: 15));
+          return _handleResponse(retryResponse);
+        }
+      }
+
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      _handleNetworkError(e, resolvedUrl ?? path);
+    }
+  }
+
+  static Future<dynamic> post(
+    String path, {
+    dynamic body,
+    bool requiresAuth = true,
+    Map<String, String>? headers,
+  }) async {
+    String? resolvedUrl;
+    try {
+      resolvedUrl = await _resolveUrl(path);
+      final finalHeaders = await _getHeaders(
+        requiresAuth: requiresAuth,
+        extraHeaders: headers,
+      );
+      final encodedBody = body != null ? jsonEncode(body) : null;
+      final response = await _client
+          .post(Uri.parse(resolvedUrl), headers: finalHeaders, body: encodedBody)
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 401 &&
+          requiresAuth &&
+          path != ApiEndpoints.login &&
+          path != ApiEndpoints.refresh) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          final retriedHeaders = await _getHeaders(
+            requiresAuth: true,
+            extraHeaders: headers,
+          );
+          final retryResponse = await _client
+              .post(Uri.parse(resolvedUrl), headers: retriedHeaders, body: encodedBody)
+              .timeout(const Duration(seconds: 15));
+          return _handleResponse(retryResponse);
+        }
+      }
+
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      _handleNetworkError(e, resolvedUrl ?? path);
+    }
+  }
+
+  static Future<dynamic> delete(
+    String path, {
+    bool requiresAuth = true,
+    Map<String, String>? headers,
+  }) async {
+    String? resolvedUrl;
+    try {
+      resolvedUrl = await _resolveUrl(path);
+      final finalHeaders = await _getHeaders(
+        requiresAuth: requiresAuth,
+        extraHeaders: headers,
+      );
+      final response = await _client
+          .delete(Uri.parse(resolvedUrl), headers: finalHeaders)
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          final retriedHeaders = await _getHeaders(
+            requiresAuth: true,
+            extraHeaders: headers,
+          );
+          final retryResponse = await _client
+              .delete(Uri.parse(resolvedUrl), headers: retriedHeaders)
+              .timeout(const Duration(seconds: 15));
+          return _handleResponse(retryResponse);
+        }
+      }
+
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      _handleNetworkError(e, resolvedUrl ?? path);
+    }
+  }
+
+  static Future<dynamic> multipartPost(
+    String path, {
+    required List<http.MultipartFile> files,
+    Map<String, String>? fields,
+    bool requiresAuth = true,
+  }) async {
+    String? resolvedUrl;
+    try {
+      resolvedUrl = await _resolveUrl(path);
+      final uri = Uri.parse(resolvedUrl);
+
+      Future<http.Response> sendRequest() async {
+        final request = http.MultipartRequest('POST', uri);
+        if (requiresAuth) {
+          final token = await TokenStorage.getAccessToken();
+          if (token != null && token.isNotEmpty) {
+            request.headers['Authorization'] = 'Bearer $token';
+          }
+        }
+        request.headers['Accept'] = 'application/json';
+
+        if (fields != null) {
+          request.fields.addAll(fields);
+        }
+        for (final file in files) {
+          request.files.add(file);
+        }
+
+        final streamed = await request.send().timeout(const Duration(seconds: 45));
+        return await http.Response.fromStream(streamed);
+      }
+
+      var response = await sendRequest();
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          response = await sendRequest();
+        }
+      }
+
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      _handleNetworkError(e, resolvedUrl ?? path);
+    }
+  }
+
+  static Future<Uint8List> downloadBytes(
+    String path, {
+    bool requiresAuth = true,
+  }) async {
+    String? resolvedUrl;
+    try {
+      resolvedUrl = await _resolveUrl(path);
+      final headers = await _getHeaders(requiresAuth: requiresAuth);
+      final response = await _client
+          .get(Uri.parse(resolvedUrl), headers: headers)
+          .timeout(const Duration(seconds: 30));
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          final retriedHeaders = await _getHeaders(requiresAuth: true);
+          final retryResponse = await _client
+              .get(Uri.parse(resolvedUrl), headers: retriedHeaders)
+              .timeout(const Duration(seconds: 30));
+          if (retryResponse.statusCode >= 200 && retryResponse.statusCode < 300) {
+            return retryResponse.bodyBytes;
+          }
+          return _handleResponse(retryResponse);
+        }
+      }
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.bodyBytes;
+      }
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      _handleNetworkError(e, resolvedUrl ?? path);
+    }
+  }
+
+  // Token refresh handling
+  static bool _isRefreshing = false;
+  static Future<bool> _attemptTokenRefresh() async {
+    if (_isRefreshing) return false;
+    _isRefreshing = true;
+
+    try {
+      final refreshToken = await TokenStorage.getRefreshToken();
+      if (refreshToken == null || refreshToken.isEmpty) {
+        await TokenStorage.clearTokens();
+        onAuthenticationLost?.call();
+        return false;
+      }
+
+      final url = await _resolveUrl(ApiEndpoints.refresh);
+      final response = await _client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'refreshToken': refreshToken}),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final newAccess = data['accessToken']?.toString();
+        final newRefresh = data['refreshToken']?.toString();
+        if (newAccess != null && newRefresh != null) {
+          await TokenStorage.saveTokens(
+            accessToken: newAccess,
+            refreshToken: newRefresh,
+          );
+          return true;
+        }
+      }
+
+      // Refresh failed or token revoked
+      await TokenStorage.clearTokens();
+      onAuthenticationLost?.call();
+      return false;
+    } catch (_) {
+      return false;
+    } finally {
+      _isRefreshing = false;
+    }
+  }
+}

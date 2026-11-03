@@ -1,0 +1,680 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/date_formatter.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../editor/screens/word_editor_screen.dart';
+import '../../preview/screens/pdf_preview_screen.dart';
+import '../../preview/screens/word_preview_screen.dart';
+import '../models/document_model.dart';
+import '../providers/document_provider.dart';
+
+class DocumentDetailSheet extends StatelessWidget {
+  final DocumentModel document;
+
+  const DocumentDetailSheet({super.key, required this.document});
+
+  void _showRenameDialog(BuildContext context) {
+    final controller = TextEditingController(text: document.title);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Rename Document'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'New Document Title'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final newTitle = controller.text.trim();
+              if (newTitle.isNotEmpty) {
+                context.read<DocumentProvider>().renameDocument(
+                  document.id,
+                  newTitle,
+                );
+              }
+              Navigator.of(ctx).pop();
+              Navigator.of(context).pop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.navyPrimary,
+            ),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteConfirmation({
+    required BuildContext context,
+    required String title,
+    required String message,
+    required VoidCallback onConfirm,
+    String confirmLabel = 'Delete',
+    Color confirmColor = AppColors.error,
+  }) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              onConfirm();
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: confirmColor),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDetailsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Document Details'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _detailRow('Title', document.title),
+              _detailRow('File Name', document.fileName),
+              _detailRow('File Size', document.formattedSize),
+              _detailRow('Sync State', document.syncStatus.label),
+              _detailRow(
+                'Storage Path',
+                document.storagePath ?? 'Not stored on device',
+              ),
+              if (document.storageKey != null)
+                _detailRow('Cloud Storage Key', document.storageKey!),
+              if (document.checksumSha256 != null)
+                _detailRow('SHA-256 Checksum', document.checksumSha256!),
+              _detailRow(
+                'Created',
+                DateFormatter.formatFullDateTime(document.createdAt),
+              ),
+              _detailRow(
+                'Modified',
+                DateFormatter.formatFullDateTime(document.updatedAt),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.navyPrimary,
+            ),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 1),
+          SelectableText(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isPdf = document.isPdf;
+    final docProvider = context.read<DocumentProvider>();
+    final user = context.watch<AuthProvider>().currentUser;
+    final hasCloudAccess =
+        docProvider.hasCloudAccess || (user != null && user.hasCloudAccess);
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Header
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isPdf
+                          ? AppColors.pdfRedLight
+                          : AppColors.wordBlueLight,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      isPdf
+                          ? Icons.picture_as_pdf_rounded
+                          : Icons.description_rounded,
+                      color: isPdf ? AppColors.pdfRed : AppColors.wordBlue,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          document.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.navyPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${document.formattedSize} • ${document.fileName}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: document.syncStatus.backgroundColor,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                document.syncStatus.icon,
+                                size: 11,
+                                color: document.syncStatus.color,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                document.syncStatus == SyncStatus.synced
+                                    ? 'Synced (Local + Cloud Vault)'
+                                    : document.syncStatus == SyncStatus.cloudOnly
+                                        ? 'Cloud Vault Document'
+                                        : document.syncStatus == SyncStatus.localOnly
+                                            ? 'Local Device Storage'
+                                            : document.syncStatus.label,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: document.syncStatus.color,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 24),
+
+              // 1. Open / Preview
+              ListTile(
+                leading: const Icon(
+                  Icons.visibility_outlined,
+                  color: AppColors.navyPrimary,
+                ),
+                title: const Text('Open / Preview Document'),
+                subtitle: document.syncStatus == SyncStatus.cloudOnly
+                    ? const Text(
+                        'Stored in Cloud Vault. Can be viewed & downloaded.',
+                        style: TextStyle(fontSize: 11),
+                      )
+                    : null,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  if (isPdf) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (ctx) => PdfPreviewScreen(document: document),
+                      ),
+                    );
+                  } else {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (ctx) => WordPreviewScreen(document: document),
+                      ),
+                    );
+                  }
+                },
+              ),
+
+              // 2. Word Editor (if Word or Draft)
+              if (document.isWord || document.isLocalDraft)
+                ListTile(
+                  leading: const Icon(
+                    Icons.edit_note_rounded,
+                    color: AppColors.royalBlue,
+                  ),
+                  title: const Text('Edit in Word-Style Editor'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (ctx) =>
+                            WordEditorScreen(initialDocument: document),
+                      ),
+                    );
+                  },
+                ),
+
+              // 3. DUAL-STORAGE ACTIONS
+              // CASE A: Cloud Only -> Download to device OR Delete from cloud
+              if (document.syncStatus == SyncStatus.cloudOnly) ...[
+                ListTile(
+                  leading: const Icon(
+                    Icons.cloud_download_outlined,
+                    color: AppColors.royalBlue,
+                  ),
+                  title: const Text('Download to Device'),
+                  subtitle: const Text(
+                    'Save an offline copy on this phone',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Downloading document from Cloud Vault...'),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                    try {
+                      await docProvider.downloadDocumentToLocal(document);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Document downloaded successfully!'),
+                            backgroundColor: AppColors.success,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Download failed: $e'),
+                            backgroundColor: AppColors.error,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.cloud_off_rounded,
+                    color: AppColors.error,
+                  ),
+                  title: const Text(
+                    'Delete from Cloud Vault',
+                    style: TextStyle(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Frees ${document.formattedSize} from your 100 MB cloud quota',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  onTap: () {
+                    _showDeleteConfirmation(
+                      context: context,
+                      title: 'Delete from Cloud Vault?',
+                      message:
+                          'Are you sure you want to delete "${document.title}" from your cloud vault? This will permanently remove the file and free ${document.formattedSize} of your 100 MB quota.',
+                      onConfirm: () async {
+                        Navigator.of(context).pop();
+                        try {
+                          await docProvider.deleteCloudCopy(document.id);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Deleted from Cloud Vault.'),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to delete: $e'),
+                                backgroundColor: AppColors.error,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    );
+                  },
+                ),
+              ],
+
+              // CASE B: Local Only -> Upload to Cloud Vault (SUBSCRIPTION ONLY) OR Delete local file
+              if (document.syncStatus == SyncStatus.localOnly) ...[
+                if (hasCloudAccess)
+                  ListTile(
+                    leading: const Icon(
+                      Icons.cloud_upload_outlined,
+                      color: AppColors.royalBlue,
+                    ),
+                    title: const Text('Upload to Cloud Vault'),
+                    subtitle: const Text(
+                      'Backup to your Cloud Vault across all devices',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    onTap: () async {
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Uploading document to Cloud Vault...'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                      try {
+                        await docProvider.uploadDocumentToCloud(document);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Document backed up to Cloud Vault!'),
+                              backgroundColor: AppColors.success,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Upload failed: $e'),
+                              backgroundColor: AppColors.error,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.error,
+                  ),
+                  title: const Text(
+                    'Delete Local Document',
+                    style: TextStyle(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Removes this document from this device',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  onTap: () {
+                    _showDeleteConfirmation(
+                      context: context,
+                      title: 'Delete Local Document?',
+                      message:
+                          'Are you sure you want to remove "${document.title}" from this device? This file is not backed up to the cloud and cannot be recovered.',
+                      onConfirm: () async {
+                        Navigator.of(context).pop();
+                        await docProvider.deleteLocalCopy(document.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Local document removed.'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                    );
+                  },
+                ),
+              ],
+
+              // CASE C: Synced -> Remove local copy ONLY OR Remove cloud copy ONLY OR Delete everywhere
+              if (document.syncStatus == SyncStatus.synced) ...[
+                ListTile(
+                  leading: const Icon(
+                    Icons.phonelink_erase_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                  title: const Text('Remove Local Copy Only'),
+                  subtitle: const Text(
+                    'Frees phone storage. File remains safe in Cloud Vault',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  onTap: () {
+                    _showDeleteConfirmation(
+                      context: context,
+                      title: 'Remove Local Copy Only?',
+                      message:
+                          'This will remove the file from this phone to free device space. "${document.title}" will stay safely in your Cloud Vault and can be redownloaded whenever you need it.',
+                      confirmLabel: 'Remove Local Copy',
+                      confirmColor: AppColors.navyPrimary,
+                      onConfirm: () async {
+                        Navigator.of(context).pop();
+                        await docProvider.deleteLocalCopy(document.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Local copy removed. Kept in Cloud Vault.',
+                              ),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.cloud_off_rounded,
+                    color: AppColors.warning,
+                  ),
+                  title: const Text('Remove from Cloud Vault Only'),
+                  subtitle: Text(
+                    'Frees ${document.formattedSize} cloud quota. File remains on phone',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  onTap: () {
+                    _showDeleteConfirmation(
+                      context: context,
+                      title: 'Remove from Cloud Vault Only?',
+                      message:
+                          'This will delete the file from the cloud server and free ${document.formattedSize} of your 100 MB quota. The copy on this phone will remain intact.',
+                      confirmLabel: 'Remove from Cloud',
+                      confirmColor: AppColors.warning,
+                      onConfirm: () async {
+                        Navigator.of(context).pop();
+                        try {
+                          await docProvider.deleteCloudCopy(document.id);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Removed from Cloud Vault. Kept on phone.',
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed: $e'),
+                                backgroundColor: AppColors.error,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_forever_rounded,
+                    color: AppColors.error,
+                  ),
+                  title: const Text(
+                    'Delete Everywhere',
+                    style: TextStyle(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Permanently deletes from both this phone and Cloud Vault',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  onTap: () {
+                    _showDeleteConfirmation(
+                      context: context,
+                      title: 'Delete Everywhere?',
+                      message:
+                          'Are you sure you want to permanently delete "${document.title}" from both this device and your Cloud Vault? This cannot be undone.',
+                      onConfirm: () async {
+                        Navigator.of(context).pop();
+                        await docProvider.deleteEverywhere(document.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Document deleted everywhere.'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                    );
+                  },
+                ),
+              ],
+
+              // 4. Common Actions: Rename, Share, Details
+              ListTile(
+                leading: const Icon(
+                  Icons.edit_outlined,
+                  color: AppColors.navyPrimary,
+                ),
+                title: const Text('Rename Document'),
+                onTap: () => _showRenameDialog(context),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.share_outlined,
+                  color: AppColors.navyPrimary,
+                ),
+                title: const Text('Share Document'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  SharePlus.instance.share(
+                    ShareParams(
+                      text: '${document.title}\n${document.content ?? ''}',
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.info_outline_rounded,
+                  color: AppColors.textSecondary,
+                ),
+                title: const Text('Document Details'),
+                subtitle: Text(
+                  'Created: ${DateFormatter.formatShortDate(document.createdAt)} • Modified: ${DateFormatter.formatShortDate(document.updatedAt)}',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _showDetailsDialog(context);
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

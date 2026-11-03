@@ -3,41 +3,57 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
 model User {
-  id           String         @id @default(uuid())
-  email        String         @unique
-  passwordHash String         @map("password_hash")
-  fullName     String?        @map("full_name")
-  role         String         @default("USER")
-  isActive     Boolean        @default(true) @map("is_active")
-  createdAt    DateTime       @default(now()) @map("created_at")
-  updatedAt    DateTime       @updatedAt @map("updated_at")
+  id                  String                 @id @default(uuid())
+  email               String                 @unique
+  passwordHash        String                 @map("password_hash")
+  fullName            String?                @map("full_name")
+  role                String                 @default("USER")
+  isActive            Boolean                @default(true) @map("is_active")
+  storageQuotaBytes   BigInt                 @default(104857600) @map("storage_quota_bytes")
+  storageUsedBytes    BigInt                 @default(0) @map("storage_used_bytes")
+  storagePlan           String                 @default("FREE") @map("storage_plan")
+  subscriptionStatus    String                 @default("FREE") @map("subscription_status")
+  subscriptionExpiresAt DateTime?              @map("subscription_expires_at")
+  subscriptionStartDate DateTime?              @map("subscription_start_date")
+  subscriptionEndDate   DateTime?              @map("subscription_end_date")
+  paymentProvider       String?                @map("payment_provider")
+  paymentReference      String?                @map("payment_reference")
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
 
-  documents     Document[]
-  refreshTokens RefreshToken[]
+  documents                Document[]
+  refreshTokens            RefreshToken[]
+  passwordResetTokens      PasswordResetToken[]
+  subscriptionTransactions SubscriptionTransaction[]
 
   @@map("users")
 }
 
 model Document {
-  id            String   @id @default(uuid())
-  userId        String   @map("user_id")
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title         String
-  fileName      String   @map("file_name")
-  originalName  String   @map("original_name")
-  mimeType      String   @map("mime_type")
-  fileSizeBytes BigInt   @map("file_size_bytes")
-  storagePath   String   @map("storage_path")
-  description   String?
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  fileName       String   @map("file_name")
+  originalName   String   @map("original_name")
+  mimeType       String   @map("mime_type")
+  fileSizeBytes  BigInt   @map("file_size_bytes")
+  storagePath    String   @map("storage_path")
+  storageKey     String   @unique @default(uuid()) @map("storage_key")
+  fileExtension  String?  @map("file_extension")
+  checksumSha256 String?  @map("checksum_sha256")
+  description    String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@index([userId])
+  @@index([storageKey])
   @@map("documents")
 }
 
@@ -52,4 +68,43 @@ model RefreshToken {
 
   @@index([userId])
   @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @map("token_hash")
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime  @map("expires_at")
+  used      Boolean   @default(false)
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@map("password_reset_tokens")
+}
+
+model SubscriptionTransaction {
+  id               String   @id @default(uuid())
+  userId           String   @map("user_id")
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId           String   @map("plan_id")
+  planName         String   @map("plan_name")
+  billingCycle     String   @map("billing_cycle")
+  amount           Int      @map("amount")
+  currency         String   @default("INR") @map("currency")
+  status           String   @default("PENDING") @map("status")
+  orderId          String   @unique @map("order_id")
+  paymentId        String?  @map("payment_id")
+  paymentSignature String?  @map("payment_signature")
+  paymentProvider  String   @default("RAZORPAY") @map("payment_provider")
+  notes            String?  @map("notes")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([orderId])
+  @@index([paymentId])
+  @@map("subscription_transactions")
 }

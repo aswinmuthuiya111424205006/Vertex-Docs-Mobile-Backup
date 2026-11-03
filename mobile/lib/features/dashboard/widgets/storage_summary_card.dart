@@ -1,0 +1,744 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/file_utils.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../documents/providers/document_provider.dart';
+import '../../subscription/screens/subscription_expired_screen.dart';
+import '../../subscription/screens/upgrade_to_pro_screen.dart';
+
+class StorageSummaryCard extends StatelessWidget {
+  const StorageSummaryCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final docProvider = context.watch<DocumentProvider>();
+    final authProvider = context.watch<AuthProvider>();
+
+    final user = authProvider.currentUser;
+    final hasCloudAccess =
+        docProvider.hasCloudAccess || (user != null && user.hasCloudAccess);
+    final isExpired = user?.isSubscriptionExpired == true ||
+        docProvider.cloudUsage?.subscriptionStatus == 'EXPIRED';
+
+    // EXPIRED Member: Show Local Vault + Expired Renewal Banner
+    if (isExpired) {
+      return Column(
+        children: [
+          _buildLocalVaultCard(context, docProvider),
+          const SizedBox(height: 14),
+          _buildSubscriptionExpiredNoticeCard(context, docProvider),
+        ],
+      );
+    }
+
+    // FREE Member: Display Local Vault Storage + Upgrade to Pro Promotional Card (NO cloud usage card)
+    if (!hasCloudAccess) {
+      return Column(
+        children: [
+          _buildLocalVaultCard(context, docProvider),
+          const SizedBox(height: 14),
+          _buildUpgradeToProPromoCard(context),
+        ],
+      );
+    }
+
+    // PRO Member: Display BOTH Local Vault Storage and Cloud Vault Storage cards
+    return Column(
+      children: [
+        // Card 1: Local Vault Storage
+        _buildLocalVaultCard(context, docProvider),
+        const SizedBox(height: 14),
+
+        // Card 2: Cloud Vault Storage
+        _buildCloudVaultCard(context, docProvider, user?.storagePlan),
+      ],
+    );
+  }
+
+  Widget _buildLocalVaultCard(
+    BuildContext context,
+    DocumentProvider docProvider,
+  ) {
+    final vaultBytes = docProvider.actualVaultUsageBytes;
+    final localCount = docProvider.localDocumentCount;
+    final pdfCount = docProvider.pdfDocumentCount;
+    final wordCount = docProvider.wordDocumentCount;
+    final quotaBytes = docProvider.localVaultQuotaBytes;
+    final remainingBytes = docProvider.localVaultRemainingBytes;
+    final usagePercent = docProvider.localVaultUsagePercent;
+    final progress = quotaBytes > 0
+        ? (vaultBytes / quotaBytes).clamp(0.005, 1.0)
+        : 0.005;
+    final isQuotaExceeded = docProvider.isLocalVaultQuotaExceeded;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.navyPrimary, Color(0xFF1B3B6F)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1410264B),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header Row
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.phone_android_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Local Vault Storage',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    Text(
+                      'App-Private Device Memory',
+                      style: TextStyle(
+                        color: Color(0xFF93C5FD),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$localCount ${localCount == 1 ? "File" : "Files"}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: Colors.white70,
+                  size: 18,
+                ),
+                tooltip: 'Refresh Storage Information',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => docProvider.refreshStorageMetrics(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Total Local Vault Storage Used & Percentage
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${FileUtils.formatBytes(vaultBytes)} used',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${usagePercent.toStringAsFixed(1)}% used',
+                style: const TextStyle(
+                  color: Color(0xFF93C5FD),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              const Text(
+                'Used by Vertex Docs',
+                style: TextStyle(
+                  color: Color(0xFFCBD5E1),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Storage Progress Bar
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 8,
+              backgroundColor: Colors.white.withValues(alpha: 0.15),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isQuotaExceeded
+                    ? const Color(0xFFEF4444)
+                    : usagePercent > 80
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF38BDF8),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Remaining Quota & Local Vault Limit
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${FileUtils.formatBytes(remainingBytes)} remaining',
+                style: const TextStyle(
+                  color: Color(0xFFE2E8F0),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(
+                '${FileUtils.formatBytes(quotaBytes, 0)} Local Vault quota',
+                style: const TextStyle(
+                  color: Color(0xFF93C5FD),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Local Breakdown & Zero Cloud Quota Impact Notice
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: AppColors.pdfRed,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '$pdfCount ${pdfCount == 1 ? "PDF" : "PDFs"}',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF60A5FA),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '$wordCount Word ${wordCount == 1 ? "Document" : "Documents"}',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.offline_pin_outlined,
+                      color: Color(0xFF86EFAC),
+                      size: 12,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'Zero Cloud Quota Impact',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          // Graceful quota exceeded warning banner
+          if (isQuotaExceeded) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0x33EF4444),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0x66EF4444)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded,
+                      color: Color(0xFFFCA5A5), size: 16),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Local Vault quota reached (100 MB). Please delete unused files to add new documents.',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCloudVaultCard(
+    BuildContext context,
+    DocumentProvider docProvider,
+    String? userPlan,
+  ) {
+    final usedBytes = docProvider.cloudVaultUsedBytes;
+    final quotaBytes = docProvider.cloudVaultQuotaBytes;
+    final remainingBytes = docProvider.cloudVaultRemainingBytes;
+    final percent = docProvider.cloudVaultUsagePercent;
+    final progress =
+        quotaBytes > 0 ? (usedBytes / quotaBytes).clamp(0.01, 1.0) : 0.01;
+    final cloudCount = docProvider.cloudDocumentCount;
+    final plan = userPlan ?? docProvider.cloudUsage?.plan ?? 'SUBSCRIPTION';
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border:
+            Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x141E3A8A),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header Row
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.cloud_done_rounded,
+                  color: Color(0xFF38BDF8),
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Cloud Vault Storage',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    Text(
+                      '$plan Plan • ${FileUtils.formatBytes(quotaBytes)} Quota',
+                      style: const TextStyle(
+                        color: Color(0xFF7DD3FC),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: Colors.white70,
+                  size: 18,
+                ),
+                tooltip: 'Refresh Cloud Usage',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => docProvider.refreshCloudUsage(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Usage & Percentage
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${FileUtils.formatBytes(usedBytes)} of ${FileUtils.formatBytes(quotaBytes)}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              Text(
+                '${percent.toStringAsFixed(1)}%',
+                style: const TextStyle(
+                  color: Color(0xFF38BDF8),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Progress Bar
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: progress,
+              backgroundColor: Colors.white.withValues(alpha: 0.15),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                percent > 90 ? AppColors.error : const Color(0xFF38BDF8),
+              ),
+              minHeight: 7,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Details Row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${FileUtils.formatBytes(remainingBytes)} remaining',
+                style: const TextStyle(
+                  color: Color(0xFFCBD5E1),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '$cloudCount Cloud ${cloudCount == 1 ? "Doc" : "Docs"}',
+                  style: const TextStyle(
+                    color: Color(0xFFBAE6FD),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUpgradeToProPromoCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+          width: 1.2,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1810264B),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.workspace_premium_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Get Cloud Vault • 5 GB',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    Text(
+                      'Multi-device access & cloud backup',
+                      style: TextStyle(
+                        color: Color(0xFF93C5FD),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                  ),
+                ),
+                child: const Text(
+                  '₹49/mo',
+                  style: TextStyle(
+                    color: Color(0xFFFDE68A),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Keep your documents backed up in private cloud storage and access them seamlessly across your phone, tablet, and PC.',
+            style: TextStyle(
+              color: Color(0xFFCBD5E1),
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const UpgradeToProScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.bolt_rounded, size: 16),
+                  label: const Text(
+                    'Upgrade to Pro',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.royalBlue,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    elevation: 2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubscriptionExpiredNoticeCard(
+    BuildContext context,
+    DocumentProvider docProvider,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.history_toggle_off_rounded,
+                  color: Color(0xFFD97706), size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Pro Subscription Expired',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const SubscriptionExpiredScreen(),
+                    ),
+                  );
+                },
+                child: const Text('Details', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'New cloud uploads are paused. All your existing cloud files are safely preserved. Renew to resume full access.',
+            style: TextStyle(
+              fontSize: 11,
+              color: Color(0xFF78350F),
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const UpgradeToProScreen(),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD97706),
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(36),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text(
+              'Renew Subscription',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
