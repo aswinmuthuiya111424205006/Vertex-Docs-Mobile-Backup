@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Vertexdoxs</string>
+	<string>Vertex Docs</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -26,6 +26,14 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Vertex Docs requires camera access to scan documents, extract text via OCR, and scan QR codes.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Vertex Docs requires photo library access to upload documents and image attachments.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Vertex Docs requires photo library access to save generated PDF documents and export files.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Vertex Docs uses Face ID to securely authenticate and unlock your private document vault.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

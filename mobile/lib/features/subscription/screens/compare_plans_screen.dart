@@ -7,12 +7,12 @@ class ComparePlansScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text('Compare Plans'),
-        backgroundColor: Colors.white,
-        elevation: 0,
       ),
       body: SafeArea(
         child: Column(
@@ -27,12 +27,8 @@ class ComparePlansScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.navyPrimary, Color(0xFF1E3A8A)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
+                        gradient: AppColors.heroGradient,
+                        borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,9 +58,9 @@ class ComparePlansScreen extends StatelessWidget {
                     // Comparison Table Container
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: AppColors.borderColor(context)),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0610264B),
@@ -79,15 +75,15 @@ class ComparePlansScreen extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 14),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.vertical(
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF2E294E) : const Color(0xFFF8FAFC),
+                              borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(16)),
                               border: Border(
-                                bottom: BorderSide(color: AppColors.border),
+                                bottom: BorderSide(color: AppColors.borderColor(context)),
                               ),
                             ),
-                            child: const Row(
+                            child: Row(
                               children: [
                                 Expanded(
                                   flex: 4,
@@ -96,7 +92,7 @@ class ComparePlansScreen extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
+                                      color: AppColors.textColor(context),
                                     ),
                                   ),
                                 ),
@@ -108,11 +104,11 @@ class ComparePlansScreen extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: AppColors.textSecondary,
+                                      color: AppColors.textSecondaryColor(context),
                                     ),
                                   ),
                                 ),
-                                Expanded(
+                                const Expanded(
                                   flex: 3,
                                   child: Text(
                                     'Pro (₹49/mo)',
@@ -120,7 +116,7 @@ class ComparePlansScreen extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.royalBlue,
+                                      color: AppColors.accentViolet,
                                     ),
                                   ),
                                 ),
@@ -129,22 +125,22 @@ class ComparePlansScreen extends StatelessWidget {
                           ),
 
                           // Table Rows
-                          _buildTableRow('Local Vault Storage', 'Yes', 'Yes'),
-                          _buildTableRow('Cloud Vault Storage', 'No', '5 GB',
+                          _buildTableRow(context, 'Local Vault Storage', 'Yes', 'Yes'),
+                          _buildTableRow(context, 'Cloud Vault Storage', 'No', '5 GB',
                               proHighlight: true),
-                          _buildTableRow('Cloud Backup', 'No', 'Yes',
+                          _buildTableRow(context, 'Cloud Backup', 'No', 'Yes',
                               proHighlight: true),
-                          _buildTableRow('Multi-Device Sync', 'No', 'Yes',
+                          _buildTableRow(context, 'Multi-Device Sync', 'No', 'Yes',
                               proHighlight: true),
-                          _buildTableRow('Multiple Devices Access', 'No', 'Yes',
+                          _buildTableRow(context, 'Multiple Devices Access', 'No', 'Yes',
                               proHighlight: true),
-                          _buildTableRow(
+                          _buildTableRow(context, 
                               'Word Document Editor', 'Yes', 'Yes'),
-                          _buildTableRow('PDF Merging & Tools', 'Yes', 'Yes'),
-                          _buildTableRow('Private File Encryption', 'Yes', 'Yes'),
-                          _buildTableRow(
+                          _buildTableRow(context, 'PDF Merging & Tools', 'Yes', 'Yes'),
+                          _buildTableRow(context, 'Private File Encryption', 'Yes', 'Yes'),
+                          _buildTableRow(context, 
                               'Preserve Files On Expiry', 'Yes', 'Yes'),
-                          _buildTableRow('Priority Customer Support', 'No',
+                          _buildTableRow(context, 'Priority Customer Support', 'No',
                               'Yes',
                               isLast: true, proHighlight: true),
                         ],
@@ -156,16 +152,18 @@ class ComparePlansScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: isDark ? const Color(0xFF1B2446) : const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                        border: Border.all(
+                          color: isDark ? const Color(0xFF2B3A6C) : const Color(0xFFBFDBFE),
+                        ),
                       ),
-                      child: const Row(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.verified_user_rounded,
-                              color: AppColors.royalBlue, size: 22),
-                          SizedBox(width: 12),
+                          const Icon(Icons.verified_user_rounded,
+                              color: AppColors.accentViolet, size: 22),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,15 +173,15 @@ class ComparePlansScreen extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.navyPrimary,
+                                    color: AppColors.primaryColor(context),
                                   ),
                                 ),
-                                SizedBox(height: 4),
+                                const SizedBox(height: 4),
                                 Text(
                                   'Your local documents never consume cloud quota. If your Pro subscription expires, all your uploaded cloud files are safely preserved and remain accessible for viewing and downloading.',
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: Color(0xFF1E3A8A),
+                                    color: isDark ? const Color(0xFFBAE6FD) : const Color(0xFF1E3A8A),
                                     height: 1.4,
                                   ),
                                 ),
@@ -201,9 +199,9 @@ class ComparePlansScreen extends StatelessWidget {
             // Upgrade Footer
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: AppColors.border)),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceCardColor(context),
+                border: Border(top: BorderSide(color: AppColors.borderColor(context))),
               ),
               child: ElevatedButton(
                 onPressed: () {
@@ -214,7 +212,7 @@ class ComparePlansScreen extends StatelessWidget {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.navyPrimary,
+                  backgroundColor: AppColors.primaryColor(context),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -245,6 +243,7 @@ class ComparePlansScreen extends StatelessWidget {
   }
 
   static Widget _buildTableRow(
+    BuildContext context,
     String feature,
     String freeValue,
     String proValue, {
@@ -256,7 +255,7 @@ class ComparePlansScreen extends StatelessWidget {
       decoration: BoxDecoration(
         border: isLast
             ? null
-            : const Border(bottom: BorderSide(color: AppColors.borderSubtle)),
+            : Border(bottom: BorderSide(color: AppColors.borderColor(context))),
       ),
       child: Row(
         children: [
@@ -264,23 +263,23 @@ class ComparePlansScreen extends StatelessWidget {
             flex: 4,
             child: Text(
               feature,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+                color: AppColors.textColor(context),
               ),
             ),
           ),
           Expanded(
             flex: 3,
             child: Center(
-              child: _buildValueIndicator(freeValue, isPro: false),
+              child: _buildValueIndicator(context, freeValue, isPro: false),
             ),
           ),
           Expanded(
             flex: 3,
             child: Center(
-              child: _buildValueIndicator(proValue,
+              child: _buildValueIndicator(context, proValue,
                   isPro: true, highlight: proHighlight),
             ),
           ),
@@ -289,28 +288,30 @@ class ComparePlansScreen extends StatelessWidget {
     );
   }
 
-  static Widget _buildValueIndicator(String val,
+  static Widget _buildValueIndicator(BuildContext context, String val,
       {required bool isPro, bool highlight = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     if (val == 'Yes') {
       return Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: (isPro ? AppColors.royalBlue : const Color(0xFF64748B))
-              .withValues(alpha: 0.12),
+          color: (isPro ? AppColors.accentViolet : (isDark ? const Color(0xFF8E87A5) : const Color(0xFF64748B)))
+              .withValues(alpha: 0.15),
           shape: BoxShape.circle,
         ),
         child: Icon(
           Icons.check_rounded,
           size: 14,
-          color: isPro ? AppColors.royalBlue : const Color(0xFF64748B),
+          color: isPro ? AppColors.accentViolet : (isDark ? const Color(0xFFB9B3CB) : const Color(0xFF64748B)),
         ),
       );
     }
     if (val == 'No') {
-      return const Text(
+      return Text(
         '—',
         style: TextStyle(
-          color: AppColors.textMuted,
+          color: AppColors.textSecondaryColor(context),
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
@@ -320,14 +321,14 @@ class ComparePlansScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: highlight
-            ? const Color(0xFFEFF6FF)
-            : const Color(0xFFF1F5F9),
+            ? (isDark ? const Color(0xFF281C56) : const Color(0xFFEFF6FF))
+            : (isDark ? const Color(0xFF312B54) : const Color(0xFFF1F5F9)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         val,
         style: TextStyle(
-          color: highlight ? AppColors.royalBlue : AppColors.textSecondary,
+          color: highlight ? AppColors.accentViolet : AppColors.textSecondaryColor(context),
           fontSize: 11,
           fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
         ),

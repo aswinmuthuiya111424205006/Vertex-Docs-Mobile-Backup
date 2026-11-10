@@ -66,4 +66,46 @@ export class AuthController {
       next(err);
     }
   }
+
+  public static async changePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user!.id;
+      const result = await AuthService.changePassword(userId, req.body);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async getSessions(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user!.id;
+      const currentToken = (req.headers["x-refresh-token"] as string) || req.body?.refreshToken;
+      const sessions = await AuthService.getSessions(userId, currentToken);
+      res.status(200).json({ sessions });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async revokeSession(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user!.id;
+      const sessionId = Array.isArray(req.params.sessionId) ? req.params.sessionId[0] : req.params.sessionId;
+      const result = await AuthService.revokeSession(userId, sessionId);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async logoutAll(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user!.id;
+      const result = await AuthService.logoutAll(userId);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
 }

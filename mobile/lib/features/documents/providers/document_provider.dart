@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -20,6 +21,7 @@ class DocumentProvider extends ChangeNotifier {
   DocumentFilter _activeFilter = DocumentFilter.all;
   DocumentSort _activeSort = DocumentSort.newest;
   bool _isGridView = false;
+  String? _selectedFolder;
   CloudStorageUsage? _cloudUsage;
   bool _hasCloudAccess = false;
 
@@ -30,6 +32,7 @@ class DocumentProvider extends ChangeNotifier {
   DocumentFilter get activeFilter => _activeFilter;
   DocumentSort get activeSort => _activeSort;
   bool get isGridView => _isGridView;
+  String? get selectedFolder => _selectedFolder;
   CloudStorageUsage? get cloudUsage => _cloudUsage;
   bool get hasCloudAccess => _hasCloudAccess;
   bool get isFreePlan => !_hasCloudAccess;
@@ -112,6 +115,11 @@ class DocumentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setSelectedFolder(String? folder) {
+    _selectedFolder = folder;
+    notifyListeners();
+  }
+
   List<DocumentModel> get filteredDocuments {
     var list = _documents.where((doc) {
       // Type and Sync Filters
@@ -122,6 +130,13 @@ class DocumentProvider extends ChangeNotifier {
       }
       if (_activeFilter == DocumentFilter.localOnly && !doc.isLocallyAvailable) {
         return false;
+      }
+
+      // Folder filter
+      if (_selectedFolder != null &&
+          _selectedFolder!.isNotEmpty &&
+          _selectedFolder != 'All') {
+        if (doc.folder != _selectedFolder) return false;
       }
 
       // Search filter
@@ -203,12 +218,15 @@ class DocumentProvider extends ChangeNotifier {
       _documents = combined;
       await refreshStorageMetrics();
 
-      // Attempt to fetch cloud documents and cloud quota in background
-      await _syncWithCloudServer();
+      // Local vault documents are ready for immediate interactive display
+      _isLoading = false;
+      notifyListeners();
+
+      // Sync with cloud server in the background without blocking local vault readiness
+      unawaited(_syncWithCloudServer());
     } catch (_) {
       _documents = _getStarterDocuments();
       await refreshStorageMetrics();
-    } finally {
       _isLoading = false;
       notifyListeners();
     }
@@ -523,6 +541,19 @@ class DocumentProvider extends ChangeNotifier {
       );
       await _persistAll(_documents);
       await refreshStorageMetrics();
+      notifyListeners();
+    }
+  }
+
+  Future<void> updateDocumentFolder(String id, String folder) async {
+    final index = _documents.indexWhere((d) => d.id == id);
+    if (index != -1) {
+      final old = _documents[index];
+      _documents[index] = old.copyWith(
+        folder: folder.trim(),
+        updatedAt: DateTime.now(),
+      );
+      await _persistAll(_documents);
       notifyListeners();
     }
   }

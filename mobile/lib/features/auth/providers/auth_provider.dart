@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_client.dart';
@@ -14,6 +16,7 @@ class AuthProvider extends ChangeNotifier {
   bool _isInitialized = false;
 
   UserModel? get currentUser => _currentUser;
+  UserModel? get user => _currentUser;
   bool get isAuthenticated => _currentUser != null;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -49,22 +52,31 @@ class AuthProvider extends ChangeNotifier {
         return false;
       }
 
-      // First load cached user for instant offline UI
+      // Fast local session restoration from cache
       final cached = await PreferenceStorage.getUserCache();
       if (cached != null) {
         _currentUser = UserModel.fromJson(cached);
+        _isInitialized = true;
+        _isLoading = false;
+        notifyListeners();
+
+        // Background session verification & profile refresh
+        unawaited(_verifyProfileInBackground());
+        return true;
       }
 
-      // Verify and fetch latest profile from backend
+      // If no cached user exists, verify synchronously with backend (with short timeout)
       try {
-        final freshUser = await AuthApiService.getMe();
+        final freshUser = await AuthApiService.getMe().timeout(
+          const Duration(seconds: 3),
+        );
         _currentUser = freshUser;
         await PreferenceStorage.saveUserCache(freshUser.toJson());
       } on UnauthorizedException {
         await logout();
         return false;
       } catch (_) {
-        // If server is unreachable offline but we have cached user & token, keep session active
+        // Network timeout / offline fallback
       }
 
       _isInitialized = true;
@@ -77,6 +89,19 @@ class AuthProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return false;
+    }
+  }
+
+  Future<void> _verifyProfileInBackground() async {
+    try {
+      final freshUser = await AuthApiService.getMe();
+      _currentUser = freshUser;
+      await PreferenceStorage.saveUserCache(freshUser.toJson());
+      notifyListeners();
+    } on UnauthorizedException {
+      await logout();
+    } catch (_) {
+      // Offline or network error - keep cached session active
     }
   }
 

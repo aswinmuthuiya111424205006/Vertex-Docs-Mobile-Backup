@@ -2,15 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:provider/provider.dart';
-import 'package:open_filex/open_filex.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
 import '../services/local_pdf_service.dart';
+import '../widgets/pdf_success_result_sheet.dart';
 
 class ImageToPdfScreen extends StatefulWidget {
   const ImageToPdfScreen({super.key});
@@ -20,12 +21,16 @@ class ImageToPdfScreen extends StatefulWidget {
 }
 
 class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
-  final List<PlatformFile> _selectedImages = [];
+  final List<File> _selectedImages = [];
   final _pdfTitleController = TextEditingController(
     text: 'Scanned_Images_Document',
   );
+  final ImagePicker _picker = ImagePicker();
+
+  String _pageSize = 'a4';
+  String _orientation = 'portrait';
   bool _isGenerating = false;
-  String? _generatedPdfPath;
+  String? _errorMessage;
 
   @override
   void dispose() {
@@ -35,23 +40,30 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
 
   Future<void> _pickImages() async {
     try {
-      final files = await FilePicker.pickFiles(
-        type: FileType.image,
-      );
-
-      if (files.isNotEmpty) {
+      final pickedFiles = await _picker.pickMultiImage();
+      if (pickedFiles.isNotEmpty) {
         setState(() {
-          _selectedImages.addAll(files);
+          _selectedImages.addAll(pickedFiles.map((x) => File(x.path)));
+          _errorMessage = null;
         });
       }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error picking images: $e'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+    } catch (_) {
+      try {
+        final files = await FilePicker.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+        );
+        if (files.isNotEmpty) {
+          setState(() {
+            _selectedImages.addAll(
+              files.where((f) => f.path != null).map((f) => File(f.path!)),
+            );
+            _errorMessage = null;
+          });
+        }
+      } catch (e) {
+        setState(() => _errorMessage = 'Failed to pick images: $e');
+      }
     }
   }
 
@@ -60,20 +72,24 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
 
     setState(() {
       _isGenerating = true;
+      _errorMessage = null;
     });
 
     try {
       final pdf = pw.Document();
+      final pageFormat = _pageSize == 'letter'
+          ? (_orientation == 'landscape' ? PdfPageFormat.letter.landscape : PdfPageFormat.letter)
+          : (_orientation == 'landscape' ? PdfPageFormat.a4.landscape : PdfPageFormat.a4);
 
-      for (final img in _selectedImages) {
-        if (img.path != null) {
-          final file = File(img.path!);
-          final imageBytes = await file.readAsBytes();
+      for (final imgFile in _selectedImages) {
+        if (await imgFile.exists()) {
+          final imageBytes = await imgFile.readAsBytes();
           final image = pw.MemoryImage(imageBytes);
 
           pdf.addPage(
             pw.Page(
-              pageFormat: PdfPageFormat.a4,
+              pageFormat: pageFormat,
+              margin: const pw.EdgeInsets.all(20),
               build: (pw.Context context) {
                 return pw.Center(
                   child: pw.Image(image, fit: pw.BoxFit.contain),
@@ -88,16 +104,14 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
       final title = _pdfTitleController.text.trim().isEmpty
           ? 'Image_Document'
           : _pdfTitleController.text.trim();
-      final filePath =
-          '${dir.path}/${title.replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final file = File(filePath);
+      final fileName = '${title.replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final file = File('${dir.path}/$fileName');
       await file.writeAsBytes(await pdf.save());
 
-      // Register in library
       final newDoc = DocumentModel(
         id: 'img-pdf-${DateTime.now().millisecondsSinceEpoch}',
         title: title,
-        fileName: file.path.split(RegExp(r'[\\/]')).last,
+        fileName: fileName,
         mimeType: 'application/pdf',
         fileSizeBytes: await file.length(),
         storagePath: file.path,
@@ -105,45 +119,28 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
         isLocalDraft: false,
-        content:
-            'Compiled image PDF document with ${_selectedImages.length} page(s).',
+        content: 'Compiled image PDF document with ${_selectedImages.length} page(s).',
       );
 
       if (mounted) {
         await context.read<DocumentProvider>().addDocument(newDoc);
-      }
+        if (!mounted) return;
+        setState(() => _isGenerating = false);
 
-      setState(() {
-        _isGenerating = false;
-        _generatedPdfPath = filePath;
-      });
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('PDF created with ${_selectedImages.length} page(s)!'),
-          backgroundColor: AppColors.navyPrimary,
-          action: SnackBarAction(
-            label: 'Open',
-            textColor: Colors.white,
-            onPressed: () {
-              OpenFilex.open(filePath);
-            },
-          ),
-        ),
-      );
-    } catch (e) {
-      setState(() {
-        _isGenerating = false;
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to generate PDF: $e'),
-            backgroundColor: AppColors.error,
-          ),
+        PdfSuccessResultSheet.show(
+          context,
+          document: newDoc,
+          pageCount: _selectedImages.length,
+          toolTitle: 'Images to PDF Complete',
+          customNote: '${_selectedImages.length} photos converted into a ${_pageSize.toUpperCase()} document',
         );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isGenerating = false;
+          _errorMessage = 'Failed to generate PDF: $e';
+        });
       }
     }
   }
@@ -152,9 +149,21 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Image to PDF Converter')),
+      appBar: AppBar(
+        title: const Text(
+          'Image to PDF',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.text,
+          ),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.text,
+        elevation: 0.5,
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -163,32 +172,40 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: AppColors.border),
+                boxShadow: AppColors.subtleShadow,
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(
-                    Icons.photo_library_rounded,
-                    color: AppColors.royalBlue,
-                    size: 28,
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.lightPurple,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.photo_library_rounded,
+                      color: AppColors.primary,
+                      size: 26,
+                    ),
                   ),
-                  SizedBox(width: 12),
-                  Expanded(
+                  const SizedBox(width: 14),
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Genuine Client-Side Compilation',
+                          'Client-Side Image Compilation',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.navyPrimary,
+                            color: AppColors.primary,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        SizedBox(height: 3),
                         Text(
-                          'Converts your chosen photos and document scans into a multi-page PDF on your device.',
+                          'Converts device photos and scans into a clean multi-page PDF on your phone.',
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
@@ -200,44 +217,143 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // Document Title
-            TextField(
-              controller: _pdfTitleController,
-              decoration: const InputDecoration(
-                labelText: 'Resulting PDF Name',
-                hintText: 'e.g. Scanned_Receipts_Oct',
-                prefixIcon: Icon(
-                  Icons.picture_as_pdf_rounded,
-                  color: AppColors.pdfRed,
-                ),
+            // Document Title Card
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Resulting PDF Title',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _pdfTitleController,
+                    decoration: InputDecoration(
+                      hintText: 'e.g. Scanned_Receipts_Oct',
+                      prefixIcon: const Icon(
+                        Icons.picture_as_pdf_rounded,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+                      filled: true,
+                      fillColor: AppColors.surfaceMuted,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // Image Picker Button
-            OutlinedButton.icon(
+            // Format Options Card
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Page Setup',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildChoiceChip(
+                          label: 'A4 Size',
+                          isSelected: _pageSize == 'a4',
+                          onTap: () => setState(() => _pageSize = 'a4'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildChoiceChip(
+                          label: 'US Letter',
+                          isSelected: _pageSize == 'letter',
+                          onTap: () => setState(() => _pageSize = 'letter'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildChoiceChip(
+                          label: 'Portrait',
+                          isSelected: _orientation == 'portrait',
+                          onTap: () => setState(() => _orientation = 'portrait'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildChoiceChip(
+                          label: 'Landscape',
+                          isSelected: _orientation == 'landscape',
+                          onTap: () => setState(() => _orientation = 'landscape'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Pick Images Button
+            ElevatedButton.icon(
               onPressed: _isGenerating ? null : _pickImages,
               icon: const Icon(Icons.add_photo_alternate_rounded, size: 20),
               label: Text(
                 _selectedImages.isEmpty
-                    ? 'Select Images / Scans'
+                    ? 'Select Images / Photos'
                     : 'Add More Images (${_selectedImages.length} selected)',
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.lightPurple,
+                foregroundColor: AppColors.primary,
+                elevation: 0,
+                side: const BorderSide(color: AppColors.primary),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
             const SizedBox(height: 16),
 
             // Selected Images List Preview
             if (_selectedImages.isNotEmpty) ...[
-              const Text(
-                'Pages to Include:',
-                style: TextStyle(
+              Text(
+                'Selected Pages (${_selectedImages.length}):',
+                style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -249,46 +365,48 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                 separatorBuilder: (ctx, i) => const SizedBox(height: 8),
                 itemBuilder: (ctx, i) {
                   final img = _selectedImages[i];
+                  final name = img.path.split(RegExp(r'[\\/]')).last;
                   return Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
                       children: [
                         Container(
-                          width: 32,
-                          height: 32,
+                          width: 34,
+                          height: 34,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: AppColors.royalBlueSoft,
-                            borderRadius: BorderRadius.circular(6),
+                            color: AppColors.lightPurple,
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             '${i + 1}',
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: AppColors.royalBlue,
+                              color: AppColors.primary,
                             ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            img.name,
+                            name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.text,
                             ),
                           ),
                         ),
                         IconButton(
                           icon: const Icon(
-                            Icons.remove_circle_outline,
+                            Icons.delete_outline_rounded,
                             color: AppColors.error,
                             size: 20,
                           ),
@@ -304,6 +422,30 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                 },
               ),
               const SizedBox(height: 20),
+            ],
+
+            if (_errorMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.error),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
             ],
 
             // Action Button
@@ -322,23 +464,44 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                     )
                   : const Icon(Icons.picture_as_pdf_rounded, size: 20),
               label: Text(
-                _isGenerating ? 'Compiling PDF...' : 'Generate PDF Document',
+                _isGenerating ? 'Compiling PDF...' : 'Convert to PDF Now',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
-                backgroundColor: AppColors.navyPrimary,
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
             ),
-
-            if (_generatedPdfPath != null) ...[
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: () => OpenFilex.open(_generatedPdfPath!),
-                icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                label: const Text('Open Generated PDF'),
-              ),
-            ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChoiceChip({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? Colors.white : AppColors.textSecondary,
+          ),
         ),
       ),
     );

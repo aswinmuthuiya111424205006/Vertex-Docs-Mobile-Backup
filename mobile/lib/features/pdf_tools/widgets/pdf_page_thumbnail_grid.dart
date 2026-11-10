@@ -1,0 +1,363 @@
+import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
+
+enum PageBadgeType {
+  none,
+  selected,
+  remove,
+  extract,
+}
+
+class PageCardItem {
+  final int pageNumber; // 1-based
+  final int rotation; // 0, 90, 180, 270
+  final bool isSelected;
+  final bool isDeleted;
+  final bool isDuplicate;
+  final PageBadgeType badgeType;
+
+  const PageCardItem({
+    required this.pageNumber,
+    this.rotation = 0,
+    this.isSelected = false,
+    this.isDeleted = false,
+    this.isDuplicate = false,
+    this.badgeType = PageBadgeType.none,
+  });
+
+  PageCardItem copyWith({
+    int? pageNumber,
+    int? rotation,
+    bool? isSelected,
+    bool? isDeleted,
+    bool? isDuplicate,
+    PageBadgeType? badgeType,
+  }) {
+    return PageCardItem(
+      pageNumber: pageNumber ?? this.pageNumber,
+      rotation: rotation ?? this.rotation,
+      isSelected: isSelected ?? this.isSelected,
+      isDeleted: isDeleted ?? this.isDeleted,
+      isDuplicate: isDuplicate ?? this.isDuplicate,
+      badgeType: badgeType ?? this.badgeType,
+    );
+  }
+}
+
+class PdfPageThumbnailGrid extends StatelessWidget {
+  final List<PageCardItem> pages;
+  final ValueChanged<int>? onPageTap;
+  final ValueChanged<int>? onRotatePage;
+  final ValueChanged<int>? onDeletePage;
+  final ValueChanged<int>? onDuplicatePage;
+  final bool showActions;
+  final String? emptyMessage;
+
+  const PdfPageThumbnailGrid({
+    super.key,
+    required this.pages,
+    this.onPageTap,
+    this.onRotatePage,
+    this.onDeletePage,
+    this.onDuplicatePage,
+    this.showActions = false,
+    this.emptyMessage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (pages.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            emptyMessage ?? 'No pages found in this document.',
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 16,
+        childAspectRatio: 0.72,
+      ),
+      itemCount: pages.length,
+      itemBuilder: (context, index) {
+        final page = pages[index];
+        return _buildPageCard(context, index, page);
+      },
+    );
+  }
+
+  Widget _buildPageCard(BuildContext context, int index, PageCardItem page) {
+    final bool isRemove = page.badgeType == PageBadgeType.remove || page.isDeleted;
+    final bool isExtract = page.badgeType == PageBadgeType.extract;
+    final bool isSelected = page.isSelected || isRemove || isExtract;
+
+    Color borderColor = AppColors.border;
+    Color cardBg = Colors.white;
+
+    if (isRemove) {
+      borderColor = AppColors.error;
+      cardBg = AppColors.error.withValues(alpha: 0.06);
+    } else if (isExtract) {
+      borderColor = AppColors.primary;
+      cardBg = AppColors.primary.withValues(alpha: 0.06);
+    } else if (isSelected) {
+      borderColor = AppColors.primary;
+      cardBg = AppColors.primary.withValues(alpha: 0.06);
+    }
+
+    return InkWell(
+      onTap: onPageTap != null ? () => onPageTap!(index) : null,
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: borderColor,
+            width: isSelected ? 2.0 : 1.0,
+          ),
+          boxShadow: isSelected ? AppColors.primaryGlow : AppColors.subtleShadow,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(13),
+          child: Stack(
+            children: [
+              // Page wireframe content preview
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 24, 10, 24),
+                  child: Transform.rotate(
+                    angle: (page.rotation * 3.1415926535) / 180,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            isRemove
+                                ? Icons.delete_forever_rounded
+                                : Icons.article_rounded,
+                            size: 26,
+                            color: isRemove
+                                ? AppColors.error
+                                : isExtract
+                                    ? AppColors.primary
+                                    : AppColors.accentViolet,
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            width: 32,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: AppColors.borderStrong,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            width: 22,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: AppColors.borderStrong,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Page Number Badge (Top-Left)
+              Positioned(
+                top: 6,
+                left: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.text,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    'P${page.pageNumber}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+
+              // Duplicate Tag
+              if (page.isDuplicate)
+                Positioned(
+                  top: 6,
+                  left: 36,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      'DUP',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Selection / Action Status Badge (Top-Right)
+              Positioned(
+                top: 6,
+                right: 6,
+                child: _buildStatusBadge(page, isRemove, isExtract, isSelected),
+              ),
+
+              // Rotation Tag
+              if (page.rotation > 0)
+                Positioned(
+                  bottom: showActions ? 28 : 6,
+                  right: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentViolet,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      '${page.rotation}°',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Actions Row (Rotate, Duplicate, Delete)
+              if (showActions)
+                Positioned(
+                  bottom: 2,
+                  left: 2,
+                  right: 2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.95),
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(12),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        if (onRotatePage != null)
+                          _buildMiniIconButton(
+                            icon: Icons.rotate_right_rounded,
+                            color: AppColors.accentViolet,
+                            onPressed: () => onRotatePage!(index),
+                          ),
+                        if (onDuplicatePage != null)
+                          _buildMiniIconButton(
+                            icon: Icons.copy_rounded,
+                            color: AppColors.primary,
+                            onPressed: () => onDuplicatePage!(index),
+                          ),
+                        if (onDeletePage != null)
+                          _buildMiniIconButton(
+                            icon: isRemove
+                                ? Icons.undo_rounded
+                                : Icons.delete_outline_rounded,
+                            color: isRemove ? AppColors.success : AppColors.error,
+                            onPressed: () => onDeletePage!(index),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge(
+    PageCardItem page,
+    bool isRemove,
+    bool isExtract,
+    bool isSelected,
+  ) {
+    if (isRemove) {
+      return Container(
+        width: 20,
+        height: 20,
+        decoration: const BoxDecoration(
+          color: AppColors.error,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+      );
+    }
+    if (isExtract || isSelected) {
+      return Container(
+        width: 20,
+        height: 20,
+        decoration: const BoxDecoration(
+          color: AppColors.primary,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+      );
+    }
+    return Container(
+      width: 20,
+      height: 20,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.borderStrong, width: 1.8),
+      ),
+    );
+  }
+
+  Widget _buildMiniIconButton({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onPressed,
+  }) {
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Icon(icon, size: 16, color: color),
+      ),
+    );
+  }
+}

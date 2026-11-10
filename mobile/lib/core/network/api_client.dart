@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../config/api_config.dart';
 import '../constants/api_endpoints.dart';
 import '../storage/preference_storage.dart';
 import '../storage/token_storage.dart';
@@ -16,12 +17,36 @@ class ApiClient {
   // Callback to notify app on critical authorization loss (forces re-login)
   static void Function()? onAuthenticationLost;
 
+  /// Directly tests health endpoint for a given base URL or currently active base URL.
+  /// Does not modify stored preferences or require authentication.
+  static Future<http.Response> checkHealthDirect({
+    String? baseUrl,
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final base = baseUrl != null && baseUrl.trim().isNotEmpty
+        ? ApiConfig.normalizeUrl(baseUrl)
+        : await PreferenceStorage.getBaseUrl();
+    final cleanBase =
+        base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+    final healthUrl = '$cleanBase${ApiEndpoints.health}';
+    return await _client.get(
+      Uri.parse(healthUrl),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+    ).timeout(timeout);
+  }
+
   static Future<String> _resolveUrl(String path) async {
     final baseUrl = await PreferenceStorage.getBaseUrl();
     final cleanBase = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
         : baseUrl;
-    final cleanPath = path.startsWith('/') ? path : '/$path';
+    var cleanPath = path.startsWith('/') ? path : '/$path';
+    if (cleanBase.endsWith('/api') && cleanPath.startsWith('/api/')) {
+      cleanPath = cleanPath.substring(4);
+    }
     return '$cleanBase$cleanPath';
   }
 
@@ -122,7 +147,14 @@ class ApiClient {
     } else if (response.statusCode == 401) {
       throw UnauthorizedException(message);
     } else if (response.statusCode >= 500) {
-      message = 'Internal server error occurred. Please try again later.';
+      if (body is Map &&
+          body.containsKey('message') &&
+          body['message'] != null &&
+          body['message'].toString().trim().isNotEmpty) {
+        message = body['message'].toString();
+      } else {
+        message = 'Internal server error occurred (${response.statusCode}). Please try again later.';
+      }
     }
 
     if (kDebugMode) {
@@ -134,6 +166,9 @@ class ApiClient {
       errorType: errorType,
       message: message,
       errors: errors,
+      rawBody: body is Map<String, dynamic>
+          ? body
+          : (body is Map ? Map<String, dynamic>.from(body) : null),
     );
   }
 
@@ -187,7 +222,7 @@ class ApiClient {
         requiresAuth: requiresAuth,
         extraHeaders: headers,
       );
-      final encodedBody = body != null ? jsonEncode(body) : null;
+      final encodedBody = body != null ? (body is String ? body : jsonEncode(body)) : null;
       final response = await _client
           .post(Uri.parse(resolvedUrl), headers: finalHeaders, body: encodedBody)
           .timeout(const Duration(seconds: 15));
@@ -204,6 +239,84 @@ class ApiClient {
           );
           final retryResponse = await _client
               .post(Uri.parse(resolvedUrl), headers: retriedHeaders, body: encodedBody)
+              .timeout(const Duration(seconds: 15));
+          return _handleResponse(retryResponse);
+        }
+      }
+
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      _handleNetworkError(e, resolvedUrl ?? path);
+    }
+  }
+
+  static Future<dynamic> patch(
+    String path, {
+    dynamic body,
+    bool requiresAuth = true,
+    Map<String, String>? headers,
+  }) async {
+    String? resolvedUrl;
+    try {
+      resolvedUrl = await _resolveUrl(path);
+      final finalHeaders = await _getHeaders(
+        requiresAuth: requiresAuth,
+        extraHeaders: headers,
+      );
+      final encodedBody = body != null ? (body is String ? body : jsonEncode(body)) : null;
+      final response = await _client
+          .patch(Uri.parse(resolvedUrl), headers: finalHeaders, body: encodedBody)
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          final retriedHeaders = await _getHeaders(
+            requiresAuth: true,
+            extraHeaders: headers,
+          );
+          final retryResponse = await _client
+              .patch(Uri.parse(resolvedUrl), headers: retriedHeaders, body: encodedBody)
+              .timeout(const Duration(seconds: 15));
+          return _handleResponse(retryResponse);
+        }
+      }
+
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      _handleNetworkError(e, resolvedUrl ?? path);
+    }
+  }
+
+  static Future<dynamic> put(
+    String path, {
+    dynamic body,
+    bool requiresAuth = true,
+    Map<String, String>? headers,
+  }) async {
+    String? resolvedUrl;
+    try {
+      resolvedUrl = await _resolveUrl(path);
+      final finalHeaders = await _getHeaders(
+        requiresAuth: requiresAuth,
+        extraHeaders: headers,
+      );
+      final encodedBody = body != null ? (body is String ? body : jsonEncode(body)) : null;
+      final response = await _client
+          .put(Uri.parse(resolvedUrl), headers: finalHeaders, body: encodedBody)
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          final retriedHeaders = await _getHeaders(
+            requiresAuth: true,
+            extraHeaders: headers,
+          );
+          final retryResponse = await _client
+              .put(Uri.parse(resolvedUrl), headers: retriedHeaders, body: encodedBody)
               .timeout(const Duration(seconds: 15));
           return _handleResponse(retryResponse);
         }

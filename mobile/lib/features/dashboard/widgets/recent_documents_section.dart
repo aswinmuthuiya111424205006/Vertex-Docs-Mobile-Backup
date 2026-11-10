@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../documents/widgets/document_card.dart';
 
@@ -26,7 +27,7 @@ class RecentDocumentsSection extends StatelessWidget {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: AppColors.navyPrimary,
+                color: AppColors.text,
                 letterSpacing: -0.4,
               ),
             ),
@@ -45,29 +46,23 @@ class RecentDocumentsSection extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.border),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x04081B3A),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
+              boxShadow: AppColors.subtleShadow,
             ),
             child: Center(
               child: Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.royalBlueSoft,
+                    padding: const EdgeInsets.all(14),
+                    decoration: const BoxDecoration(
+                      color: AppColors.lightPurple,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.folder_open_rounded,
-                      color: AppColors.royalBlue,
+                      color: AppColors.primary,
                       size: 28,
                     ),
                   ),
@@ -75,9 +70,9 @@ class RecentDocumentsSection extends StatelessWidget {
                   const Text(
                     'No Documents In Vault Yet',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navyPrimary,
+                      color: AppColors.text,
                     ),
                   ),
                   const SizedBox(height: 4),

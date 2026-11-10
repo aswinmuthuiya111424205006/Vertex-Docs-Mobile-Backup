@@ -46,8 +46,23 @@ const pdfFileFilter = (
   cb(null, true);
 };
 
-// General document filter for single/multi uploads (PDF, DOCX, DOC, TXT, RTF, PNG, JPG)
-const allowedExtensions = new Set([".pdf", ".docx", ".doc", ".txt", ".rtf", ".png", ".jpg", ".jpeg"]);
+// General document filter for single/multi uploads (PDF, Office, HTML, Images)
+const allowedExtensions = new Set([
+  ".pdf",
+  ".docx",
+  ".doc",
+  ".pptx",
+  ".ppt",
+  ".xlsx",
+  ".xls",
+  ".html",
+  ".htm",
+  ".txt",
+  ".rtf",
+  ".png",
+  ".jpg",
+  ".jpeg",
+]);
 
 const documentFileFilter = (
   _req: Request,
@@ -60,7 +75,7 @@ const documentFileFilter = (
       new AppError(
         400,
         "BadRequest",
-        `Invalid file type "${ext}". Supported formats: PDF, Word (DOCX/DOC), Text (TXT/RTF), Images (PNG/JPG).`
+        `Invalid file type "${ext}". Supported formats: PDF, Word (DOCX/DOC), PowerPoint (PPTX/PPT), Excel (XLSX/XLS), HTML (HTML/HTM), Images (PNG/JPG).`
       )
     );
   }
@@ -83,5 +98,33 @@ export const documentUpload = multer({
   limits: {
     fileSize: env.MAX_FILE_SIZE_BYTES, // 25 MB per file
     files: 10,
+  },
+});
+
+const avatarAllowedExtensions = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const avatarFileFilter = (
+  _req: Request,
+  file: Express.Multer.File,
+  cb: multer.FileFilterCallback
+) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+  if (!avatarAllowedExtensions.has(ext)) {
+    return cb(
+      new AppError(
+        400,
+        "BadRequest",
+        `Invalid avatar format "${ext}". Supported image formats: PNG, JPG, JPEG, WEBP.`
+      )
+    );
+  }
+  cb(null, true);
+};
+
+export const avatarUpload = multer({
+  storage,
+  fileFilter: avatarFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB limit
+    files: 1,
   },
 });

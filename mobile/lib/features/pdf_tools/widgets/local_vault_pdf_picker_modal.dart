@@ -101,12 +101,12 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppColors.navyPrimary.withValues(alpha: 0.08),
+                      color: AppColors.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
                       Icons.folder_shared_rounded,
-                      color: AppColors.navyPrimary,
+                      color: AppColors.primary,
                       size: 20,
                     ),
                   ),
@@ -120,7 +120,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.navyPrimary,
+                            color: AppColors.primary,
                           ),
                         ),
                         Text(
@@ -185,7 +185,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.navyPrimary,
+                        color: AppColors.primary,
                       ),
                     ),
                     TextButton(
@@ -209,7 +209,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.royalBlue,
+                          color: AppColors.accentViolet,
                         ),
                       ),
                     ),
@@ -248,7 +248,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.navyPrimary,
+                                color: AppColors.primary,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -302,7 +302,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: isSelected
-                                      ? AppColors.royalBlue
+                                      ? AppColors.accentViolet
                                       : AppColors.border,
                                   width: isSelected ? 1.5 : 1,
                                 ),
@@ -312,7 +312,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                                   // Selection Checkbox
                                   Checkbox(
                                     value: isSelected,
-                                    activeColor: AppColors.royalBlue,
+                                    activeColor: AppColors.accentViolet,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(4),
                                     ),
@@ -356,7 +356,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                                           style: const TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w700,
-                                            color: AppColors.navyPrimary,
+                                            color: AppColors.primary,
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -426,9 +426,10 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                       }
                     : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF9333EA),
-                  disabledBackgroundColor: AppColors.border,
+                  backgroundColor: AppColors.primary,
+                  disabledBackgroundColor: AppColors.disabledBackground,
                   foregroundColor: Colors.white,
+                  disabledForegroundColor: AppColors.disabledForeground,
                   minimumSize: const Size.fromHeight(50),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

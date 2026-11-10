@@ -6,6 +6,7 @@ import '../../../shared/widgets/custom_text_field.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/vertex_logo.dart';
 import '../../documents/providers/document_provider.dart';
+import '../../profile/screens/server_config_dialog.dart';
 import '../providers/auth_provider.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
@@ -54,9 +55,9 @@ class _LoginScreenState extends State<LoginScreen> {
       final user = authProvider.currentUser;
       if (user != null) {
         context.read<DocumentProvider>().updateSubscriptionStatus(
-          user.hasCloudAccess,
-          user.storagePlan,
-        );
+              user.hasCloudAccess,
+              user.storagePlan,
+            );
         context.read<DocumentProvider>().loadDocuments();
       }
       Navigator.of(context).pushReplacementNamed('/dashboard');
@@ -113,156 +114,181 @@ class _LoginScreenState extends State<LoginScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Server Connectivity Settings',
+            icon: const Icon(Icons.dns_rounded, color: AppColors.textSecondary, size: 20),
+            onPressed: () => ServerConfigDialog.show(context),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20.0,
-              vertical: 16.0,
-            ),
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 440),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.border),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x0E081B3A),
-                    blurRadius: 24,
-                    offset: Offset(0, 8),
-                  ),
-                ],
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 12.0),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
               child: Form(
                 key: _formKey,
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const VertexLogo(size: 64, showText: true),
-                    const SizedBox(height: 24),
+                    // Brand Icon & Badge
+                    const Center(
+                      child: VertexLogo(
+                        size: 68,
+                        showText: false,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
 
+                    // Header Titles
                     const Text(
-                      'Sign In to Your Vault',
+                      'Welcome to Vertex Docs',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: 24,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navyPrimary,
+                        color: AppColors.text,
                         letterSpacing: -0.5,
                       ),
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Enter your credentials to access encrypted documents',
+                      'Secure on-device & cloud document intelligence',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
-                        height: 1.4,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 28),
 
-                    // Email
-                    CustomTextField(
-                      label: 'Email Address',
-                      hint: 'name@example.com',
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      prefixIcon: Icons.email_outlined,
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Email address is required';
-                        }
-                        if (!val.contains('@') || !val.contains('.')) {
-                          return 'Please enter a valid email address';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
+                    // Card Container
+                    Container(
+                      padding: const EdgeInsets.all(24.0),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0A101638),
+                            blurRadius: 20,
+                            offset: Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Email Field
+                          CustomTextField(
+                            label: 'Email Address',
+                            hint: 'name@example.com',
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            prefixIcon: Icons.email_outlined,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Email is required';
+                              }
+                              final regex = RegExp(
+                                r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+                              );
+                              if (!regex.hasMatch(value.trim())) {
+                                return 'Please enter a valid email address';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 18),
 
-                    // Password
-                    CustomTextField(
-                      label: 'Password',
-                      hint: 'Enter your password',
-                      controller: _passwordController,
-                      isPassword: true,
-                      isPasswordVisible: _isPasswordVisible,
-                      prefixIcon: Icons.lock_outline_rounded,
-                      onTogglePasswordVisibility: () {
-                        setState(() {
-                          _isPasswordVisible = !_isPasswordVisible;
-                        });
-                      },
-                      validator: (val) {
-                        if (val == null || val.isEmpty) {
-                          return 'Password is required';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
+                          // Password Field
+                          CustomTextField(
+                            label: 'Password',
+                            hint: 'Enter your password',
+                            controller: _passwordController,
+                            isPassword: true,
+                            isPasswordVisible: _isPasswordVisible,
+                            prefixIcon: Icons.lock_outline_rounded,
+                            onTogglePasswordVisibility: () {
+                              setState(() {
+                                _isPasswordVisible = !_isPasswordVisible;
+                              });
+                            },
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Password is required';
+                              }
+                              if (value.length < 6) {
+                                return 'Password must be at least 6 characters';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 12),
 
-                    // Forgot Password
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (ctx) => ForgotPasswordScreen(
-                                initialEmail: _emailController.text.trim().toLowerCase(),
+                          // Forgot Password Action
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) => ForgotPasswordScreen(
+                                      initialEmail: _emailController.text.trim(),
+                                    ),
+                                  ),
+                                );
+                              },
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Forgot Password?',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
-                          );
-                        },
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text(
-                          'Forgot Password?',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.royalBlue,
                           ),
-                        ),
+                          const SizedBox(height: 24),
+
+                          // Login Button
+                          PrimaryButton(
+                            label: 'Sign In',
+                            isLoading: authProvider.isLoading,
+                            onPressed: _submitLogin,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 28),
 
-                    // Login Button
-                    PrimaryButton(
-                      label: 'Sign In',
-                      isLoading: authProvider.isLoading,
-                      onPressed: _submitLogin,
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Sign Up Link
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    // Sign Up Prompt
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Text(
-                          "Don't have an account?",
+                          "Don't have an account? ",
                           style: TextStyle(
                             fontSize: 14,
                             color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                        TextButton(
-                          onPressed: () {
+                        GestureDetector(
+                          onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (ctx) => const RegisterScreen(),
+                                builder: (context) => const RegisterScreen(),
                               ),
                             );
                           },
@@ -271,12 +297,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.royalBlue,
+                              color: AppColors.primary,
                             ),
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),

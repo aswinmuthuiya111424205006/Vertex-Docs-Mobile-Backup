@@ -1,6 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import '../../../core/config/api_config.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exceptions.dart';
+import '../../../core/storage/preference_storage.dart';
 import '../../../core/storage/token_storage.dart';
 import '../models/user_model.dart';
 
@@ -9,12 +15,18 @@ class ServerHealthResult {
   final String message;
   final int? responseTimeMs;
   final String? databaseStatus;
+  final int? statusCode;
+  final String? testedUrl;
+  final ConnectionMode? mode;
 
   const ServerHealthResult({
     required this.isHealthy,
     required this.message,
     this.responseTimeMs,
     this.databaseStatus,
+    this.statusCode,
+    this.testedUrl,
+    this.mode,
   });
 }
 
@@ -114,24 +126,82 @@ class AuthApiService {
     }
   }
 
-  static Future<ServerHealthResult> testServerHealthDetailed() async {
+  static Future<ServerHealthResult> testServerHealthDetailed({
+    String? baseUrl,
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final targetBase = baseUrl != null && baseUrl.trim().isNotEmpty
+        ? ApiConfig.normalizeUrl(baseUrl)
+        : await PreferenceStorage.getBaseUrl();
+    final mode = ApiConfig.detectMode(targetBase);
     final sw = Stopwatch()..start();
+
     try {
-      final res = await ApiClient.get(ApiEndpoints.health, requiresAuth: false);
+      final response = await ApiClient.checkHealthDirect(
+        baseUrl: targetBase,
+        timeout: timeout,
+      );
       sw.stop();
-      if (res is Map && res['status'] == 'healthy') {
-        final db = res['database']?.toString() ?? 'unknown';
+
+      dynamic body;
+      try {
+        body = jsonDecode(response.body);
+      } catch (_) {
+        body = {'message': response.body};
+      }
+
+      if (response.statusCode == 200 &&
+          body is Map &&
+          body['status'] == 'healthy') {
+        final db = body['database']?.toString() ?? 'connected';
+        final latency = sw.elapsedMilliseconds;
         return ServerHealthResult(
           isHealthy: true,
-          message: 'Connected (HTTP 200). Database: $db (${sw.elapsedMilliseconds}ms)',
-          responseTimeMs: sw.elapsedMilliseconds,
+          message:
+              'Connected (HTTP 200) • Database: $db • Latency: ${latency}ms',
+          responseTimeMs: latency,
           databaseStatus: db,
+          statusCode: 200,
+          testedUrl: targetBase,
+          mode: mode,
         );
       }
+
+      final errorMsg = body is Map && body['message'] != null
+          ? body['message'].toString()
+          : 'Server returned HTTP ${response.statusCode}';
+
       return ServerHealthResult(
         isHealthy: false,
-        message: 'Server responded with unexpected payload.',
+        message: 'Endpoint reachable but unhealthy: $errorMsg',
         responseTimeMs: sw.elapsedMilliseconds,
+        statusCode: response.statusCode,
+        testedUrl: targetBase,
+        mode: mode,
+      );
+    } on TimeoutException {
+      sw.stop();
+      final tip = mode == ConnectionMode.usb
+          ? 'Check USB cable or verify "adb reverse tcp:5000 tcp:5000" is running.'
+          : 'Check if PC and phone are on the same Wi-Fi network and port 5000 is open in firewall.';
+      return ServerHealthResult(
+        isHealthy: false,
+        message: 'Connection timed out (${timeout.inSeconds}s). $tip',
+        responseTimeMs: sw.elapsedMilliseconds,
+        testedUrl: targetBase,
+        mode: mode,
+      );
+    } on SocketException catch (e) {
+      sw.stop();
+      final tip = mode == ConnectionMode.usb
+          ? 'Connection refused. Ensure backend is running and execute: adb reverse tcp:5000 tcp:5000'
+          : 'Connection refused. Ensure backend binds to 0.0.0.0:5000 and PC firewall allows port 5000.';
+      return ServerHealthResult(
+        isHealthy: false,
+        message: 'Network error (${e.message}). $tip',
+        responseTimeMs: sw.elapsedMilliseconds,
+        testedUrl: targetBase,
+        mode: mode,
       );
     } on NetworkException catch (e) {
       sw.stop();
@@ -139,6 +209,8 @@ class AuthApiService {
         isHealthy: false,
         message: e.message,
         responseTimeMs: sw.elapsedMilliseconds,
+        testedUrl: targetBase,
+        mode: mode,
       );
     } catch (e) {
       sw.stop();
@@ -146,12 +218,14 @@ class AuthApiService {
         isHealthy: false,
         message: 'Connection failed: $e',
         responseTimeMs: sw.elapsedMilliseconds,
+        testedUrl: targetBase,
+        mode: mode,
       );
     }
   }
 
-  static Future<bool> testServerHealth() async {
-    final res = await testServerHealthDetailed();
+  static Future<bool> testServerHealth([String? baseUrl]) async {
+    final res = await testServerHealthDetailed(baseUrl: baseUrl);
     return res.isHealthy;
   }
 }

@@ -26,6 +26,8 @@ export const loginSchema = z.object({
   password: z
     .string()
     .min(1, "Password is required"),
+  deviceInfo: z.string().trim().max(255).optional(),
+  ipAddress: z.string().trim().max(64).optional(),
 });
 
 export const refreshTokenSchema = z.object({
@@ -59,8 +61,17 @@ export const resetPasswordSchema = z.object({
     .max(128, "New password must not exceed 128 characters"),
 });
 
+export const changePasswordSchema = z.object({
+  oldPassword: z.string().min(1, "Current password is required"),
+  newPassword: z
+    .string()
+    .min(8, "New password must be at least 8 characters long")
+    .max(128, "New password must not exceed 128 characters"),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

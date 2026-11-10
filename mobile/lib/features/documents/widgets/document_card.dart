@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../preview/screens/pdf_preview_screen.dart';
 import '../../preview/screens/word_preview_screen.dart';
 import '../models/document_model.dart';
@@ -32,7 +33,7 @@ class DocumentCard extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.bottomSheet)),
       ),
       builder: (ctx) => DocumentDetailSheet(document: document),
     );
@@ -41,8 +42,8 @@ class DocumentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPdf = document.isPdf;
-    final badgeColor = isPdf ? AppColors.pdfRed : AppColors.wordBlue;
-    final badgeLight = isPdf ? AppColors.pdfRedLight : AppColors.wordBlueLight;
+    final badgeColor = isPdf ? AppColors.pdfRed : AppColors.cloudAccent;
+    final badgeLight = isPdf ? AppColors.pdfRedLight : const Color(0xFFEFF6FF);
     final iconData = isPdf
         ? Icons.picture_as_pdf_rounded
         : Icons.description_rounded;
@@ -51,20 +52,14 @@ class DocumentCard extends StatelessWidget {
       return InkWell(
         onTap: () => _openPreview(context),
         onLongPress: () => _showOptions(context),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(color: AppColors.border),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x06081B3A),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
+            boxShadow: AppColors.subtleShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,10 +92,10 @@ class DocumentCard extends StatelessWidget {
                           children: [
                             Icon(
                               document.syncStatus.icon,
-                              size: 12,
+                              size: 11,
                               color: document.syncStatus.color,
                             ),
-                            const SizedBox(width: 2),
+                            const SizedBox(width: 3),
                             Text(
                               document.syncStatus.label,
                               style: TextStyle(
@@ -135,7 +130,7 @@ class DocumentCard extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: AppColors.text,
                   height: 1.3,
                 ),
               ),
@@ -175,20 +170,14 @@ class DocumentCard extends StatelessWidget {
     return InkWell(
       onTap: () => _openPreview(context),
       onLongPress: () => _showOptions(context),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.border),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x06081B3A),
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
+          boxShadow: AppColors.subtleShadow,
         ),
         child: Row(
           children: [
@@ -212,7 +201,7 @@ class DocumentCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: AppColors.text,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -286,7 +275,7 @@ class DocumentCard extends StatelessWidget {
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.royalBlueSoft,
+                            color: AppColors.lightPurple,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: const Text(
@@ -294,7 +283,7 @@ class DocumentCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.royalBlue,
+                              color: AppColors.primary,
                             ),
                           ),
                         ),

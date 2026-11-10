@@ -8,6 +8,8 @@ class AppConstants {
   static const String keyRefreshToken = 'vertex_refresh_token';
   static const String keyUserCache = 'vertex_user_cache';
   static const String keyCustomBaseUrl = 'vertex_custom_base_url';
+  static const String keyConnectionMode = 'vertex_connection_mode';
+  static const String keyHostWifiIp = 'vertex_host_wifi_ip';
   static const String keyLocalDrafts = 'vertex_local_drafts';
   static const String keyLocalUploadedDocs = 'vertex_local_uploaded_docs';
 

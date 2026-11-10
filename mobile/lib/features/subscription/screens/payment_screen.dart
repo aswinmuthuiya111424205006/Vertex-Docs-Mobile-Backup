@@ -123,11 +123,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final isGatewayReady = _checkoutOrder?.isGatewayConfigured ?? false;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text('Complete Payment'),
-        backgroundColor: Colors.white,
-        elevation: 0,
       ),
       body: SafeArea(
         child: Column(
@@ -173,9 +171,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: AppColors.borderColor(context)),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0510264B),
@@ -195,10 +193,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 children: [
                                   Text(
                                     plan.name,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w800,
-                                      color: AppColors.navyPrimary,
+                                      color: AppColors.primaryColor(context),
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -206,9 +204,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                     isYearly
                                         ? '12 Months Access • 5 GB Cloud Vault'
                                         : '1 Month Access • 5 GB Cloud Vault',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.textSecondary,
+                                      color: AppColors.textSecondaryColor(context),
                                     ),
                                   ),
                                 ],
@@ -217,7 +215,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: AppColors.royalBlueSoft,
+                                  color: Theme.of(context).brightness == Brightness.dark
+                                      ? const Color(0xFF281C56)
+                                      : AppColors.royalBlueSoft,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
@@ -225,39 +225,39 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.royalBlue,
+                                    color: AppColors.accentViolet,
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          const Divider(height: 28, color: AppColors.border),
-                          _buildPriceLine('Plan Subscription', '₹$basePrice'),
-                          _buildPriceLine('Taxes & GST (Included)', '₹0'),
+                          Divider(height: 28, color: AppColors.borderColor(context)),
+                          _buildPriceLine(context, 'Plan Subscription', '₹$basePrice'),
+                          _buildPriceLine(context, 'Taxes & GST (Included)', '₹0'),
                           if (_checkoutOrder != null) ...[
                             const SizedBox(height: 4),
-                            _buildPriceLine('Order Reference',
+                            _buildPriceLine(context, 'Order Reference',
                                 _checkoutOrder!.orderId,
                                 isSmall: true),
                           ],
-                          const Divider(height: 24, color: AppColors.border),
+                          Divider(height: 24, color: AppColors.borderColor(context)),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
+                              Text(
                                 'Total Payable',
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.textColor(context),
                                 ),
                               ),
                               Text(
                                 '₹$basePrice',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.navyPrimary,
+                                  color: AppColors.primaryColor(context),
                                 ),
                               ),
                             ],
@@ -268,16 +268,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     const SizedBox(height: 24),
 
                     // Payment Methods Selection
-                    const Text(
+                    Text(
                       'Select Payment Method',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.navyPrimary,
+                        color: AppColors.primaryColor(context),
                       ),
                     ),
                     const SizedBox(height: 12),
                     _buildPaymentMethodTile(
+                      context,
                       id: 'UPI',
                       title: 'UPI (GPay / PhonePe / Paytm / BHIM)',
                       subtitle: 'Fast and secure instant payment via UPI apps',
@@ -286,14 +287,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildPaymentMethodTile(
+                      context,
                       id: 'CARD',
                       title: 'Credit / Debit Card',
                       subtitle: 'Visa, MasterCard, RuPay & American Express',
                       icon: Icons.credit_card_rounded,
-                      iconColor: AppColors.royalBlue,
+                      iconColor: AppColors.accentViolet,
                     ),
                     const SizedBox(height: 10),
                     _buildPaymentMethodTile(
+                      context,
                       id: 'NETBANKING',
                       title: 'Net Banking',
                       subtitle: 'All major Indian banks supported',
@@ -391,16 +394,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
             // Pay Button Bar
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: AppColors.border)),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceCardColor(context),
+                border: Border(top: BorderSide(color: AppColors.borderColor(context))),
               ),
               child: ElevatedButton(
                 onPressed: _isLoading
                     ? null
                     : () => _processPayment(sandboxMode: !isGatewayReady),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.navyPrimary,
+                  backgroundColor: AppColors.primaryColor(context),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -439,7 +442,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _buildPriceLine(String label, String value, {bool isSmall = false}) {
+  Widget _buildPriceLine(BuildContext context, String label, String value, {bool isSmall = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -449,7 +452,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             label,
             style: TextStyle(
               fontSize: isSmall ? 11 : 13,
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryColor(context),
             ),
           ),
           Text(
@@ -457,7 +460,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             style: TextStyle(
               fontSize: isSmall ? 11 : 13,
               fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
         ],
@@ -465,7 +468,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _buildPaymentMethodTile({
+  Widget _buildPaymentMethodTile(
+    BuildContext context, {
     required String id,
     required String title,
     required String subtitle,
@@ -483,16 +487,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? AppColors.royalBlue : AppColors.border,
+            color: isSelected ? AppColors.accentViolet : AppColors.borderColor(context),
             width: isSelected ? 2 : 1,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: AppColors.royalBlue.withValues(alpha: 0.08),
+                    color: AppColors.accentViolet.withValues(alpha: 0.08),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -516,18 +520,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: AppColors.textColor(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryColor(context),
                     ),
                   ),
                 ],
@@ -539,7 +543,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? AppColors.royalBlue : AppColors.textMuted,
+                  color: isSelected ? AppColors.accentViolet : AppColors.borderColor(context),
                   width: 2,
                 ),
               ),
@@ -549,7 +553,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         width: 10,
                         height: 10,
                         decoration: const BoxDecoration(
-                          color: AppColors.royalBlue,
+                          color: AppColors.accentViolet,
                           shape: BoxShape.circle,
                         ),
                       ),

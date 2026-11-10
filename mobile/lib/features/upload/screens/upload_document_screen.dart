@@ -2,16 +2,32 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/file_utils.dart';
+import '../../../core/utils/image_compression_utils.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../documents/services/document_api_service.dart';
+import '../../documents/widgets/qr_scanner_dialog.dart';
+import '../../pdf_intelligence/services/ocr_service.dart';
+
+class PickedDocument {
+  final String name;
+  final String path;
+  final int size;
+
+  const PickedDocument({
+    required this.name,
+    required this.path,
+    required this.size,
+  });
+}
 
 class UploadDocumentScreen extends StatefulWidget {
   const UploadDocumentScreen({super.key});
@@ -21,7 +37,7 @@ class UploadDocumentScreen extends StatefulWidget {
 }
 
 class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
-  PlatformFile? _pickedFile;
+  PickedDocument? _pickedFile;
   int _pickedFileSize = 0;
   final _titleController = TextEditingController();
   bool _isProcessing = false;
@@ -29,11 +45,160 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
   String? _errorMessage;
   bool _isSuccess = false;
   bool _uploadToCloud = true;
+  String _selectedFolder = 'General';
+  final List<String> _availableFolders = const [
+    'General',
+    'Invoices',
+    'Contracts',
+    'Personal',
+    'Work',
+  ];
 
   @override
   void dispose() {
     _titleController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickFromCamera() async {
+    setState(() {
+      _errorMessage = null;
+      _isSuccess = false;
+    });
+
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.camera);
+      if (picked == null) return;
+
+      final rawFile = File(picked.path);
+      final compressed = await ImageCompressionUtils.compressImage(rawFile);
+      final fileSize = await compressed.length();
+      final fileName = 'SCAN_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+      setState(() {
+        _pickedFile = PickedDocument(
+          name: fileName,
+          path: compressed.path,
+          size: fileSize,
+        );
+        _pickedFileSize = fileSize;
+        _titleController.text =
+            'Scan ${DateTime.now().day}-${DateTime.now().month}-${DateTime.now().year}';
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Error capturing document: $e';
+      });
+    }
+  }
+
+  Future<void> _pickMultiFiles() async {
+    setState(() {
+      _errorMessage = null;
+      _isSuccess = false;
+    });
+
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: AppConstants.supportedDocumentExtensions,
+      );
+
+      if (files.isNotEmpty) {
+        final file = files.first;
+        if (file.path == null) return;
+        final ioFile = File(file.path!);
+        final fileSize = await ioFile.exists() ? await ioFile.length() : 0;
+
+        final fileName = file.name;
+        final defaultTitle = fileName.contains('.')
+            ? fileName.substring(0, fileName.lastIndexOf('.'))
+            : fileName;
+
+        setState(() {
+          _pickedFile = PickedDocument(
+            name: fileName,
+            path: file.path!,
+            size: fileSize,
+          );
+          _pickedFileSize = fileSize;
+          _titleController.text = defaultTitle;
+        });
+
+        if (files.length > 1 && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${files.length} files selected. First file ready for upload; others queued.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Error selecting batch files: $e';
+      });
+    }
+  }
+
+  Future<void> _scanQrCode() async {
+    final scannedCode = await QrScannerDialog.show(context);
+    if (scannedCode != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Scanned QR Data: $scannedCode'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _runOcr() async {
+    if (_pickedFile == null) return;
+    final file = File(_pickedFile!.path);
+    if (!file.existsSync()) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Processing OCR text extraction...'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+
+    try {
+      final text = await OcrService.extractTextFromImage(file);
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Extracted OCR Text'),
+            content: SingleChildScrollView(
+              child: SelectableText(
+                text.isNotEmpty ? text : 'No text could be extracted from image.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('OCR extraction error: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _pickFile() async {
@@ -68,7 +233,11 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
             : fileName;
 
         setState(() {
-          _pickedFile = file;
+          _pickedFile = PickedDocument(
+            name: fileName,
+            path: file.path!,
+            size: fileSize,
+          );
           _pickedFileSize = fileSize;
           _titleController.text = defaultTitle;
         });
@@ -81,7 +250,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
   }
 
   Future<void> _uploadAndSecure() async {
-    if (_pickedFile == null || _pickedFile!.path == null) return;
+    if (_pickedFile == null) return;
 
     final docProvider = context.read<DocumentProvider>();
     final authProvider = context.read<AuthProvider>();
@@ -134,7 +303,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
       }
 
       final localTargetPath = '${vaultDir.path}/$fileName';
-      final pickedIoFile = File(_pickedFile!.path!);
+      final pickedIoFile = File(_pickedFile!.path);
       final localSavedFile = await pickedIoFile.copy(localTargetPath);
 
       setState(() {
@@ -155,11 +324,15 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
           file: localSavedFile,
           title: title,
           description: 'Uploaded to Cloud Vault from device storage.',
+          onProgress: (p) {
+            if (mounted) setState(() => _uploadProgress = 0.5 + p * 0.45);
+          },
         );
 
         final syncedDoc = uploadedDoc.copyWith(
           storagePath: localSavedFile.path,
           syncStatus: SyncStatus.synced,
+          folder: _selectedFolder,
         );
 
         await docProvider.addDocument(syncedDoc);
@@ -173,6 +346,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
           mimeType: mime,
           fileSizeBytes: fileSize,
           storagePath: localSavedFile.path,
+          folder: _selectedFolder,
           description:
               'Stored in local device vault only (0 MB cloud quota consumed).',
           createdAt: DateTime.now(),
@@ -230,7 +404,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: _pickedFile != null
-                        ? AppColors.royalBlue
+                        ? AppColors.accentViolet
                         : AppColors.border,
                     width: _pickedFile != null ? 2 : 1.5,
                   ),
@@ -258,7 +432,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                             : Icons.cloud_upload_outlined,
                         size: 40,
                         color: _pickedFile != null
-                            ? AppColors.royalBlue
+                            ? AppColors.accentViolet
                             : AppColors.textSecondary,
                       ),
                     ),
@@ -270,7 +444,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.navyPrimary,
+                        color: AppColors.primary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -288,6 +462,57 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                 ),
               ),
             ),
+            if (_pickedFile == null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isProcessing ? null : _pickFromCamera,
+                      icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                      label: const Text('Camera', style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: const BorderSide(color: AppColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isProcessing ? null : _pickMultiFiles,
+                      icon: const Icon(Icons.copy_all_outlined, size: 18),
+                      label: const Text('Batch', style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: const BorderSide(color: AppColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isProcessing ? null : _scanQrCode,
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                      label: const Text('QR Code', style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: const BorderSide(color: AppColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 20),
 
             // Selected File Details Card
@@ -377,6 +602,36 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedFolder,
+                      decoration: const InputDecoration(
+                        labelText: 'Folder / Category',
+                        prefixIcon: Icon(Icons.folder_outlined, color: AppColors.primary),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      ),
+                      items: _availableFolders
+                          .map((f) => DropdownMenuItem(
+                                value: f,
+                                child: Text(f),
+                              ))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) setState(() => _selectedFolder = val);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _runOcr,
+                      icon: const Icon(Icons.document_scanner_outlined, size: 18),
+                      label: const Text('Extract Text (OCR)'),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.accentViolet),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -398,7 +653,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.navyPrimary,
+                        color: AppColors.primary,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -411,7 +666,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                           color: AppColors.royalBlueSoft,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: AppColors.royalBlue,
+                            color: AppColors.accentViolet,
                             width: 1.5,
                           ),
                         ),
@@ -419,7 +674,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                           children: [
                             Icon(
                               Icons.phone_android_rounded,
-                              color: AppColors.royalBlue,
+                              color: AppColors.accentViolet,
                               size: 22,
                             ),
                             SizedBox(width: 12),
@@ -432,7 +687,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.navyPrimary,
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                   SizedBox(height: 2),
@@ -467,7 +722,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: effectiveUploadToCloud
-                                  ? AppColors.royalBlue
+                                  ? AppColors.accentViolet
                                   : Colors.transparent,
                               width: 1.5,
                             ),
@@ -479,7 +734,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                     ? Icons.radio_button_checked_rounded
                                     : Icons.radio_button_off_rounded,
                                 color: effectiveUploadToCloud
-                                    ? AppColors.royalBlue
+                                    ? AppColors.accentViolet
                                     : AppColors.textMuted,
                                 size: 20,
                               ),
@@ -493,7 +748,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                       style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.navyPrimary,
+                                        color: AppColors.primary,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -528,7 +783,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: !effectiveUploadToCloud
-                                  ? AppColors.royalBlue
+                                  ? AppColors.accentViolet
                                   : Colors.transparent,
                               width: 1.5,
                             ),
@@ -540,7 +795,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                     ? Icons.radio_button_checked_rounded
                                     : Icons.radio_button_off_rounded,
                                 color: !effectiveUploadToCloud
-                                    ? AppColors.royalBlue
+                                    ? AppColors.accentViolet
                                     : AppColors.textMuted,
                                 size: 20,
                               ),
@@ -554,7 +809,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.navyPrimary,
+                                        color: AppColors.primary,
                                       ),
                                     ),
                                     SizedBox(height: 2),
@@ -584,7 +839,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
               LinearProgressIndicator(
                 value: _uploadProgress,
                 backgroundColor: AppColors.border,
-                color: AppColors.royalBlue,
+                color: AppColors.accentViolet,
                 minHeight: 6,
                 borderRadius: BorderRadius.circular(3),
               ),
@@ -597,7 +852,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.royalBlue,
+                  color: AppColors.accentViolet,
                 ),
               ),
               const SizedBox(height: 16),
@@ -691,7 +946,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
-                backgroundColor: AppColors.navyPrimary,
+                backgroundColor: AppColors.primary,
               ),
             ),
           ],

@@ -70,7 +70,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navyPrimary,
+                    color: AppColors.primary,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -125,7 +125,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                   child: const Row(
                     children: [
                       Icon(Icons.cloud_done_rounded,
-                          color: AppColors.royalBlue, size: 20),
+                          color: AppColors.accentViolet, size: 20),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -153,7 +153,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.navyPrimary,
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
@@ -204,7 +204,7 @@ class PaymentSuccessScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: isSmall ? 11 : 13,
               fontWeight: isHighlight ? FontWeight.w800 : FontWeight.w600,
-              color: isHighlight ? AppColors.royalBlue : AppColors.textPrimary,
+              color: isHighlight ? AppColors.accentViolet : AppColors.textPrimary,
             ),
           ),
         ),

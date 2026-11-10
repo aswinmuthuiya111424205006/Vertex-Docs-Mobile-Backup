@@ -96,7 +96,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: AppColors.navyPrimary,
+            color: AppColors.text,
             size: 20,
           ),
           onPressed: () => Navigator.of(context).pop(),
@@ -105,167 +105,191 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20.0,
-              vertical: 16.0,
-            ),
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 440),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.border),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x0E081B3A),
-                    blurRadius: 24,
-                    offset: Offset(0, 8),
-                  ),
-                ],
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
               child: Form(
                 key: _formKey,
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: VertexLogo(size: 54)),
-                    const SizedBox(height: 18),
-
+                    // Brand Icon & Header
+                    const Center(
+                      child: VertexLogo(
+                        size: 64,
+                        showText: false,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     const Text(
-                      'Create Your Vault',
+                      'Create Your Account',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: 24,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navyPrimary,
+                        color: AppColors.text,
                         letterSpacing: -0.5,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     const Text(
-                      'Join Vertex Docs for enterprise-grade document management',
+                      'Join Vertex Docs for powerful PDF tools & local vault',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
-                        height: 1.3,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 24),
 
-                    // Full Name
-                    CustomTextField(
-                      label: 'Full Name',
-                      hint: 'e.g. John Doe',
-                      controller: _fullNameController,
-                      prefixIcon: Icons.person_outline_rounded,
+                    // Card Form Container
+                    Container(
+                      padding: const EdgeInsets.all(24.0),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0A101638),
+                            blurRadius: 20,
+                            offset: Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Full Name
+                          CustomTextField(
+                            label: 'Full Name',
+                            hint: 'Aswin Kumar',
+                            controller: _fullNameController,
+                            keyboardType: TextInputType.name,
+                            textCapitalization: TextCapitalization.words,
+                            prefixIcon: Icons.person_outline_rounded,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Full name is required';
+                              }
+                              if (value.trim().length < 2) {
+                                return 'Name must be at least 2 characters';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Email
+                          CustomTextField(
+                            label: 'Email Address',
+                            hint: 'name@example.com',
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            prefixIcon: Icons.email_outlined,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Email is required';
+                              }
+                              final regex = RegExp(
+                                r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+                              );
+                              if (!regex.hasMatch(value.trim())) {
+                                return 'Please enter a valid email address';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Password
+                          CustomTextField(
+                            label: 'Password',
+                            hint: 'Create a strong password (6+ chars)',
+                            controller: _passwordController,
+                            isPassword: true,
+                            isPasswordVisible: _isPasswordVisible,
+                            prefixIcon: Icons.lock_outline_rounded,
+                            onTogglePasswordVisibility: () {
+                              setState(() {
+                                _isPasswordVisible = !_isPasswordVisible;
+                              });
+                            },
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Password is required';
+                              }
+                              if (value.length < 6) {
+                                return 'Password must be at least 6 characters';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Confirm Password
+                          CustomTextField(
+                            label: 'Confirm Password',
+                            hint: 'Re-enter your password',
+                            controller: _confirmPasswordController,
+                            isPassword: true,
+                            isPasswordVisible: _isConfirmVisible,
+                            prefixIcon: Icons.lock_clock_outlined,
+                            onTogglePasswordVisibility: () {
+                              setState(() {
+                                _isConfirmVisible = !_isConfirmVisible;
+                              });
+                            },
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please confirm your password';
+                              }
+                              if (value != _passwordController.text) {
+                                return 'Passwords do not match';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 24),
+
+                          // Create Account Button
+                          PrimaryButton(
+                            label: 'Create Account',
+                            isLoading: authProvider.isLoading,
+                            onPressed: _submitRegister,
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 24),
 
-                    // Email
-                    CustomTextField(
-                      label: 'Email Address',
-                      hint: 'name@example.com',
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      prefixIcon: Icons.email_outlined,
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Email address is required';
-                        }
-                        if (!val.contains('@') || !val.contains('.')) {
-                          return 'Please enter a valid email address';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Password
-                    CustomTextField(
-                      label: 'Password',
-                      hint: 'Min. 8 characters',
-                      controller: _passwordController,
-                      isPassword: true,
-                      isPasswordVisible: _isPasswordVisible,
-                      prefixIcon: Icons.lock_outline_rounded,
-                      onTogglePasswordVisibility: () {
-                        setState(() {
-                          _isPasswordVisible = !_isPasswordVisible;
-                        });
-                      },
-                      validator: (val) {
-                        if (val == null || val.isEmpty) {
-                          return 'Password is required';
-                        }
-                        if (val.length < 8) {
-                          return 'Password must be at least 8 characters';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Confirm Password
-                    CustomTextField(
-                      label: 'Confirm Password',
-                      hint: 'Re-enter your password',
-                      controller: _confirmPasswordController,
-                      isPassword: true,
-                      isPasswordVisible: _isConfirmVisible,
-                      prefixIcon: Icons.lock_reset_rounded,
-                      onTogglePasswordVisibility: () {
-                        setState(() {
-                          _isConfirmVisible = !_isConfirmVisible;
-                        });
-                      },
-                      validator: (val) {
-                        if (val == null || val.isEmpty) {
-                          return 'Please confirm your password';
-                        }
-                        if (val != _passwordController.text) {
-                          return 'Passwords do not match';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 22),
-
-                    // Register Button
-                    PrimaryButton(
-                      label: 'Create Account',
-                      isLoading: authProvider.isLoading,
-                      onPressed: _submitRegister,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Already have account
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    // Already have an account?
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Text(
-                          'Already have an account?',
+                          'Already have an account? ',
                           style: TextStyle(
                             fontSize: 14,
                             color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
+                        GestureDetector(
+                          onTap: () => Navigator.of(context).pop(),
                           child: const Text(
                             'Sign In',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.royalBlue,
+                              color: AppColors.primary,
                             ),
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 20),
                   ],
                 ),
               ),

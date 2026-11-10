@@ -1,13 +1,18 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/date_formatter.dart';
+import '../../../core/utils/print_utils.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../editor/screens/word_editor_screen.dart';
+import '../../pdf_intelligence/services/ocr_service.dart';
 import '../../preview/screens/pdf_preview_screen.dart';
 import '../../preview/screens/word_preview_screen.dart';
+import '../../ai_assistant/screens/ai_chat_screen.dart';
 import '../models/document_model.dart';
 import '../providers/document_provider.dart';
 
@@ -46,7 +51,7 @@ class DocumentDetailSheet extends StatelessWidget {
               Navigator.of(context).pop();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.navyPrimary,
+              backgroundColor: AppColors.primary,
             ),
             child: const Text('Save'),
           ),
@@ -87,6 +92,98 @@ class DocumentDetailSheet extends StatelessWidget {
     );
   }
 
+  void _showFolderDialog(BuildContext context) {
+    final folders = ['General', 'Invoices', 'Contracts', 'Personal', 'Work'];
+    String current = document.folder ?? 'General';
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Organize in Folder'),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) => RadioGroup<String>(
+            groupValue: current,
+            onChanged: (val) {
+              if (val != null) setDialogState(() => current = val);
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: folders
+                  .map((f) => RadioListTile<String>(
+                        title: Text(f),
+                        value: f,
+                      ))
+                  .toList(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              context.read<DocumentProvider>().updateDocumentFolder(
+                    document.id,
+                    current,
+                  );
+              Navigator.of(ctx).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _runOcr(BuildContext context) async {
+    if (document.storagePath == null) return;
+    final file = File(document.storagePath!);
+    if (!file.existsSync()) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Extracting text via Google ML Kit OCR...'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+
+    try {
+      final text = await OcrService.extractTextFromImage(file);
+      if (context.mounted) {
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text('Extracted OCR Text'),
+            content: SingleChildScrollView(
+              child: SelectableText(
+                text.isNotEmpty ? text : 'No text recognized in document.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('OCR extraction error: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
+
   void _showDetailsDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -125,7 +222,7 @@ class DocumentDetailSheet extends StatelessWidget {
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.navyPrimary,
+              backgroundColor: AppColors.primary,
             ),
             child: const Text('Close'),
           ),
@@ -224,7 +321,7 @@ class DocumentDetailSheet extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.navyPrimary,
+                            color: AppColors.primary,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -282,7 +379,7 @@ class DocumentDetailSheet extends StatelessWidget {
               ListTile(
                 leading: const Icon(
                   Icons.visibility_outlined,
-                  color: AppColors.navyPrimary,
+                  color: AppColors.primary,
                 ),
                 title: const Text('Open / Preview Document'),
                 subtitle: document.syncStatus == SyncStatus.cloudOnly
@@ -314,7 +411,7 @@ class DocumentDetailSheet extends StatelessWidget {
                 ListTile(
                   leading: const Icon(
                     Icons.edit_note_rounded,
-                    color: AppColors.royalBlue,
+                    color: AppColors.accentViolet,
                   ),
                   title: const Text('Edit in Word-Style Editor'),
                   onTap: () {
@@ -334,7 +431,7 @@ class DocumentDetailSheet extends StatelessWidget {
                 ListTile(
                   leading: const Icon(
                     Icons.cloud_download_outlined,
-                    color: AppColors.royalBlue,
+                    color: AppColors.accentViolet,
                   ),
                   title: const Text('Download to Device'),
                   subtitle: const Text(
@@ -430,7 +527,7 @@ class DocumentDetailSheet extends StatelessWidget {
                   ListTile(
                     leading: const Icon(
                       Icons.cloud_upload_outlined,
-                      color: AppColors.royalBlue,
+                      color: AppColors.accentViolet,
                     ),
                     title: const Text('Upload to Cloud Vault'),
                     subtitle: const Text(
@@ -527,7 +624,7 @@ class DocumentDetailSheet extends StatelessWidget {
                       message:
                           'This will remove the file from this phone to free device space. "${document.title}" will stay safely in your Cloud Vault and can be redownloaded whenever you need it.',
                       confirmLabel: 'Remove Local Copy',
-                      confirmColor: AppColors.navyPrimary,
+                      confirmColor: AppColors.primary,
                       onConfirm: () async {
                         Navigator.of(context).pop();
                         await docProvider.deleteLocalCopy(document.id);
@@ -631,11 +728,88 @@ class DocumentDetailSheet extends StatelessWidget {
                 ),
               ],
 
-              // 4. Common Actions: Rename, Share, Details
+              // 4. Common Actions: AI Analysis, Rename, Share, Details
+              ListTile(
+                leading: const Icon(
+                  Icons.auto_awesome,
+                  color: AppColors.accentViolet,
+                ),
+                title: const Text(
+                  'Ask Vertex AI Assistant',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                ),
+                subtitle: const Text('Q&A, summarize or translate this document'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AiChatScreen(
+                        initialDocumentId: document.id,
+                        initialDocumentTitle: document.title,
+                        initialIsLocal: document.isLocallyAvailable,
+                        initialLocalPath: document.storagePath,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              if (document.storagePath != null) ...[
+                ListTile(
+                  leading: const Icon(
+                    Icons.open_in_new_rounded,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text('Open in External App'),
+                  subtitle: const Text('Open with native Android/iOS document reader'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    await OpenFilex.open(document.storagePath!);
+                  },
+                ),
+                if (document.isPdf)
+                  ListTile(
+                    leading: const Icon(
+                      Icons.print_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('Print Document'),
+                    subtitle: const Text('Send to Wi-Fi / Bluetooth printer'),
+                    onTap: () async {
+                      Navigator.of(context).pop();
+                      await PrintUtils.printFile(
+                        File(document.storagePath!),
+                        documentName: document.title,
+                      );
+                    },
+                  ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.document_scanner_outlined,
+                    color: AppColors.accentViolet,
+                  ),
+                  title: const Text('Extract Text (OCR)'),
+                  subtitle: const Text('Recognize text using Google ML Kit on-device'),
+                  onTap: () => _runOcr(context),
+                ),
+              ],
+              ListTile(
+                leading: const Icon(
+                  Icons.folder_open_rounded,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Organize in Folder'),
+                subtitle: Text(
+                  document.folder != null && document.folder!.isNotEmpty
+                      ? 'Folder: ${document.folder}'
+                      : 'Not assigned to a folder',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                onTap: () => _showFolderDialog(context),
+              ),
               ListTile(
                 leading: const Icon(
                   Icons.edit_outlined,
-                  color: AppColors.navyPrimary,
+                  color: AppColors.primary,
                 ),
                 title: const Text('Rename Document'),
                 onTap: () => _showRenameDialog(context),
@@ -643,7 +817,7 @@ class DocumentDetailSheet extends StatelessWidget {
               ListTile(
                 leading: const Icon(
                   Icons.share_outlined,
-                  color: AppColors.navyPrimary,
+                  color: AppColors.primary,
                 ),
                 title: const Text('Share Document'),
                 onTap: () {

@@ -18,6 +18,11 @@ import 'features/subscription/screens/manage_subscription_screen.dart';
 import 'features/subscription/screens/subscription_expired_screen.dart';
 import 'features/subscription/screens/upgrade_to_pro_screen.dart';
 import 'features/upload/screens/upload_document_screen.dart';
+import 'features/ai_assistant/providers/ai_assistant_provider.dart';
+import 'features/ai_assistant/screens/ai_chat_screen.dart';
+import 'features/ai_assistant/screens/vertex_ai_dashboard_screen.dart';
+import 'features/payments/providers/payment_provider.dart';
+import 'features/payments/presentation/screens/payment_history_screen.dart';
 
 class VertexDocsApp extends StatelessWidget {
   const VertexDocsApp({super.key});
@@ -29,11 +34,14 @@ class VertexDocsApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => DocumentProvider()),
         ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
+        ChangeNotifierProvider(create: (_) => AiAssistantProvider()),
+        ChangeNotifierProvider(create: (_) => PaymentProvider()),
       ],
       child: MaterialApp(
         title: 'Vertex Docs',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
         initialRoute: '/',
         routes: {
           '/': (context) => const SplashScreen(),
@@ -45,10 +53,13 @@ class VertexDocsApp extends StatelessWidget {
           '/editor': (context) => const WordEditorScreen(),
           '/upload': (context) => const UploadDocumentScreen(),
           '/pdf_tools': (context) => const PdfToolsScreen(),
+          '/vertex_ai': (context) => const VertexAiDashboardScreen(),
+          '/ai_chat': (context) => const AiChatScreen(),
           '/subscription/upgrade': (context) => const UpgradeToProScreen(),
           '/subscription/compare': (context) => const ComparePlansScreen(),
           '/subscription/manage': (context) => const ManageSubscriptionScreen(),
           '/subscription/expired': (context) => const SubscriptionExpiredScreen(),
+          '/payments/history': (context) => const PaymentHistoryScreen(),
         },
       ),
     );

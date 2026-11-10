@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/security/biometric_service.dart';
 import '../../../shared/widgets/vertex_logo.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../documents/providers/document_provider.dart';
@@ -24,11 +27,11 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 350),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOutBack),
+    _scaleAnimation = Tween<double>(begin: 0.90, end: 1.0).animate(
+      CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
     );
 
     _fadeAnimation = Tween<double>(
@@ -49,23 +52,37 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkAuthAndNavigate() async {
-    // Wait for animation and auth check concurrently
-    final authFuture = context.read<AuthProvider>().initializeAuth();
-    final delayFuture = Future.delayed(const Duration(milliseconds: 1800));
+    final startTime = DateTime.now();
+    final isAuthenticated = await context.read<AuthProvider>().initializeAuth();
 
-    final results = await Future.wait([authFuture, delayFuture]);
-    final isAuthenticated = results[0] as bool;
+    // Natural frame timing without artificial delays
+    final elapsed = DateTime.now().difference(startTime);
+    if (elapsed.inMilliseconds < 350) {
+      await Future.delayed(Duration(milliseconds: 350 - elapsed.inMilliseconds));
+    }
 
     if (!mounted) return;
 
     if (isAuthenticated) {
+      final biometricEnabled = await BiometricService.isBiometricLockEnabled();
+      if (biometricEnabled) {
+        final authed = await BiometricService.authenticate(
+          reason: 'Authenticate with biometrics to unlock Vertex Docs Vault',
+        );
+        if (!authed && mounted) {
+          Navigator.of(context).pushReplacementNamed('/login');
+          return;
+        }
+      }
+
+      if (!mounted) return;
       final user = context.read<AuthProvider>().currentUser;
       if (user != null) {
         context.read<DocumentProvider>().updateSubscriptionStatus(
               user.hasCloudAccess,
               user.storagePlan,
             );
-        context.read<DocumentProvider>().loadDocuments();
+        unawaited(context.read<DocumentProvider>().loadDocuments());
       }
       Navigator.of(context).pushReplacementNamed('/dashboard');
     } else {
@@ -76,86 +93,126 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF08162E),
-              AppColors.navyPrimary,
-              Color(0xFF1B3B6F),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const SizedBox(height: 20),
-              Center(
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const VertexLogo(size: 92, showText: true, isDark: true),
-                        const SizedBox(height: 48),
-                        const SizedBox(
-                          width: 26,
-                          height: 26,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppColors.royalBlueLight,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'INITIALIZING SECURE VAULT',
-                          style: TextStyle(
-                            fontSize: 11,
-                            letterSpacing: 2.0,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white.withValues(alpha: 0.6),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 24.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.lock_rounded,
-                      size: 14,
-                      color: AppColors.royalBlueLight,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'END-TO-END ENCRYPTED • POSTGRESQL 18',
-                      style: TextStyle(
-                        fontSize: 10,
-                        letterSpacing: 1.2,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white.withValues(alpha: 0.45),
-                      ),
-                    ),
+      backgroundColor: AppColors.darkNavy,
+      body: Stack(
+        children: [
+          // Ambient Gradient Accents
+          Positioned(
+            top: -120,
+            right: -100,
+            child: Container(
+              width: 320,
+              height: 320,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.primary.withValues(alpha: 0.4),
+                    Colors.transparent,
                   ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+          Positioned(
+            bottom: -150,
+            left: -80,
+            child: Container(
+              width: 360,
+              height: 360,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.secondary.withValues(alpha: 0.35),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Central Branding Content
+          SafeArea(
+            child: SizedBox.expand(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const SizedBox(height: 40),
+
+                  // Center Logo with Animated Scale & Fade
+                  Center(
+                    child: FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: ScaleTransition(
+                        scale: _scaleAnimation,
+                        child: const VertexLogo(
+                          size: 96,
+                          showText: true,
+                          isDark: true,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Bottom Loader & Versioning
+                  FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 36.0),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 140,
+                            height: 3.5,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: const LinearProgressIndicator(
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppColors.secondary,
+                                ),
+                                backgroundColor: Colors.transparent,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.success,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Enterprise PDF Platform v1.0',
+                                style: TextStyle(
+                                  color: Color(0xFF9AA1B8),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

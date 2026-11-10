@@ -129,7 +129,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.navyPrimary,
+                  color: AppColors.primary,
                 ),
               ),
             ],
@@ -148,7 +148,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 Navigator.of(ctx).pop();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.navyPrimary,
+                backgroundColor: AppColors.primary,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -195,7 +195,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: AppColors.navyPrimary,
+            color: AppColors.primary,
             size: 20,
           ),
           onPressed: () => Navigator.of(context).pop(),
@@ -235,7 +235,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navyPrimary,
+                        color: AppColors.primary,
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -246,13 +246,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.lightBlue,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.royalBlue.withAlpha(40)),
+                        border: Border.all(color: AppColors.accentViolet.withAlpha(40)),
                       ),
                       child: const Row(
                         children: [
                           Icon(
                             Icons.security_rounded,
-                            color: AppColors.royalBlue,
+                            color: AppColors.accentViolet,
                             size: 20,
                           ),
                           SizedBox(width: 10),
@@ -261,7 +261,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                               'Enter the 6-digit code sent to your email, then choose a secure new password.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: AppColors.navyPrimary,
+                                color: AppColors.primary,
                                 height: 1.35,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -387,7 +387,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.royalBlue,
+                              color: AppColors.accentViolet,
                             ),
                           ),
                         ),

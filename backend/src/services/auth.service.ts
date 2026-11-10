@@ -71,6 +71,8 @@ export class AuthService {
         tokenHash,
         userId: user.id,
         expiresAt,
+        deviceInfo: "Mobile App",
+        lastActiveAt: new Date(),
       },
     });
 
@@ -143,6 +145,9 @@ export class AuthService {
         tokenHash,
         userId: user.id,
         expiresAt,
+        deviceInfo: input.deviceInfo || "Mobile App",
+        ipAddress: input.ipAddress || null,
+        lastActiveAt: new Date(),
       },
     });
 
@@ -272,6 +277,8 @@ export class AuthService {
         fullName: true,
         role: true,
         isActive: true,
+        avatarUrl: true,
+        preferences: true,
         storagePlan: true,
         subscriptionStatus: true,
         subscriptionExpiresAt: true,
@@ -307,6 +314,8 @@ export class AuthService {
       fullName: user.fullName,
       role: user.role,
       isActive: user.isActive,
+      avatarUrl: user.avatarUrl,
+      preferences: user.preferences,
       storagePlan: user.storagePlan,
       subscriptionStatus: user.subscriptionStatus,
       subscriptionExpiresAt: user.subscriptionExpiresAt,
@@ -316,6 +325,99 @@ export class AuthService {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
+  }
+
+  /**
+   * Verifies current password and updates to new password.
+   */
+  public static async changePassword(
+    userId: string,
+    input: { oldPassword: string; newPassword: string }
+  ): Promise<{ message: string }> {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new AppError(404, "NotFound", "User not found");
+    }
+
+    const isMatch = await verifyPassword(input.oldPassword, user.passwordHash);
+    if (!isMatch) {
+      throw new AppError(400, "BadRequest", "Current password does not match");
+    }
+
+    const newPasswordHash = await hashPassword(input.newPassword);
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: newPasswordHash },
+    });
+
+    return { message: "Password updated successfully" };
+  }
+
+  /**
+   * Lists active sessions for the user.
+   */
+  public static async getSessions(
+    userId: string,
+    rawCurrentRefreshToken?: string
+  ): Promise<any[]> {
+    const currentHash = rawCurrentRefreshToken ? hashToken(rawCurrentRefreshToken) : null;
+
+    const tokens = await prisma.refreshToken.findMany({
+      where: {
+        userId,
+        revoked: false,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { lastActiveAt: "desc" },
+    });
+
+    return tokens.map((t) => ({
+      id: t.id,
+      deviceInfo: t.deviceInfo || "Mobile Device",
+      ipAddress: t.ipAddress || "Local",
+      createdAt: t.createdAt,
+      lastActiveAt: t.lastActiveAt,
+      isCurrent: currentHash ? t.tokenHash === currentHash : false,
+    }));
+  }
+
+  /**
+   * Revokes a specific active session.
+   */
+  public static async revokeSession(
+    userId: string,
+    sessionId: string
+  ): Promise<{ message: string }> {
+    const session = await prisma.refreshToken.findFirst({
+      where: { id: sessionId, userId },
+    });
+
+    if (!session) {
+      throw new AppError(404, "NotFound", "Session not found or already expired");
+    }
+
+    await prisma.refreshToken.update({
+      where: { id: sessionId },
+      data: { revoked: true },
+    });
+
+    return { message: "Session revoked successfully" };
+  }
+
+  /**
+   * Revokes all active refresh tokens for the user.
+   */
+  public static async logoutAll(userId: string): Promise<{ message: string }> {
+    await prisma.refreshToken.updateMany({
+      where: { userId, revoked: false },
+      data: { revoked: true },
+    });
+
+    return { message: "All sessions have been revoked successfully" };
   }
 
   /**

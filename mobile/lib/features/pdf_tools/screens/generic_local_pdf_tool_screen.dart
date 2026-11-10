@@ -328,7 +328,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navyPrimary,
+                  color: AppColors.primary,
                 ),
               ),
               const SizedBox(height: 4),
@@ -373,7 +373,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.navyPrimary,
+                              color: AppColors.primary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -409,7 +409,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                       icon: const Icon(Icons.share_outlined, size: 16),
                       label: const Text('Share'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.navyPrimary,
+                        foregroundColor: AppColors.primary,
                         side: const BorderSide(color: AppColors.border),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
@@ -503,7 +503,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.navyPrimary,
+                              color: AppColors.primary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -577,7 +577,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.navyPrimary,
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -634,7 +634,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.navyPrimary,
+                                color: AppColors.primary,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -649,7 +649,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.change_circle_outlined, color: AppColors.royalBlue),
+                        icon: const Icon(Icons.change_circle_outlined, color: AppColors.accentViolet),
                         tooltip: 'Change file',
                         onPressed: _choosePdf,
                       ),
@@ -911,7 +911,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  color: isSelected ? _toolColor : AppColors.navyPrimary,
+                  color: isSelected ? _toolColor : AppColors.primary,
                 ),
               ),
               const SizedBox(height: 2),

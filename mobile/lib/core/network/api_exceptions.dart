@@ -3,12 +3,14 @@ class ApiException implements Exception {
   final String errorType;
   final String message;
   final List<dynamic>? errors;
+  final Map<String, dynamic>? rawBody;
 
   ApiException({
     required this.statusCode,
     required this.errorType,
     required this.message,
     this.errors,
+    this.rawBody,
   });
 
   @override

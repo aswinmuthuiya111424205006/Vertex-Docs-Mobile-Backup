@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/date_formatter.dart';
+import '../../../core/utils/print_utils.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
 
@@ -136,6 +137,20 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
     }
   }
 
+  Future<void> _printDocument() async {
+    final path = _localPath ?? widget.document.storagePath;
+    if (path != null && File(path).existsSync()) {
+      await PrintUtils.printFile(File(path), documentName: widget.document.title);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please download the document first to print.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   void _showDocumentDetails(BuildContext context) {
     final doc = widget.document;
     showModalBottomSheet(
@@ -172,7 +187,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.navyPrimary,
+                      color: AppColors.primary,
                     ),
                   ),
                 ),
@@ -193,7 +208,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyPrimary),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
               child: const Text('Close'),
             ),
           ],
@@ -220,7 +235,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppColors.navyPrimary,
+              color: AppColors.primary,
             ),
           ),
         ),
@@ -237,6 +252,11 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
       appBar: AppBar(
         title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          IconButton(
+            tooltip: 'Print PDF',
+            icon: const Icon(Icons.print_outlined),
+            onPressed: _printDocument,
+          ),
           IconButton(
             tooltip: 'Share Document',
             icon: const Icon(Icons.share_outlined),
@@ -263,16 +283,10 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.border),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x0A000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
-                  ),
-                ],
+                boxShadow: AppColors.subtleShadow,
               ),
               child: Column(
                 children: [
@@ -281,7 +295,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                     height: 72,
                     decoration: BoxDecoration(
                       color: AppColors.pdfRedLight,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Icon(
                       Icons.picture_as_pdf_rounded,
@@ -295,8 +309,9 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navyPrimary,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.text,
+                      letterSpacing: -0.3,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -314,7 +329,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                     runSpacing: 8,
                     children: [
                       _buildChip(Icons.data_usage_rounded, doc.formattedSize),
-                      _buildChip(Icons.security_rounded, 'Encrypted'),
+                      _buildChip(Icons.security_rounded, 'AES-256 Vault'),
                       _buildChip(
                         Icons.calendar_today_rounded,
                         DateFormatter.formatShortDate(doc.updatedAt),
@@ -324,15 +339,16 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
             // In-App Content Preview / Summary
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.border),
+                boxShadow: AppColors.subtleShadow,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,7 +357,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                     children: [
                       Icon(
                         Icons.menu_book_rounded,
-                        color: AppColors.royalBlue,
+                        color: AppColors.primary,
                         size: 20,
                       ),
                       SizedBox(width: 8),
@@ -349,8 +365,8 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                         'Document Information & Content',
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.navyPrimary,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.text,
                         ),
                       ),
                     ],
@@ -369,17 +385,30 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                     const Divider(height: 24),
                   ],
                   Text(
-                    doc.content ?? 'PDF binary content verified. Tap "Open in PDF Reader" to view complete pages, inspect vector diagrams, and perform text search.',
+                    doc.content ?? 'PDF binary content verified in Local Vault. Tap "Open in PDF Reader" to view complete pages, inspect vector diagrams, and perform text search.',
                     style: const TextStyle(
                       fontSize: 14,
-                      color: AppColors.textPrimary,
+                      color: AppColors.text,
                       height: 1.6,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+
+            // AI Assistant Quick Action
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.of(context).pushNamed('/ai_chat');
+              },
+              icon: const Icon(Icons.auto_awesome, size: 18, color: AppColors.primary),
+              label: const Text('Ask Vertex AI about this PDF'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+              ),
+            ),
+            const SizedBox(height: 12),
 
             // Primary Launch Button
             ElevatedButton.icon(
@@ -403,7 +432,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
-                backgroundColor: AppColors.navyPrimary,
+                backgroundColor: AppColors.primary,
               ),
             ),
           ],

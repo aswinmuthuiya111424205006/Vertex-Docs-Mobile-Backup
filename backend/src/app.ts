@@ -5,10 +5,20 @@ import multer from "multer";
 import { healthRouter } from "./routes/health.routes";
 import { authRouter } from "./routes/auth.routes";
 import { documentRouter } from "./routes/document.routes";
+import { pdfRouter } from "./routes/pdf.routes";
 import { storageRouter } from "./routes/storage.routes";
 import { subscriptionRouter } from "./routes/subscription.routes";
+import { aiRouter } from "./routes/ai.routes";
+import { paymentRouter } from "./modules/payments/payment.routes";
+import { profileRouter } from "./routes/profile.routes";
+import { teamRouter } from "./routes/team.routes";
+import { signatureRouter } from "./routes/signature.routes";
+import { workflowRouter } from "./routes/workflow.routes";
+import { assistantRouter } from "./modules/assistant/assistant.routes";
 import { env } from "./config/environment";
 import { AppError } from "./errors/app-error";
+import { UsageLimitError } from "./errors/usage-limit-error";
+import { ZodError } from "zod";
 
 export const app: Application = express();
 
@@ -43,7 +53,14 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 });
 
 // Body parsing
-app.use(express.json({ limit: "10mb" }));
+app.use(
+  express.json({
+    limit: "10mb",
+    verify: (req: any, _res: any, buf: Buffer) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 // Root welcome route
@@ -59,8 +76,16 @@ app.get("/", (_req: Request, res: Response) => {
 app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/documents", documentRouter);
+app.use("/api/pdf", pdfRouter);
 app.use("/api/storage", storageRouter);
 app.use("/api/subscription", subscriptionRouter);
+app.use("/api/payments", paymentRouter);
+app.use("/api/ai", aiRouter);
+app.use("/api/profile", profileRouter);
+app.use("/api/teams", teamRouter);
+app.use("/api/signatures", signatureRouter);
+app.use("/api/workflows", workflowRouter);
+app.use("/api/assistant", assistantRouter);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {
@@ -72,10 +97,38 @@ app.use((_req: Request, res: Response) => {
 
 // Centralized error handler
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof UsageLimitError) {
+    res.status(429).json({
+      error: err.errorType,
+      code: err.code,
+      message: err.message,
+      limitType: err.limitType,
+      used: err.used,
+      limit: err.limit,
+      resetAt: err.resetAt,
+      upgradeAvailable: err.upgradeAvailable,
+    });
+    return;
+  }
+
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       error: err.errorType,
       message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof ZodError) {
+    res.status(400).json({
+      error: "BadRequest",
+      message:
+        err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ") ||
+        "Validation failed",
+      errors: err.issues.map((i) => ({
+        field: i.path.join("."),
+        message: i.message,
+      })),
     });
     return;
   }

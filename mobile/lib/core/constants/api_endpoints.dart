@@ -25,10 +25,67 @@ class ApiEndpoints {
   static const String subscriptionCancel = '/subscription/cancel';
   static const String subscriptionHistory = '/subscription/history';
 
+  // Razorpay Payments
+  static const String paymentCreateOrder = '/payments/create-order';
+  static const String paymentVerify = '/payments/verify';
+  static const String paymentHistory = '/payments/history';
+  static String paymentDetail(String id) => '/payments/$id';
+
   // Document Management
   static const String documents = '/documents';
   static const String uploadDocument = '/documents/upload';
+  static const String uploadTicket = '/documents/upload-ticket';
+  static const String confirmUpload = '/documents/confirm-upload';
   static const String mergeDocuments = '/documents/merge';
   static String documentDetail(String id) => '/documents/$id';
   static String downloadDocument(String id) => '/documents/$id/download';
+
+  // AI Document Assistant (Phase 2 & Phase 3)
+  static const String aiConversations = '/ai/conversations';
+  static String aiConversation(String id) => '/ai/conversations/$id';
+  static String aiMessages(String conversationId) => '/ai/conversations/$conversationId/messages';
+  static String aiIngestDocument(String id) => '/ai/documents/$id/ingest';
+  static String aiJob(String jobId) => '/ai/jobs/$jobId';
+
+  // Phase 6: AI PDF Intelligence Engine
+  static const String pdfAiSummarize = '/pdf/ai/summarize';
+  static const String pdfAiTranslate = '/pdf/ai/translate';
+  static const String pdfAiMarkdown = '/pdf/ai/markdown';
+  static const String pdfAiHistory = '/pdf/ai/history';
+  static String pdfAiJob(String jobId) => '/pdf/ai/jobs/$jobId';
+  static String pdfAiHistoryItem(String id) => '/pdf/ai/history/$id';
+
+  // Phase 7: Account, Security, Teams, Signatures & Workflows
+  static const String profile = '/profile';
+  static const String profileAvatar = '/profile/avatar';
+  static const String changePassword = '/auth/change-password';
+  static const String sessions = '/auth/sessions';
+  static String session(String id) => '/auth/sessions/$id';
+  static const String logoutAll = '/auth/logout-all';
+
+  // Team Collaboration
+  static const String teams = '/teams';
+  static String team(String id) => '/teams/$id';
+  static String teamInvitations(String teamId) => '/teams/$teamId/invitations';
+  static const String pendingInvitations = '/teams/invitations/pending';
+  static String respondInvitation(String id) => '/teams/invitations/$id/respond';
+  static String teamMember(String teamId, String userId) => '/teams/$teamId/members/$userId';
+
+  // Saved Signatures
+  static const String signatures = '/signatures';
+  static String signature(String id) => '/signatures/$id';
+
+  // Workflows Automation
+  static const String workflows = '/workflows';
+  static String workflow(String id) => '/workflows/$id';
+  static String executeWorkflow(String id) => '/workflows/$id/execute';
+  static String workflowExecutions(String id) => '/workflows/$id/executions';
+
+  // Smart Feature Recommendation Assistant & Agent (Phase 1 & Phase 2)
+  static const String assistantChat = '/assistant/chat';
+  static const String assistantUsage = '/assistant/usage';
+  static const String assistantFeatures = '/assistant/features';
+  static const String assistantConversations = '/assistant/conversations';
+  static String assistantConversation(String id) => '/assistant/conversations/$id';
+  static const String assistantFeedback = '/assistant/feedback';
 }

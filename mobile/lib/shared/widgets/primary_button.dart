@@ -12,6 +12,7 @@ class PrimaryButton extends StatelessWidget {
   final Color? textColor;
   final double height;
   final bool useGradient;
+  final double borderRadius;
 
   const PrimaryButton({
     super.key,
@@ -22,8 +23,9 @@ class PrimaryButton extends StatelessWidget {
     this.isOutlined = false,
     this.backgroundColor,
     this.textColor,
-    this.height = 52,
+    this.height = 54,
     this.useGradient = true,
+    this.borderRadius = 16,
   });
 
   @override
@@ -34,14 +36,14 @@ class PrimaryButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: Size.fromHeight(height),
           side: BorderSide(
-            color: backgroundColor ?? AppColors.navyPrimary,
+            color: backgroundColor ?? AppColors.primary,
             width: 1.5,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(borderRadius),
           ),
         ),
-        child: _buildChild(context, textColor ?? AppColors.navyPrimary),
+        child: _buildChild(context, textColor ?? AppColors.primary),
       );
     }
 
@@ -50,16 +52,16 @@ class PrimaryButton extends StatelessWidget {
         height: height,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [AppColors.navyPrimary, Color(0xFF1E3A8A)],
+            colors: [AppColors.primary, AppColors.secondary],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: const [
+          borderRadius: BorderRadius.circular(borderRadius),
+          boxShadow: [
             BoxShadow(
-              color: Color(0x24081B3A),
-              blurRadius: 12,
-              offset: Offset(0, 4),
+              color: AppColors.primary.withValues(alpha: 0.3),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
@@ -67,7 +69,7 @@ class PrimaryButton extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: isLoading ? null : onPressed,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(borderRadius),
             child: Center(
               child: _buildChild(context, textColor ?? Colors.white),
             ),
@@ -80,10 +82,12 @@ class PrimaryButton extends StatelessWidget {
       onPressed: isLoading ? null : onPressed,
       style: ElevatedButton.styleFrom(
         minimumSize: Size.fromHeight(height),
-        backgroundColor: backgroundColor ?? AppColors.navyPrimary,
+        backgroundColor: backgroundColor ?? AppColors.primary,
         foregroundColor: textColor ?? Colors.white,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
       ),
       child: _buildChild(context, textColor ?? Colors.white),
     );
@@ -103,6 +107,7 @@ class PrimaryButton extends StatelessWidget {
 
     if (icon != null) {
       return Row(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, size: 20, color: color),
@@ -111,8 +116,9 @@ class PrimaryButton extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 15,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: color,
+              letterSpacing: 0.2,
             ),
           ),
         ],
@@ -121,7 +127,12 @@ class PrimaryButton extends StatelessWidget {
 
     return Text(
       label,
-      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color),
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        color: color,
+        letterSpacing: 0.2,
+      ),
     );
   }
 }

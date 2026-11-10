@@ -1,347 +1,887 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/app_search_bar.dart';
+import '../../ai_assistant/screens/ai_chat_screen.dart';
 import '../../editor/screens/word_editor_screen.dart';
-import 'generic_local_pdf_tool_screen.dart';
-import 'image_to_pdf_screen.dart';
+import '../../pdf_intelligence/screens/ai_document_history_screen.dart';
+import '../../pdf_intelligence/screens/ai_pdf_summarizer_screen.dart';
+import '../../pdf_intelligence/screens/pdf_to_markdown_screen.dart';
+import '../../pdf_intelligence/screens/pdf_translator_screen.dart';
+import '../../profile/screens/workflows_management_sheet.dart';
+import 'compare_pdf_screen.dart';
+import 'compress_pdf_screen.dart';
+import 'crop_pdf_screen.dart';
+import 'edit_pdf_screen.dart';
+import 'excel_to_pdf_screen.dart';
+import 'extract_pages_screen.dart';
+import 'html_to_pdf_screen.dart';
+import 'jpg_to_pdf_screen.dart';
 import 'merge_pdf_screen.dart';
+import 'ocr_pdf_screen.dart';
+import 'organize_pdf_screen.dart';
+import 'page_numbers_screen.dart';
+import 'pdf_forms_screen.dart';
+import 'pdf_to_excel_screen.dart';
+import 'pdf_to_jpg_screen.dart';
+import 'pdf_to_pdfa_screen.dart';
+import 'pdf_to_powerpoint_screen.dart';
+import 'pdf_to_word_screen.dart';
+import 'powerpoint_to_pdf_screen.dart';
+import 'protect_pdf_screen.dart';
+import 'redact_pdf_screen.dart';
+import 'remove_pages_screen.dart';
+import 'repair_pdf_screen.dart';
+import 'rotate_pdf_screen.dart';
+import 'scan_to_pdf_screen.dart';
+import 'sign_pdf_screen.dart';
+import 'split_pdf_screen.dart';
+import 'unlock_pdf_screen.dart';
+import 'watermark_pdf_screen.dart';
+import 'word_to_pdf_screen.dart';
+import '../models/pdf_tool_registry.dart';
 
-class PdfToolsScreen extends StatelessWidget {
-  const PdfToolsScreen({super.key});
+export '../models/pdf_tool_registry.dart' show PdfToolCategory, PdfToolDefinition, PdfToolRegistry, ToolAvailability, ToolTier;
 
-  void _showDevelopmentNotice(
-    BuildContext context, {
-    required String title,
-    required String description,
-    required IconData icon,
-    required Color color,
-  }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(icon, color: color, size: 28),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.navyPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceMuted,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'Cloud Service In Development',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                description,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 20),
-              OutlinedButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.border),
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text(
-                  'Close',
-                  style: TextStyle(
-                    color: AppColors.navyPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+class PdfToolModel {
+  final String title;
+  final String subtitle;
+  final String categoryName;
+  final String badge;
+  final bool isActive;
+  final Color badgeColor;
+  final IconData icon;
+  final Color color;
+  final PdfToolCategory category;
+  final VoidCallback onTap;
+
+  const PdfToolModel({
+    required this.title,
+    required this.subtitle,
+    required this.categoryName,
+    required this.badge,
+    required this.isActive,
+    required this.badgeColor,
+    required this.icon,
+    required this.color,
+    required this.category,
+    required this.onTap,
+  });
+}
+
+class PdfToolsScreen extends StatefulWidget {
+  final PdfToolCategory initialCategory;
+
+  const PdfToolsScreen({
+    super.key,
+    this.initialCategory = PdfToolCategory.all,
+  });
+
+  @override
+  State<PdfToolsScreen> createState() => _PdfToolsScreenState();
+}
+
+class _PdfToolsScreenState extends State<PdfToolsScreen> {
+  late PdfToolCategory _selectedCategory;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+  Set<String> _favoriteToolTitles = {};
+  List<String> _recentToolTitles = [];
+
+  static const String _favKey = 'vertex_pdf_tools_favorites_v2';
+  static const String _recKey = 'vertex_pdf_tools_recent_v2';
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCategory = widget.initialCategory;
+    _loadPreferences();
+  }
+
+  Future<void> _loadPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final favList = prefs.getStringList(_favKey) ?? [];
+      final recList = prefs.getStringList(_recKey) ?? [];
+      if (mounted) {
+        setState(() {
+          _favoriteToolTitles = favList.toSet();
+          _recentToolTitles = recList;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFavorite(String toolTitle) async {
+    setState(() {
+      if (_favoriteToolTitles.contains(toolTitle)) {
+        _favoriteToolTitles.remove(toolTitle);
+      } else {
+        _favoriteToolTitles.add(toolTitle);
+      }
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_favKey, _favoriteToolTitles.toList());
+    } catch (_) {}
+  }
+
+  Future<void> _recordToolUsage(String toolTitle) async {
+    setState(() {
+      _recentToolTitles.remove(toolTitle);
+      _recentToolTitles.insert(0, toolTitle);
+      if (_recentToolTitles.length > 6) {
+        _recentToolTitles = _recentToolTitles.sublist(0, 6);
+      }
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_recKey, _recentToolTitles);
+    } catch (_) {}
   }
 
   @override
-  Widget build(BuildContext context) {
-    final tools = [
-      _ToolItem(
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<PdfToolModel> _buildToolsList(BuildContext context) {
+    return [
+      // 1. Organize PDF (6 Tools)
+      PdfToolModel(
         title: 'Merge PDF',
-        subtitle: 'Combine multiple PDF files in custom order on your device',
+        subtitle: 'Combine multiple PDF files into one in custom order',
+        categoryName: 'Organize PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
         badgeColor: AppColors.success,
         icon: Icons.call_merge_rounded,
-        color: const Color(0xFF9333EA),
+        color: AppColors.primary,
+        category: PdfToolCategory.organize,
         onTap: () {
+          _recordToolUsage('Merge PDF');
           Navigator.of(context).push(
             MaterialPageRoute(builder: (ctx) => const MergePdfScreen()),
           );
         },
       ),
-      _ToolItem(
+      PdfToolModel(
         title: 'Split PDF',
-        subtitle: 'Divide large documents into individual one-page PDF files',
+        subtitle: 'Extract individual pages or divide large documents',
+        categoryName: 'Organize PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
         badgeColor: AppColors.success,
         icon: Icons.call_split_rounded,
-        color: const Color(0xFF0284C7),
+        color: AppColors.primary,
+        category: PdfToolCategory.organize,
         onTap: () {
+          _recordToolUsage('Split PDF');
           Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (ctx) => const GenericLocalPdfToolScreen(
-                toolType: LocalPdfToolType.split,
-              ),
-            ),
+            MaterialPageRoute(builder: (ctx) => const SplitPdfScreen()),
           );
         },
       ),
-      _ToolItem(
+      PdfToolModel(
+        title: 'Remove Pages',
+        subtitle: 'Permanently delete selected pages from your document',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.delete_sweep_rounded,
+        color: AppColors.error,
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Remove Pages');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const RemovePagesScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Extract Pages',
+        subtitle: 'Select specific page ranges and save as a new PDF',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.unfold_more_rounded,
+        color: const Color(0xFF0D9488),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Extract Pages');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const ExtractPagesScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Organize PDF',
+        subtitle: 'Visually sort, rotate, duplicate, or delete document pages',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.auto_awesome_mosaic_rounded,
+        color: AppColors.accentViolet,
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Organize PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const OrganizePdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Scan to PDF',
+        subtitle: 'Capture camera photos or gallery images into a multi-page PDF',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.document_scanner_rounded,
+        color: const Color(0xFFE11D48),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Scan to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const ScanToPdfScreen()),
+          );
+        },
+      ),
+
+      // 2. Optimize PDF (3 Tools)
+      PdfToolModel(
         title: 'Compress PDF',
-        subtitle: 'Optimize streams and subset fonts to achieve compact file size',
+        subtitle: 'Optimize streams and reduce file size with telemetry',
+        categoryName: 'Optimize PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
         badgeColor: AppColors.success,
         icon: Icons.compress_rounded,
         color: const Color(0xFFD97706),
+        category: PdfToolCategory.optimize,
         onTap: () {
+          _recordToolUsage('Compress PDF');
           Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (ctx) => const GenericLocalPdfToolScreen(
-                toolType: LocalPdfToolType.compress,
-              ),
-            ),
+            MaterialPageRoute(builder: (ctx) => const CompressPdfScreen()),
           );
         },
       ),
-      _ToolItem(
-        title: 'Rotate PDF',
-        subtitle: 'Rotate PDF pages by 90°, 180°, or 270° orientation',
+      PdfToolModel(
+        title: 'Repair PDF',
+        subtitle: 'Detect corruption and rebuild damaged PDF structures',
+        categoryName: 'Optimize PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
         badgeColor: AppColors.success,
-        icon: Icons.rotate_right_rounded,
-        color: const Color(0xFF2563EB),
+        icon: Icons.build_circle_rounded,
+        color: const Color(0xFFEA580C),
+        category: PdfToolCategory.optimize,
         onTap: () {
+          _recordToolUsage('Repair PDF');
           Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (ctx) => const GenericLocalPdfToolScreen(
-                toolType: LocalPdfToolType.rotate,
-              ),
-            ),
+            MaterialPageRoute(builder: (ctx) => const RepairPdfScreen()),
           );
         },
       ),
-      _ToolItem(
-        title: 'Add Watermark',
-        subtitle: 'Stamp text watermarks diagonally across all document pages',
+      PdfToolModel(
+        title: 'OCR PDF',
+        subtitle: 'Extract text from scanned pages & generate searchable PDF',
+        categoryName: 'Optimize PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
         badgeColor: AppColors.success,
-        icon: Icons.branding_watermark_rounded,
-        color: const Color(0xFF7C3AED),
+        icon: Icons.document_scanner_outlined,
+        color: const Color(0xFFCA8A04),
+        category: PdfToolCategory.optimize,
         onTap: () {
+          _recordToolUsage('OCR PDF');
           Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (ctx) => const GenericLocalPdfToolScreen(
-                toolType: LocalPdfToolType.watermark,
-              ),
-            ),
+            MaterialPageRoute(builder: (ctx) => const OcrPdfScreen()),
           );
         },
       ),
-      _ToolItem(
-        title: 'Add Page Numbers',
-        subtitle: 'Add clear "Page X of Y" pagination numbering at bottom',
-        badge: 'ACTIVE LOCAL TOOL',
-        isActive: true,
-        badgeColor: AppColors.success,
-        icon: Icons.format_list_numbered_rounded,
-        color: const Color(0xFF059669),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (ctx) => const GenericLocalPdfToolScreen(
-                toolType: LocalPdfToolType.pageNumbers,
-              ),
-            ),
-          );
-        },
-      ),
-      _ToolItem(
-        title: 'Protect PDF',
-        subtitle: 'Encrypt and set 256-bit AES password protection on files',
-        badge: 'ACTIVE LOCAL TOOL',
-        isActive: true,
-        badgeColor: AppColors.success,
-        icon: Icons.lock_outline_rounded,
-        color: const Color(0xFFDC2626),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (ctx) => const GenericLocalPdfToolScreen(
-                toolType: LocalPdfToolType.protect,
-              ),
-            ),
-          );
-        },
-      ),
-      _ToolItem(
-        title: 'Unlock PDF',
-        subtitle: 'Remove password restriction from authorized protected files',
-        badge: 'ACTIVE LOCAL TOOL',
-        isActive: true,
-        badgeColor: AppColors.success,
-        icon: Icons.lock_open_rounded,
-        color: const Color(0xFF16A34A),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (ctx) => const GenericLocalPdfToolScreen(
-                toolType: LocalPdfToolType.unlock,
-              ),
-            ),
-          );
-        },
-      ),
-      _ToolItem(
-        title: 'Image to PDF',
-        subtitle: 'Convert camera photos and gallery pictures into an A4 PDF',
+
+      // 3. Convert PDF (10 Tools)
+      PdfToolModel(
+        title: 'JPG to PDF',
+        subtitle: 'Convert JPG/PNG pictures into an A4 or Letter multi-page PDF',
+        categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
         badgeColor: AppColors.success,
         icon: Icons.photo_library_rounded,
         color: const Color(0xFFE11D48),
+        category: PdfToolCategory.convert,
         onTap: () {
+          _recordToolUsage('JPG to PDF');
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const ImageToPdfScreen()),
+            MaterialPageRoute(builder: (ctx) => const JpgToPdfScreen()),
           );
         },
       ),
-      _ToolItem(
+      PdfToolModel(
         title: 'Word to PDF',
-        subtitle: 'Open or draft Word documents and export directly to PDF format',
+        subtitle: 'Convert DOC/DOCX files into formatted PDF documents',
+        categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
         badgeColor: AppColors.success,
         icon: Icons.edit_document,
         color: AppColors.wordBlue,
+        category: PdfToolCategory.convert,
         onTap: () {
+          _recordToolUsage('Word to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const WordToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PowerPoint to PDF',
+        subtitle: 'Export slide presentations directly into 16:9 PDF pages',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.slideshow_rounded,
+        color: const Color(0xFFDC2626),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('PowerPoint to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PowerpointToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Excel to PDF',
+        subtitle: 'Convert spreadsheets and tables into formatted PDF sheets',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.table_chart_rounded,
+        color: const Color(0xFF16A34A),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('Excel to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const ExcelToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'HTML to PDF',
+        subtitle: 'Convert HTML content and web documents into clean PDF',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.html_rounded,
+        color: AppColors.cloudAccent,
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('HTML to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const HtmlToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF to JPG',
+        subtitle: 'Convert pages into JPG/PNG images and download ZIP archive',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.image_outlined,
+        color: const Color(0xFF059669),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('PDF to JPG');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfToJpgScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF to Word',
+        subtitle: 'Convert PDF structure & text into an editable Word document',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.transform_rounded,
+        color: const Color(0xFF475569),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('PDF to Word');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfToWordScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF to PowerPoint',
+        subtitle: 'Convert PDF pages into editable PowerPoint 16:9 slides',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.co_present_rounded,
+        color: const Color(0xFFDC2626),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('PDF to PowerPoint');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfToPowerpointScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF to Excel',
+        subtitle: 'Detect tabular grids and export to structured XLSX worksheets',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.table_view_rounded,
+        color: const Color(0xFF16A34A),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('PDF to Excel');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfToExcelScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF to PDF/A',
+        subtitle: 'Convert PDF to ISO 19005 archival standard (PDF/A-1b, A-2b)',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.archive_outlined,
+        color: AppColors.primary,
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('PDF to PDF/A');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfToPdfAScreen()),
+          );
+        },
+      ),
+
+      // 4. Edit PDF (6 Tools)
+      PdfToolModel(
+        title: 'Rotate PDF',
+        subtitle: 'Rotate pages by 90°, 180°, or 270° orientation',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.rotate_right_rounded,
+        color: const Color(0xFF2563EB),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Rotate PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const RotatePdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Add Page Numbers',
+        subtitle: 'Position numbers, configure formatting, styling, and margins',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.format_list_numbered_rounded,
+        color: const Color(0xFF059669),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Add Page Numbers');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PageNumbersScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Add Watermark',
+        subtitle: 'Stamp text or image watermarks with custom rotation & opacity',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.branding_watermark_rounded,
+        color: const Color(0xFF7C3AED),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Add Watermark');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const WatermarkPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Crop PDF',
+        subtitle: 'Adjust margins and crop pages without raster quality loss',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.crop_rounded,
+        color: AppColors.cloudAccent,
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Crop PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const CropPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Edit PDF',
+        subtitle: 'Add vector text, shapes, highlights, drawing, and stamps',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.edit_rounded,
+        color: AppColors.primary,
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Edit PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const EditPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF Forms',
+        subtitle: 'Detect, interactively fill, and flatten interactive AcroForms',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.dynamic_form_rounded,
+        color: const Color(0xFF0D9488),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('PDF Forms');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfFormsScreen()),
+          );
+        },
+      ),
+
+      // 5. PDF Security (5 Tools)
+      PdfToolModel(
+        title: 'Protect PDF',
+        subtitle: 'AES-256 password encryption & granular permission restrictions',
+        categoryName: 'PDF Security',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.lock_outline_rounded,
+        color: AppColors.error,
+        category: PdfToolCategory.security,
+        onTap: () {
+          _recordToolUsage('Protect PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const ProtectPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Unlock PDF',
+        subtitle: 'Remove security restrictions from authorized password-protected files',
+        categoryName: 'PDF Security',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.lock_open_rounded,
+        color: const Color(0xFF16A36A),
+        category: PdfToolCategory.security,
+        onTap: () {
+          _recordToolUsage('Unlock PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const UnlockPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Sign PDF',
+        subtitle: 'Draw signatures, upload image stamps or sign with certificates',
+        categoryName: 'PDF Security',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.draw_rounded,
+        color: const Color(0xFF7C3AED),
+        category: PdfToolCategory.security,
+        onTap: () {
+          _recordToolUsage('Sign PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const SignPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Redact PDF',
+        subtitle: 'Irreversible content sanitization, stream purging & metadata wipe',
+        categoryName: 'PDF Security',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.format_strikethrough_rounded,
+        color: AppColors.text,
+        category: PdfToolCategory.security,
+        onTap: () {
+          _recordToolUsage('Redact PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const RedactPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Compare PDF',
+        subtitle: 'Page-by-page token diffs, additions, deletions & comparison reports',
+        categoryName: 'PDF Security',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.compare_arrows_rounded,
+        color: AppColors.primary,
+        category: PdfToolCategory.security,
+        onTap: () {
+          _recordToolUsage('Compare PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const ComparePdfScreen()),
+          );
+        },
+      ),
+
+      // 6. AI Tools (3 Core Tools + Assistant & History)
+      PdfToolModel(
+        title: 'AI PDF Summarizer',
+        subtitle: 'Multi-mode executive, detailed, bullet & chapter summaries',
+        categoryName: 'AI Tools',
+        badge: 'AI ENGINE',
+        isActive: true,
+        badgeColor: AppColors.primary,
+        icon: Icons.summarize_rounded,
+        color: AppColors.primary,
+        category: PdfToolCategory.aiTools,
+        onTap: () {
+          _recordToolUsage('AI PDF Summarizer');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const AiPdfSummarizerScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF Translator',
+        subtitle: 'Multilingual document translation with Tamil, Hindi & Unicode support',
+        categoryName: 'AI Tools',
+        badge: 'AI ENGINE',
+        isActive: true,
+        badgeColor: AppColors.primary,
+        icon: Icons.translate_rounded,
+        color: const Color(0xFF059669),
+        category: PdfToolCategory.aiTools,
+        onTap: () {
+          _recordToolUsage('PDF Translator');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfTranslatorScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF to Markdown',
+        subtitle: 'Structure-aware headings, tables, lists & split-screen editor',
+        categoryName: 'AI Tools',
+        badge: 'AI ENGINE',
+        isActive: true,
+        badgeColor: AppColors.primary,
+        icon: Icons.code_rounded,
+        color: AppColors.accentViolet,
+        category: PdfToolCategory.aiTools,
+        onTap: () {
+          _recordToolUsage('PDF to Markdown');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfToMarkdownScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Vertex AI Assistant',
+        subtitle: 'Chat with documents with exact page-level citations',
+        categoryName: 'AI Tools',
+        badge: 'AI ENGINE',
+        isActive: true,
+        badgeColor: AppColors.primary,
+        icon: Icons.auto_awesome,
+        color: AppColors.primary,
+        category: PdfToolCategory.aiTools,
+        onTap: () {
+          _recordToolUsage('Vertex AI Assistant');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const AiChatScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'AI Document History',
+        subtitle: 'Chronological archive of summaries, translations & exports',
+        categoryName: 'AI Tools',
+        badge: 'AI ARCHIVE',
+        isActive: true,
+        badgeColor: AppColors.text,
+        icon: Icons.history_edu_rounded,
+        color: AppColors.text,
+        category: PdfToolCategory.aiTools,
+        onTap: () {
+          _recordToolUsage('AI Document History');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const AiDocumentHistoryScreen()),
+          );
+        },
+      ),
+
+      // Additional Productivity Suites
+      PdfToolModel(
+        title: 'Word & Document Editor',
+        subtitle: 'Draft, format, and design documents on an interactive A4 canvas',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.edit_note_rounded,
+        color: AppColors.wordBlue,
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Word & Document Editor');
           Navigator.of(context).push(
             MaterialPageRoute(builder: (ctx) => const WordEditorScreen()),
           );
         },
       ),
-      _ToolItem(
-        title: 'PDF to Word OCR',
-        subtitle: 'Convert PDF structure and text into an editable Word document',
-        badge: 'CLOUD OCR PIPELINE',
-        isActive: false,
-        badgeColor: AppColors.textSecondary,
-        icon: Icons.transform_rounded,
-        color: const Color(0xFF475569),
-        onTap: () {
-          _showDevelopmentNotice(
-            context,
-            title: 'PDF to Word OCR Engine',
-            description:
-                'Optical Character Recognition (OCR) and layout decomposition into DOCX OpenXML formats will be available when the cloud translation service is deployed.',
-            icon: Icons.transform_rounded,
-            color: const Color(0xFF475569),
-          );
-        },
+      PdfToolModel(
+        title: 'Automated Workflows',
+        subtitle: 'Create rules to auto-compress, watermark & index on import',
+        categoryName: 'Edit PDF',
+        badge: 'AUTOMATION SUITE',
+        isActive: true,
+        badgeColor: AppColors.primary,
+        icon: Icons.alt_route_rounded,
+        color: const Color(0xFFD97706),
+        category: PdfToolCategory.edit,
+        onTap: () => WorkflowsManagementSheet.show(context),
       ),
     ];
+  }
+
+  bool _isCategoryMatched(PdfToolModel tool, PdfToolCategory selected) {
+    if (selected == PdfToolCategory.all) return true;
+    if (selected == PdfToolCategory.favorites) {
+      return _favoriteToolTitles.contains(tool.title);
+    }
+    if (selected == PdfToolCategory.organize) {
+      return tool.category == PdfToolCategory.organize;
+    }
+    if (selected == PdfToolCategory.optimize) {
+      return tool.category == PdfToolCategory.optimize;
+    }
+    if (selected == PdfToolCategory.convert ||
+        selected == PdfToolCategory.convertToPdf ||
+        selected == PdfToolCategory.convertFromPdf) {
+      return tool.category == PdfToolCategory.convert ||
+          tool.category == PdfToolCategory.convertToPdf ||
+          tool.category == PdfToolCategory.convertFromPdf;
+    }
+    if (selected == PdfToolCategory.edit) {
+      return tool.category == PdfToolCategory.edit;
+    }
+    if (selected == PdfToolCategory.security) {
+      return tool.category == PdfToolCategory.security;
+    }
+    if (selected == PdfToolCategory.aiTools ||
+        selected == PdfToolCategory.intelligence) {
+      return tool.category == PdfToolCategory.aiTools ||
+          tool.category == PdfToolCategory.intelligence;
+    }
+    return tool.category == selected;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allTools = _buildToolsList(context);
+
+    // Filter by category and search query
+    final filteredTools = allTools.where((tool) {
+      final matchesCategory = _isCategoryMatched(tool, _selectedCategory);
+
+      final query = _searchQuery.trim().toLowerCase();
+      final matchesQuery = query.isEmpty ||
+          tool.title.toLowerCase().contains(query) ||
+          tool.subtitle.toLowerCase().contains(query) ||
+          tool.badge.toLowerCase().contains(query);
+
+      return matchesCategory && matchesQuery;
+    }).toList();
+
+    // Map recent tools
+    final recentTools = _recentToolTitles
+        .map((title) => allTools.firstWhere(
+              (t) => t.title == title,
+              orElse: () => allTools.first,
+            ))
+        .where((t) => _recentToolTitles.contains(t.title))
+        .toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('PDF & Document Tools'),
+        title: const Text(
+          'PDF & Document Tools',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.text,
+          ),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.text,
+        elevation: 0.5,
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 340;
-          final crossAxisCount = isNarrow ? 1 : 2;
+          final isNarrow = constraints.maxWidth < 360;
+          final isTablet = constraints.maxWidth > 700;
+          final crossAxisCount = isNarrow ? 1 : (isTablet ? 3 : 2);
 
           return ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
             children: [
-              // Responsive Top Banner
+              // Responsive Top Hero Banner
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.navyPrimary, AppColors.royalBlue],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
+                  gradient: AppColors.heroGradient,
+                  borderRadius: BorderRadius.circular(20),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x1F10264B),
-                      blurRadius: 12,
-                      offset: Offset(0, 4),
+                      color: Color(0x18101638),
+                      blurRadius: 16,
+                      offset: Offset(0, 5),
                     ),
                   ],
                 ),
@@ -351,7 +891,7 @@ class PdfToolsScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: const Icon(
                         Icons.auto_fix_high_rounded,
@@ -365,7 +905,7 @@ class PdfToolsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Local Document Utility Suite',
+                            '33 PDF Tools & AI Engine',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,
@@ -375,9 +915,9 @@ class PdfToolsScreen extends StatelessWidget {
                           ),
                           SizedBox(height: 3),
                           Text(
-                            'Merge, rotate, compress, protect, and convert PDFs 100% on your device for FREE.',
+                            'Merge, compress, edit, convert, and query documents with private Local Vault security.',
                             style: TextStyle(
-                              color: Color(0xFFCBD5E1),
+                              color: Color(0xFFE2DCF7),
                               fontSize: 12,
                               height: 1.3,
                             ),
@@ -388,104 +928,212 @@ class PdfToolsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-              // Responsive Tool Cards Grid
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: crossAxisCount,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  mainAxisExtent: 175,
+              // Search PDF Tools Input Bar
+              AppSearchBar(
+                controller: _searchController,
+                hintText: 'Search 33 tools (e.g. merge, compress, protect)...',
+                onChanged: (val) {
+                  setState(() {
+                    _searchQuery = val;
+                  });
+                },
+                onClear: () {
+                  setState(() {
+                    _searchController.clear();
+                    _searchQuery = '';
+                  });
+                },
+              ),
+              const SizedBox(height: 14),
+
+              // Recently Used Tools Carousel (if any exist)
+              if (recentTools.isNotEmpty && _searchQuery.isEmpty) ...[
+                Row(
+                  children: [
+                    const Icon(Icons.history_rounded, size: 16, color: AppColors.textSecondary),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'Recently Used Tools',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
-                itemCount: tools.length,
-                itemBuilder: (context, index) {
-                  final tool = tools[index];
-                  return Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      onTap: tool.onTap,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x06000000),
-                              blurRadius: 8,
-                              offset: Offset(0, 2),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: recentTools.map((t) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: InkWell(
+                          onTap: t.onTap,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.border),
+                              boxShadow: AppColors.subtleShadow,
                             ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: tool.color.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(tool.icon, color: tool.color, size: 22),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: tool.badgeColor.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    tool.badge,
-                                    style: TextStyle(
-                                      color: tool.badgeColor,
-                                      fontSize: 8.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                Icon(t.icon, size: 15, color: t.color),
+                                const SizedBox(width: 6),
+                                Text(
+                                  t.title,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.text,
                                   ),
                                 ),
                               ],
                             ),
-                            const Spacer(),
-                            Text(
-                              tool.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.navyPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              tool.subtitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary,
-                                height: 1.3,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              // Category Selector Filter Chips (6 Official Categories + Favorites)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildCategoryChip(
+                      label: 'All (${allTools.length})',
+                      category: PdfToolCategory.all,
+                      icon: Icons.grid_view_rounded,
                     ),
-                  );
-                },
+                    const SizedBox(width: 8),
+                    _buildCategoryChip(
+                      label: 'Favorites (${_favoriteToolTitles.length})',
+                      category: PdfToolCategory.favorites,
+                      icon: Icons.star_rounded,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildCategoryChip(
+                      label: 'Organize PDF',
+                      category: PdfToolCategory.organize,
+                      icon: Icons.folder_open_rounded,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildCategoryChip(
+                      label: 'Optimize PDF',
+                      category: PdfToolCategory.optimize,
+                      icon: Icons.speed_rounded,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildCategoryChip(
+                      label: 'Convert PDF',
+                      category: PdfToolCategory.convert,
+                      icon: Icons.transform_rounded,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildCategoryChip(
+                      label: 'Edit PDF',
+                      category: PdfToolCategory.edit,
+                      icon: Icons.edit_note_rounded,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildCategoryChip(
+                      label: 'PDF Security',
+                      category: PdfToolCategory.security,
+                      icon: Icons.security_rounded,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildCategoryChip(
+                      label: 'AI Tools',
+                      category: PdfToolCategory.aiTools,
+                      icon: Icons.auto_awesome,
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(height: 16),
+
+              // Empty Search Results State
+              if (filteredTools.isEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.search_off_rounded,
+                          size: 52,
+                          color: AppColors.textMuted.withValues(alpha: 0.6),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'No PDF Tools Match Your Search',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.text,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Try searching for "merge", "compress", "rotate" or clear search filter.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _searchController.clear();
+                              _searchQuery = '';
+                              _selectedCategory = PdfToolCategory.all;
+                            });
+                          },
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Clear Filter & Search'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                // Responsive Tool Cards Grid
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 220,
+                  ),
+                  itemCount: filteredTools.length,
+                  itemBuilder: (ctx, idx) {
+                    final tool = filteredTools[idx];
+                    return _buildToolCard(tool);
+                  },
+                ),
               const SizedBox(height: 24),
             ],
           );
@@ -493,26 +1141,182 @@ class PdfToolsScreen extends StatelessWidget {
       ),
     );
   }
-}
 
-class _ToolItem {
-  final String title;
-  final String subtitle;
-  final String badge;
-  final bool isActive;
-  final Color badgeColor;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
+  Widget _buildCategoryChip({
+    required String label,
+    required PdfToolCategory category,
+    required IconData icon,
+  }) {
+    final isSelected = _selectedCategory == category;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedCategory = category;
+        });
+      },
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.border,
+          ),
+          boxShadow: isSelected ? AppColors.primaryGlow : AppColors.subtleShadow,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: isSelected ? Colors.white : AppColors.textSecondary,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected ? Colors.white : AppColors.text,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-  const _ToolItem({
-    required this.title,
-    required this.subtitle,
-    required this.badge,
-    required this.isActive,
-    required this.badgeColor,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
+  Widget _buildToolCard(PdfToolModel tool) {
+    final isFav = _favoriteToolTitles.contains(tool.title);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppColors.subtleShadow,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: tool.onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(14.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: tool.color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(tool.icon, color: tool.color, size: 22),
+                    ),
+                    InkWell(
+                      onTap: () => _toggleFavorite(tool.title),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4.0),
+                        child: Icon(
+                          isFav ? Icons.star_rounded : Icons.star_border_rounded,
+                          size: 20,
+                          color: isFav ? AppColors.warning : AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  tool.title,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                    letterSpacing: -0.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tool.categoryName,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.accentViolet,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tool.badgeColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        tool.badge == 'ACTIVE LOCAL TOOL' ? 'LOCAL' : tool.badge,
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w800,
+                          color: tool.badgeColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Expanded(
+                  child: Text(
+                    tool.subtitle,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                      height: 1.3,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Row(
+                  children: [
+                    Text(
+                      tool.isActive ? 'Open Tool' : 'Learn More',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: tool.isActive ? tool.color : AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 12,
+                      color: tool.isActive ? tool.color : AppColors.textSecondary,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

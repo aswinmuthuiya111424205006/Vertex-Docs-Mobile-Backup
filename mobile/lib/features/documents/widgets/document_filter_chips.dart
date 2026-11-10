@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../providers/document_provider.dart';
 
 class DocumentFilterChips extends StatelessWidget {
@@ -44,7 +45,7 @@ class DocumentFilterChips extends StatelessWidget {
               label: 'Cloud Vault',
               count: cloudCount,
               isSelected: activeFilter == DocumentFilter.cloudOnly,
-              badgeColor: AppColors.royalBlue,
+              badgeColor: AppColors.cloudAccent,
               icon: Icons.cloud_done_rounded,
               onTap: () => onFilterChanged(DocumentFilter.cloudOnly),
             ),
@@ -71,7 +72,7 @@ class DocumentFilterChips extends StatelessWidget {
             label: 'Word Documents',
             count: wordCount,
             isSelected: activeFilter == DocumentFilter.word,
-            badgeColor: AppColors.wordBlue,
+            badgeColor: AppColors.cloudAccent,
             onTap: () => onFilterChanged(DocumentFilter.word),
           ),
         ],
@@ -89,30 +90,16 @@ class DocumentFilterChips extends StatelessWidget {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.input),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.navyPrimary : Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.input),
           border: Border.all(
-            color: isSelected ? AppColors.navyPrimary : AppColors.border,
+            color: isSelected ? AppColors.primary : AppColors.border,
           ),
-          boxShadow: isSelected
-              ? const [
-                  BoxShadow(
-                    color: Color(0x20081B3A),
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ]
-              : const [
-                  BoxShadow(
-                    color: Color(0x04081B3A),
-                    blurRadius: 4,
-                    offset: Offset(0, 1),
-                  ),
-                ],
+          boxShadow: isSelected ? AppColors.primaryGlow : AppColors.subtleShadow,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -142,14 +129,14 @@ class DocumentFilterChips extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? Colors.white : AppColors.textPrimary,
+                color: isSelected ? Colors.white : AppColors.text,
               ),
             ),
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.white24 : AppColors.surfaceMuted,
+                color: isSelected ? Colors.white24 : AppColors.lightPurple,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -157,7 +144,7 @@ class DocumentFilterChips extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: isSelected ? Colors.white : AppColors.textSecondary,
+                  color: isSelected ? Colors.white : AppColors.primary,
                 ),
               ),
             ),

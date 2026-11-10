@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../../core/constants/api_endpoints.dart';
+import '../../../core/config/api_config.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/storage/preference_storage.dart';
 import '../../auth/services/auth_api_service.dart';
@@ -8,70 +9,142 @@ import '../../auth/services/auth_api_service.dart';
 class ServerConfigDialog extends StatefulWidget {
   const ServerConfigDialog({super.key});
 
+  static Future<void> show(BuildContext context) {
+    return showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => const ServerConfigDialog(),
+    );
+  }
+
   @override
   State<ServerConfigDialog> createState() => _ServerConfigDialogState();
 }
 
 class _ServerConfigDialogState extends State<ServerConfigDialog> {
-  final _urlController = TextEditingController();
+  ConnectionMode _selectedMode = ConnectionMode.usb;
+  final TextEditingController _urlController = TextEditingController();
+  final TextEditingController _wifiIpController = TextEditingController();
+
   bool _testingConnection = false;
-  String? _statusMessage;
-  bool _isSuccess = false;
+  ServerHealthResult? _healthResult;
+  String? _currentlyActiveUrl;
 
   @override
   void initState() {
     super.initState();
-    _loadCurrentUrl();
+    _loadCurrentSettings();
   }
 
-  Future<void> _loadCurrentUrl() async {
-    final current = await PreferenceStorage.getBaseUrl();
-    _urlController.text = current;
+  Future<void> _loadCurrentSettings() async {
+    final activeUrl = await PreferenceStorage.getBaseUrl();
+    final mode = await PreferenceStorage.getConnectionMode();
+    final wifiIp = await PreferenceStorage.getHostWifiIp();
+
+    if (!mounted) return;
+    setState(() {
+      _currentlyActiveUrl = activeUrl;
+      _selectedMode = mode;
+      _wifiIpController.text = wifiIp;
+      _urlController.text = activeUrl;
+    });
   }
 
   @override
   void dispose() {
     _urlController.dispose();
+    _wifiIpController.dispose();
     super.dispose();
   }
 
+  String _computeTargetUrl() {
+    switch (_selectedMode) {
+      case ConnectionMode.usb:
+        return ApiConfig.usbDefaultUrl;
+      case ConnectionMode.wifi:
+        final ip = _wifiIpController.text.trim().isEmpty
+            ? ApiConfig.wifiDefaultHostIp
+            : _wifiIpController.text.trim();
+        return ApiConfig.buildWifiUrl(ip);
+      case ConnectionMode.emulator:
+        return ApiConfig.emulatorDefaultUrl;
+      case ConnectionMode.custom:
+        return ApiConfig.normalizeUrl(_urlController.text);
+    }
+  }
+
+  void _onModeChanged(ConnectionMode mode) {
+    setState(() {
+      _selectedMode = mode;
+      _healthResult = null;
+      if (mode == ConnectionMode.usb) {
+        _urlController.text = ApiConfig.usbDefaultUrl;
+      } else if (mode == ConnectionMode.wifi) {
+        final ip = _wifiIpController.text.trim().isEmpty
+            ? ApiConfig.wifiDefaultHostIp
+            : _wifiIpController.text.trim();
+        _urlController.text = ApiConfig.buildWifiUrl(ip);
+      } else if (mode == ConnectionMode.emulator) {
+        _urlController.text = ApiConfig.emulatorDefaultUrl;
+      }
+    });
+  }
+
   Future<void> _testConnection() async {
+    final targetUrl = _computeTargetUrl();
+
     setState(() {
       _testingConnection = true;
-      _statusMessage = null;
+      _healthResult = null;
     });
 
-    final targetUrl = _urlController.text.trim();
-    if (targetUrl.isNotEmpty) {
-      await PreferenceStorage.setBaseUrl(targetUrl);
-    }
-
-    final result = await AuthApiService.testServerHealthDetailed();
+    final result = await AuthApiService.testServerHealthDetailed(
+      baseUrl: targetUrl,
+      timeout: const Duration(seconds: 6),
+    );
 
     if (!mounted) return;
     setState(() {
       _testingConnection = false;
-      _isSuccess = result.isHealthy;
-      _statusMessage = result.message;
+      _healthResult = result;
     });
   }
 
-  void _applyPreset(String presetUrl) {
-    _urlController.text = presetUrl;
-    _testConnection();
-  }
+  Future<void> _saveAndApply() async {
+    final targetUrl = _computeTargetUrl();
 
-  Future<void> _saveAndClose() async {
-    final targetUrl = _urlController.text.trim();
-    if (targetUrl.isNotEmpty) {
-      await PreferenceStorage.setBaseUrl(targetUrl);
+    if (_selectedMode == ConnectionMode.wifi) {
+      final ip = _wifiIpController.text.trim();
+      if (ip.isNotEmpty) {
+        await PreferenceStorage.setHostWifiIp(ip);
+      }
     }
+
+    await PreferenceStorage.setConnectionConfig(
+      url: targetUrl,
+      mode: _selectedMode,
+    );
+
     if (mounted) {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Server endpoint configuration updated.'),
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded,
+                  color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Connected to ${_selectedMode.shortLabel}: $targetUrl',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
         ),
       );
     }
@@ -79,158 +152,653 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Row(
-        children: [
-          Icon(Icons.router_rounded, color: AppColors.royalBlue),
-          SizedBox(width: 10),
-          Text(
-            'Server Configuration',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Backend API Base URL:',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _urlController,
-              decoration: InputDecoration(
-                hintText: 'http://192.168.1.5:5000/api',
-                suffixIcon: IconButton(
-                  tooltip: 'Reset to default',
-                  icon: const Icon(Icons.restart_alt_rounded, size: 20),
-                  onPressed: () {
-                    _urlController.text = ApiEndpoints.getDefaultBaseUrl();
-                  },
-                ),
-              ),
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Quick Presets (Tap to Test):',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                ActionChip(
-                  avatar: const Icon(Icons.usb_rounded, size: 16),
-                  label: const Text('USB Cable (ADB Reverse)', style: TextStyle(fontSize: 11)),
-                  onPressed: () => _applyPreset('http://127.0.0.1:5000/api'),
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.wifi_rounded, size: 16),
-                  label: const Text('Wi-Fi (192.168.1.5)', style: TextStyle(fontSize: 11)),
-                  onPressed: () => _applyPreset('http://192.168.1.5:5000/api'),
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.phone_android_rounded, size: 16),
-                  label: const Text('Emulator (10.0.2.2)', style: TextStyle(fontSize: 11)),
-                  onPressed: () => _applyPreset('http://10.0.2.2:5000/api'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Note: When using USB, run "adb reverse tcp:5000 tcp:5000" on your PC. When using Wi-Fi, ensure Windows Firewall permits port 5000.',
-              style: TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (_statusMessage != null) ...[
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: _isSuccess
-                      ? AppColors.successSoft
-                      : AppColors.errorSoft,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: _isSuccess ? AppColors.success : AppColors.error,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dialogBg = isDark ? const Color(0xFF17152D) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF1E1B38) : AppColors.surface;
+    final cardBorder = isDark ? const Color(0xFF322E58) : AppColors.border;
+    final textColor = isDark ? const Color(0xFFF8F7FC) : AppColors.text;
+    final secondaryTextColor =
+        isDark ? const Color(0xFFA5A3BE) : AppColors.textSecondary;
+
+    final targetUrl = _computeTargetUrl();
+    final isCurrentlyActive = _currentlyActiveUrl == targetUrl;
+
+    return Dialog(
+      backgroundColor: dialogBg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF28254A)
+                          : AppColors.primarySoft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(Icons.dns_rounded,
+                        color: isDark
+                            ? const Color(0xFFB39DDB)
+                            : AppColors.primary,
+                        size: 22),
                   ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Backend Connectivity',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Configure connection to Vertex Docs server',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: secondaryTextColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.close_rounded,
+                        color: secondaryTextColor, size: 20),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Active Mode Indicator
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: cardBorder),
                 ),
                 child: Row(
                   children: [
                     Icon(
-                      _isSuccess
+                      isCurrentlyActive
                           ? Icons.check_circle_rounded
-                          : Icons.error_outline_rounded,
-                      color: _isSuccess ? AppColors.success : AppColors.error,
-                      size: 20,
+                          : Icons.info_outline_rounded,
+                      size: 18,
+                      color: isCurrentlyActive
+                          ? AppColors.success
+                          : (isDark
+                              ? const Color(0xFFB39DDB)
+                              : AppColors.primary),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        _statusMessage!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: _isSuccess
-                              ? AppColors.success
-                              : AppColors.error,
-                          fontWeight: FontWeight.w500,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isCurrentlyActive
+                                ? 'Active Configuration'
+                                : 'Draft Configuration',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: isCurrentlyActive
+                                  ? AppColors.success
+                                  : (isDark
+                                      ? const Color(0xFFB39DDB)
+                                      : AppColors.primary),
+                            ),
+                          ),
+                          Text(
+                            targetUrl,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+
+              // Mode Selection Tabs
+              Text(
+                'Select Connection Mode:',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildModeChip(
+                    mode: ConnectionMode.usb,
+                    label: 'USB (ADB)',
+                    icon: Icons.usb_rounded,
+                    isDark: isDark,
+                  ),
+                  _buildModeChip(
+                    mode: ConnectionMode.wifi,
+                    label: 'Wi-Fi (LAN)',
+                    icon: Icons.wifi_rounded,
+                    isDark: isDark,
+                  ),
+                  _buildModeChip(
+                    mode: ConnectionMode.emulator,
+                    label: 'Emulator',
+                    icon: Icons.phone_android_rounded,
+                    isDark: isDark,
+                  ),
+                  _buildModeChip(
+                    mode: ConnectionMode.custom,
+                    label: 'Custom',
+                    icon: Icons.edit_note_rounded,
+                    isDark: isDark,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Mode Specific Controls & Instructions
+              if (_selectedMode == ConnectionMode.usb) ...[
+                _buildModeInstructionCard(
+                  title: 'USB Cable Connection (Fastest & Most Reliable)',
+                  description:
+                      'Requires USB debugging enabled on your OnePlus phone.\nRun this command once on your PC terminal:',
+                  commandToCopy: 'adb reverse tcp:5000 tcp:5000',
+                  icon: Icons.cable_rounded,
+                  isDark: isDark,
+                ),
+              ] else if (_selectedMode == ConnectionMode.wifi) ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF232042)
+                        : AppColors.primarySoft.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF3B3568)
+                          : AppColors.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.wifi_rounded,
+                              size: 16,
+                              color: isDark
+                                  ? const Color(0xFFB39DDB)
+                                  : AppColors.primary),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Host PC LAN IP Address',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? const Color(0xFFD1C4E9)
+                                  : AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _wifiIpController,
+                        keyboardType: TextInputType.datetime,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: textColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: '192.168.1.5',
+                          hintStyle: TextStyle(
+                            color: secondaryTextColor.withValues(alpha: 0.6),
+                            fontSize: 14,
+                          ),
+                          isDense: true,
+                          filled: true,
+                          fillColor: isDark
+                              ? const Color(0xFF141226)
+                              : Colors.white,
+                          prefixIcon: Icon(
+                            Icons.laptop_rounded,
+                            size: 18,
+                            color: secondaryTextColor,
+                          ),
+                          suffixIcon: IconButton(
+                            tooltip: 'Reset to default PC IP',
+                            icon: const Icon(Icons.restart_alt_rounded, size: 20),
+                            onPressed: () {
+                              _wifiIpController.text =
+                                  ApiConfig.wifiDefaultHostIp;
+                              setState(() {
+                                _healthResult = null;
+                              });
+                            },
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 12),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: cardBorder),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: cardBorder),
+                          ),
+                        ),
+                        onChanged: (_) {
+                          setState(() {
+                            _healthResult = null;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Target: http://${_wifiIpController.text.trim().isEmpty ? ApiConfig.wifiDefaultHostIp : _wifiIpController.text.trim()}:5000/api',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: secondaryTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (_selectedMode == ConnectionMode.emulator) ...[
+                _buildModeInstructionCard(
+                  title: 'Android Studio Emulator (10.0.2.2)',
+                  description:
+                      'Routes traffic through the Android emulator virtual gateway to port 5000 on your host PC.',
+                  icon: Icons.developer_mode_rounded,
+                  isDark: isDark,
+                ),
+              ] else ...[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Custom Backend URL:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _urlController,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: textColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'http://192.168.1.5:5000/api',
+                        hintStyle: TextStyle(
+                          color: secondaryTextColor.withValues(alpha: 0.6),
+                          fontSize: 13,
+                        ),
+                        isDense: true,
+                        filled: true,
+                        fillColor: isDark
+                            ? const Color(0xFF141226)
+                            : Colors.white,
+                        prefixIcon: Icon(Icons.link_rounded,
+                            size: 18, color: secondaryTextColor),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: cardBorder),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: cardBorder),
+                        ),
+                      ),
+                      onChanged: (_) {
+                        setState(() {
+                          _healthResult = null;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ],
+
+              const SizedBox(height: 16),
+
+              // Health Status Result Box
+              if (_healthResult != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _healthResult!.isHealthy
+                        ? (isDark
+                            ? const Color(0xFF122E22)
+                            : AppColors.successSoft)
+                        : (isDark
+                            ? const Color(0xFF33161C)
+                            : AppColors.errorSoft),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _healthResult!.isHealthy
+                          ? AppColors.success
+                          : AppColors.error,
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            _healthResult!.isHealthy
+                                ? Icons.check_circle_rounded
+                                : Icons.error_outline_rounded,
+                            color: _healthResult!.isHealthy
+                                ? AppColors.success
+                                : AppColors.error,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _healthResult!.isHealthy
+                                  ? 'Connected Successfully (HTTP 200)'
+                                  : 'Connection Failed',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: _healthResult!.isHealthy
+                                    ? AppColors.success
+                                    : AppColors.error,
+                              ),
+                            ),
+                          ),
+                          if (_healthResult!.responseTimeMs != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF1E1B38)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${_healthResult!.responseTimeMs}ms',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: textColor,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _healthResult!.message,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: _healthResult!.isHealthy
+                              ? (isDark
+                                  ? const Color(0xFF6EE7B7)
+                                  : AppColors.success)
+                              : (isDark
+                                  ? const Color(0xFFFCA5A5)
+                                  : AppColors.error),
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              // Action Buttons
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: isDark
+                            ? const Color(0xFFB39DDB)
+                            : AppColors.primary,
+                        side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF6B5B95)
+                              : AppColors.primary,
+                          width: 1.5,
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _testingConnection ? null : _testConnection,
+                      icon: _testingConnection
+                          ? SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  isDark
+                                      ? const Color(0xFFB39DDB)
+                                      : AppColors.primary,
+                                ),
+                              ),
+                            )
+                          : const Icon(Icons.network_ping_rounded, size: 18),
+                      label: Text(
+                        _testingConnection ? 'Testing...' : 'Test Connection',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _testingConnection ? null : _saveAndApply,
+                      icon: const Icon(Icons.save_rounded, size: 18),
+                      label: const Text(
+                        'Save & Apply',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
-            OutlinedButton.icon(
-              onPressed: _testingConnection ? null : _testConnection,
-              icon: _testingConnection
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.network_ping_rounded, size: 18),
-              label: Text(
-                _testingConnection ? 'Testing...' : 'Test Connection',
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModeChip({
+    required ConnectionMode mode,
+    required String label,
+    required IconData icon,
+    required bool isDark,
+  }) {
+    final isSelected = _selectedMode == mode;
+    final unselectedBg = isDark ? const Color(0xFF242044) : AppColors.surface;
+    final unselectedBorder = isDark ? const Color(0xFF3B3568) : AppColors.border;
+    final unselectedText =
+        isDark ? const Color(0xFFF8F7FC) : AppColors.text;
+
+    return ChoiceChip(
+      selected: isSelected,
+      onSelected: (selected) {
+        if (selected) _onModeChanged(mode);
+      },
+      avatar: Icon(
+        icon,
+        size: 16,
+        color: isSelected
+            ? Colors.white
+            : (isDark ? const Color(0xFFB39DDB) : AppColors.primary),
+      ),
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+          color: isSelected ? Colors.white : unselectedText,
+        ),
+      ),
+      selectedColor: AppColors.primary,
+      backgroundColor: unselectedBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: isSelected ? AppColors.primary : unselectedBorder,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModeInstructionCard({
+    required String title,
+    required String description,
+    String? commandToCopy,
+    required IconData icon,
+    required bool isDark,
+  }) {
+    final cardBg = isDark
+        ? const Color(0xFF232042)
+        : AppColors.primarySoft.withValues(alpha: 0.4);
+    final cardBorder = isDark
+        ? const Color(0xFF3B3568)
+        : AppColors.primary.withValues(alpha: 0.15);
+    final titleColor = isDark ? const Color(0xFFD1C4E9) : AppColors.primary;
+    final descColor =
+        isDark ? const Color(0xFFA5A3BE) : AppColors.textSecondary;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: titleColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: titleColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            style: TextStyle(
+              fontSize: 11,
+              color: descColor,
+              height: 1.3,
+            ),
+          ),
+          if (commandToCopy != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F0E1E),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF322E58) : Colors.transparent,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      commandToCopy,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        color: Color(0xFF90CAF9),
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: commandToCopy));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Command copied to clipboard'),
+                          duration: Duration(seconds: 2),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    },
+                    child: const Icon(Icons.copy_rounded,
+                        size: 14, color: Colors.white70),
+                  ),
+                ],
               ),
             ),
           ],
-        ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          onPressed: _saveAndClose,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.navyPrimary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-          child: const Text('Save & Apply'),
-        ),
-      ],
     );
   }
 }

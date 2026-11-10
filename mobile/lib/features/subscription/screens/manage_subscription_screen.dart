@@ -117,11 +117,9 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
     final transactions = subProvider.transactions;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text('Manage Subscription'),
-        backgroundColor: Colors.white,
-        elevation: 0,
       ),
       body: subProvider.isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -140,7 +138,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: isFree
-                            ? [AppColors.navyPrimary, const Color(0xFF1E3A8A)]
+                            ? [AppColors.primary, const Color(0xFF1E3A8A)]
                             : [const Color(0xFF0F172A), const Color(0xFF1E3A8A)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -364,9 +362,9 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                     Container(
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: AppColors.borderColor(context)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,12 +372,12 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
+                              Text(
                                 'Cloud Vault Usage',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.textColor(context),
                                 ),
                               ),
                               Text(
@@ -387,7 +385,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.royalBlue,
+                                  color: AppColors.accentViolet,
                                 ),
                               ),
                             ],
@@ -402,7 +400,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                               minHeight: 8,
                               backgroundColor: AppColors.borderSubtle,
                               valueColor: const AlwaysStoppedAnimation<Color>(
-                                AppColors.royalBlue,
+                                AppColors.accentViolet,
                               ),
                             ),
                           ),
@@ -412,16 +410,16 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                             children: [
                               Text(
                                 '${FileUtils.formatBytes(usedBytes)} of ${FileUtils.formatBytes(quotaBytes)} used',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryColor(context),
                                 ),
                               ),
                               Text(
                                 '${FileUtils.formatBytes(remainingBytes)} free',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryColor(context),
                                 ),
                               ),
                             ],
@@ -435,25 +433,34 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                   // Quick Action Links
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceCardColor(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                     ),
                     child: Column(
                       children: [
                         ListTile(
                           leading: const Icon(Icons.compare_arrows_rounded,
-                              color: AppColors.royalBlue),
-                          title: const Text(
+                              color: AppColors.accentViolet),
+                          title: Text(
                             'Compare All Plans',
                             style: TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w600),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textColor(context),
+                            ),
                           ),
-                          subtitle: const Text(
+                          subtitle: Text(
                             'Review differences between Free and Pro tiers',
-                            style: TextStyle(fontSize: 11),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondaryColor(context),
+                            ),
                           ),
-                          trailing: const Icon(Icons.chevron_right_rounded),
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textSecondaryColor(context),
+                          ),
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
@@ -468,12 +475,12 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                   const SizedBox(height: 24),
 
                   // Billing & Payment History
-                  const Text(
+                  Text(
                     'Billing & Transaction History',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navyPrimary,
+                      color: AppColors.primaryColor(context),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -481,16 +488,16 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: AppColors.borderColor(context)),
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Text(
                           'No billing transactions recorded yet.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                       ),
@@ -504,9 +511,9 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surfaceCardColor(context),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: AppColors.borderColor(context)),
                         ),
                         child: Row(
                           children: [
@@ -535,18 +542,18 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                 children: [
                                   Text(
                                     tx.planName,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
+                                      color: AppColors.textColor(context),
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     'Order: ${tx.orderId} • $dateStr',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 10,
-                                      color: AppColors.textSecondary,
+                                      color: AppColors.textSecondaryColor(context),
                                     ),
                                   ),
                                 ],
@@ -557,10 +564,10 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                               children: [
                                 Text(
                                   '₹${tx.amount}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.navyPrimary,
+                                    color: AppColors.primaryColor(context),
                                   ),
                                 ),
                                 Text(

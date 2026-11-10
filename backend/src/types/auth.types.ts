@@ -16,6 +16,8 @@ export interface SafeUserProfile {
   fullName: string | null;
   role: string;
   isActive: boolean;
+  avatarUrl?: string | null;
+  preferences?: any;
   storagePlan: string;
   subscriptionStatus: string;
   subscriptionExpiresAt: Date | null;

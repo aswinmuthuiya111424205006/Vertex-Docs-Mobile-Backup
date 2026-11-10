@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -94,7 +94,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: AppColors.navyPrimary,
+            color: AppColors.primary,
             size: 20,
           ),
           onPressed: () => Navigator.of(context).pop(),
@@ -134,7 +134,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navyPrimary,
+                        color: AppColors.primary,
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -183,14 +183,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       icon: const Icon(
                         Icons.key_rounded,
                         size: 16,
-                        color: AppColors.royalBlue,
+                        color: AppColors.accentViolet,
                       ),
                       label: const Text(
                         'Already Have a Code? Enter Here',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.royalBlue,
+                          color: AppColors.accentViolet,
                         ),
                       ),
                       onPressed: () {

@@ -59,3 +59,35 @@ ehthumbs.db
 desktop.ini
 *.swp
 *.bak
+
+
+# --- Android Release Signing & Local Config ---
+key.properties
+local.properties
+*.jks
+*.keystore
+*.p12
+*.p8
+!key.properties.example
+.gradle/
+*.apk
+*.aab
+
+# --- Temporary & Documentation Screenshots ---
+docs/**/*.png
+docs/**/*.jpg
+docs/**/*.jpeg
+*.tmp
+
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+env/
+venv/
+ENV/
+*.egg-info/
+

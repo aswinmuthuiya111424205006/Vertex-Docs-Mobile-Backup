@@ -22,6 +22,18 @@ const envSchema = z.object({
   AWS_S3_BUCKET: z.string().optional(),
   AWS_ACCESS_KEY_ID: z.string().optional(),
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  // Internal AI Microservice Integration
+  AI_SERVICE_URL: z.string().default("http://127.0.0.1:8000"),
+  INTERNAL_SERVICE_SECRET: z.string().default("vertex-docs-ai-internal-secret-2026"),
+  // Configurable AI Provider Credentials
+  OPENAI_API_KEY: z.string().optional().default(""),
+  GEMINI_API_KEY: z.string().optional().default(""),
+  AI_PROVIDER: z.string().optional().default("auto"), // "openai" | "gemini" | "ollama" | "microservice" | "auto"
+  OLLAMA_BASE_URL: z.string().optional().default("http://127.0.0.1:11434"),
+  // Razorpay Payment Gateway Configuration
+  RAZORPAY_KEY_ID: z.string().optional().default(""),
+  RAZORPAY_KEY_SECRET: z.string().optional().default(""),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(""),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

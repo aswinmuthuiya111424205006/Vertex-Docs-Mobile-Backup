@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exceptions.dart';
+import '../../../core/storage/preference_storage.dart';
 import '../../../core/utils/file_utils.dart';
 import '../models/document_model.dart';
 
@@ -81,11 +82,130 @@ class DocumentApiService {
     }
   }
 
-  /// Uploads a single document to the user's cloud vault.
+  /// Uploads a single document to the user's cloud vault using Direct-to-S3 presigned tickets.
+  /// Falls back to legacy multipart upload if ticket-based upload is unavailable.
   static Future<DocumentModel> uploadDocument({
     required File file,
     String? title,
     String? description,
+    void Function(double progress)? onProgress,
+  }) async {
+    try {
+      final fileName = file.path.split(Platform.pathSeparator).last;
+      final fileSizeBytes = await file.length();
+      final isPdf = FileUtils.isPdf(fileName);
+      final isWord = FileUtils.isWord(fileName);
+      String mime = 'application/octet-stream';
+      if (isPdf) mime = 'application/pdf';
+      if (isWord) {
+        mime =
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      }
+
+      onProgress?.call(0.1);
+
+      // Phase 1: Request presigned upload ticket from API Gateway
+      final ticketResponse = await ApiClient.post(
+        ApiEndpoints.uploadTicket,
+        body: {
+          'fileName': fileName,
+          'fileSizeBytes': fileSizeBytes,
+          'mimeType': mime,
+          if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+          if (description != null && description.trim().isNotEmpty)
+            'description': description.trim(),
+        },
+      );
+
+      if (ticketResponse is Map<String, dynamic> &&
+          ticketResponse.containsKey('uploadUrl') &&
+          ticketResponse.containsKey('uploadToken')) {
+        final uploadUrl = ticketResponse['uploadUrl'] as String;
+        final uploadToken = ticketResponse['uploadToken'] as String;
+
+        onProgress?.call(0.3);
+
+        // Phase 2: Upload file bytes directly to the presigned storage URL
+        final resolvedUploadUrl = uploadUrl.startsWith('http')
+            ? uploadUrl
+            : '${await PreferenceStorage.getBaseUrl()}$uploadUrl';
+
+        final fileBytes = await file.readAsBytes();
+
+        final putResponse = await http
+            .put(
+              Uri.parse(resolvedUploadUrl),
+              headers: {
+                'Content-Type': mime,
+              },
+              body: fileBytes,
+            )
+            .timeout(const Duration(seconds: 120));
+
+        if (putResponse.statusCode != 200 && putResponse.statusCode != 204) {
+          throw Exception(
+            'Failed to upload file to storage (HTTP ${putResponse.statusCode}).',
+          );
+        }
+
+        onProgress?.call(0.7);
+
+        // Phase 3: Confirm upload with API Gateway
+        final confirmResponse = await ApiClient.post(
+          ApiEndpoints.confirmUpload,
+          body: {
+            'uploadToken': uploadToken,
+          },
+        );
+
+        if (confirmResponse is Map && confirmResponse.containsKey('document')) {
+          final docMap = confirmResponse['document'] as Map<String, dynamic>;
+          final doc = DocumentModel.fromJson(docMap);
+          onProgress?.call(1.0);
+          return doc.copyWith(
+            storagePath: file.path,
+            syncStatus: SyncStatus.synced,
+          );
+        }
+      }
+
+      throw Exception('Unexpected ticket response format from server.');
+    } on ApiException catch (e) {
+      if (e.statusCode == 413 || e.errorType == 'STORAGE_QUOTA_EXCEEDED') {
+        throw ApiException(
+          statusCode: 413,
+          errorType: 'STORAGE_QUOTA_EXCEEDED',
+          message:
+              'Storage quota exceeded (100 MiB limit for Free tier). Please delete older documents or upgrade to Pro.',
+        );
+      }
+      // If upload-ticket endpoint returns 404 or 501, fallback to legacy multipart upload
+      if (e.statusCode == 404 || e.statusCode == 501) {
+        return _legacyMultipartUpload(
+          file: file,
+          title: title,
+          description: description,
+          onProgress: onProgress,
+        );
+      }
+      rethrow;
+    } catch (_) {
+      // Graceful fallback to legacy upload on any transient direct-upload failure
+      return _legacyMultipartUpload(
+        file: file,
+        title: title,
+        description: description,
+        onProgress: onProgress,
+      );
+    }
+  }
+
+  /// Legacy multipart upload fallback for backwards compatibility
+  static Future<DocumentModel> _legacyMultipartUpload({
+    required File file,
+    String? title,
+    String? description,
+    void Function(double progress)? onProgress,
   }) async {
     final multipartFile = await http.MultipartFile.fromPath('file', file.path);
     final fields = <String, String>{};
@@ -96,6 +216,8 @@ class DocumentApiService {
       fields['description'] = description.trim();
     }
 
+    onProgress?.call(0.5);
+
     final response = await ApiClient.multipartPost(
       ApiEndpoints.uploadDocument,
       files: [multipartFile],
@@ -105,6 +227,7 @@ class DocumentApiService {
     if (response is Map && response.containsKey('document')) {
       final docMap = response['document'] as Map<String, dynamic>;
       final doc = DocumentModel.fromJson(docMap);
+      onProgress?.call(1.0);
       return doc.copyWith(
         storagePath: file.path,
         syncStatus: SyncStatus.synced,

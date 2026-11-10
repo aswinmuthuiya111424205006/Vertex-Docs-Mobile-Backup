@@ -66,7 +66,7 @@ class SubscriptionExpiredScreen extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navyPrimary,
+                  color: AppColors.primary,
                   letterSpacing: -0.4,
                 ),
               ),
@@ -123,7 +123,7 @@ class SubscriptionExpiredScreen extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.navyPrimary,
+                                  color: AppColors.primary,
                                 ),
                               ),
                               SizedBox(height: 2),
@@ -155,7 +155,7 @@ class SubscriptionExpiredScreen extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.navyPrimary,
+                            color: AppColors.primary,
                           ),
                         ),
                       ],
@@ -197,7 +197,7 @@ class SubscriptionExpiredScreen extends StatelessWidget {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.royalBlue,
+                  backgroundColor: AppColors.accentViolet,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(

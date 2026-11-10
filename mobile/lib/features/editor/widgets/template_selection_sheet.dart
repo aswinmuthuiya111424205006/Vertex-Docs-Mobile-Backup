@@ -28,7 +28,7 @@ class TemplateSelectionSheet extends StatelessWidget {
       title: 'Blank Document',
       description: 'Start fresh with a clean, unformatted A4 page.',
       icon: Icons.note_add_outlined,
-      color: AppColors.navyPrimary,
+      color: AppColors.primary,
       content: '',
     ),
     DocumentTemplate(
@@ -36,7 +36,7 @@ class TemplateSelectionSheet extends StatelessWidget {
       description:
           'Structured layout for careers, education, and achievements.',
       icon: Icons.badge_outlined,
-      color: AppColors.royalBlue,
+      color: AppColors.accentViolet,
       content: '''PROFESSIONAL RESUME
 
 [YOUR NAME]
@@ -196,7 +196,7 @@ Account: 9482-1049-3820''',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: AppColors.navyPrimary,
+              color: AppColors.primary,
             ),
           ),
           const SizedBox(height: 4),

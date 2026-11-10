@@ -215,7 +215,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
               Navigator.of(ctx).pop();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.navyPrimary,
+              backgroundColor: AppColors.primary,
             ),
             child: const Text('Insert'),
           ),
@@ -243,7 +243,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('Inserted image: $name'),
-                backgroundColor: AppColors.navyPrimary,
+                backgroundColor: AppColors.primary,
                 duration: const Duration(seconds: 2),
                 behavior: SnackBarBehavior.floating,
               ),
@@ -405,7 +405,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('PDF generated successfully: ${pdfDoc.fileName}'),
-          backgroundColor: AppColors.navyPrimary,
+          backgroundColor: AppColors.primary,
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(
             label: 'Open',
@@ -480,7 +480,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                         if (mounted) nav.pop();
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.navyPrimary,
+                        backgroundColor: AppColors.primary,
                       ),
                       child: const Text('Save Draft'),
                     ),
@@ -505,7 +505,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppColors.navyPrimary,
+            color: AppColors.primary,
           ),
         ),
         actions: [
@@ -515,7 +515,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             icon: Icon(
               Icons.undo_rounded,
               color: _undoStack.length > 1
-                  ? AppColors.navyPrimary
+                  ? AppColors.primary
                   : AppColors.textMuted,
             ),
             onPressed: _undoStack.length > 1 ? _undo : null,
@@ -526,7 +526,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             icon: Icon(
               Icons.redo_rounded,
               color: _redoStack.isNotEmpty
-                  ? AppColors.navyPrimary
+                  ? AppColors.primary
                   : AppColors.textMuted,
             ),
             onPressed: _redoStack.isNotEmpty ? _redo : null,
@@ -540,7 +540,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppColors.navyPrimary,
+                      color: AppColors.primary,
                     ),
                   )
                 : Icon(
@@ -548,7 +548,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                         ? Icons.save_rounded
                         : Icons.check_circle_outline_rounded,
                     color: _hasUnsavedChanges
-                        ? AppColors.royalBlue
+                        ? AppColors.accentViolet
                         : AppColors.success,
                   ),
             onPressed: _isSaving ? null : _saveDraft,
@@ -589,7 +589,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                   children: [
                     Icon(
                       Icons.share_outlined,
-                      color: AppColors.navyPrimary,
+                      color: AppColors.primary,
                       size: 20,
                     ),
                     SizedBox(width: 10),
@@ -810,7 +810,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             tooltip: 'Bold',
             icon: Icon(
               Icons.format_bold_rounded,
-              color: _isBold ? AppColors.royalBlue : AppColors.navyPrimary,
+              color: _isBold ? AppColors.accentViolet : AppColors.primary,
             ),
             onPressed: () {
               setState(() {
@@ -823,7 +823,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             tooltip: 'Italic',
             icon: Icon(
               Icons.format_italic_rounded,
-              color: _isItalic ? AppColors.royalBlue : AppColors.navyPrimary,
+              color: _isItalic ? AppColors.accentViolet : AppColors.primary,
             ),
             onPressed: () {
               setState(() {
@@ -836,7 +836,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             tooltip: 'Underline',
             icon: Icon(
               Icons.format_underlined_rounded,
-              color: _isUnderline ? AppColors.royalBlue : AppColors.navyPrimary,
+              color: _isUnderline ? AppColors.accentViolet : AppColors.primary,
             ),
             onPressed: () {
               setState(() {
@@ -879,8 +879,8 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             icon: Icon(
               Icons.format_align_left_rounded,
               color: _textAlign == TextAlign.left
-                  ? AppColors.royalBlue
-                  : AppColors.navyPrimary,
+                  ? AppColors.accentViolet
+                  : AppColors.primary,
             ),
             onPressed: () => setState(() => _textAlign = TextAlign.left),
           ),
@@ -890,8 +890,8 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             icon: Icon(
               Icons.format_align_center_rounded,
               color: _textAlign == TextAlign.center
-                  ? AppColors.royalBlue
-                  : AppColors.navyPrimary,
+                  ? AppColors.accentViolet
+                  : AppColors.primary,
             ),
             onPressed: () => setState(() => _textAlign = TextAlign.center),
           ),
@@ -901,8 +901,8 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             icon: Icon(
               Icons.format_align_right_rounded,
               color: _textAlign == TextAlign.right
-                  ? AppColors.royalBlue
-                  : AppColors.navyPrimary,
+                  ? AppColors.accentViolet
+                  : AppColors.primary,
             ),
             onPressed: () => setState(() => _textAlign = TextAlign.right),
           ),
@@ -912,8 +912,8 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             icon: Icon(
               Icons.format_align_justify_rounded,
               color: _textAlign == TextAlign.justify
-                  ? AppColors.royalBlue
-                  : AppColors.navyPrimary,
+                  ? AppColors.accentViolet
+                  : AppColors.primary,
             ),
             onPressed: () => setState(() => _textAlign = TextAlign.justify),
           ),
@@ -924,7 +924,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             tooltip: 'Insert Image',
             icon: const Icon(
               Icons.add_photo_alternate_rounded,
-              color: AppColors.navyPrimary,
+              color: AppColors.primary,
             ),
             onPressed: _insertImage,
           ),
@@ -934,7 +934,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             tooltip: 'Bullet List',
             icon: const Icon(
               Icons.format_list_bulleted_rounded,
-              color: AppColors.navyPrimary,
+              color: AppColors.primary,
             ),
             onPressed: _insertBulletList,
           ),
@@ -943,7 +943,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             tooltip: 'Numbered List',
             icon: const Icon(
               Icons.format_list_numbered_rounded,
-              color: AppColors.navyPrimary,
+              color: AppColors.primary,
             ),
             onPressed: _insertNumberedList,
           ),
@@ -952,14 +952,14 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             tooltip: 'Insert Table',
             icon: const Icon(
               Icons.table_chart_outlined,
-              color: AppColors.navyPrimary,
+              color: AppColors.primary,
             ),
             onPressed: _insertTable,
           ),
           // Hyperlink
           IconButton(
             tooltip: 'Insert Link',
-            icon: const Icon(Icons.link_rounded, color: AppColors.navyPrimary),
+            icon: const Icon(Icons.link_rounded, color: AppColors.primary),
             onPressed: _insertHyperlink,
           ),
           // Page Break
@@ -967,7 +967,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             tooltip: 'Insert Page Break',
             icon: const Icon(
               Icons.insert_page_break_rounded,
-              color: AppColors.navyPrimary,
+              color: AppColors.primary,
             ),
             onPressed: _insertPageBreak,
           ),

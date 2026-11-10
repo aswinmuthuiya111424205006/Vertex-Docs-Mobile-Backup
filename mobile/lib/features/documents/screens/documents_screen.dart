@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/app_empty_state.dart';
+import '../../../shared/widgets/app_search_bar.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/document_provider.dart';
 import '../widgets/document_card.dart';
@@ -89,30 +91,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           // Search Input Bar
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: TextField(
+            child: AppSearchBar(
               controller: _searchController,
+              hintText: 'Search documents by title or filename...',
               onChanged: (val) => docProvider.setSearchQuery(val),
-              decoration: InputDecoration(
-                hintText: 'Search documents by title or filename...',
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  color: AppColors.textSecondary,
-                  size: 22,
-                ),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          docProvider.setSearchQuery('');
-                        },
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
+              onClear: () => docProvider.setSearchQuery(''),
             ),
           ),
 
@@ -134,9 +117,16 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           // Documents List / Grid
           Expanded(
             child: RefreshIndicator(
+              color: AppColors.primary,
               onRefresh: () => docProvider.loadDocuments(),
-              child: docs.isEmpty
-                  ? AppEmptyState(
+              child: docProvider.isLoading && docs.isEmpty
+                  ? const SingleChildScrollView(
+                      physics: AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.symmetric(horizontal: 20),
+                      child: AppSkeletonDocumentList(itemCount: 6),
+                    )
+                  : docs.isEmpty
+                      ? AppEmptyState(
                       icon: Icons.folder_open_rounded,
                       title: 'No Documents Found',
                       message: docProvider.searchQuery.isNotEmpty
@@ -148,28 +138,33 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       },
                     )
                   : docProvider.isGridView
-                  ? GridView.builder(
-                      padding: const EdgeInsets.all(20),
-                      itemCount: docs.length,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
+                      ? GridView.builder(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 2,
-                            crossAxisSpacing: 14,
-                            mainAxisSpacing: 14,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
                             childAspectRatio: 0.88,
                           ),
-                      itemBuilder: (ctx, i) {
-                        return DocumentCard(document: docs[i], isGrid: true);
-                      },
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                      itemCount: docs.length,
-                      separatorBuilder: (ctx, i) => const SizedBox(height: 10),
-                      itemBuilder: (ctx, i) {
-                        return DocumentCard(document: docs[i], isGrid: false);
-                      },
-                    ),
+                          itemCount: docs.length,
+                          itemBuilder: (ctx, i) =>
+                              DocumentCard(document: docs[i], isGrid: true),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          itemCount: docs.length,
+                          separatorBuilder: (ctx, i) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (ctx, i) =>
+                              DocumentCard(document: docs[i], isGrid: false),
+                        ),
             ),
           ),
         ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../editor/screens/word_editor_screen.dart';
 import '../../editor/widgets/template_selection_sheet.dart';
 import '../../pdf_tools/screens/image_to_pdf_screen.dart';
@@ -30,8 +31,8 @@ class CreateOptionsModal extends StatelessWidget {
         maxHeight: maxHeight,
       ),
       decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.bottomSheet)),
       ),
       child: SafeArea(
         top: false,
@@ -58,7 +59,7 @@ class CreateOptionsModal extends StatelessWidget {
             Flexible(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -68,8 +69,9 @@ class CreateOptionsModal extends StatelessWidget {
                       'Create or Import Document',
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navyPrimary,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text,
+                        letterSpacing: -0.3,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -80,13 +82,13 @@ class CreateOptionsModal extends StatelessWidget {
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
 
                     // 1. Blank Document
                     _buildOptionTile(
                       context,
                       icon: Icons.edit_note_rounded,
-                      color: AppColors.navyPrimary,
+                      color: AppColors.primary,
                       title: 'Blank Document',
                       subtitle:
                           'Start with an unformatted Word-style A4 paper canvas',
@@ -105,7 +107,7 @@ class CreateOptionsModal extends StatelessWidget {
                     _buildOptionTile(
                       context,
                       icon: Icons.dashboard_customize_outlined,
-                      color: AppColors.royalBlue,
+                      color: AppColors.accentViolet,
                       title: 'From Template',
                       subtitle:
                           'Professional Resume, Project Proposal, Meeting Minutes',
@@ -116,7 +118,7 @@ class CreateOptionsModal extends StatelessWidget {
                           isScrollControlled: true,
                           shape: const RoundedRectangleBorder(
                             borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(20),
+                              top: Radius.circular(AppRadius.bottomSheet),
                             ),
                           ),
                           builder: (ctx) => TemplateSelectionSheet(
@@ -172,6 +174,21 @@ class CreateOptionsModal extends StatelessWidget {
                         );
                       },
                     ),
+                    const SizedBox(height: 12),
+
+                    // 5. Ask Vertex AI Assistant
+                    _buildOptionTile(
+                      context,
+                      icon: Icons.auto_awesome,
+                      color: AppColors.primary,
+                      title: 'Ask Vertex AI Assistant',
+                      subtitle:
+                          'Chat, summarize, translate, and question your documents',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).pushNamed('/vertex_ai');
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -192,17 +209,17 @@ class CreateOptionsModal extends StatelessWidget {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.border),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x05000000),
-              blurRadius: 4,
+              color: Color(0x0617152D),
+              blurRadius: 8,
               offset: Offset(0, 2),
             ),
           ],
@@ -210,10 +227,10 @@ class CreateOptionsModal extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(icon, color: color, size: 24),
             ),
@@ -227,7 +244,7 @@ class CreateOptionsModal extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navyPrimary,
+                      color: AppColors.text,
                     ),
                   ),
                   const SizedBox(height: 2),

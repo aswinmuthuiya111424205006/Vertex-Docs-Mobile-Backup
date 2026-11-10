@@ -25,7 +25,7 @@ class WordPreviewScreen extends StatelessWidget {
             tooltip: 'Edit Document',
             icon: const Icon(
               Icons.edit_note_rounded,
-              color: AppColors.royalBlue,
+              color: AppColors.accentViolet,
             ),
             onPressed: () {
               Navigator.of(context).push(
@@ -88,7 +88,7 @@ class WordPreviewScreen extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navyPrimary,
+                      color: AppColors.primary,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -140,7 +140,7 @@ class WordPreviewScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.navyPrimary,
+                          color: AppColors.primary,
                         ),
                       ),
                       Container(
@@ -157,7 +157,7 @@ class WordPreviewScreen extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.royalBlue,
+                            color: AppColors.accentViolet,
                           ),
                         ),
                       ),
@@ -191,7 +191,7 @@ class WordPreviewScreen extends StatelessWidget {
               label: const Text('Open in Word-Style Editor'),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
-                backgroundColor: AppColors.navyPrimary,
+                backgroundColor: AppColors.primary,
               ),
             ),
           ],

@@ -5,7 +5,9 @@ import '../../../core/constants/app_colors.dart';
 import '../models/subscription_plan_model.dart';
 import '../providers/subscription_provider.dart';
 import 'compare_plans_screen.dart';
-import 'payment_screen.dart';
+import '../services/in_app_purchase_service.dart';
+import '../../payments/presentation/screens/payment_screen.dart';
+import '../../profile/screens/server_config_dialog.dart';
 
 class UpgradeToProScreen extends StatefulWidget {
   const UpgradeToProScreen({super.key});
@@ -55,7 +57,7 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFF08142F),
+      backgroundColor: const Color(0xFF0F0E24),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -64,6 +66,36 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.dns_rounded, color: Colors.white70, size: 20),
+            tooltip: 'Server Connectivity Settings',
+            onPressed: () async {
+              final sub = context.read<SubscriptionProvider>();
+              await ServerConfigDialog.show(context);
+              if (mounted) {
+                sub.loadPlans();
+              }
+            },
+          ),
+          TextButton(
+            onPressed: () async {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Checking Google Play / App Store for active purchases...'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+              await InAppPurchaseService.restorePurchases();
+            },
+            child: const Text(
+              'Restore',
+              style: TextStyle(
+                color: Color(0xFFCBD5E1),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
           TextButton.icon(
             onPressed: () {
               Navigator.of(context).push(
@@ -170,20 +202,20 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? const Color(0xFF1E3A8A)
-                                      : const Color(0xFF0F2148),
+                                      ? const Color(0xFF281C56)
+                                      : const Color(0xFF1E1B38),
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
                                     color: isSelected
-                                        ? const Color(0xFF60A5FA)
-                                        : const Color(0xFF1E293B),
+                                        ? AppColors.primary
+                                        : const Color(0xFF322E58),
                                     width: isSelected ? 2 : 1,
                                   ),
                                   boxShadow: isSelected
                                       ? [
                                           BoxShadow(
-                                            color: const Color(0xFF2563EB)
-                                                .withValues(alpha: 0.3),
+                                            color: AppColors.primary
+                                                .withValues(alpha: 0.35),
                                             blurRadius: 12,
                                             offset: const Offset(0, 4),
                                           ),
@@ -335,9 +367,9 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               decoration: const BoxDecoration(
-                color: Color(0xFF0B1939),
+                color: Color(0xFF17152D),
                 border: Border(
-                  top: BorderSide(color: Color(0xFF1E293B), width: 1),
+                  top: BorderSide(color: Color(0xFF322E58), width: 1),
                 ),
               ),
               child: Row(
@@ -373,12 +405,12 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) =>
-                                PaymentScreen(selectedPlan: selectedPlan),
+                                RazorpayPaymentScreen(selectedPlan: selectedPlan),
                           ),
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.royalBlue,
+                        backgroundColor: AppColors.accentViolet,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(

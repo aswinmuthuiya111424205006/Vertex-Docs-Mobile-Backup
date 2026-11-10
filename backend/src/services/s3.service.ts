@@ -151,6 +151,18 @@ export class S3Service {
   }
 
   /**
+   * Retrieves an object from S3 as a Buffer.
+   */
+  public static async getObjectBuffer(key: string): Promise<Buffer> {
+    const { stream } = await this.getObjectStream(key);
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
+
+  /**
    * Generates a secure, temporary presigned download URL (default: 15 minutes).
    * URL enforces private access and sets content-disposition with safe filename.
    */

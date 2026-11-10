@@ -53,15 +53,15 @@ extension SyncStatusX on SyncStatus {
       case SyncStatus.localOnly:
         return AppColors.textSecondary;
       case SyncStatus.uploading:
-        return AppColors.royalBlue;
+        return AppColors.accentViolet;
       case SyncStatus.synced:
         return AppColors.success;
       case SyncStatus.downloading:
-        return AppColors.royalBlue;
+        return AppColors.accentViolet;
       case SyncStatus.failed:
         return AppColors.error;
       case SyncStatus.cloudOnly:
-        return AppColors.royalBlue;
+        return AppColors.accentViolet;
     }
   }
 
@@ -99,6 +99,7 @@ class DocumentModel {
   final bool isLocalDraft;
   final String? content;
   final SyncStatus syncStatus;
+  final String? folder;
 
   DocumentModel({
     required this.id,
@@ -116,6 +117,7 @@ class DocumentModel {
     this.isLocalDraft = false,
     this.content,
     this.syncStatus = SyncStatus.localOnly,
+    this.folder,
   });
 
   bool get isPdf => FileUtils.isPdf(fileName) || mimeType.contains('pdf');
@@ -185,6 +187,7 @@ class DocumentModel {
       isLocalDraft: json['isLocalDraft'] == true,
       content: json['content']?.toString(),
       syncStatus: resolvedSyncStatus,
+      folder: json['folder']?.toString(),
     );
   }
 
@@ -205,6 +208,7 @@ class DocumentModel {
       'isLocalDraft': isLocalDraft,
       'content': content,
       'syncStatus': syncStatus.name,
+      if (folder != null) 'folder': folder,
     };
   }
 
@@ -224,6 +228,7 @@ class DocumentModel {
     bool? isLocalDraft,
     String? content,
     SyncStatus? syncStatus,
+    String? folder,
   }) {
     return DocumentModel(
       id: id ?? this.id,
@@ -241,6 +246,7 @@ class DocumentModel {
       isLocalDraft: isLocalDraft ?? this.isLocalDraft,
       content: content ?? this.content,
       syncStatus: syncStatus ?? this.syncStatus,
+      folder: folder ?? this.folder,
     );
   }
 }

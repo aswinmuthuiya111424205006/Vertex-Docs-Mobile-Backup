@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/theme/app_typography.dart';
 
 class AppEmptyState extends StatelessWidget {
   final IconData icon;
@@ -22,49 +24,49 @@ class AppEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32.0),
+        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: AppColors.royalBlueSoft,
+                color: AppColors.lightPurple,
                 shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  width: 1.5,
+                ),
               ),
-              child: Icon(icon, size: 48, color: AppColors.royalBlue),
+              child: Icon(icon, size: 44, color: AppColors.primary),
             ),
             const SizedBox(height: 20),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+              style: AppTypography.titleLarge,
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
+              style: AppTypography.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
-                height: 1.4,
               ),
             ),
             if (buttonLabel != null && onButtonPressed != null) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               ElevatedButton.icon(
                 onPressed: onButtonPressed,
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: Text(buttonLabel!),
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(180, 44),
-                  backgroundColor: AppColors.navyPrimary,
+                  minimumSize: const Size(180, 48),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textWhite,
+                  elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppRadius.button),
                   ),
                 ),
               ),

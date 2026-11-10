@@ -523,4 +523,169 @@ export class DocumentService {
       console.warn(`[DocumentService] Failed to delete file at ${doc.storagePath}:`, storageErr);
     }
   }
+
+  /**
+   * Retrieves a document's binary buffer, verifying user ownership.
+   */
+  public static async getDocumentBuffer(
+    documentId: string,
+    userId: string
+  ): Promise<{ buffer: Buffer; fileName: string; title: string; originalName: string }> {
+    const doc = await prisma.document.findFirst({
+      where: {
+        id: documentId,
+        userId,
+      },
+    });
+
+    if (!doc) {
+      throw new AppError(404, "NotFound", `Document ${documentId} not found or access denied.`);
+    }
+
+    let buffer: Buffer;
+    if (doc.storagePath.startsWith("s3://")) {
+      const parts = doc.storagePath.replace(/^s3:\/\//, "").split("/");
+      parts.shift();
+      const s3Key = parts.join("/");
+      buffer = await S3Service.getObjectBuffer(s3Key);
+    } else {
+      const absPath = path.resolve(doc.storagePath);
+      if (!fs.existsSync(absPath)) {
+        throw new AppError(404, "NotFound", `Document file is missing from storage.`);
+      }
+      buffer = await fs.promises.readFile(absPath);
+    }
+
+    return {
+      buffer,
+      fileName: doc.fileName,
+      title: doc.title,
+      originalName: doc.originalName,
+    };
+  }
+
+  /**
+   * Saves a generated/processed buffer as a new Cloud Vault document.
+   * Enforces user storage quota, computes SHA-256 checksum, and persists atomically.
+   */
+  public static async saveBufferAsDocument(
+    userId: string,
+    buffer: Uint8Array | Buffer,
+    options: {
+      title?: string;
+      originalName?: string;
+      mimeType?: string;
+      description?: string;
+    } = {}
+  ): Promise<SerializedDocument> {
+    const nodeBuffer = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+    const fileSizeBytes = BigInt(nodeBuffer.byteLength);
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        storageQuotaBytes: true,
+        storageUsedBytes: true,
+        isActive: true,
+      },
+    });
+
+    if (!user || !user.isActive) {
+      throw new AppError(401, "Unauthorized", "User not found or account is deactivated.");
+    }
+
+    if (user.storageUsedBytes + fileSizeBytes > user.storageQuotaBytes) {
+      const remaining = user.storageQuotaBytes - user.storageUsedBytes;
+      throw new AppError(
+        400,
+        "QuotaExceeded",
+        `Storage quota exceeded. Free plan quota is 100 MiB (${formatBytes(user.storageQuotaBytes)}). Remaining: ${formatBytes(remaining)}. Output requires ${formatBytes(fileSizeBytes)}.`
+      );
+    }
+
+    const checksumSha256 = crypto.createHash("sha256").update(nodeBuffer).digest("hex");
+    const storageKey = crypto.randomUUID();
+    const rawExt = options.originalName ? path.extname(options.originalName).toLowerCase() : ".pdf";
+    const cleanExt = rawExt.replace(/^\./, "") || "pdf";
+    const fileName = `${storageKey}.${cleanExt}`;
+
+    const resolvedTitle =
+      options.title && options.title.trim().length > 0
+        ? options.title.trim()
+        : options.originalName
+        ? path.basename(options.originalName, rawExt)
+        : `Generated Document - ${Date.now() % 10000}`;
+
+    let storagePath: string;
+    let s3Key: string | null = null;
+    let targetPath: string | null = null;
+
+    if (env.STORAGE_DRIVER === "s3") {
+      if (!S3Service.isConfigured()) {
+        throw new AppError(
+          503,
+          "StoragePendingConfiguration",
+          "Amazon S3 cloud storage is not configured."
+        );
+      }
+      s3Key = S3Service.buildObjectKey(userId, storageKey, cleanExt);
+      const s3Upload = await S3Service.uploadObject({
+        key: s3Key,
+        buffer: nodeBuffer,
+        contentType: options.mimeType || "application/pdf",
+        originalFileName: options.originalName || `${resolvedTitle}.${cleanExt}`,
+        metadata: {
+          "checksum-sha256": checksumSha256,
+        },
+      });
+      storagePath = s3Upload.location;
+    } else {
+      const userStorageDir = path.resolve(env.STORAGE_LOCAL_PATH, "documents", userId);
+      if (!fs.existsSync(userStorageDir)) {
+        await fs.promises.mkdir(userStorageDir, { recursive: true });
+      }
+      targetPath = path.join(userStorageDir, fileName);
+      await fs.promises.writeFile(targetPath, nodeBuffer);
+      storagePath = targetPath;
+    }
+
+    try {
+      const [newDoc] = await prisma.$transaction([
+        prisma.document.create({
+          data: {
+            id: storageKey,
+            userId,
+            title: resolvedTitle,
+            fileName,
+            originalName: options.originalName || `${resolvedTitle}.${cleanExt}`,
+            mimeType: options.mimeType || "application/pdf",
+            fileSizeBytes,
+            storagePath,
+            storageKey,
+            fileExtension: cleanExt,
+            checksumSha256,
+            description: options.description || "Processed PDF Document",
+          },
+        }),
+        prisma.user.update({
+          where: { id: userId },
+          data: {
+            storageUsedBytes: {
+              increment: fileSizeBytes,
+            },
+          },
+        }),
+      ]);
+
+      return this.formatDocument(newDoc);
+    } catch (dbErr) {
+      if (s3Key && env.STORAGE_DRIVER === "s3") {
+        await S3Service.deleteObject(s3Key).catch(() => {});
+      } else if (targetPath && fs.existsSync(targetPath)) {
+        await fs.promises.unlink(targetPath).catch(() => {});
+      }
+      throw dbErr;
+    }
+  }
 }
