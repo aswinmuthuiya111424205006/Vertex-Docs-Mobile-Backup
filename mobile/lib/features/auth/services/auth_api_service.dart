@@ -10,24 +10,51 @@ import '../../../core/storage/preference_storage.dart';
 import '../../../core/storage/token_storage.dart';
 import '../models/user_model.dart';
 
+enum ConnectionFailureReason {
+  none,
+  backendStopped,
+  adbReverseMissing,
+  networkUnreachable,
+  wrongUrl,
+  databaseUnavailable,
+  requestTimeout,
+  unknown,
+}
+
 class ServerHealthResult {
   final bool isHealthy;
+  final bool backendRunning;
+  final bool databaseConnected;
   final String message;
+  final String? failureTitle;
+  final String? troubleshootingTip;
+  final ConnectionFailureReason failureReason;
   final int? responseTimeMs;
   final String? databaseStatus;
   final int? statusCode;
   final String? testedUrl;
   final ConnectionMode? mode;
+  final DateTime checkedAt;
+  final String? service;
 
-  const ServerHealthResult({
+  ServerHealthResult({
     required this.isHealthy,
+    bool? backendRunning,
+    bool? databaseConnected,
     required this.message,
+    this.failureTitle,
+    this.troubleshootingTip,
+    this.failureReason = ConnectionFailureReason.none,
     this.responseTimeMs,
     this.databaseStatus,
     this.statusCode,
     this.testedUrl,
     this.mode,
-  });
+    DateTime? checkedAt,
+    this.service,
+  })  : backendRunning = backendRunning ?? isHealthy,
+        databaseConnected = databaseConnected ?? (databaseStatus == 'connected'),
+        checkedAt = checkedAt ?? DateTime.now();
 }
 
 class AuthApiService {
@@ -154,27 +181,42 @@ class AuthApiService {
           body is Map &&
           body['status'] == 'healthy') {
         final db = body['database']?.toString() ?? 'connected';
+        final svc = body['service']?.toString() ?? 'vertex-docs-backend';
         final latency = sw.elapsedMilliseconds;
         return ServerHealthResult(
           isHealthy: true,
-          message:
-              'Connected (HTTP 200) • Database: $db • Latency: ${latency}ms',
+          backendRunning: true,
+          databaseConnected: db == 'connected',
+          message: 'Connected (HTTP 200) • Database: $db • Latency: ${latency}ms',
+          failureReason: ConnectionFailureReason.none,
           responseTimeMs: latency,
           databaseStatus: db,
           statusCode: 200,
           testedUrl: targetBase,
           mode: mode,
+          service: svc,
         );
       }
 
       final errorMsg = body is Map && body['message'] != null
           ? body['message'].toString()
           : 'Server returned HTTP ${response.statusCode}';
+      final isDbDown = body is Map && body['database'] == 'disconnected';
 
       return ServerHealthResult(
         isHealthy: false,
+        backendRunning: true,
+        databaseConnected: !isDbDown,
         message: 'Endpoint reachable but unhealthy: $errorMsg',
+        failureTitle: isDbDown ? 'Database Unavailable' : 'Server Returned HTTP ${response.statusCode}',
+        troubleshootingTip: isDbDown
+            ? 'Backend Express server is running, but PostgreSQL is disconnected. Check DATABASE_URL in .env and run "npm run verify-db".'
+            : 'Check backend console logs for route errors or missing environment variables.',
+        failureReason: isDbDown
+            ? ConnectionFailureReason.databaseUnavailable
+            : ConnectionFailureReason.unknown,
         responseTimeMs: sw.elapsedMilliseconds,
+        databaseStatus: body is Map ? body['database']?.toString() : 'unknown',
         statusCode: response.statusCode,
         testedUrl: targetBase,
         mode: mode,
@@ -182,23 +224,73 @@ class AuthApiService {
     } on TimeoutException {
       sw.stop();
       final tip = mode == ConnectionMode.usb
-          ? 'Check USB cable or verify "adb reverse tcp:5000 tcp:5000" is running.'
+          ? 'The phone timed out reaching 127.0.0.1:5000.\n\nRequired steps:\n1. Keep USB cable connected.\n2. Run: adb reverse tcp:5000 tcp:5000 on your PC.\n3. Ensure backend is running (npm run dev in vertex-docs-backend).\n4. Tap "Retry Connection".'
           : 'Check if PC and phone are on the same Wi-Fi network and port 5000 is open in firewall.';
       return ServerHealthResult(
         isHealthy: false,
-        message: 'Connection timed out (${timeout.inSeconds}s). $tip',
+        backendRunning: false,
+        databaseConnected: false,
+        message: 'Connection timed out (${timeout.inSeconds}s).',
+        failureTitle: mode == ConnectionMode.usb
+            ? 'Connection Timed Out (ADB Reverse Missing or Server Offline)'
+            : 'Request Timed Out (${timeout.inSeconds}s)',
+        troubleshootingTip: tip,
+        failureReason: mode == ConnectionMode.usb
+            ? ConnectionFailureReason.adbReverseMissing
+            : ConnectionFailureReason.requestTimeout,
         responseTimeMs: sw.elapsedMilliseconds,
         testedUrl: targetBase,
         mode: mode,
       );
     } on SocketException catch (e) {
       sw.stop();
-      final tip = mode == ConnectionMode.usb
-          ? 'Connection refused. Ensure backend is running and execute: adb reverse tcp:5000 tcp:5000'
-          : 'Connection refused. Ensure backend binds to 0.0.0.0:5000 and PC firewall allows port 5000.';
+      final msg = e.message.toLowerCase();
+      final isRefused = msg.contains('refused') || e.osError?.errorCode == 111 || e.osError?.errorCode == 61;
+
+      String tip;
+      String failureTitle;
+      ConnectionFailureReason failureReason;
+
+      if (mode == ConnectionMode.usb) {
+        failureReason = ConnectionFailureReason.adbReverseMissing;
+        failureTitle = 'Connection Refused (ADB Reverse Missing or Server Offline)';
+        tip = 'The phone cannot reach 127.0.0.1:5000.\n\nRequired steps:\n1. Open a terminal on PC\n2. Run: adb reverse tcp:5000 tcp:5000\n3. Start backend: npm run dev in vertex-docs-backend\n4. Tap "Retry Connection"';
+      } else if (mode == ConnectionMode.wifi) {
+        failureReason = ConnectionFailureReason.networkUnreachable;
+        failureTitle = 'Connection Refused / LAN Unreachable';
+        tip = 'Could not reach host PC. Ensure backend binds to 0.0.0.0:5000, phone is on the same Wi-Fi, and PC Firewall allows port 5000.';
+      } else if (mode == ConnectionMode.emulator) {
+        failureReason = isRefused ? ConnectionFailureReason.backendStopped : ConnectionFailureReason.networkUnreachable;
+        failureTitle = 'Backend Server Not Running (10.0.2.2:5000)';
+        tip = 'Ensure Node.js backend is running on host PC: npm run dev in vertex-docs-backend.';
+      } else {
+        failureReason = ConnectionFailureReason.networkUnreachable;
+        failureTitle = 'Connection Failed';
+        tip = 'Check the server URL, IP, port, and ensure host is reachable.';
+      }
+
       return ServerHealthResult(
         isHealthy: false,
-        message: 'Network error (${e.message}). $tip',
+        backendRunning: false,
+        databaseConnected: false,
+        message: 'Network error: ${e.message}',
+        failureTitle: failureTitle,
+        troubleshootingTip: tip,
+        failureReason: failureReason,
+        responseTimeMs: sw.elapsedMilliseconds,
+        testedUrl: targetBase,
+        mode: mode,
+      );
+    } on FormatException catch (e) {
+      sw.stop();
+      return ServerHealthResult(
+        isHealthy: false,
+        backendRunning: false,
+        databaseConnected: false,
+        message: 'Invalid URL format: ${e.message}',
+        failureTitle: 'Wrong API URL',
+        troubleshootingTip: 'The API base URL format is invalid. Ensure it begins with http:// or https:// and specifies port 5000.',
+        failureReason: ConnectionFailureReason.wrongUrl,
         responseTimeMs: sw.elapsedMilliseconds,
         testedUrl: targetBase,
         mode: mode,
@@ -207,7 +299,12 @@ class AuthApiService {
       sw.stop();
       return ServerHealthResult(
         isHealthy: false,
+        backendRunning: false,
+        databaseConnected: false,
         message: e.message,
+        failureTitle: 'Network Exception',
+        troubleshootingTip: 'Ensure network connection is active.',
+        failureReason: ConnectionFailureReason.networkUnreachable,
         responseTimeMs: sw.elapsedMilliseconds,
         testedUrl: targetBase,
         mode: mode,
@@ -216,7 +313,12 @@ class AuthApiService {
       sw.stop();
       return ServerHealthResult(
         isHealthy: false,
+        backendRunning: false,
+        databaseConnected: false,
         message: 'Connection failed: $e',
+        failureTitle: 'Connection Error',
+        troubleshootingTip: 'Unexpected error testing server connection. Check server logs.',
+        failureReason: ConnectionFailureReason.unknown,
         responseTimeMs: sw.elapsedMilliseconds,
         testedUrl: targetBase,
         mode: mode,

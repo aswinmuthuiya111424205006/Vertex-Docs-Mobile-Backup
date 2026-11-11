@@ -46,16 +46,3 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
-
-
-# Android Signing Keystores & Secrets
-key.properties
-local.properties
-*.jks
-*.keystore
-*.p12
-*.p8
-!key.properties.example
-.gradle/
-*.apk
-*.aab

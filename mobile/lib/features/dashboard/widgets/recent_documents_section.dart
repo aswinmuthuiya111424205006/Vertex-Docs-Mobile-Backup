@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../documents/widgets/document_card.dart';
@@ -22,21 +23,21 @@ class RecentDocumentsSection extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Recent Documents',
+            Text(
+              context.l10n.recentDocuments,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
                 letterSpacing: -0.4,
               ),
             ),
             TextButton.icon(
               onPressed: onViewAll,
               icon: const Icon(Icons.arrow_forward_rounded, size: 14),
-              label: const Text(
-                'View All',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              label: Text(
+                context.l10n.viewAll,
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -46,9 +47,9 @@ class RecentDocumentsSection extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
               boxShadow: AppColors.subtleShadow,
             ),
             child: Center(
@@ -67,19 +68,19 @@ class RecentDocumentsSection extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'No Documents In Vault Yet',
+                  Text(
+                    context.l10n.noDocumentsInVaultYet,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.text,
+                      color: AppColors.textColor(context),
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Create a Word draft or import images to get started.',
+                  Text(
+                    context.l10n.noDocumentsInVaultSubtitle,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context)),
                   ),
                 ],
               ),

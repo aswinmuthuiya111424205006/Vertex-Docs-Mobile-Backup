@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../editor/screens/word_editor_screen.dart';
@@ -50,23 +51,23 @@ class QuickActionsRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 14),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Vertex AI Document Assistant',
-                        style: TextStyle(
+                        context.l10n.aiAssistantCardTitle,
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
                           letterSpacing: -0.2,
                         ),
                       ),
-                      SizedBox(height: 3),
+                      const SizedBox(height: 3),
                       Text(
-                        'Conversational Q&A with page provenance citations',
-                        style: TextStyle(
+                        context.l10n.aiAssistantCardSubtitle,
+                        style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFFF1EAFF),
                           height: 1.3,
@@ -88,12 +89,12 @@ class QuickActionsRow extends StatelessWidget {
         const SizedBox(height: 22),
 
         // Section Title: Quick Actions
-        const Text(
-          'Quick Actions',
+        Text(
+          context.l10n.quickActions,
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w800,
-            color: AppColors.text,
+            color: AppColors.textColor(context),
             letterSpacing: -0.4,
           ),
         ),
@@ -105,8 +106,8 @@ class QuickActionsRow extends StatelessWidget {
             Expanded(
               child: _buildActionCard(
                 context,
-                title: 'Upload File',
-                subtitle: 'Import PDF or Word',
+                title: context.l10n.uploadFile,
+                subtitle: context.l10n.uploadFileSubtitle,
                 icon: Icons.cloud_upload_rounded,
                 iconColor: const Color(0xFF0D9488),
                 bgColor: const Color(0xFFCCFBF1),
@@ -123,8 +124,8 @@ class QuickActionsRow extends StatelessWidget {
             Expanded(
               child: _buildActionCard(
                 context,
-                title: 'Image to PDF',
-                subtitle: 'Scan photos & camera',
+                title: context.l10n.imageToPdf,
+                subtitle: context.l10n.imageToPdfSubtitle,
                 icon: Icons.photo_camera_rounded,
                 iconColor: const Color(0xFFE11D48),
                 bgColor: const Color(0xFFFFE4E6),
@@ -147,8 +148,8 @@ class QuickActionsRow extends StatelessWidget {
             Expanded(
               child: _buildActionCard(
                 context,
-                title: 'New Document',
-                subtitle: 'A4 interactive editor',
+                title: context.l10n.newDocument,
+                subtitle: context.l10n.newDocumentSubtitle,
                 icon: Icons.edit_note_rounded,
                 iconColor: AppColors.cloudAccent,
                 bgColor: const Color(0xFFEFF6FF),
@@ -165,8 +166,8 @@ class QuickActionsRow extends StatelessWidget {
             Expanded(
               child: _buildActionCard(
                 context,
-                title: 'Merge PDF',
-                subtitle: 'Combine on-device',
+                title: context.l10n.mergePdf,
+                subtitle: context.l10n.mergePdfSubtitle,
                 icon: Icons.call_merge_rounded,
                 iconColor: AppColors.primary,
                 bgColor: AppColors.lightPurple,
@@ -187,18 +188,18 @@ class QuickActionsRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'PDF Tool Categories',
+            Text(
+              context.l10n.pdfToolCategories,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
                 letterSpacing: -0.4,
               ),
             ),
             TextButton(
               onPressed: () => onNavigateToTab(3, PdfToolCategory.all),
-              child: const Text('View All (7)'),
+              child: Text(context.l10n.viewAllWithCount(7)),
             ),
           ],
         ),
@@ -210,56 +211,63 @@ class QuickActionsRow extends StatelessWidget {
           child: Row(
             children: [
               _buildCategoryBox(
-                title: 'Organize PDF',
-                toolsCount: '5 Tools',
+                context,
+                title: context.l10n.organizePdf,
+                toolsCount: context.l10n.toolsCount(5),
                 icon: Icons.folder_open_rounded,
                 color: AppColors.primary,
                 onTap: () => onNavigateToTab(3, PdfToolCategory.organize),
               ),
               const SizedBox(width: 10),
               _buildCategoryBox(
-                title: 'Optimize PDF',
-                toolsCount: '3 Tools',
+                context,
+                title: context.l10n.optimizePdf,
+                toolsCount: context.l10n.toolsCount(3),
                 icon: Icons.speed_rounded,
                 color: const Color(0xFFD97706),
                 onTap: () => onNavigateToTab(3, PdfToolCategory.optimize),
               ),
               const SizedBox(width: 10),
               _buildCategoryBox(
-                title: 'Convert to PDF',
-                toolsCount: '4 Tools',
+                context,
+                title: context.l10n.convertToPdf,
+                toolsCount: context.l10n.toolsCount(4),
                 icon: Icons.picture_as_pdf_rounded,
                 color: const Color(0xFFE11D48),
                 onTap: () => onNavigateToTab(3, PdfToolCategory.convertToPdf),
               ),
               const SizedBox(width: 10),
               _buildCategoryBox(
-                title: 'Convert from PDF',
-                toolsCount: '4 Tools',
+                context,
+                title: context.l10n.convertFromPdf,
+                toolsCount: context.l10n.toolsCount(4),
                 icon: Icons.transform_rounded,
                 color: const Color(0xFF0284C7),
                 onTap: () => onNavigateToTab(3, PdfToolCategory.convertFromPdf),
               ),
               const SizedBox(width: 10),
               _buildCategoryBox(
-                title: 'Edit PDF',
-                toolsCount: '4 Tools',
+                context,
+                title: context.l10n.editPdf,
+                toolsCount: context.l10n.toolsCount(4),
                 icon: Icons.edit_note_rounded,
                 color: AppColors.accentViolet,
                 onTap: () => onNavigateToTab(3, PdfToolCategory.edit),
               ),
               const SizedBox(width: 10),
               _buildCategoryBox(
-                title: 'PDF Security',
-                toolsCount: '4 Tools',
+                context,
+                title: context.l10n.pdfSecurity,
+                toolsCount: context.l10n.toolsCount(4),
                 icon: Icons.security_rounded,
                 color: AppColors.deepPurple,
                 onTap: () => onNavigateToTab(3, PdfToolCategory.security),
               ),
               const SizedBox(width: 10),
               _buildCategoryBox(
-                title: 'PDF Intelligence',
-                toolsCount: '3 Tools',
+                context,
+                title: context.l10n.pdfIntelligence,
+                toolsCount: context.l10n.toolsCount(3),
                 icon: Icons.auto_awesome,
                 color: AppColors.primary,
                 onTap: () => onNavigateToTab(3, PdfToolCategory.intelligence),
@@ -274,8 +282,9 @@ class QuickActionsRow extends StatelessWidget {
           children: [
             Expanded(
               child: _buildCategoryTile(
-                title: 'PDFs',
-                count: '${docProvider.pdfDocumentCount}',
+                context,
+                title: context.l10n.pdfsFilter,
+                count: context.l10n.filesCount(docProvider.pdfDocumentCount),
                 icon: Icons.picture_as_pdf_rounded,
                 color: AppColors.pdfRed,
                 lightColor: AppColors.pdfRedLight,
@@ -290,8 +299,9 @@ class QuickActionsRow extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: _buildCategoryTile(
-                title: 'Word / Docs',
-                count: '${docProvider.wordDocumentCount}',
+                context,
+                title: context.l10n.wordDocsFilter,
+                count: context.l10n.filesCount(docProvider.wordDocumentCount),
                 icon: Icons.article_rounded,
                 color: AppColors.cloudAccent,
                 lightColor: const Color(0xFFEFF6FF),
@@ -309,7 +319,8 @@ class QuickActionsRow extends StatelessWidget {
     );
   }
 
-  Widget _buildCategoryBox({
+  Widget _buildCategoryBox(
+    BuildContext context, {
     required String title,
     required String toolsCount,
     required IconData icon,
@@ -319,9 +330,9 @@ class QuickActionsRow extends StatelessWidget {
     return Container(
       width: 134,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(AppRadius.cardSmall),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Material(
@@ -345,18 +356,18 @@ class QuickActionsRow extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   toolsCount,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryColor(context),
                   ),
                 ),
               ],
@@ -378,9 +389,9 @@ class QuickActionsRow extends StatelessWidget {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Material(
@@ -407,19 +418,19 @@ class QuickActionsRow extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.text,
+                          color: AppColors.textColor(context),
                           letterSpacing: -0.2,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryColor(context),
                         ),
                       ),
                     ],
@@ -433,7 +444,8 @@ class QuickActionsRow extends StatelessWidget {
     );
   }
 
-  Widget _buildCategoryTile({
+  Widget _buildCategoryTile(
+    BuildContext context, {
     required String title,
     required String count,
     required IconData icon,
@@ -443,9 +455,9 @@ class QuickActionsRow extends StatelessWidget {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Material(
@@ -472,26 +484,26 @@ class QuickActionsRow extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.text,
+                          color: AppColors.textColor(context),
                         ),
                       ),
                       Text(
-                        '$count files',
-                        style: const TextStyle(
+                        count,
+                        style: TextStyle(
                           fontSize: 11,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryColor(context),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_ios_rounded,
                   size: 13,
-                  color: AppColors.textMuted,
+                  color: AppColors.textSecondaryColor(context),
                 ),
               ],
             ),

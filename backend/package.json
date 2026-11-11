@@ -5,6 +5,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "adb:reverse": "adb reverse tcp:5000 tcp:5000",
+    "adb:status": "adb devices && adb reverse --list",
     "build": "rimraf dist && tsc",
     "start": "node dist/server.js",
     "test": "tsx src/tests/auth.test.ts && tsx src/tests/pdf-merge.test.ts && tsx src/tests/pdf-tools.test.ts && tsx src/tests/pdf-phase3.test.ts && tsx src/tests/pdf-phase4.test.ts && tsx src/tests/pdf-phase5.test.ts && tsx src/tests/pdf-phase6.test.ts && tsx src/tests/cloud-storage.test.ts && tsx src/tests/subscription.test.ts && tsx src/tests/s3-storage.test.ts && tsx src/tests/ai.test.ts && tsx src/tests/ai-phase3.test.ts && tsx src/tests/account-phase7.test.ts && tsx src/tests/assistant-recommendations.test.ts && tsx src/tests/assistant-phase2-usage-limits.test.ts",

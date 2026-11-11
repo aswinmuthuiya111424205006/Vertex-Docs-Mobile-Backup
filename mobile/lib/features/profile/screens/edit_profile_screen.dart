@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/localization/locale_provider.dart';
+import '../../../core/theme/theme_provider.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/profile_api_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({super.key});
+  final bool autoFetch;
+
+  const EditProfileScreen({super.key, this.autoFetch = true});
 
   static Future<void> show(BuildContext context) {
     return Navigator.of(context).push(
@@ -20,12 +25,13 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
-  bool _isLoading = true;
+  late bool _isLoading;
   bool _isSaving = false;
   String? _selectedAvatarUrl;
 
   // Preferences
   String _selectedTheme = 'system';
+  String _selectedLanguage = 'en';
   bool _pushNotifications = true;
   bool _emailNotifications = false;
   bool _autoSync = true;
@@ -33,12 +39,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _isLoading = widget.autoFetch;
     final authUser = context.read<AuthProvider>().currentUser;
     if (authUser != null) {
       _nameController.text = authUser.fullName ?? '';
       _emailController.text = authUser.email;
     }
-    _fetchProfile();
+    _selectedTheme = context.read<ThemeProvider>().themeModeName;
+    _selectedLanguage = context.read<LocaleProvider>().languageCode;
+    if (widget.autoFetch) {
+      _fetchProfile();
+    }
   }
 
   @override
@@ -60,7 +71,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           }
           _selectedAvatarUrl = profile.avatarUrl;
           final prefs = profile.preferences;
-          _selectedTheme = prefs['theme']?.toString() ?? 'system';
+          final serverTheme = prefs['theme']?.toString().toLowerCase();
+          final currentLocalTheme = context.read<ThemeProvider>().themeModeName;
+          if (serverTheme != null && ['light', 'dark', 'system'].contains(serverTheme)) {
+            if (currentLocalTheme == 'system' && serverTheme != 'system') {
+              _selectedTheme = serverTheme;
+              context.read<ThemeProvider>().setThemeModeByName(serverTheme);
+            } else {
+              _selectedTheme = currentLocalTheme;
+            }
+          } else {
+            _selectedTheme = currentLocalTheme;
+          }
+
+          final serverLang = prefs['language']?.toString().toLowerCase();
+          final currentLocalLang = context.read<LocaleProvider>().languageCode;
+          if (serverLang != null && ['en', 'ta', 'hi'].contains(serverLang)) {
+            if (currentLocalLang == 'en' && serverLang != 'en') {
+              _selectedLanguage = serverLang;
+              context.read<LocaleProvider>().setLanguageCode(serverLang);
+            } else {
+              _selectedLanguage = currentLocalLang;
+            }
+          } else {
+            _selectedLanguage = currentLocalLang;
+          }
           if (prefs['notifications'] is Map) {
             _pushNotifications = prefs['notifications']['push'] != false;
             _emailNotifications = prefs['notifications']['email'] == true;
@@ -87,8 +122,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final newName = _nameController.text.trim();
     if (newName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter your full name'),
+        SnackBar(
+          content: Text(context.l10n.pleaseEnterFullName),
           backgroundColor: AppColors.error,
         ),
       );
@@ -100,6 +135,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       final preferences = {
         'theme': _selectedTheme,
+        'language': _selectedLanguage,
         'notifications': {
           'push': _pushNotifications,
           'email': _emailNotifications,
@@ -114,11 +150,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
 
       if (!mounted) return;
+      await context.read<ThemeProvider>().setThemeModeByName(_selectedTheme);
+      if (!mounted) return;
+      await context.read<LocaleProvider>().setLanguageCode(_selectedLanguage);
+      if (!mounted) return;
       await context.read<AuthProvider>().updateLocalProfileName(newName);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully'),
+        SnackBar(
+          content: Text(context.l10n.profileUpdatedSuccessfully),
           backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
         ),
@@ -128,7 +168,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to update profile: $e'),
+            content: Text(context.l10n.failedToUpdateProfile(e.toString())),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -161,9 +201,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Select Profile Avatar',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.text),
+            Text(
+              context.l10n.selectProfileAvatar,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textColor(context)),
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -199,7 +239,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 setState(() => _selectedAvatarUrl = null);
                 Navigator.of(ctx).pop();
               },
-              child: const Text('Reset to Default Initials'),
+              child: Text(context.l10n.resetToDefaultInitials),
             ),
           ],
         ),
@@ -214,7 +254,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
-        title: const Text('Edit Profile'),
+        title: Text(context.l10n.editProfile),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
@@ -301,11 +341,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     border: Border.all(color: AppColors.borderColor(context)),
                     boxShadow: AppColors.subtleShadow,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                       Text(
-                        'Personal Info',
+                        context.l10n.personalInfo,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -321,7 +363,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           color: AppColors.textColor(context),
                         ),
                         decoration: InputDecoration(
-                          labelText: 'Full Name',
+                          labelText: context.l10n.fullName,
                           prefixIcon: Icon(
                             Icons.person_outline_rounded,
                             color: AppColors.primaryColor(context),
@@ -339,8 +381,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           color: AppColors.textColor(context),
                         ),
                         decoration: InputDecoration(
-                          labelText: 'Email Address',
-                          helperText: 'Registered account email (Non-changeable)',
+                          labelText: context.l10n.emailAddress,
+                          helperText: context.l10n.registeredEmailNonChangeable,
                           helperStyle: TextStyle(
                             fontSize: 11,
                             color: AppColors.textSecondaryColor(context),
@@ -363,6 +405,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ],
                   ),
                 ),
+              ),
                 const SizedBox(height: 16),
 
                 // Preferences
@@ -374,11 +417,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     border: Border.all(color: AppColors.borderColor(context)),
                     boxShadow: AppColors.subtleShadow,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                       Text(
-                        'Application Preferences',
+                        context.l10n.applicationPreferences,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -393,7 +438,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           color: AppColors.primaryColor(context),
                         ),
                         title: Text(
-                          'Theme Mode',
+                          context.l10n.themeMode,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -413,27 +458,85 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             DropdownMenuItem(
                               value: 'system',
                               child: Text(
-                                'System',
+                                context.l10n.themeSystem,
                                 style: TextStyle(color: AppColors.textColor(context)),
                               ),
                             ),
                             DropdownMenuItem(
                               value: 'light',
                               child: Text(
-                                'Light',
+                                context.l10n.themeLight,
                                 style: TextStyle(color: AppColors.textColor(context)),
                               ),
                             ),
                             DropdownMenuItem(
                               value: 'dark',
                               child: Text(
-                                'Dark',
+                                context.l10n.themeDark,
                                 style: TextStyle(color: AppColors.textColor(context)),
                               ),
                             ),
                           ],
                           onChanged: (val) {
-                            if (val != null) setState(() => _selectedTheme = val);
+                            if (val != null) {
+                              setState(() => _selectedTheme = val);
+                              context.read<ThemeProvider>().setThemeModeByName(val);
+                            }
+                          },
+                        ),
+                      ),
+                      Divider(color: AppColors.borderColor(context)),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          Icons.language_rounded,
+                          color: AppColors.primaryColor(context),
+                        ),
+                        title: Text(
+                          context.l10n.appLanguage,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textColor(context),
+                          ),
+                        ),
+                        trailing: DropdownButton<String>(
+                          value: _selectedLanguage,
+                          underline: const SizedBox(),
+                          dropdownColor: AppColors.surfaceCardColor(context),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textColor(context),
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: 'en',
+                              child: Text(
+                                'English',
+                                style: TextStyle(color: AppColors.textColor(context)),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'ta',
+                              child: Text(
+                                'தமிழ் (Tamil)',
+                                style: TextStyle(color: AppColors.textColor(context)),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'hi',
+                              child: Text(
+                                'हिन्दी (Hindi)',
+                                style: TextStyle(color: AppColors.textColor(context)),
+                              ),
+                            ),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() => _selectedLanguage = val);
+                              context.read<LocaleProvider>().setLanguageCode(val);
+                            }
                           },
                         ),
                       ),
@@ -441,7 +544,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          'Push Notifications',
+                          context.l10n.pushNotifications,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -449,7 +552,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                         ),
                         subtitle: Text(
-                          'Workflow completions and document alerts',
+                          context.l10n.pushNotificationsDesc,
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondaryColor(context),
@@ -463,7 +566,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          'Email Updates',
+                          context.l10n.emailUpdates,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -471,7 +574,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                         ),
                         subtitle: Text(
-                          'Monthly subscription digests and security reports',
+                          context.l10n.emailUpdatesDesc,
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondaryColor(context),
@@ -485,7 +588,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          'Auto-Sync Local Vault',
+                          context.l10n.autoSyncVault,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -493,7 +596,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                         ),
                         subtitle: Text(
-                          'Synchronize encrypted drafts when network connects',
+                          context.l10n.autoSyncVaultDesc,
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondaryColor(context),
@@ -506,6 +609,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ],
                   ),
                 ),
+              ),
                 const SizedBox(height: 24),
 
                 ElevatedButton(
@@ -528,7 +632,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           height: 20,
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         )
-                      : const Text('Save Profile Changes', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                      : Text(context.l10n.saveProfileChanges, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                 ),
                 const SizedBox(height: 32),
               ],

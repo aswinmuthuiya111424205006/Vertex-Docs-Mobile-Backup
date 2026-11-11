@@ -51,11 +51,12 @@ class ApiEndpoints {
   static const String pdfAiSummarize = '/pdf/ai/summarize';
   static const String pdfAiTranslate = '/pdf/ai/translate';
   static const String pdfAiMarkdown = '/pdf/ai/markdown';
+  static const String pdfAiQuestions = '/pdf/ai/questions';
   static const String pdfAiHistory = '/pdf/ai/history';
   static String pdfAiJob(String jobId) => '/pdf/ai/jobs/$jobId';
   static String pdfAiHistoryItem(String id) => '/pdf/ai/history/$id';
 
-  // Phase 7: Account, Security, Teams, Signatures & Workflows
+  // Phase 7 & Phase H: Account, Security, Teams, Signatures & Workflows
   static const String profile = '/profile';
   static const String profileAvatar = '/profile/avatar';
   static const String changePassword = '/auth/change-password';
@@ -71,9 +72,17 @@ class ApiEndpoints {
   static String respondInvitation(String id) => '/teams/invitations/$id/respond';
   static String teamMember(String teamId, String userId) => '/teams/$teamId/members/$userId';
 
-  // Saved Signatures
+  // Saved Signatures & Signature Requests (Tool 71)
   static const String signatures = '/signatures';
   static String signature(String id) => '/signatures/$id';
+  static const String signatureRequests = '/signature-requests';
+  static String signatureRequest(String id) => '/signature-requests/$id';
+  static String cancelSignatureRequest(String id) => '/signature-requests/$id/cancel';
+  static String remindSignatureRequest(String id) => '/signature-requests/$id/remind';
+  static String signatureRequestSign(String token) => '/signature-requests/sign/$token';
+  static String signatureRequestDecline(String token) => '/signature-requests/sign/$token/decline';
+  static String downloadSignatureRequestDoc(String id, {String type = 'completed'}) =>
+      '/signature-requests/$id/download?type=$type';
 
   // Workflows Automation
   static const String workflows = '/workflows';

@@ -13,8 +13,10 @@ import { paymentRouter } from "./modules/payments/payment.routes";
 import { profileRouter } from "./routes/profile.routes";
 import { teamRouter } from "./routes/team.routes";
 import { signatureRouter } from "./routes/signature.routes";
+import { signatureRequestRouter } from "./routes/signature-request.routes";
 import { workflowRouter } from "./routes/workflow.routes";
 import { assistantRouter } from "./modules/assistant/assistant.routes";
+import { ocrRouter } from "./routes/ocr.routes";
 import { env } from "./config/environment";
 import { AppError } from "./errors/app-error";
 import { UsageLimitError } from "./errors/usage-limit-error";
@@ -84,8 +86,10 @@ app.use("/api/ai", aiRouter);
 app.use("/api/profile", profileRouter);
 app.use("/api/teams", teamRouter);
 app.use("/api/signatures", signatureRouter);
+app.use("/api/signature-requests", signatureRequestRouter);
 app.use("/api/workflows", workflowRouter);
 app.use("/api/assistant", assistantRouter);
+app.use("/api/ocr", ocrRouter);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {

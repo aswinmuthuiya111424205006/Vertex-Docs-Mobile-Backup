@@ -28,6 +28,9 @@ class AiHistoryEntry {
     if (metadata['markdownPreview'] != null) {
       return metadata['markdownPreview'].toString();
     }
+    if (metadata['questionCount'] != null) {
+      return 'Generated ${metadata['questionCount']} grounded questions (${metadata['difficulty'] ?? 'Medium'}).';
+    }
     return 'Operation completed successfully.';
   }
 
@@ -40,6 +43,8 @@ class AiHistoryEntry {
       case 'CONVERSION':
       case 'MARKDOWN_CONVERSION':
         return 'PDF to Markdown';
+      case 'QUESTION_GENERATION':
+        return 'AI Question Generator';
       default:
         return jobType;
     }

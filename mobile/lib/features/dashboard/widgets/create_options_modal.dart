@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../editor/screens/word_editor_screen.dart';
 import '../../editor/widgets/template_selection_sheet.dart';
@@ -30,9 +31,9 @@ class CreateOptionsModal extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: maxHeight,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.bottomSheet)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.bottomSheet)),
       ),
       child: SafeArea(
         top: false,
@@ -48,7 +49,7 @@ class CreateOptionsModal extends StatelessWidget {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: AppColors.borderColor(context),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -65,21 +66,21 @@ class CreateOptionsModal extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Heading & Subtitle
-                    const Text(
-                      'Create or Import Document',
+                    Text(
+                      context.l10n.createOrImportDocument,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.text,
+                        color: AppColors.textColor(context),
                         letterSpacing: -0.3,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Choose how you would like to initiate your new document',
+                    Text(
+                      context.l10n.chooseHowToInitiate,
                       style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -89,9 +90,8 @@ class CreateOptionsModal extends StatelessWidget {
                       context,
                       icon: Icons.edit_note_rounded,
                       color: AppColors.primary,
-                      title: 'Blank Document',
-                      subtitle:
-                          'Start with an unformatted Word-style A4 paper canvas',
+                      title: context.l10n.blankDocument,
+                      subtitle: context.l10n.blankDocumentDesc,
                       onTap: () {
                         Navigator.of(context).pop();
                         Navigator.of(context).push(
@@ -108,9 +108,8 @@ class CreateOptionsModal extends StatelessWidget {
                       context,
                       icon: Icons.dashboard_customize_outlined,
                       color: AppColors.accentViolet,
-                      title: 'From Template',
-                      subtitle:
-                          'Professional Resume, Project Proposal, Meeting Minutes',
+                      title: context.l10n.fromTemplate,
+                      subtitle: context.l10n.fromTemplateDesc,
                       onTap: () {
                         Navigator.of(context).pop();
                         showModalBottomSheet(
@@ -143,9 +142,8 @@ class CreateOptionsModal extends StatelessWidget {
                       context,
                       icon: Icons.drive_folder_upload_outlined,
                       color: const Color(0xFF0D9488),
-                      title: 'Import Existing File',
-                      subtitle:
-                          'Select PDF, Word, or Text files from your phone',
+                      title: context.l10n.importExistingFile,
+                      subtitle: context.l10n.importExistingFileDesc,
                       onTap: () {
                         Navigator.of(context).pop();
                         Navigator.of(context).push(
@@ -162,9 +160,8 @@ class CreateOptionsModal extends StatelessWidget {
                       context,
                       icon: Icons.photo_library_rounded,
                       color: const Color(0xFFE11D48),
-                      title: 'Scan from Camera or Gallery',
-                      subtitle:
-                          'Scan camera or gallery photos directly into an A4 PDF document',
+                      title: context.l10n.scanFromCameraOrGallery,
+                      subtitle: context.l10n.scanFromCameraOrGalleryDesc,
                       onTap: () {
                         Navigator.of(context).pop();
                         Navigator.of(context).push(
@@ -181,9 +178,8 @@ class CreateOptionsModal extends StatelessWidget {
                       context,
                       icon: Icons.auto_awesome,
                       color: AppColors.primary,
-                      title: 'Ask Vertex AI Assistant',
-                      subtitle:
-                          'Chat, summarize, translate, and question your documents',
+                      title: context.l10n.askVertexAiAssistant,
+                      subtitle: context.l10n.askVertexAiAssistantDesc,
                       onTap: () {
                         Navigator.of(context).pop();
                         Navigator.of(context).pushNamed('/vertex_ai');
@@ -213,9 +209,9 @@ class CreateOptionsModal extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppColors.borderColor(context)),
           boxShadow: const [
             BoxShadow(
               color: Color(0x0617152D),
@@ -241,27 +237,27 @@ class CreateOptionsModal extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.text,
+                      color: AppColors.textColor(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryColor(context),
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.arrow_forward_ios_rounded,
               size: 14,
-              color: AppColors.textMuted,
+              color: AppColors.textSecondaryColor(context),
             ),
           ],
         ),

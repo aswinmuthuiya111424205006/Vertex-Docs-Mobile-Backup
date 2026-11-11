@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../models/user_session_model.dart';
 import '../services/profile_api_service.dart';
 
@@ -56,19 +57,19 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Revoke Session?'),
+        title: Text(context.l10n.revokeSessionTitle),
         content: Text(
-          'Are you sure you want to log out "${session.deviceInfo}"? Any unsaved edits on that device will be locked.',
+          context.l10n.revokeSessionConfirmMessage(session.deviceInfo),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Revoke'),
+            child: Text(context.l10n.revoke),
           ),
         ],
       ),
@@ -106,25 +107,25 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: AppColors.error),
-            SizedBox(width: 10),
-            Text('Log Out All Devices?'),
+            const Icon(Icons.warning_amber_rounded, color: AppColors.error),
+            const SizedBox(width: 10),
+            Text(context.l10n.logOutAllDevicesTitle),
           ],
         ),
-        content: const Text(
-          'This will terminate every active session across all your phones, tablets, and computers. You will need to log back in.',
+        content: Text(
+          context.l10n.logOutAllDevicesMessage,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Log Out All'),
+            child: Text(context.l10n.logOutAll),
           ),
         ],
       ),
@@ -167,12 +168,12 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
-        title: const Text('Active Sessions & Devices'),
+        title: Text(context.l10n.activeSessionsAndDevices),
         actions: [
           IconButton(
-            tooltip: 'Refresh Sessions',
+            tooltip: context.l10n.refreshSessions,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadSessions,
           ),
@@ -192,13 +193,13 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                         Text(
                           _errorMessage!,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                          style: TextStyle(fontSize: 14, color: AppColors.textSecondaryColor(context)),
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
                           onPressed: _loadSessions,
                           icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Retry'),
+                          label: Text(context.l10n.retry),
                         ),
                       ],
                     ),
@@ -228,22 +229,22 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                               child: const Icon(Icons.shield_rounded, color: Colors.white, size: 20),
                             ),
                             const SizedBox(width: 12),
-                            const Expanded(
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Session Isolation Guarantee',
+                                    context.l10n.sessionIsolationGuarantee,
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800,
-                                      color: AppColors.text,
+                                      color: AppColors.textColor(context),
                                     ),
                                   ),
-                                  SizedBox(height: 2),
+                                  const SizedBox(height: 2),
                                   Text(
-                                    'Each session is protected by cryptographic token rotation and PostgreSQL salt hashing.',
-                                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                    context.l10n.sessionIsolationDesc,
+                                    style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context)),
                                   ),
                                 ],
                               ),
@@ -253,11 +254,11 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        'LOGGED IN DEVICES (${_sessions.length})',
-                        style: const TextStyle(
+                        context.l10n.loggedInDevices(_sessions.length),
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryColor(context),
                           letterSpacing: 0.8,
                         ),
                       ),
@@ -266,14 +267,14 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                         Container(
                           padding: const EdgeInsets.all(28),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
+                            color: AppColors.surfaceCardColor(context),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: AppColors.borderColor(context)),
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Text(
-                              'No active sessions found.',
-                              style: TextStyle(color: AppColors.textSecondary),
+                              context.l10n.noActiveSessionsFound,
+                              style: TextStyle(color: AppColors.textSecondaryColor(context)),
                             ),
                           ),
                         )
@@ -283,10 +284,10 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                             margin: const EdgeInsets.only(bottom: 12),
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: AppColors.surface,
+                              color: AppColors.surfaceCardColor(context),
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
-                                color: session.isCurrent ? AppColors.primary : AppColors.border,
+                                color: session.isCurrent ? AppColors.primary : AppColors.borderColor(context),
                                 width: session.isCurrent ? 1.5 : 1.0,
                               ),
                               boxShadow: AppColors.subtleShadow,
@@ -299,12 +300,12 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                                   decoration: BoxDecoration(
                                     color: session.isCurrent
                                         ? AppColors.primary.withValues(alpha: 0.12)
-                                        : AppColors.background,
+                                        : AppColors.backgroundColor(context),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Icon(
                                     _getDeviceIcon(session.deviceInfo),
-                                    color: session.isCurrent ? AppColors.primary : AppColors.text,
+                                    color: session.isCurrent ? AppColors.primary : AppColors.textColor(context),
                                     size: 24,
                                   ),
                                 ),
@@ -320,10 +321,10 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                                               session.deviceInfo,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w800,
-                                                color: AppColors.text,
+                                                color: AppColors.textColor(context),
                                               ),
                                             ),
                                           ),
@@ -335,9 +336,9 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                                                 color: AppColors.primary,
                                                 borderRadius: BorderRadius.circular(6),
                                               ),
-                                              child: const Text(
-                                                'THIS DEVICE',
-                                                style: TextStyle(
+                                              child: Text(
+                                                context.l10n.thisDevice,
+                                                style: const TextStyle(
                                                   fontSize: 9,
                                                   fontWeight: FontWeight.w900,
                                                   color: Colors.white,
@@ -350,16 +351,16 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                                       const SizedBox(height: 4),
                                       Text(
                                         'IP: ${session.ipAddress ?? "Local"} • Active ${session.lastActiveAt.toLocal().toString().substring(0, 16)}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
-                                          color: AppColors.textSecondary,
+                                          color: AppColors.textSecondaryColor(context),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
                                 IconButton(
-                                  tooltip: 'Revoke Session',
+                                  tooltip: context.l10n.revoke,
                                   icon: const Icon(Icons.remove_circle_outline_rounded, color: AppColors.error),
                                   onPressed: () => _revokeSession(session),
                                 ),
@@ -371,9 +372,9 @@ class _ActiveSessionsScreenState extends State<ActiveSessionsScreen> {
                       OutlinedButton.icon(
                         onPressed: _logoutAll,
                         icon: const Icon(Icons.power_settings_new_rounded, color: AppColors.error),
-                        label: const Text(
-                          'Log Out All Other Devices',
-                          style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w700),
+                        label: Text(
+                          context.l10n.logOutAllOtherDevices,
+                          style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w700),
                         ),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: AppColors.error),

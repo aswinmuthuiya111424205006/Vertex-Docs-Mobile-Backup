@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'app.dart';
 import 'core/constants/app_colors.dart';
+import 'core/storage/preference_storage.dart';
 import 'features/notifications/services/notification_service.dart';
 
 void main() async {
@@ -11,6 +12,15 @@ void main() async {
   // Initialize background notification handling
   try {
     await NotificationService.initialize();
+  } catch (_) {}
+
+  // Load persisted theme mode and language to avoid startup flicker
+  ThemeMode initialThemeMode = ThemeMode.system;
+  Locale initialLocale = const Locale('en');
+  try {
+    initialThemeMode = await PreferenceStorage.getThemeMode();
+    final langCode = await PreferenceStorage.getLanguageCode();
+    initialLocale = Locale(langCode);
   } catch (_) {}
 
   // Set system UI styling for professional appearance
@@ -23,5 +33,10 @@ void main() async {
     ),
   );
 
-  runApp(const VertexDocsApp());
+  runApp(
+    VertexDocsApp(
+      initialThemeMode: initialThemeMode,
+      initialLocale: initialLocale,
+    ),
+  );
 }

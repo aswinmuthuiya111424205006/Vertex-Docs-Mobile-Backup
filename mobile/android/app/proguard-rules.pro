@@ -4,3 +4,16 @@
 
 # Flutter Local Notifications & Desugaring
 -dontwarn java.time.**
+
+# Razorpay SDK ProGuard Rules
+-keepattributes *Annotation*
+-dontwarn com.razorpay.**
+-keep class com.razorpay.** { *; }
+-optimizations !method/inlining/*
+
+# Flutter Secure Storage
+-keep class androidx.security.crypto.** { *; }
+
+# Syncfusion PDF & Image decoders
+-dontwarn com.syncfusion.**
+-keep class com.syncfusion.** { *; }

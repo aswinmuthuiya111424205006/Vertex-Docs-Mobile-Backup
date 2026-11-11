@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/config/api_config.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/storage/preference_storage.dart';
 import '../../auth/services/auth_api_service.dart';
 
@@ -198,7 +199,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Backend Connectivity',
+                          context.l10n.backendConnectivity,
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
@@ -207,7 +208,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Configure connection to Vertex Docs server',
+                          context.l10n.configureConnectionToServer,
                           style: TextStyle(
                             fontSize: 12,
                             color: secondaryTextColor,
@@ -254,8 +255,8 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                         children: [
                           Text(
                             isCurrentlyActive
-                                ? 'Active Configuration'
-                                : 'Draft Configuration',
+                                ? context.l10n.activeConfiguration
+                                : context.l10n.draftConfiguration,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -286,7 +287,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
 
               // Mode Selection Tabs
               Text(
-                'Select Connection Mode:',
+                context.l10n.selectConnectionMode,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -503,7 +504,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
               // Health Status Result Box
               if (_healthResult != null) ...[
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: _healthResult!.isHealthy
                         ? (isDark
@@ -512,7 +513,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                         : (isDark
                             ? const Color(0xFF33161C)
                             : AppColors.errorSoft),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: _healthResult!.isHealthy
                           ? AppColors.success
@@ -523,6 +524,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Header Row
                       Row(
                         children: [
                           Icon(
@@ -532,14 +534,14 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                             color: _healthResult!.isHealthy
                                 ? AppColors.success
                                 : AppColors.error,
-                            size: 20,
+                            size: 22,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               _healthResult!.isHealthy
                                   ? 'Connected Successfully (HTTP 200)'
-                                  : 'Connection Failed',
+                                  : (_healthResult!.failureTitle ?? 'Connection Failed'),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -552,12 +554,16 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                           if (_healthResult!.responseTimeMs != null)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(0xFF1E1B38)
                                     : Colors.white,
                                 borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: cardBorder,
+                                  width: 0.8,
+                                ),
                               ),
                               child: Text(
                                 '${_healthResult!.responseTimeMs}ms',
@@ -570,7 +576,45 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 10),
+
+                      // Diagnostic Status Chips
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _buildDiagnosticBadge(
+                            label: _healthResult!.backendRunning
+                                ? context.l10n.backendRunning
+                                : context.l10n.backendNotRunning,
+                            isPositive: _healthResult!.backendRunning,
+                            icon: _healthResult!.backendRunning
+                                ? Icons.cloud_done_rounded
+                                : Icons.cloud_off_rounded,
+                            isDark: isDark,
+                          ),
+                          _buildDiagnosticBadge(
+                            label: _healthResult!.databaseConnected
+                                ? context.l10n.databaseConnected
+                                : context.l10n.databaseUnavailable,
+                            isPositive: _healthResult!.databaseConnected,
+                            icon: Icons.storage_rounded,
+                            isDark: isDark,
+                          ),
+                          if (_selectedMode == ConnectionMode.usb)
+                            _buildDiagnosticBadge(
+                              label: _healthResult!.isHealthy
+                                  ? context.l10n.adbReverseConfigured
+                                  : context.l10n.adbReverseMissing,
+                              isPositive: _healthResult!.isHealthy,
+                              icon: Icons.usb_rounded,
+                              isDark: isDark,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Message & Timestamp
                       Text(
                         _healthResult!.message,
                         style: TextStyle(
@@ -585,13 +629,78 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                           height: 1.3,
                         ),
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${context.l10n.lastHealthCheck}: ${_formatTime(_healthResult!.checkedAt)}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: secondaryTextColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+
+                      // Troubleshooting Tip
+                      if (!_healthResult!.isHealthy &&
+                          _healthResult!.troubleshootingTip != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF1E1724)
+                                : const Color(0xFFFFF7ED),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF5A2A38)
+                                  : const Color(0xFFFFEDD5),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.build_rounded,
+                                      size: 14,
+                                      color: isDark
+                                          ? const Color(0xFFFCA5A5)
+                                          : const Color(0xFFC2410C)),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Troubleshooting & Resolution:',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? const Color(0xFFFCA5A5)
+                                          : const Color(0xFFC2410C),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _healthResult!.troubleshootingTip!,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? const Color(0xFFE2E8F0)
+                                      : const Color(0xFF7C2D12),
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
                 const SizedBox(height: 14),
               ],
 
-              // Action Buttons
+              // Action Buttons: Test Connection, Retry Connection, Save & Apply
               Row(
                 children: [
                   Expanded(
@@ -625,9 +734,18 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                                 ),
                               ),
                             )
-                          : const Icon(Icons.network_ping_rounded, size: 18),
+                          : Icon(
+                              _healthResult != null && !_healthResult!.isHealthy
+                                  ? Icons.refresh_rounded
+                                  : Icons.network_ping_rounded,
+                              size: 18,
+                            ),
                       label: Text(
-                        _testingConnection ? 'Testing...' : 'Test Connection',
+                        _testingConnection
+                            ? 'Testing...'
+                            : (_healthResult != null && !_healthResult!.isHealthy
+                                ? context.l10n.retryConnection
+                                : context.l10n.testConnection),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -646,9 +764,9 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                       ),
                       onPressed: _testingConnection ? null : _saveAndApply,
                       icon: const Icon(Icons.save_rounded, size: 18),
-                      label: const Text(
-                        'Save & Apply',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                      label: Text(
+                        context.l10n.saveAndApply,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -800,5 +918,53 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
         ],
       ),
     );
+  }
+
+  Widget _buildDiagnosticBadge({
+    required String label,
+    required bool isPositive,
+    required IconData icon,
+    required bool isDark,
+  }) {
+    final bgColor = isPositive
+        ? (isDark ? const Color(0xFF143825) : const Color(0xFFDCFCE7))
+        : (isDark ? const Color(0xFF381419) : const Color(0xFFFEE2E2));
+    final borderColor = isPositive
+        ? (isDark ? const Color(0xFF22C55E) : const Color(0xFF86EFAC))
+        : (isDark ? const Color(0xFFEF4444) : const Color(0xFFFCA5A5));
+    final textColor = isPositive
+        ? (isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D))
+        : (isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: borderColor, width: 0.8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: textColor),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatTime(DateTime dt) {
+    final h = dt.hour.toString().padLeft(2, '0');
+    final m = dt.minute.toString().padLeft(2, '0');
+    final s = dt.second.toString().padLeft(2, '0');
+    return '$h:$m:$s';
   }
 }

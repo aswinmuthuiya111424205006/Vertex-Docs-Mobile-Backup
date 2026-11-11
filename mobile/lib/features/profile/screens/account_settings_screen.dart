@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../documents/providers/document_provider.dart';
@@ -30,9 +31,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     final user = authProvider.currentUser;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
-        title: const Text('Account Settings'),
+        title: Text(context.l10n.accountSettings),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -41,9 +42,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
               boxShadow: AppColors.subtleShadow,
             ),
             child: Column(
@@ -52,12 +53,12 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Profile Information',
+                    Text(
+                      context.l10n.profileInformation,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.text,
+                        color: AppColors.textColor(context),
                       ),
                     ),
                     TextButton.icon(
@@ -66,7 +67,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                         setState(() {});
                       },
                       icon: const Icon(Icons.edit_rounded, size: 16),
-                      label: const Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      label: Text(context.l10n.edit, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -82,12 +83,14 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     ),
                   ),
                   title: Text(
-                    user?.displayName ?? 'Vertex Docs User',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.text),
+                    (user?.displayName != null && user!.displayName.trim().isNotEmpty)
+                        ? user.displayName
+                        : context.l10n.valuedUser,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.textColor(context)),
                   ),
                   subtitle: Text(
                     user?.email ?? '',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context)),
                   ),
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -118,20 +121,20 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
               boxShadow: AppColors.subtleShadow,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Security & Privacy',
+                Text(
+                  context.l10n.securityAndPrivacy,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -145,12 +148,12 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     ),
                     child: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
                   ),
-                  title: const Text('Change Password', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Verify old password & set new password', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.textMuted),
+                  title: Text(context.l10n.changePassword, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textColor(context))),
+                  subtitle: Text(context.l10n.changePasswordDesc, style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context))),
+                  trailing: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.textSecondaryColor(context)),
                   onTap: () => AccountSecurityScreen.show(context),
                 ),
-                const Divider(),
+                Divider(color: AppColors.borderColor(context)),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Container(
@@ -161,9 +164,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     ),
                     child: const Icon(Icons.devices_rounded, color: Color(0xFF0284C7)),
                   ),
-                  title: const Text('Active Devices & Sessions', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Inspect logged in phones and revoke lost tokens', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.textMuted),
+                  title: Text(context.l10n.activeDevicesAndSessions, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textColor(context))),
+                  subtitle: Text(context.l10n.activeDevicesDesc, style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context))),
+                  trailing: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.textSecondaryColor(context)),
                   onTap: () => ActiveSessionsScreen.show(context),
                 ),
               ],
@@ -175,30 +178,30 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
               boxShadow: AppColors.subtleShadow,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Local Storage & Cache',
+                Text(
+                  context.l10n.localStorageAndCache,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Local Vault Used', style: TextStyle(fontSize: 14, color: AppColors.textSecondary)),
+                    Text(context.l10n.localVaultUsed, style: TextStyle(fontSize: 14, color: AppColors.textSecondaryColor(context))),
                     Text(
                       FileUtils.formatBytes(docProvider.actualVaultUsageBytes),
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textColor(context)),
                     ),
                   ],
                 ),
@@ -206,10 +209,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Total Documents', style: TextStyle(fontSize: 14, color: AppColors.textSecondary)),
+                    Text(context.l10n.totalDocuments, style: TextStyle(fontSize: 14, color: AppColors.textSecondaryColor(context))),
                     Text(
-                      '${docProvider.documents.length} files',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text),
+                      context.l10n.filesCount(docProvider.documents.length),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textColor(context)),
                     ),
                   ],
                 ),
@@ -218,15 +221,15 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                   onPressed: () {
                     docProvider.refreshStorageMetrics();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Local Vault metrics refreshed.'),
+                      SnackBar(
+                        content: Text(context.l10n.metricsRefreshed),
                         backgroundColor: AppColors.success,
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
                   },
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Refresh Storage Metrics'),
+                  label: Text(context.l10n.refreshStorageMetrics),
                 ),
               ],
             ),

@@ -27,6 +27,20 @@ void main() {
       },
     );
 
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('net.nfet.printing'),
+      (MethodCall methodCall) async {
+        return null;
+      },
+    );
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('google_mlkit_text_recognizer'),
+      (MethodCall methodCall) async {
+        return null;
+      },
+    );
+
     // 1. Text-based PDF (single page)
     final doc1 = sf.PdfDocument();
     doc1.pages.add().graphics.drawString(

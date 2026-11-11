@@ -10,17 +10,48 @@ import '../../pdf_intelligence/screens/ai_pdf_summarizer_screen.dart';
 import '../../pdf_intelligence/screens/pdf_to_markdown_screen.dart';
 import '../../pdf_intelligence/screens/pdf_translator_screen.dart';
 import '../../profile/screens/workflows_management_sheet.dart';
+import 'alternate_mix_screen.dart';
+import 'bates_numbering_screen.dart';
+import 'booklet_screen.dart';
+import 'create_bookmarks_screen.dart';
+import 'deskew_pdf_screen.dart';
+import 'edit_metadata_screen.dart';
+import 'extract_images_pdf_screen.dart';
+import 'flatten_pdf_screen.dart';
+import 'flip_pdf_screen.dart';
+import 'grayscale_pdf_screen.dart';
+import 'header_footer_screen.dart';
+import 'nup_pdf_screen.dart';
+import 'pdf_to_png_screen.dart';
+import 'pdf_to_text_screen.dart';
+import 'remove_annotations_screen.dart';
+import 'resize_pdf_screen.dart';
+import 'reverse_pages_screen.dart';
 import 'compare_pdf_screen.dart';
 import 'compress_pdf_screen.dart';
 import 'crop_pdf_screen.dart';
+import 'csv_to_pdf_screen.dart';
 import 'edit_pdf_screen.dart';
+import 'epub_to_pdf_screen.dart';
 import 'excel_to_pdf_screen.dart';
 import 'extract_pages_screen.dart';
 import 'html_to_pdf_screen.dart';
+import 'hwp_to_pdf_screen.dart';
 import 'jpg_to_pdf_screen.dart';
 import 'merge_pdf_screen.dart';
 import 'ocr_pdf_screen.dart';
+import 'ods_to_pdf_screen.dart';
+import 'odt_to_pdf_screen.dart';
 import 'organize_pdf_screen.dart';
+import 'pages_to_pdf_screen.dart';
+import 'rtf_to_pdf_screen.dart';
+import 'txt_to_pdf_screen.dart';
+import 'zip_to_pdf_screen.dart';
+import 'pdf_annotator_screen.dart';
+import 'pdf_reader_screen.dart';
+import 'share_pdf_screen.dart';
+import 'request_signatures_screen.dart';
+import '../../pdf_intelligence/screens/ai_question_generator_screen.dart';
 import 'page_numbers_screen.dart';
 import 'pdf_forms_screen.dart';
 import 'pdf_to_excel_screen.dart';
@@ -36,6 +67,10 @@ import 'repair_pdf_screen.dart';
 import 'rotate_pdf_screen.dart';
 import 'scan_to_pdf_screen.dart';
 import 'sign_pdf_screen.dart';
+import 'split_by_bookmarks_screen.dart';
+import 'split_in_half_screen.dart';
+import 'split_by_size_screen.dart';
+import 'split_by_text_screen.dart';
 import 'split_pdf_screen.dart';
 import 'unlock_pdf_screen.dart';
 import 'watermark_pdf_screen.dart';
@@ -252,6 +287,142 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
           );
         },
       ),
+      PdfToolModel(
+        title: 'Alternate & Mix PDF',
+        subtitle: 'Interleave two PDF documents page-by-page with reverse and odd/even rules',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.shuffle_rounded,
+        color: AppColors.primary,
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Alternate & Mix PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const AlternateMixScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Split by Bookmarks',
+        subtitle: 'Partition document into separate files by embedded outline chapters',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.bookmarks_rounded,
+        color: const Color(0xFF6366F1),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Split by Bookmarks');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const SplitByBookmarksScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Split in Half',
+        subtitle: 'Split document in half evenly or cut 2-up scanned pages vertically/horizontally',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.safety_divider_rounded,
+        color: const Color(0xFF0EA5E9),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Split in Half');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const SplitInHalfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Split by Size',
+        subtitle: 'Partition large PDF files into smaller chunks strictly staying under an MB limit',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.data_usage_rounded,
+        color: const Color(0xFFF59E0B),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Split by Size');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const SplitBySizeScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Split by Text',
+        subtitle: 'Scan and split batch documents each time a specific keyword or regex occurs',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.find_in_page_rounded,
+        color: const Color(0xFF10B981),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Split by Text');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const SplitByTextScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'N-Up PDF',
+        subtitle: 'Combine 2, 4, 6, or 9 pages onto each sheet with custom margins',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.grid_view_rounded,
+        color: AppColors.primary,
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('N-Up PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const NUpPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Booklet Creation',
+        subtitle: 'Saddle-stitch folded printable imposition with fold guides',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.menu_book_rounded,
+        color: const Color(0xFF8B5CF6),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Booklet Creation');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const BookletScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Reverse Page Order',
+        subtitle: 'Invert page sequence (N...1) or flip duplex 2-page pairs',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.swap_vert_rounded,
+        color: const Color(0xFF0EA5E9),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Reverse Page Order');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const ReversePagesScreen()),
+          );
+        },
+      ),
 
       // 2. Optimize PDF (3 Tools)
       PdfToolModel(
@@ -302,6 +473,23 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
           _recordToolUsage('OCR PDF');
           Navigator.of(context).push(
             MaterialPageRoute(builder: (ctx) => const OcrPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Grayscale PDF',
+        subtitle: 'Convert color PDF to monochromatic black & white to save ink',
+        categoryName: 'Optimize PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.filter_b_and_w_rounded,
+        color: const Color(0xFF64748B),
+        category: PdfToolCategory.optimize,
+        onTap: () {
+          _recordToolUsage('Grayscale PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const GrayscalePdfScreen()),
           );
         },
       ),
@@ -393,6 +581,159 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         },
       ),
       PdfToolModel(
+        title: 'TXT to PDF',
+        subtitle: 'Format plain text documents into cleanly paginated PDF',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.description_rounded,
+        color: AppColors.primary,
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('TXT to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const TxtToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'RTF to PDF',
+        subtitle: 'Convert Rich Text Format (.rtf) preserving styling & paragraphs',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.article_rounded,
+        color: const Color(0xFF2563EB),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('RTF to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const RtfToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'HWP to PDF',
+        subtitle: 'Convert Hangul Word Processor documents (.hwp, .hwpx)',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.translate_rounded,
+        color: const Color(0xFF7C3AED),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('HWP to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const HwpToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'EPUB to PDF',
+        subtitle: 'Convert EPUB digital books into readable, paginated PDF',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.menu_book_rounded,
+        color: const Color(0xFFEA580C),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('EPUB to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const EpubToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'ZIP to PDF',
+        subtitle: 'Safely extract & combine archive images and docs into PDF',
+        categoryName: 'Convert PDF',
+        badge: 'SECURITY DEFENSE ACTIVE',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.folder_zip_rounded,
+        color: const Color(0xFF0D9488),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('ZIP to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const ZipToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'CSV to PDF',
+        subtitle: 'Convert CSV/TSV spreadsheets into structured PDF tables',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.table_chart_rounded,
+        color: const Color(0xFF16A34A),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('CSV to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const CsvToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Pages to PDF',
+        subtitle: 'Convert Apple Pages documents (.pages) using QuickLook previews',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.apple_rounded,
+        color: const Color(0xFF475569),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('Pages to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PagesToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'ODT to PDF',
+        subtitle: 'Convert OpenDocument Text (.odt) preserving headings & tables',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.article_outlined,
+        color: const Color(0xFF0284C7),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('ODT to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const OdtToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'ODS to PDF',
+        subtitle: 'Convert OpenDocument Spreadsheet (.ods) with multi-sheet support',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.table_view_rounded,
+        color: const Color(0xFF059669),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('ODS to PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const OdsToPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
         title: 'PDF to JPG',
         subtitle: 'Convert pages into JPG/PNG images and download ZIP archive',
         categoryName: 'Convert PDF',
@@ -474,6 +815,57 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
           _recordToolUsage('PDF to PDF/A');
           Navigator.of(context).push(
             MaterialPageRoute(builder: (ctx) => const PdfToPdfAScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Extract Images',
+        subtitle: 'Extract embedded photos & graphic assets losslessly into JPG/PNG',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.photo_library_outlined,
+        color: const Color(0xFF8B5CF6),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('Extract Images');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const ExtractImagesPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF to Text',
+        subtitle: 'Extract selectable text and structured paragraphs into plain .txt',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.text_snippet_rounded,
+        color: const Color(0xFF10B981),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('PDF to Text');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfToTextScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF to PNG',
+        subtitle: 'Rasterize pages to transparent, high-res PNG images at 72-300 DPI',
+        categoryName: 'Convert PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.photo_size_select_actual_rounded,
+        color: const Color(0xFFEC4899),
+        category: PdfToolCategory.convert,
+        onTap: () {
+          _recordToolUsage('PDF to PNG');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfToPngScreen()),
           );
         },
       ),
@@ -578,6 +970,159 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
           _recordToolUsage('PDF Forms');
           Navigator.of(context).push(
             MaterialPageRoute(builder: (ctx) => const PdfFormsScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Flatten PDF',
+        subtitle: 'Permanently bake form fields, widgets, and comments into background graphics',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.layers_clear_rounded,
+        color: AppColors.primary,
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Flatten PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const FlattenPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Bates Numbering',
+        subtitle: 'Stamp sequential legal identification numbers and prefixes across pages',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.tag_rounded,
+        color: const Color(0xFF6366F1),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Bates Numbering');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const BatesNumberingScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Create Bookmarks',
+        subtitle: 'Build and embed a clickable Table of Contents outline with custom page links',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.bookmark_add_rounded,
+        color: const Color(0xFF0EA5E9),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Create Bookmarks');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const CreateBookmarksScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Edit PDF Metadata',
+        subtitle: 'Inspect, customize, or wipe PDF document properties and keywords',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.info_outline_rounded,
+        color: const Color(0xFFF59E0B),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Edit PDF Metadata');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const EditMetadataScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Header & Footer',
+        subtitle: 'Add dynamic headers, footers, dates, and page counters ({page} of {total})',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.vertical_align_top_rounded,
+        color: const Color(0xFF10B981),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Header & Footer');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const HeaderFooterScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Remove Annotations',
+        subtitle: 'Permanently remove highlights, reviewer notes, and drawings from pages',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.comments_disabled_rounded,
+        color: const Color(0xFFEF4444),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Remove Annotations');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const RemoveAnnotationsScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Deskew PDF',
+        subtitle: 'Auto-detect and correct scanned document rotation angles',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.straighten_rounded,
+        color: const Color(0xFF0D9488),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Deskew PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const DeskewPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Resize PDF',
+        subtitle: 'A4, Letter, Legal, A3, A5 or custom dimensions with proportional fit',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.aspect_ratio_rounded,
+        color: const Color(0xFFF59E0B),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Resize PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const ResizePdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Flip PDF',
+        subtitle: 'Mirror page content horizontally (X) or vertically (Y)',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.flip_rounded,
+        color: const Color(0xFF3B82F6),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Flip PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const FlipPdfScreen()),
           );
         },
       ),
@@ -771,6 +1316,91 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
           _recordToolUsage('Word & Document Editor');
           Navigator.of(context).push(
             MaterialPageRoute(builder: (ctx) => const WordEditorScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF Annotator',
+        subtitle: 'Markup, draw, highlight & add sticky notes',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE TOOL',
+        isActive: true,
+        badgeColor: AppColors.primary,
+        icon: Icons.edit_note_rounded,
+        color: AppColors.primary,
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('PDF Annotator');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfAnnotatorScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'PDF Reader',
+        subtitle: 'Smooth viewing, text search & night mode',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE TOOL',
+        isActive: true,
+        badgeColor: const Color(0xFF2563EB),
+        icon: Icons.chrome_reader_mode_rounded,
+        color: const Color(0xFF2563EB),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('PDF Reader');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const PdfReaderScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Share PDF',
+        subtitle: 'Native Android sharing & page extraction',
+        categoryName: 'Organize PDF',
+        badge: 'ACTIVE TOOL',
+        isActive: true,
+        badgeColor: const Color(0xFF7C3AED),
+        icon: Icons.share_rounded,
+        color: const Color(0xFF7C3AED),
+        category: PdfToolCategory.organize,
+        onTap: () {
+          _recordToolUsage('Share PDF');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const SharePdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Request Signatures',
+        subtitle: 'Invite recipients, position fields & track audit log',
+        categoryName: 'PDF Security',
+        badge: 'ACTIVE TOOL',
+        isActive: true,
+        badgeColor: const Color(0xFF4F46E5),
+        icon: Icons.mark_email_read_rounded,
+        color: const Color(0xFF4F46E5),
+        category: PdfToolCategory.security,
+        onTap: () {
+          _recordToolUsage('Request Signatures');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const RequestSignaturesScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'AI Question Generator',
+        subtitle: 'Generate curriculum Q&A grounded in document text',
+        categoryName: 'PDF Intelligence',
+        badge: 'ACTIVE TOOL',
+        isActive: true,
+        badgeColor: const Color(0xFF7C3AED),
+        icon: Icons.psychology_rounded,
+        color: const Color(0xFF7C3AED),
+        category: PdfToolCategory.intelligence,
+        onTap: () {
+          _recordToolUsage('AI Question Generator');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const AiQuestionGeneratorScreen()),
           );
         },
       ),

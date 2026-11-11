@@ -34,6 +34,14 @@ const envSchema = z.object({
   RAZORPAY_KEY_ID: z.string().optional().default(""),
   RAZORPAY_KEY_SECRET: z.string().optional().default(""),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(""),
+  // SMTP Email Delivery Configuration
+  SMTP_HOST: z.string().optional().default(""),
+  SMTP_PORT: z.coerce.number().optional().default(587),
+  SMTP_USER: z.string().optional().default(""),
+  SMTP_PASS: z.string().optional().default(""),
+  SMTP_SECURE: z.string().optional().default("false"),
+  SMTP_FROM: z.string().optional().default("noreply@vertexdocs.com"),
+  API_BASE_URL: z.string().optional().default("https://api.vertexdocs.com"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

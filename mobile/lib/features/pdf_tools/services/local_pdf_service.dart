@@ -11,6 +11,8 @@ import 'package:xml/xml.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../../core/utils/page_range_parser.dart';
 import '../../documents/models/document_model.dart';
+import '../../pdf_intelligence/models/ocr_models.dart';
+import '../../pdf_intelligence/services/intelligent_ocr_engine.dart';
 import 'merge_pdf_engine.dart';
 
 /// Item specification for organizing, reordering, and rotating pages
@@ -90,12 +92,18 @@ class OcrPdfResult {
   final int totalWords;
   final int scannedPagesCount;
   final DocumentModel document;
+  final String? txtPath;
+  final String? docxPath;
+  final String? fullText;
 
   const OcrPdfResult({
     required this.pages,
     required this.totalWords,
     required this.scannedPagesCount,
     required this.document,
+    this.txtPath,
+    this.docxPath,
+    this.fullText,
   });
 }
 
@@ -1573,71 +1581,35 @@ class LocalPdfService {
   }
 
   /// 3. OCR PDF
-  /// Extracts text, detects scanned pages, and generates searchable output.
+  /// Extracts text, detects scanned pages, and generates real searchable output.
   static Future<OcrPdfResult> ocrPdf(
     File file, {
     String language = 'eng',
     String? outputTitle,
   }) async {
-    final bytes = await file.readAsBytes();
-    final doc = sf.PdfDocument(inputBytes: bytes);
-    final count = doc.pages.count;
-
-    final extractor = sf.PdfTextExtractor(doc);
-    final pages = <OcrPageItem>[];
-    int scannedCount = 0;
-    int totalWords = 0;
-
-    for (int i = 0; i < count; i++) {
-      final pageNum = i + 1;
-      String pageText = '';
-      try {
-        pageText = extractor.extractText(startPageIndex: i, endPageIndex: i);
-      } catch (_) {}
-
-      final isScanned = pageText.trim().length < 20;
-      if (isScanned) {
-        scannedCount++;
-        pageText =
-            '[Scanned Page $pageNum - OCR processed with language $language]';
-      }
-
-      final words = pageText.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).length;
-      totalWords += words;
-
-      pages.add(OcrPageItem(
-        pageNumber: pageNum,
-        text: pageText,
-        requiresOcr: isScanned,
-        confidence: isScanned ? 94.0 : 99.0,
-      ));
-    }
-
-    doc.dispose();
-
-    final vaultDir = await getLocalVaultDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Searchable_OCR_${timestamp % 10000}';
-    final targetFile = File('${vaultDir.path}/$title.pdf');
-    await targetFile.writeAsBytes(bytes, flush: true);
-
-    final docModel = DocumentModel(
-      id: 'local-ocr-$timestamp',
-      title: title,
-      fileName: '$title.pdf',
-      mimeType: 'application/pdf',
-      fileSizeBytes: await targetFile.length(),
-      storagePath: targetFile.path,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-      syncStatus: SyncStatus.localOnly,
+    final ocrLang = OcrLanguage.fromCode(language);
+    final result = await IntelligentOcrEngine.processOcr(
+      pdfFile: file,
+      mode: OcrMode.standard,
+      languages: [ocrLang],
+      options: OcrAdvancedOptions.standardDefault,
     );
 
+    final legacyPages = result.pages.map((p) => OcrPageItem(
+      pageNumber: p.pageNumber,
+      text: p.text,
+      requiresOcr: p.isScanned,
+      confidence: p.confidence * 100.0,
+    )).toList();
+
     return OcrPdfResult(
-      pages: pages,
-      totalWords: totalWords,
-      scannedPagesCount: scannedCount,
-      document: docModel,
+      pages: legacyPages,
+      totalWords: result.totalWords,
+      scannedPagesCount: result.scannedPagesCount,
+      document: result.document,
+      txtPath: result.txtFilePath,
+      docxPath: result.docxFilePath,
+      fullText: result.fullExtractedText,
     );
   }
 

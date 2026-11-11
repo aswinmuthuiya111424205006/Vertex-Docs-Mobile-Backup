@@ -2,10 +2,11 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
-/// On-device OCR text extraction using Google ML Kit.
-///
-/// Processes document images, extracts clean searchable text,
-/// blocks, and metadata with zero server transmission required.
+import '../models/ocr_models.dart';
+import 'intelligent_ocr_engine.dart';
+import 'language_detection_service.dart';
+
+/// On-device OCR text extraction and intelligent PDF recognition system.
 class OcrService {
   static TextRecognizer? _recognizer;
 
@@ -28,7 +29,7 @@ class OcrService {
     }
   }
 
-  /// Extracts structured blocks of text with lines and confidence
+  /// Extracts structured blocks of text with lines and confidence.
   static Future<List<String>> extractParagraphs(File imageFile) async {
     try {
       final inputImage = InputImage.fromFile(imageFile);
@@ -42,7 +43,39 @@ class OcrService {
     }
   }
 
-  /// Disposes underlying ML Kit resources when no longer needed
+  /// Analyzes a PDF document for scan density, rotation, quality, and recommendations.
+  static Future<DocumentAnalysisResult> analyzeDocument(File pdfFile) {
+    return IntelligentOcrEngine.analyzeDocument(pdfFile);
+  }
+
+  /// Automatically detects single or mixed languages from a PDF document.
+  static Future<LanguageDetectionResult> autoDetectLanguage(File pdfFile) {
+    return IntelligentOcrEngine.autoDetectLanguage(pdfFile);
+  }
+
+  /// Detects languages directly from text samples.
+  static LanguageDetectionResult detectFromText(String sample) {
+    return LanguageDetectionService.detectFromText(sample);
+  }
+
+  /// Executes full OCR processing and produces real searchable PDF, TXT, and DOCX files.
+  static Future<OcrProcessingResult> processOcr({
+    required File pdfFile,
+    required OcrMode mode,
+    required List<OcrLanguage> languages,
+    required OcrAdvancedOptions options,
+    Function(OcrStage stage, double progress, int currentPage, int totalPages)? onProgress,
+  }) {
+    return IntelligentOcrEngine.processOcr(
+      pdfFile: pdfFile,
+      mode: mode,
+      languages: languages,
+      options: options,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Disposes underlying ML Kit resources when no longer needed.
   static void dispose() {
     _recognizer?.close();
     _recognizer = null;

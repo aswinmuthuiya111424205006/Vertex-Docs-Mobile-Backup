@@ -274,3 +274,10 @@ pdfRouter.delete(
   "/ai/history/:id",
   PdfAiController.deleteHistory
 );
+
+// 38. POST /api/pdf/ai/questions - AI Grounded Question Generator (Tool 72)
+pdfRouter.post(
+  "/ai/questions",
+  pdfUpload.single("file"),
+  PdfAiController.generateQuestions
+);

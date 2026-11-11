@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -111,13 +112,13 @@ class StorageSummaryCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Local Vault Storage',
-                      style: TextStyle(
+                      context.l10n.localVaultStorage,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -125,8 +126,8 @@ class StorageSummaryCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'App-Private Device Memory',
-                      style: TextStyle(
+                      context.l10n.appPrivateDeviceMemory,
+                      style: const TextStyle(
                         color: Color(0xFFC7CDDE),
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -143,7 +144,7 @@ class StorageSummaryCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
-                  '$localCount ${localCount == 1 ? "File" : "Files"}',
+                  context.l10n.filesCount(localCount),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11,
@@ -158,7 +159,7 @@ class StorageSummaryCard extends StatelessWidget {
                   color: Colors.white70,
                   size: 18,
                 ),
-                tooltip: 'Refresh Storage Information',
+                tooltip: context.l10n.refreshStorageInfo,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => docProvider.refreshStorageMetrics(),
@@ -174,7 +175,7 @@ class StorageSummaryCard extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                '${FileUtils.formatBytes(vaultBytes)} used',
+                context.l10n.usedText(FileUtils.formatBytes(vaultBytes)),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 22,
@@ -183,7 +184,7 @@ class StorageSummaryCard extends StatelessWidget {
                 ),
               ),
               Text(
-                '${usagePercent.toStringAsFixed(1)}% used',
+                context.l10n.percentUsedText(usagePercent.toStringAsFixed(1)),
                 style: const TextStyle(
                   color: Color(0xFFC7CDDE),
                   fontSize: 13,
@@ -217,7 +218,7 @@ class StorageSummaryCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${FileUtils.formatBytes(remainingBytes)} remaining',
+                context.l10n.remainingQuotaText(FileUtils.formatBytes(remainingBytes)),
                 style: const TextStyle(
                   color: Color(0xFFE2E8F0),
                   fontSize: 12,
@@ -225,7 +226,7 @@ class StorageSummaryCard extends StatelessWidget {
                 ),
               ),
               Text(
-                '${FileUtils.formatBytes(quotaBytes, 0)} Local Vault quota',
+                context.l10n.localVaultQuotaLabel(FileUtils.formatBytes(quotaBytes, 0)),
                 style: const TextStyle(
                   color: Color(0xFFC7CDDE),
                   fontSize: 12,
@@ -255,7 +256,7 @@ class StorageSummaryCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    '$pdfCount ${pdfCount == 1 ? "PDF" : "PDFs"}',
+                    context.l10n.pdfCountLabel(pdfCount),
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.88),
                       fontSize: 11,
@@ -277,7 +278,7 @@ class StorageSummaryCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    '$wordCount Word ${wordCount == 1 ? "Document" : "Documents"}',
+                    context.l10n.wordCountLabel(wordCount),
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.88),
                       fontSize: 11,
@@ -293,18 +294,18 @@ class StorageSummaryCard extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.offline_pin_outlined,
                       color: Color(0xFF86EFAC),
                       size: 12,
                     ),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Text(
-                      'Zero Cloud Quota Impact',
-                      style: TextStyle(
+                      context.l10n.zeroCloudQuotaImpact,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -320,9 +321,9 @@ class StorageSummaryCard extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Text(
-                  'Used by Vertex Docs',
-                  style: TextStyle(
+                child: Text(
+                  context.l10n.usedByVertexDocs,
+                  style: const TextStyle(
                     color: Color(0xFFE0E7FF),
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
@@ -342,15 +343,15 @@ class StorageSummaryCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: const Color(0x66EF4444)),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded,
+                  const Icon(Icons.warning_amber_rounded,
                       color: Color(0xFFFCA5A5), size: 16),
-                  SizedBox(width: 6),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Local Vault quota reached (100 MB). Please delete unused files to add new documents.',
-                      style: TextStyle(
+                      context.l10n.localVaultQuotaExceeded,
+                      style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,
                           fontWeight: FontWeight.w500),
@@ -424,9 +425,9 @@ class StorageSummaryCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Cloud Vault Storage',
-                      style: TextStyle(
+                    Text(
+                      context.l10n.cloudVaultStorage,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -434,7 +435,7 @@ class StorageSummaryCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '$plan Plan • ${FileUtils.formatBytes(quotaBytes)} Quota',
+                      context.l10n.cloudVaultQuotaSubtitle(plan, FileUtils.formatBytes(quotaBytes)),
                       style: const TextStyle(
                         color: Color(0xFF93C5FD),
                         fontSize: 11,
@@ -450,7 +451,7 @@ class StorageSummaryCard extends StatelessWidget {
                   color: Colors.white70,
                   size: 18,
                 ),
-                tooltip: 'Refresh Cloud Usage',
+                tooltip: context.l10n.refreshCloudUsage,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => docProvider.refreshCloudUsage(),
@@ -465,7 +466,7 @@ class StorageSummaryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${FileUtils.formatBytes(usedBytes)} of ${FileUtils.formatBytes(quotaBytes)}',
+                context.l10n.ofQuotaText(FileUtils.formatBytes(usedBytes), FileUtils.formatBytes(quotaBytes)),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -504,7 +505,7 @@ class StorageSummaryCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${FileUtils.formatBytes(remainingBytes)} remaining',
+                context.l10n.remainingQuotaText(FileUtils.formatBytes(remainingBytes)),
                 style: const TextStyle(
                   color: Color(0xFFCBD5E1),
                   fontSize: 11,
@@ -519,7 +520,7 @@ class StorageSummaryCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '$cloudCount Cloud ${cloudCount == 1 ? "Doc" : "Docs"}',
+                  context.l10n.cloudDocsCount(cloudCount),
                   style: const TextStyle(
                     color: Color(0xFFBAE6FD),
                     fontSize: 10,
@@ -583,13 +584,13 @@ class StorageSummaryCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Get Cloud Vault • 5 GB',
-                      style: TextStyle(
+                      context.l10n.getCloudVault5Gb,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -597,8 +598,8 @@ class StorageSummaryCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Multi-device access & cloud backup',
-                      style: TextStyle(
+                      context.l10n.multiDeviceAccessCloudBackup,
+                      style: const TextStyle(
                         color: Color(0xFFC7CDDE),
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -629,9 +630,9 @@ class StorageSummaryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Keep your documents backed up in private cloud storage and access them seamlessly across your phone, tablet, and PC.',
-            style: TextStyle(
+          Text(
+            context.l10n.cloudVaultPromoDesc,
+            style: const TextStyle(
               color: Color(0xFFCBD5E1),
               fontSize: 12,
               height: 1.4,
@@ -650,9 +651,9 @@ class StorageSummaryCard extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.bolt_rounded, size: 16),
-                  label: const Text(
-                    'Upgrade to Pro',
-                    style: TextStyle(
+                  label: Text(
+                    context.l10n.upgradeToPro,
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -694,10 +695,10 @@ class StorageSummaryCard extends StatelessWidget {
               const Icon(Icons.history_toggle_off_rounded,
                   color: Color(0xFFD97706), size: 20),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Pro Subscription Expired',
-                  style: TextStyle(
+                  context.l10n.proSubscriptionExpired,
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF92400E),
@@ -712,14 +713,14 @@ class StorageSummaryCard extends StatelessWidget {
                     ),
                   );
                 },
-                child: const Text('Details', style: TextStyle(fontSize: 12)),
+                child: Text(context.l10n.details, style: const TextStyle(fontSize: 12)),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
-            'New cloud uploads are paused. All your existing cloud files are safely preserved. Renew to resume full access.',
-            style: TextStyle(
+          Text(
+            context.l10n.proSubscriptionExpiredDesc,
+            style: const TextStyle(
               fontSize: 11,
               color: Color(0xFF78350F),
               height: 1.35,
@@ -742,9 +743,9 @@ class StorageSummaryCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.button),
               ),
             ),
-            child: const Text(
-              'Renew Subscription',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            child: Text(
+              context.l10n.renewSubscription,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
         ],

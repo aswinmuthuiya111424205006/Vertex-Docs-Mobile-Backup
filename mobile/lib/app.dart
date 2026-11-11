@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/localization/app_localizations.dart';
+import 'core/localization/locale_provider.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/forgot_password_screen.dart';
 import 'features/auth/screens/login_screen.dart';
@@ -25,41 +28,62 @@ import 'features/payments/providers/payment_provider.dart';
 import 'features/payments/presentation/screens/payment_history_screen.dart';
 
 class VertexDocsApp extends StatelessWidget {
-  const VertexDocsApp({super.key});
+  final ThemeMode? initialThemeMode;
+  final Locale? initialLocale;
+
+  const VertexDocsApp({
+    super.key,
+    this.initialThemeMode,
+    this.initialLocale,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(
+          create: (_) => ThemeProvider(initialMode: initialThemeMode),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => LocaleProvider(initialLocale: initialLocale),
+        ),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => DocumentProvider()),
         ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
         ChangeNotifierProvider(create: (_) => AiAssistantProvider()),
         ChangeNotifierProvider(create: (_) => PaymentProvider()),
       ],
-      child: MaterialApp(
-        title: 'Vertex Docs',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        initialRoute: '/',
-        routes: {
-          '/': (context) => const SplashScreen(),
-          '/login': (context) => const LoginScreen(),
-          '/register': (context) => const RegisterScreen(),
-          '/forgot_password': (context) => const ForgotPasswordScreen(),
-          '/dashboard': (context) => const DashboardScreen(),
-          '/documents': (context) => const DocumentsScreen(),
-          '/editor': (context) => const WordEditorScreen(),
-          '/upload': (context) => const UploadDocumentScreen(),
-          '/pdf_tools': (context) => const PdfToolsScreen(),
-          '/vertex_ai': (context) => const VertexAiDashboardScreen(),
-          '/ai_chat': (context) => const AiChatScreen(),
-          '/subscription/upgrade': (context) => const UpgradeToProScreen(),
-          '/subscription/compare': (context) => const ComparePlansScreen(),
-          '/subscription/manage': (context) => const ManageSubscriptionScreen(),
-          '/subscription/expired': (context) => const SubscriptionExpiredScreen(),
-          '/payments/history': (context) => const PaymentHistoryScreen(),
+      child: Consumer2<ThemeProvider, LocaleProvider>(
+        builder: (context, themeProvider, localeProvider, child) {
+          return MaterialApp(
+            title: 'Vertex Docs',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: themeProvider.themeMode,
+            locale: localeProvider.locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            initialRoute: '/',
+            routes: {
+              '/': (context) => const SplashScreen(),
+              '/login': (context) => const LoginScreen(),
+              '/register': (context) => const RegisterScreen(),
+              '/forgot_password': (context) => const ForgotPasswordScreen(),
+              '/dashboard': (context) => const DashboardScreen(),
+              '/documents': (context) => const DocumentsScreen(),
+              '/editor': (context) => const WordEditorScreen(),
+              '/upload': (context) => const UploadDocumentScreen(),
+              '/pdf_tools': (context) => const PdfToolsScreen(),
+              '/vertex_ai': (context) => const VertexAiDashboardScreen(),
+              '/ai_chat': (context) => const AiChatScreen(),
+              '/subscription/upgrade': (context) => const UpgradeToProScreen(),
+              '/subscription/compare': (context) => const ComparePlansScreen(),
+              '/subscription/manage': (context) => const ManageSubscriptionScreen(),
+              '/subscription/expired': (context) => const SubscriptionExpiredScreen(),
+              '/payments/history': (context) => const PaymentHistoryScreen(),
+            },
+          );
         },
       ),
     );

@@ -311,4 +311,52 @@ export class PdfAiController {
       next(err);
     }
   }
+
+  /**
+   * POST /api/pdf/ai/questions (Tool 72)
+   */
+  public static async generateQuestions(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const userId = (req as any).user?.id;
+      const { fileBuffer, fileName, documentId } =
+        await PdfAiController.resolveFilePayload(req, userId);
+
+      let questionTypes = req.body.questionTypes;
+      if (typeof questionTypes === "string") {
+        try {
+          questionTypes = JSON.parse(questionTypes);
+        } catch {
+          questionTypes = questionTypes.split(",").map((s: string) => s.trim().toUpperCase());
+        }
+      }
+
+      const count = req.body.count ? parseInt(req.body.count, 10) : 5;
+      const difficulty = (req.body.difficulty || "MEDIUM").toUpperCase();
+      const pageRange = req.body.pageRange;
+
+      const result = await PdfIntelligenceService.generateQuestions(
+        {
+          fileBuffer,
+          fileName,
+          questionTypes,
+          difficulty,
+          count,
+          documentId,
+          pageRange,
+        },
+        userId
+      );
+
+      res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }

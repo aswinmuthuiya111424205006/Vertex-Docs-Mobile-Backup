@@ -1,16 +1,12 @@
-# ==============================================================================
-# VERTEX DOCS MOBILE — ANDROID RELEASE SIGNING CONFIGURATION (TEMPLATE)
-# ==============================================================================
-# INSTRUCTIONS:
-# 1. Copy this file to "key.properties" in the same directory (mobile/android/key.properties):
-#    cp key.properties.example key.properties
-# 2. Generate a secure release keystore (if you haven't already):
-#    keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias vertexdocs
-# 3. Fill in your keystore location and passwords below.
-# 4. NEVER commit "key.properties" or "*.jks" / "*.keystore" to Git!
-# ==============================================================================
-
+# Vertex Docs Mobile — Production Keystore Configuration Template
+# -------------------------------------------------------------
+# Instructions:
+# 1. Copy this file to `android/key.properties`.
+# 2. Never commit `key.properties` or keystore files to version control.
+# 3. Generate keystore using:
+#    keytool -genkey -v -keystore vertex-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias vertex-key
+#
 storePassword=YOUR_KEYSTORE_PASSWORD
 keyPassword=YOUR_KEY_PASSWORD
-keyAlias=vertexdocs
-storeFile=release.jks
+keyAlias=vertex-key
+storeFile=vertex-release.jks

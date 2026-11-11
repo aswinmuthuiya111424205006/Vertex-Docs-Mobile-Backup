@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/widgets/notifications_sheet.dart';
@@ -16,7 +17,9 @@ class DashboardHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
     final user = authProvider.currentUser;
-    final name = user?.displayName ?? 'Valued User';
+    final name = (user?.displayName != null && user!.displayName.trim().isNotEmpty)
+        ? user.displayName
+        : context.l10n.valuedUser;
     final isPro = user?.hasCloudAccess == true;
 
     return Row(
@@ -27,7 +30,7 @@ class DashboardHeader extends StatelessWidget {
             ProfileDropdownSheet.show(context);
           },
           child: Tooltip(
-            message: 'View Profile & Quick Settings',
+            message: context.l10n.viewProfileQuickSettings,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -81,15 +84,15 @@ class DashboardHeader extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Flexible(
+                  Flexible(
                     child: Text(
-                      'Welcome back,',
+                      context.l10n.welcomeBack,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                         letterSpacing: 0.1,
                       ),
                     ),
@@ -102,9 +105,9 @@ class DashboardHeader extends StatelessWidget {
                         color: AppColors.goldLight,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text(
-                        'PRO',
-                        style: TextStyle(
+                      child: Text(
+                        context.l10n.proBadge,
+                        style: const TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w900,
                           color: Color(0xFFB45309),
@@ -119,10 +122,10 @@ class DashboardHeader extends StatelessWidget {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.text,
+                  color: AppColors.textColor(context),
                   letterSpacing: -0.4,
                 ),
               ),
@@ -133,7 +136,7 @@ class DashboardHeader extends StatelessWidget {
 
         // Notifications Bell Icon
         IconButton(
-          tooltip: 'Notifications',
+          tooltip: context.l10n.notifications,
           onPressed: () => NotificationsSheet.show(context),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
@@ -143,15 +146,15 @@ class DashboardHeader extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: AppColors.surfaceCardColor(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.borderColor(context)),
                   boxShadow: AppColors.subtleShadow,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.notifications_none_rounded,
                   size: 20,
-                  color: AppColors.text,
+                  color: AppColors.textColor(context),
                 ),
               ),
               Positioned(

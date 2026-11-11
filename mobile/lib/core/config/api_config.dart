@@ -100,7 +100,7 @@ class ApiConfig {
     if (trimmed.isEmpty) return defaultDevelopmentUrl;
 
     if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
-      trimmed = 'http://$trimmed';
+      trimmed = kReleaseMode ? 'https://$trimmed' : 'http://$trimmed';
     }
 
     while (trimmed.endsWith('/')) {

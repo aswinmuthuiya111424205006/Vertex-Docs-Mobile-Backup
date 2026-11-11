@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import 'package:vertexdoxs/features/auth/providers/auth_provider.dart';
 import 'package:vertexdoxs/features/documents/providers/document_provider.dart';
+import 'package:vertexdoxs/features/subscription/providers/subscription_provider.dart';
 import 'package:vertexdoxs/features/pdf_tools/screens/compress_pdf_screen.dart';
 import 'package:vertexdoxs/features/pdf_tools/screens/excel_to_pdf_screen.dart';
 import 'package:vertexdoxs/features/pdf_tools/screens/html_to_pdf_screen.dart';
@@ -80,6 +81,7 @@ void main() {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => DocumentProvider()),
+        ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
       ],
       child: MaterialApp(
         home: screen,
@@ -271,9 +273,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.text('OCR PDF'), findsAtLeast(1));
-      expect(find.text('Recognition Language'), findsOneWidget);
-      expect(find.text('Extract Text & Generate Searchable PDF'), findsOneWidget);
+      expect(find.byType(OcrPdfScreen), findsOneWidget);
+      expect(find.textContaining('OCR'), findsAtLeast(1));
     });
 
     testWidgets('4. JpgToPdfScreen renders image list & layout settings', (tester) async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../shared/widgets/app_search_bar.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../documents/providers/document_provider.dart';
@@ -58,7 +59,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       body: SafeArea(
         bottom: false,
         child: IndexedStack(
@@ -87,24 +88,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(top: BorderSide(color: AppColors.border, width: 1.0)),
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x0C17152D),
-                blurRadius: 18,
-                offset: Offset(0, -4),
-              ),
-            ],
+          decoration: BoxDecoration(
+            color: AppColors.surfaceCardColor(context),
+            border: Border(top: BorderSide(color: AppColors.borderColor(context), width: 1.0)),
+            boxShadow: AppColors.subtleShadow,
           ),
           child: BottomNavigationBar(
             currentIndex: _currentTabIndex,
             onTap: (idx) => _onTabSelected(idx),
             type: BottomNavigationBarType.fixed,
             selectedItemColor: AppColors.primary,
-            unselectedItemColor: AppColors.textSecondary,
-            backgroundColor: AppColors.surface,
+            unselectedItemColor: AppColors.textSecondaryColor(context),
+            backgroundColor: AppColors.surfaceCardColor(context),
             elevation: 0,
             selectedFontSize: 11,
             unselectedFontSize: 11,
@@ -118,15 +113,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               fontWeight: FontWeight.w500,
             ),
             items: [
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.home_outlined),
-                activeIcon: Icon(Icons.home_rounded),
-                label: 'Home',
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.home_outlined),
+                activeIcon: const Icon(Icons.home_rounded),
+                label: context.l10n.tabHome,
               ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.folder_outlined),
-                activeIcon: Icon(Icons.folder_rounded),
-                label: 'Documents',
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.folder_outlined),
+                activeIcon: const Icon(Icons.folder_rounded),
+                label: context.l10n.tabDocuments,
               ),
               BottomNavigationBarItem(
                 icon: Container(
@@ -147,17 +142,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     size: 26,
                   ),
                 ),
-                label: 'Create',
+                label: context.l10n.tabCreate,
               ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.auto_fix_normal_outlined),
-                activeIcon: Icon(Icons.auto_fix_normal_rounded),
-                label: 'Tools',
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.auto_fix_normal_outlined),
+                activeIcon: const Icon(Icons.auto_fix_normal_rounded),
+                label: context.l10n.tabTools,
               ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.person_outline_rounded),
-                activeIcon: Icon(Icons.person_rounded),
-                label: 'Profile',
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.person_outline_rounded),
+                activeIcon: const Icon(Icons.person_rounded),
+                label: context.l10n.tabProfile,
               ),
             ],
           ),
@@ -196,7 +191,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             // Modern Search Bar
             AppSearchBar(
               controller: _searchController,
-              hintText: 'Search documents, PDFs, drafts...',
+              hintText: context.l10n.searchPlaceholder,
               onChanged: (val) {
                 // Handled on submission or filter
               },

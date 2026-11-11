@@ -37,6 +37,46 @@ export const SUPPORTED_LANGUAGES: Record<string, string> = {
   ja: "Japanese",
 };
 
+export type QuestionType =
+  | "MCQ"
+  | "TRUE_FALSE"
+  | "SHORT_ANSWER"
+  | "LONG_ANSWER"
+  | "INTERVIEW"
+  | "EXAM_PREP";
+
+export type QuestionDifficulty = "EASY" | "MEDIUM" | "HARD";
+
+export interface GeneratedQuestionDto {
+  id: string;
+  question: string;
+  type: QuestionType;
+  difficulty: QuestionDifficulty;
+  options: string[];
+  correctAnswer: string;
+  explanation: string;
+  pageReference: number;
+  groundedSnippet: string;
+}
+
+export interface QuestionGenerateOptions {
+  fileBuffer: Buffer;
+  fileName: string;
+  questionTypes?: QuestionType[];
+  difficulty?: QuestionDifficulty;
+  count?: number;
+  documentId?: string;
+  pageRange?: string;
+}
+
+export interface QuestionGenerateResultDto {
+  documentTitle: string;
+  totalPages: number;
+  questions: GeneratedQuestionDto[];
+  durationMs: number;
+  jobId: string;
+}
+
 export interface PageExtractItem {
   pageNumber: number;
   text: string;
@@ -612,6 +652,329 @@ CRITICAL RULES:
   }
 
   /**
+   * AI-powered grounded Question & Answer Generator (Tool 72).
+   */
+  public static async generateQuestions(
+    options: QuestionGenerateOptions,
+    userId: string
+  ): Promise<QuestionGenerateResultDto> {
+    const startTime = Date.now();
+    const { pages, totalPages, fullText } = await this.extractDocumentContent(
+      options.fileBuffer,
+      options.fileName
+    );
+
+    if (!fullText || fullText.trim().length === 0) {
+      throw new AppError(
+        422,
+        "NoTextExtracted",
+        "The PDF contains no extractable text. Please run OCR before generating questions."
+      );
+    }
+
+    // Determine target page subset if pageRange is specified
+    let targetPages = pages.filter((p: PageExtractItem) => !p.isScanned && p.text.length > 30);
+    if (options.pageRange && options.pageRange.trim().length > 0) {
+      const allowedPages = new Set<number>();
+      for (const part of options.pageRange.split(",")) {
+        const trimmed = part.trim();
+        if (trimmed.includes("-")) {
+          const [startStr, endStr] = trimmed.split("-");
+          const start = parseInt(startStr, 10);
+          const end = parseInt(endStr, 10);
+          if (!isNaN(start) && !isNaN(end)) {
+            for (let p = start; p <= end; p++) allowedPages.add(p);
+          }
+        } else {
+          const p = parseInt(trimmed, 10);
+          if (!isNaN(p)) allowedPages.add(p);
+        }
+      }
+      if (allowedPages.size > 0) {
+        targetPages = targetPages.filter((p: PageExtractItem) => allowedPages.has(p.pageNumber));
+      }
+    }
+
+    if (targetPages.length === 0) {
+      targetPages = pages;
+    }
+
+    const count = Math.min(Math.max(options.count || 5, 3), 20);
+    const difficulty: QuestionDifficulty = options.difficulty || "MEDIUM";
+    const requestedTypes: QuestionType[] =
+      options.questionTypes && options.questionTypes.length > 0
+        ? options.questionTypes
+        : ["MCQ", "TRUE_FALSE", "SHORT_ANSWER"];
+
+    let questions: GeneratedQuestionDto[] = [];
+
+    // Attempt AI provider completion if configured
+    if (AiProviderManager.isConfigured()) {
+      try {
+        const textPayload = targetPages
+          .map((p: PageExtractItem) => `--- [Page ${p.pageNumber}] ---\n${p.text}`)
+          .join("\n\n");
+
+        const prompt = `You are an expert educational examiner and document comprehension specialist.
+Analyze the following document text and generate exactly ${count} grounded questions at ${difficulty} difficulty level.
+Only generate question types from this list: ${requestedTypes.join(", ")}.
+
+CRITICAL GROUNDING RULES:
+1. Every question MUST be strictly grounded in the document text provided below.
+2. Provide the exact page number ('pageReference') where the question content is found.
+3. Provide a verbatim excerpt ('groundedSnippet') of 1-3 sentences from that page proving the answer.
+4. For MCQ questions, provide 4 options where exactly one is correct.
+5. For TRUE_FALSE questions, provide 2 options: ["True", "False"].
+6. For other types (SHORT_ANSWER, LONG_ANSWER, INTERVIEW, EXAM_PREP), options must be an empty array [].
+7. Provide an informative 'explanation' explaining why the answer is correct based on the text.
+
+Respond ONLY with a JSON object in this exact schema:
+{
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Clear question text?",
+      "type": "MCQ",
+      "difficulty": "${difficulty}",
+      "options": ["A", "B", "C", "D"],
+      "correctAnswer": "A",
+      "explanation": "Clear explanation citing the facts.",
+      "pageReference": 1,
+      "groundedSnippet": "Verbatim quote from page 1."
+    }
+  ]
+}
+
+DOCUMENT CONTENT:
+${textPayload.slice(0, 24000)}`;
+
+        const completion = await AiProviderManager.generateCompletion(prompt, {
+          responseFormat: "json",
+          temperature: 0.3,
+        });
+
+        const parsed = JSON.parse(completion.text);
+        if (parsed.questions && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+          questions = parsed.questions.map((q: any, idx: number) => ({
+            id: q.id || `q_${Date.now()}_${idx + 1}`,
+            question: String(q.question || "").trim(),
+            type: (q.type as QuestionType) || "MCQ",
+            difficulty: (q.difficulty as QuestionDifficulty) || difficulty,
+            options: Array.isArray(q.options) ? q.options.map(String) : [],
+            correctAnswer: String(q.correctAnswer || "").trim(),
+            explanation: String(q.explanation || "").trim(),
+            pageReference: typeof q.pageReference === "number" ? q.pageReference : 1,
+            groundedSnippet: String(q.groundedSnippet || "").trim(),
+          }));
+        }
+      } catch (err) {
+        console.warn("[PdfIntelligenceService] LLM question generation fallback to deterministic NLP:", err);
+      }
+    }
+
+    // Fallback deterministic grounded question generation
+    if (questions.length === 0) {
+      questions = this.generateDeterministicQuestions(targetPages, requestedTypes, difficulty, count);
+    }
+
+    const durationMs = Date.now() - startTime;
+
+    // Persist in AI Job History
+    const aiJob = await prisma.aiJob.create({
+      data: {
+        userId,
+        documentId: options.documentId || null,
+        jobType: "QUESTION_GENERATION",
+        status: "COMPLETED",
+        progress: 100,
+        metadata: {
+          title: options.fileName,
+          questionCount: questions.length,
+          difficulty,
+          requestedTypes,
+          durationMs,
+          questions: questions as any,
+        },
+      },
+    });
+
+    return {
+      documentTitle: options.fileName,
+      totalPages,
+      questions,
+      durationMs,
+      jobId: aiJob.id,
+    };
+  }
+
+  /**
+   * Deterministic rule-based NLP question generator for offline/unconfigured environments.
+   * Extracts factual assertions, definitions, and data points directly from document text.
+   */
+  private static generateDeterministicQuestions(
+    pages: PageExtractItem[],
+    requestedTypes: QuestionType[],
+    difficulty: QuestionDifficulty,
+    targetCount: number
+  ): GeneratedQuestionDto[] {
+    const questions: GeneratedQuestionDto[] = [];
+    const sentenceCandidates: Array<{
+      sentence: string;
+      pageNumber: number;
+      isDefinition: boolean;
+      term?: string;
+      definition?: string;
+    }> = [];
+
+    // Extract sentences across target pages
+    for (const page of pages) {
+      const rawSentences = page.text
+        .replace(/\r\n/g, "\n")
+        .split(/(?<=[.?!])\s+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 35 && s.length <= 250);
+
+      for (const sent of rawSentences) {
+        // Detect definitions like "X is defined as Y", "X refers to Y", "X is a Y"
+        const defMatch = sent.match(/^([A-Z][A-Za-z0-9\s]{2,30})\s+(is defined as|refers to|means|is a|represents)\s+(.+)$/i);
+        if (defMatch) {
+          sentenceCandidates.push({
+            sentence: sent,
+            pageNumber: page.pageNumber,
+            isDefinition: true,
+            term: defMatch[1].trim(),
+            definition: defMatch[3].trim(),
+          });
+        } else {
+          sentenceCandidates.push({
+            sentence: sent,
+            pageNumber: page.pageNumber,
+            isDefinition: false,
+          });
+        }
+      }
+    }
+
+    if (sentenceCandidates.length === 0) {
+      // Fallback if no clean sentences found
+      sentenceCandidates.push({
+        sentence: pages[0]?.text.slice(0, 150) || "Document overview and key details.",
+        pageNumber: pages[0]?.pageNumber || 1,
+        isDefinition: false,
+      });
+    }
+
+    let candIdx = 0;
+    while (questions.length < targetCount) {
+      const type = requestedTypes[questions.length % requestedTypes.length];
+      const cand = sentenceCandidates[candIdx % sentenceCandidates.length];
+      candIdx++;
+
+      const qId = `gen_q_${questions.length + 1}`;
+      const pageRef = cand.pageNumber;
+      const snippet = cand.sentence;
+
+      if (type === "MCQ") {
+        if (cand.isDefinition && cand.term && cand.definition) {
+          const correct = cand.definition.replace(/[.?!]$/, "");
+          const distractors = [
+            "A legacy protocol replaced by modern cloud architectures",
+            "An optional configuration parameter with no operational impact",
+            "A temporary cache mechanism cleared during system reboot",
+          ];
+          const allOptions = [correct, ...distractors].sort(() => Math.random() - 0.5);
+          questions.push({
+            id: qId,
+            question: `According to the document, what does "${cand.term}" refer to?`,
+            type: "MCQ",
+            difficulty,
+            options: allOptions,
+            correctAnswer: correct,
+            explanation: `The document defines "${cand.term}" on page ${pageRef}: "${snippet}"`,
+            pageReference: pageRef,
+            groundedSnippet: snippet,
+          });
+        } else {
+          // General assertion MCQ
+          const words = cand.sentence.split(/\s+/);
+          const keyPhrase = words.slice(0, Math.min(6, words.length)).join(" ");
+          const correct = cand.sentence;
+          const distractors = [
+            `The document explicitly rejects the assertion regarding ${keyPhrase}.`,
+            `This guideline applies solely to deprecated versions of the specification.`,
+            `None of the provided system conditions satisfy this requirement.`,
+          ];
+          const allOptions = [correct, ...distractors].sort(() => Math.random() - 0.5);
+          questions.push({
+            id: qId,
+            question: `Which statement accurately reflects the document's findings regarding "${keyPhrase}"?`,
+            type: "MCQ",
+            difficulty,
+            options: allOptions,
+            correctAnswer: correct,
+            explanation: `Confirmed by verbatim statement on page ${pageRef}.`,
+            pageReference: pageRef,
+            groundedSnippet: snippet,
+          });
+        }
+      } else if (type === "TRUE_FALSE") {
+        questions.push({
+          id: qId,
+          question: `True or False: "${cand.sentence}"`,
+          type: "TRUE_FALSE",
+          difficulty,
+          options: ["True", "False"],
+          correctAnswer: "True",
+          explanation: `This statement is directly affirmed on page ${pageRef} of the document.`,
+          pageReference: pageRef,
+          groundedSnippet: snippet,
+        });
+      } else if (type === "SHORT_ANSWER") {
+        const term = cand.term || cand.sentence.split(/\s+/).slice(0, 4).join(" ");
+        questions.push({
+          id: qId,
+          question: `Briefly summarize the document's stance regarding "${term}".`,
+          type: "SHORT_ANSWER",
+          difficulty,
+          options: [],
+          correctAnswer: cand.sentence,
+          explanation: `Reference details are established on page ${pageRef}.`,
+          pageReference: pageRef,
+          groundedSnippet: snippet,
+        });
+      } else if (type === "INTERVIEW") {
+        questions.push({
+          id: qId,
+          question: `How would you explain the principle illustrated by this excerpt in a technical interview?\nContext: "${cand.sentence}"`,
+          type: "INTERVIEW",
+          difficulty,
+          options: [],
+          correctAnswer: `Explain how the document utilizes this principle: "${cand.sentence}" and its broader practical implications.`,
+          explanation: `Refer to page ${pageRef} for the architectural context.`,
+          pageReference: pageRef,
+          groundedSnippet: snippet,
+        });
+      } else {
+        // LONG_ANSWER or EXAM_PREP
+        questions.push({
+          id: qId,
+          question: `Analyze and elaborate on the following statement from the text:\n"${cand.sentence}"`,
+          type: type,
+          difficulty,
+          options: [],
+          correctAnswer: `A thorough analysis must discuss the factual claim ("${cand.sentence}"), its contextual constraints, and implications described on page ${pageRef}.`,
+          explanation: `Grounded in the context on page ${pageRef}.`,
+          pageReference: pageRef,
+          groundedSnippet: snippet,
+        });
+      }
+    }
+
+    return questions;
+  }
+
+
+  /**
    * Retrieves user's AI document history.
    */
   public static async listHistory(
@@ -623,7 +986,13 @@ CRITICAL RULES:
       whereClause.jobType = filterType.toUpperCase();
     } else {
       whereClause.jobType = {
-        in: ["SUMMARIZATION", "TRANSLATION", "CONVERSION", "MARKDOWN_CONVERSION"],
+        in: [
+          "SUMMARIZATION",
+          "TRANSLATION",
+          "CONVERSION",
+          "MARKDOWN_CONVERSION",
+          "QUESTION_GENERATION",
+        ],
       };
     }
 
