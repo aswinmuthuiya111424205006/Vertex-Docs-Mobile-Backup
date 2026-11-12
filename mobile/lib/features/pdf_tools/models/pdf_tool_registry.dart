@@ -402,7 +402,7 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
       processingEngine: 'ExtractionFormatEngine.grayscalePdf',
-      requiredDependencies: ['syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: ['syncfusion_flutter_pdf', 'image', 'printing', 'path_provider'],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/grayscale',
       requiredPermissions: ['storage'],

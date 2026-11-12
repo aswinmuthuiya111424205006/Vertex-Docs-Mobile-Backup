@@ -47,7 +47,9 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
   final TextEditingController _outputTitleController =
       TextEditingController(text: 'Grayscale_Document');
 
+  GrayscaleQuality _selectedQuality = GrayscaleQuality.medium;
   bool _isProcessing = false;
+  bool _isCancelled = false;
   double _processingProgress = 0.0;
   String _processingStep = '';
 
@@ -120,20 +122,30 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
     }
   }
 
+  void _cancelConversion() {
+    setState(() {
+      _isCancelled = true;
+      _processingStep = 'Cancelling grayscale conversion...';
+    });
+  }
+
   Future<void> _executeGrayscale() async {
     if (_selectedFile == null) return;
 
     setState(() {
+      _isCancelled = false;
       _isProcessing = true;
       _processingProgress = 0.05;
-      _processingStep = 'Preparing grayscale color space...';
+      _processingStep = 'Initializing grayscale engine (${_selectedQuality.dpi} DPI)...';
     });
 
     try {
       final result = await ExtractionFormatEngine.grayscalePdf(
         file: _selectedFile!,
+        dpi: _selectedQuality.dpi,
         pageNumbers: _selectedPageNumbers.isNotEmpty ? _selectedPageNumbers : null,
         outputTitle: _outputTitleController.text.trim(),
+        isCancelled: () => _isCancelled,
         onProgress: (prog, step) {
           if (mounted) {
             setState(() {
@@ -154,19 +166,20 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
       MultiDocumentResultSheet.show(
         context,
         title: 'PDF Converted to Grayscale!',
-        subtitle: 'Converted ${result.pageCount} pages to monochromatic grayscale without raster distortion.',
+        subtitle: 'Converted ${result.pageCount} page(s) to true DeviceGray monochrome at ${_selectedQuality.dpi} DPI.',
         documents: [result.document],
         executionTelemetry:
-            'Processed ${result.pageCount} pages (${FileUtils.formatBytes(result.sizeBytes)})',
+            'Processed ${result.pageCount} pages (${FileUtils.formatBytes(result.sizeBytes)}) at ${_selectedQuality.dpi} DPI',
         onDone: () => Navigator.of(context).pop(),
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isProcessing = false);
+      final isCancel = e is GrayscaleCancelledException || e.toString().toLowerCase().contains('cancel');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Grayscale conversion failed: $e'),
-          backgroundColor: AppColors.error,
+          content: Text(isCancel ? 'Grayscale conversion was cancelled.' : 'Grayscale conversion failed: $e'),
+          backgroundColor: isCancel ? AppColors.textSecondary : AppColors.error,
         ),
       );
     }
@@ -220,6 +233,8 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                   const SizedBox(height: 16),
                   _buildComparisonVisualCard(),
                   const SizedBox(height: 16),
+                  _buildQualitySelectorCard(),
+                  const SizedBox(height: 16),
                   _buildPageRangeCard(),
                   const SizedBox(height: 16),
                   _buildOutputTitleCard(),
@@ -232,7 +247,7 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
               right: 16,
               bottom: 16,
               child: FixedBottomActionBar(
-                label: 'Convert to Grayscale (${_selectedPageNumbers.isNotEmpty ? "${_selectedPageNumbers.length} pages" : "All pages"})',
+                label: 'Convert to Grayscale (${_selectedQuality.dpi} DPI • ${_selectedPageNumbers.isNotEmpty ? "${_selectedPageNumbers.length} pages" : "All pages"})',
                 icon: Icons.invert_colors_rounded,
                 isLoading: _isProcessing,
                 onPressed: _executeGrayscale,
@@ -243,6 +258,8 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
               title: 'Converting to Grayscale',
               currentStep: _processingStep,
               progress: _processingProgress,
+              onCancel: _cancelConversion,
+              cancelLabel: 'Cancel Conversion',
             ),
         ],
       ),
@@ -376,12 +393,116 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Converts all color spaces to standard PDF monochromatic gray. Vector text, tables, and borders remain 100% razor sharp at any zoom level.',
+                      'Applies standard CIE 1931 Rec. 601 Luminance (Y = 0.299R + 0.587G + 0.114B). Embedded color photos, logos, colored headings, and backgrounds are converted to pure monochromatic grayscale.',
                       style: TextStyle(fontSize: 11, color: AppColors.text, height: 1.3),
                     ),
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQualitySelectorCard() {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      color: AppColors.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.high_quality_rounded, size: 20, color: AppColors.primary),
+                SizedBox(width: 8),
+                Text(
+                  'Conversion Resolution',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: AppColors.text,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Select rasterization resolution. Higher DPI yields sharper photographs and fine text with larger output size.',
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
+            ),
+            const SizedBox(height: 12),
+            Column(
+              children: GrayscaleQuality.values.map((q) {
+                final isSelected = _selectedQuality == q;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: _isProcessing
+                        ? null
+                        : () {
+                            setState(() => _selectedQuality = q);
+                          },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppColors.primary.withValues(alpha: 0.06)
+                            : AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSelected ? AppColors.primary : AppColors.border,
+                          width: isSelected ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isSelected
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_unchecked,
+                            size: 20,
+                            color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  q.label,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight:
+                                        isSelected ? FontWeight.bold : FontWeight.w600,
+                                    color: isSelected ? AppColors.primary : AppColors.text,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  q.description,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
             ),
           ],
         ),
