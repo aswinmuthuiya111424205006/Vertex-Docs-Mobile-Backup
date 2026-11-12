@@ -6,6 +6,7 @@ import { Document, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell,
 import JSZip from "jszip";
 import { createWorker } from "tesseract.js";
 import { AppError } from "../errors/app-error";
+import { PdfCompressionService, CompressionLevel } from "./pdf-compression.service";
 
 export class PdfAdvancedService {
   /**
@@ -40,12 +41,12 @@ export class PdfAdvancedService {
   }
   /**
    * 1. COMPRESS PDF
-   * Applies object stream compression, unused resource stripping, and stream deflating.
-   * Reports original size, compressed size, and exact reduction percentage.
+   * Content-aware adaptive compression: optimizes raster images, deflates streams,
+   * compacts object streams, and validates non-expansion and reloadability.
    */
   public static async compressPdf(
     buffer: Buffer,
-    level: "low" | "medium" | "high" = "medium"
+    level: "low" | "medium" | "high" | "balanced" | "lossless" | "extreme" = "medium"
   ): Promise<{
     compressedBuffer: Buffer;
     originalSizeBytes: number;
@@ -53,52 +54,24 @@ export class PdfAdvancedService {
     reductionPercentage: number;
     level: string;
     isReduced: boolean;
+    documentType?: string;
+    imagesOptimizedCount?: number;
+    totalImagesCount?: number;
+    diagnostics?: string[];
   }> {
-    if (!buffer || buffer.length === 0) {
-      throw new AppError(400, "BadRequest", "PDF buffer is empty or missing.");
-    }
-
-    const originalSizeBytes = buffer.length;
-    let pdfDoc: PDFDocument;
-    try {
-      pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: false });
-    } catch (err: any) {
-      throw new AppError(400, "BadRequest", `Cannot compress PDF: ${err.message}`);
-    }
-
-    // PDF-Lib object stream packing and stream compression
-    const savedBytes = await pdfDoc.save({
-      useObjectStreams: true,
-      addDefaultPage: false,
-    });
-
-    let compressedBuffer: Buffer = Buffer.from(savedBytes.buffer, savedBytes.byteOffset, savedBytes.byteLength);
-    let compressedSizeBytes = compressedBuffer.length;
-
-    // Check reduction
-    let reductionPercentage = 0;
-    let isReduced = false;
-    if (compressedSizeBytes < originalSizeBytes) {
-      reductionPercentage = parseFloat(
-        (((originalSizeBytes - compressedSizeBytes) / originalSizeBytes) * 100).toFixed(2)
-      );
-      isReduced = true;
-    } else {
-      // "Do not claim a compression improvement if the resulting file is not smaller."
-      // In cases where the file was already maximally compressed, return original buffer
-      compressedBuffer = Buffer.from(buffer);
-      compressedSizeBytes = originalSizeBytes;
-      reductionPercentage = 0;
-      isReduced = false;
-    }
-
+    const normLevel = (level === "medium" ? "balanced" : level) as CompressionLevel;
+    const res = await PdfCompressionService.compressPdf(buffer, normLevel);
     return {
-      compressedBuffer,
-      originalSizeBytes,
-      compressedSizeBytes,
-      reductionPercentage,
-      level,
-      isReduced,
+      compressedBuffer: res.compressedBuffer,
+      originalSizeBytes: res.originalSizeBytes,
+      compressedSizeBytes: res.compressedSizeBytes,
+      reductionPercentage: res.reductionPercentage,
+      level: res.level,
+      isReduced: res.isReduced,
+      documentType: res.documentType,
+      imagesOptimizedCount: res.imagesOptimizedCount,
+      totalImagesCount: res.totalImagesCount,
+      diagnostics: res.diagnostics,
     };
   }
 
