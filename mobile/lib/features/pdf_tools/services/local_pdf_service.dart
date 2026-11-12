@@ -15,25 +15,62 @@ import '../../pdf_intelligence/models/ocr_models.dart';
 import '../../pdf_intelligence/services/intelligent_ocr_engine.dart';
 import 'merge_pdf_engine.dart';
 
-/// Item specification for organizing, reordering, and rotating pages
+/// Item specification for organizing, reordering, rotating, duplicating, and inserting pages
 class OrganizePageItem {
+  final String id;
   final int originalPageIndex; // 0-based
+  final File? sourceFile; // If page comes from an inserted PDF file
+  final String? sourceFileName; // Display name of source file
   int rotation; // 0, 90, 180, 270
   bool isDeleted;
   bool isDuplicate;
+  bool isSelected;
+  Uint8List? thumbnailBytes;
 
   OrganizePageItem({
+    String? id,
     required this.originalPageIndex,
+    this.sourceFile,
+    this.sourceFileName,
     this.rotation = 0,
     this.isDeleted = false,
     this.isDuplicate = false,
-  });
+    this.isSelected = false,
+    this.thumbnailBytes,
+  }) : id = id ?? 'page_${DateTime.now().microsecondsSinceEpoch}_${originalPageIndex}_$rotation';
 
   OrganizePageItem copy() => OrganizePageItem(
+        id: id,
         originalPageIndex: originalPageIndex,
+        sourceFile: sourceFile,
+        sourceFileName: sourceFileName,
         rotation: rotation,
         isDeleted: isDeleted,
         isDuplicate: isDuplicate,
+        isSelected: isSelected,
+        thumbnailBytes: thumbnailBytes,
+      );
+
+  OrganizePageItem copyWith({
+    String? id,
+    int? originalPageIndex,
+    File? sourceFile,
+    String? sourceFileName,
+    int? rotation,
+    bool? isDeleted,
+    bool? isDuplicate,
+    bool? isSelected,
+    Uint8List? thumbnailBytes,
+  }) => OrganizePageItem(
+        id: id ?? this.id,
+        originalPageIndex: originalPageIndex ?? this.originalPageIndex,
+        sourceFile: sourceFile ?? this.sourceFile,
+        sourceFileName: sourceFileName ?? this.sourceFileName,
+        rotation: rotation ?? this.rotation,
+        isDeleted: isDeleted ?? this.isDeleted,
+        isDuplicate: isDuplicate ?? this.isDuplicate,
+        isSelected: isSelected ?? this.isSelected,
+        thumbnailBytes: thumbnailBytes ?? this.thumbnailBytes,
       );
 }
 
@@ -820,7 +857,6 @@ class LocalPdfService {
       throw Exception('File "$fileName" is empty or invalid.');
     }
     final sf.PdfDocument sourceDoc = _loadPdf(bytes, fileName);
-    final totalOriginalPages = sourceDoc.pages.count;
 
     final activePages = pages.where((p) => !p.isDeleted).toList();
     if (activePages.isEmpty) {
@@ -833,27 +869,48 @@ class LocalPdfService {
     final sf.PdfDocument outputDocument = sf.PdfDocument();
     outputDocument.pageSettings.margins.all = 0;
 
-    for (final item in activePages) {
-      if (item.originalPageIndex < 0 ||
-          item.originalPageIndex >= totalOriginalPages) {
-        continue;
+    // Cache source documents by canonical path so we only open each file once
+    final Map<String, sf.PdfDocument> openedDocs = {};
+    openedDocs[file.path] = sourceDoc;
+
+    try {
+      for (final item in activePages) {
+        final srcFile = item.sourceFile ?? file;
+        final srcPath = srcFile.path;
+        if (!openedDocs.containsKey(srcPath)) {
+          if (!await srcFile.exists()) {
+            throw Exception('Source file "${srcFile.path}" does not exist.');
+          }
+          final b = await srcFile.readAsBytes();
+          openedDocs[srcPath] = _loadPdf(b, srcFile.path.split(RegExp(r'[\\/]')).last);
+        }
+        final doc = openedDocs[srcPath]!;
+        if (item.originalPageIndex < 0 ||
+            item.originalPageIndex >= doc.pages.count) {
+          continue;
+        }
+
+        final sf.PdfPage sourcePage = doc.pages[item.originalPageIndex];
+        final sf.PdfTemplate template = sourcePage.createTemplate();
+
+        final sf.PdfSection section = outputDocument.sections!.add();
+        section.pageSettings.margins.all = 0;
+        section.pageSettings.size = sourcePage.size;
+
+        final sf.PdfPage newPage = section.pages.add();
+        newPage.graphics.drawPdfTemplate(
+          template,
+          const Offset(0, 0),
+          sourcePage.size,
+        );
       }
-
-      final sf.PdfPage sourcePage = sourceDoc.pages[item.originalPageIndex];
-      final sf.PdfTemplate template = sourcePage.createTemplate();
-
-      final sf.PdfSection section = outputDocument.sections!.add();
-      section.pageSettings.margins.all = 0;
-      section.pageSettings.size = sourcePage.size;
-
-      final sf.PdfPage newPage = section.pages.add();
-      newPage.graphics.drawPdfTemplate(
-        template,
-        const Offset(0, 0),
-        sourcePage.size,
-      );
+    } finally {
+      for (final d in openedDocs.values) {
+        try {
+          d.dispose();
+        } catch (_) {}
+      }
     }
-    sourceDoc.dispose();
 
     final savedBytes = await outputDocument.save();
     outputDocument.dispose();
