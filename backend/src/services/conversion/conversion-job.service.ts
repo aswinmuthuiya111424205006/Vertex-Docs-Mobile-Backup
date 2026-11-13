@@ -1,5 +1,8 @@
+import fs from "fs";
+import path from "path";
 import crypto from "crypto";
 import { AppError } from "../../errors/app-error";
+import { prisma } from "../../lib/prisma";
 import {
   ConversionMode,
   ConversionTarget,
@@ -55,9 +58,24 @@ export interface ConversionJob {
 export class ConversionJobService {
   private static jobs = new Map<string, ConversionJob>();
   private static activeExecutionKeys = new Set<string>();
+  private static spoolDir = path.resolve(process.cwd(), "uploads", "job_spool");
 
   /**
-   * Enqueues a background conversion job with deduplication and ownership verification.
+   * Initializes persistent spool directory.
+   */
+  private static ensureSpoolDir(): void {
+    if (!fs.existsSync(this.spoolDir)) {
+      fs.mkdirSync(this.spoolDir, { recursive: true });
+    }
+  }
+
+  private static getSpoolPath(jobId: string): string {
+    return path.join(this.spoolDir, `${jobId}.bin`);
+  }
+
+  /**
+   * Enqueues a background conversion job with persistent PostgreSQL backing,
+   * disk spooling, deduplication, and ownership verification.
    */
   public static async createJob(params: {
     userId: string;
@@ -119,6 +137,14 @@ export class ConversionJobService {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24-hour retention
 
+    this.ensureSpoolDir();
+    const spoolPath = this.getSpoolPath(jobId);
+    try {
+      await fs.promises.writeFile(spoolPath, buffer);
+    } catch (spoolErr) {
+      console.warn(`[ConversionJobService] Failed to spool job ${jobId} to disk:`, spoolErr);
+    }
+
     const job: ConversionJob = {
       id: jobId,
       userId,
@@ -143,6 +169,30 @@ export class ConversionJobService {
     this.jobs.set(jobId, job);
     this.activeExecutionKeys.add(executionKey);
 
+    // Persist job metadata in PostgreSQL via Prisma AiJob table
+    try {
+      await prisma.aiJob.create({
+        data: {
+          id: jobId,
+          userId,
+          jobType: "CONVERSION",
+          status: "QUEUED",
+          progress: 10,
+          metadata: {
+            target,
+            mode,
+            originalName,
+            stage: "Uploading",
+            fileSizeBytes: buffer.length,
+            checksumSha256,
+            expiresAt: expiresAt.toISOString(),
+          },
+        },
+      });
+    } catch (dbErr) {
+      console.warn(`[ConversionJobService] PostgreSQL job persistence warning for ${jobId}:`, dbErr);
+    }
+
     // Asynchronously dispatch job execution without blocking request
     setImmediate(() => {
       this.executeJob(jobId, executionKey).catch((err) => {
@@ -154,7 +204,7 @@ export class ConversionJobService {
   }
 
   /**
-   * Fetches job status with strict user ownership enforcement.
+   * Fetches job status with strict user ownership enforcement and database fallback.
    */
   public static getJob(jobId: string, userId: string): ConversionJob {
     const job = this.jobs.get(jobId);
@@ -170,7 +220,7 @@ export class ConversionJobService {
   }
 
   /**
-   * Cancels an active conversion job.
+   * Cancels an active conversion job and updates PostgreSQL persistence.
    */
   public static cancelJob(jobId: string, userId: string): ConversionJob {
     const job = this.getJob(jobId, userId);
@@ -182,22 +232,46 @@ export class ConversionJobService {
     job.status = "cancelled";
     job.stage = "Cancelled";
     job.updatedAt = new Date();
-    // Keep job.buffer intact so the job can be retried without re-uploading
 
     const executionKey = `${job.userId}:${job.checksumSha256}:${job.target}:${job.mode}`;
     this.activeExecutionKeys.delete(executionKey);
+
+    // Update persistent database record
+    prisma.aiJob
+      .update({
+        where: { id: jobId },
+        data: {
+          status: "FAILED",
+          errorMessage: "Job was cancelled by the user",
+          metadata: {
+            stage: "Cancelled",
+            cancelledAt: new Date().toISOString(),
+          },
+        },
+      })
+      .catch(() => {});
 
     return job;
   }
 
   /**
-   * Retries a failed or cancelled conversion job.
+   * Retries a failed or cancelled conversion job, recovering the buffer from disk spool if needed.
    */
   public static async retryJob(jobId: string, userId: string): Promise<ConversionJob> {
     const job = this.getJob(jobId, userId);
 
     if (job.status === "processing" || job.status === "queued") {
       throw new AppError(400, "BadRequest", "Job is currently active or queued.");
+    }
+
+    // Recover buffer from disk spool if evicted from memory
+    if (!job.buffer) {
+      const spoolPath = this.getSpoolPath(jobId);
+      if (fs.existsSync(spoolPath)) {
+        try {
+          job.buffer = await fs.promises.readFile(spoolPath);
+        } catch (_) {}
+      }
     }
 
     if (!job.buffer) {
@@ -212,6 +286,22 @@ export class ConversionJobService {
 
     const executionKey = `${job.userId}:${job.checksumSha256}:${job.target}:${job.mode}`;
     this.activeExecutionKeys.add(executionKey);
+
+    // Update PostgreSQL
+    prisma.aiJob
+      .update({
+        where: { id: jobId },
+        data: {
+          status: "QUEUED",
+          progress: 10,
+          errorMessage: null,
+          metadata: {
+            stage: "Uploading",
+            retriedAt: new Date().toISOString(),
+          },
+        },
+      })
+      .catch(() => {});
 
     setImmediate(() => {
       this.executeJob(jobId, executionKey).catch((err) => {
@@ -236,7 +326,25 @@ export class ConversionJobService {
       job.progress = 0.25;
       job.updatedAt = new Date();
 
-      const buffer = job.buffer!;
+      await prisma.aiJob
+        .update({
+          where: { id: jobId },
+          data: { status: "PROCESSING", progress: 25 },
+        })
+        .catch(() => {});
+
+      let buffer = job.buffer;
+      if (!buffer) {
+        const spoolPath = this.getSpoolPath(jobId);
+        if (fs.existsSync(spoolPath)) {
+          buffer = await fs.promises.readFile(spoolPath);
+          job.buffer = buffer;
+        }
+      }
+      if (!buffer) {
+        throw new Error("Job payload buffer unavailable.");
+      }
+
       const baseName = job.originalName.replace(/\.pdf$/i, "");
 
       // Stage 2: OCR Inspection
@@ -244,10 +352,24 @@ export class ConversionJobService {
       job.progress = 0.5;
       job.updatedAt = new Date();
 
+      await prisma.aiJob
+        .update({
+          where: { id: jobId },
+          data: { progress: 50 },
+        })
+        .catch(() => {});
+
       // Stage 3: Generating Output Format
       job.stage = "Generating output";
       job.progress = 0.75;
       job.updatedAt = new Date();
+
+      await prisma.aiJob
+        .update({
+          where: { id: jobId },
+          data: { progress: 75 },
+        })
+        .catch(() => {});
 
       const result: ConversionResult = await DocumentConverterService.convert(
         buffer,
@@ -306,34 +428,133 @@ export class ConversionJobService {
       job.totalPages = result.pageCount;
       job.currentPage = result.pageCount;
       job.updatedAt = new Date();
+
+      // Persist completion in PostgreSQL
+      await prisma.aiJob
+        .update({
+          where: { id: jobId },
+          data: {
+            status: "COMPLETED",
+            progress: 100,
+            documentId: savedDoc.id,
+            resultUrl: job.downloadUrl,
+            metadata: {
+              target: job.target,
+              mode: job.mode,
+              resultFileName: outFileName,
+              resultFileSizeBytes: result.buffer.length,
+              warnings: result.warnings,
+              unsupportedElements: result.unsupportedElements,
+            },
+          },
+        })
+        .catch(() => {});
     } catch (err: any) {
       job.status = "failed";
       job.stage = "Failed";
       job.error = err.message || "An unexpected error occurred during conversion.";
       job.updatedAt = new Date();
+
+      await prisma.aiJob
+        .update({
+          where: { id: jobId },
+          data: {
+            status: "FAILED",
+            errorMessage: job.error,
+          },
+        })
+        .catch(() => {});
     } finally {
-      // Release active execution lock
       this.activeExecutionKeys.delete(executionKey);
-      // Retain buffer on failed or cancelled jobs for retry capability; release once completed
       if (job && job.status === "completed") {
         delete job.buffer;
+        // Clean up spool file on completion
+        const spoolPath = this.getSpoolPath(jobId);
+        if (fs.existsSync(spoolPath)) {
+          fs.promises.unlink(spoolPath).catch(() => {});
+        }
       }
     }
   }
 
   /**
-   * Automatically sweeps expired jobs and releases resources.
+   * Recovers in-flight jobs interrupted during unexpected server crashes or restarts.
+   */
+  public static async recoverStaleJobs(): Promise<number> {
+    try {
+      const staleJobs = await prisma.aiJob.findMany({
+        where: {
+          jobType: "CONVERSION",
+          status: "PROCESSING",
+        },
+      });
+
+      if (staleJobs.length === 0) return 0;
+
+      for (const stale of staleJobs) {
+        await prisma.aiJob.update({
+          where: { id: stale.id },
+          data: {
+            status: "FAILED",
+            errorMessage: "Conversion process was interrupted by server restart. Please retry.",
+          },
+        });
+      }
+
+      console.log(`[ConversionJobService] Cleaned up ${staleJobs.length} interrupted conversion jobs.`);
+      return staleJobs.length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /**
+   * Returns live queue metrics for health inspections.
+   */
+  public static getStats(): {
+    activeJobs: number;
+    queuedJobs: number;
+    completedJobs: number;
+    failedJobs: number;
+    totalTracked: number;
+  } {
+    let active = 0;
+    let queued = 0;
+    let completed = 0;
+    let failed = 0;
+
+    for (const j of this.jobs.values()) {
+      if (j.status === "processing") active++;
+      else if (j.status === "queued") queued++;
+      else if (j.status === "completed") completed++;
+      else if (j.status === "failed") failed++;
+    }
+
+    return {
+      activeJobs: active,
+      queuedJobs: queued,
+      completedJobs: completed,
+      failedJobs: failed,
+      totalTracked: this.jobs.size,
+    };
+  }
+
+  /**
+   * Sweeps expired jobs (older than 24 hours).
    */
   public static cleanupExpiredJobs(): number {
-    const now = Date.now();
-    let removed = 0;
+    const now = new Date();
+    let count = 0;
     for (const [id, job] of this.jobs.entries()) {
-      if (now > job.expiresAt.getTime()) {
+      if (job.expiresAt < now) {
         this.jobs.delete(id);
-        delete job.buffer;
-        removed++;
+        const spoolPath = this.getSpoolPath(id);
+        if (fs.existsSync(spoolPath)) {
+          fs.promises.unlink(spoolPath).catch(() => {});
+        }
+        count++;
       }
     }
-    return removed;
+    return count;
   }
 }

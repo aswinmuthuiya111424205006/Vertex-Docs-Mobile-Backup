@@ -21,11 +21,15 @@ import { env } from "./config/environment";
 import { AppError } from "./errors/app-error";
 import { UsageLimitError } from "./errors/usage-limit-error";
 import { ZodError } from "zod";
+import { globalApiLimiter, authRateLimiter, conversionRateLimiter } from "./middlewares/rate-limiter";
+import { requestTimeout } from "./middlewares/timeout.middleware";
 
 export const app: Application = express();
 
 // Security middlewares
 app.use(helmet());
+app.use(requestTimeout(60000));
+app.use(globalApiLimiter);
 
 const corsOrigin =
   env.CORS_ORIGIN === "*"
@@ -76,9 +80,9 @@ app.get("/", (_req: Request, res: Response) => {
 
 // API Routes
 app.use("/api/health", healthRouter);
-app.use("/api/auth", authRouter);
+app.use("/api/auth", authRateLimiter, authRouter);
 app.use("/api/documents", documentRouter);
-app.use("/api/pdf", pdfRouter);
+app.use("/api/pdf", conversionRateLimiter, pdfRouter);
 app.use("/api/storage", storageRouter);
 app.use("/api/subscription", subscriptionRouter);
 app.use("/api/payments", paymentRouter);
@@ -139,9 +143,9 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
-      res.status(400).json({
-        error: "BadRequest",
-        message: "File size exceeds the 25MB limit",
+      res.status(413).json({
+        error: "PayloadTooLarge",
+        message: "File size exceeds the allowed limit",
       });
       return;
     }
