@@ -6,7 +6,7 @@
     "sourceAspectRatio": 0.707,
     "target": "docx",
     "mode": "editable-content",
-    "outputSizeBytes": 10397,
+    "outputSizeBytes": 10398,
     "outputMetrics": {
       "reopenedWords": 1479,
       "paragraphsExtracted": 3,
@@ -16,7 +16,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 398,
+    "executionTimeMs": 471,
     "status": "PASS",
     "notes": "Valid OpenXML DOCX. Extracted 1479 words, 3 paras, 3 headings."
   },
@@ -36,7 +36,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 3,
-    "executionTimeMs": 25,
+    "executionTimeMs": 45,
     "status": "PASS",
     "notes": "Workbook with 3 sheet(s). Sheet 1: 4 rows x 1 columns."
   },
@@ -56,7 +56,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 51,
+    "executionTimeMs": 74,
     "status": "PASS",
     "notes": "Generated 3 slides. Slide aspect ratio 0.707 matched source 0.707."
   },
@@ -67,7 +67,7 @@
     "sourceAspectRatio": 0.773,
     "target": "docx",
     "mode": "editable-content",
-    "outputSizeBytes": 10599,
+    "outputSizeBytes": 10600,
     "outputMetrics": {
       "reopenedWords": 93,
       "paragraphsExtracted": 3,
@@ -77,7 +77,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 20,
+    "executionTimeMs": 28,
     "status": "PASS",
     "notes": "Valid OpenXML DOCX. Extracted 93 words, 3 paras, 1 headings."
   },
@@ -97,7 +97,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 6,
+    "executionTimeMs": 9,
     "status": "PASS",
     "notes": "Workbook with 1 sheet(s). Sheet 1: 5 rows x 5 columns."
   },
@@ -117,7 +117,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 8,
+    "executionTimeMs": 15,
     "status": "PASS",
     "notes": "Generated 1 slides. Slide aspect ratio 0.773 matched source 0.773."
   },
@@ -138,7 +138,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 12,
+    "executionTimeMs": 17,
     "status": "PASS",
     "notes": "Valid OpenXML DOCX. Extracted 234 words, 3 paras, 3 headings."
   },
@@ -158,7 +158,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 1,
-    "executionTimeMs": 6,
+    "executionTimeMs": 12,
     "status": "PASS",
     "notes": "Workbook with 1 sheet(s). Sheet 1: 8 rows x 1 columns."
   },
@@ -178,7 +178,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 6,
+    "executionTimeMs": 13,
     "status": "PASS",
     "notes": "Generated 1 slides. Slide aspect ratio 0.707 matched source 0.707."
   },
@@ -189,7 +189,7 @@
     "sourceAspectRatio": 0.707,
     "target": "docx",
     "mode": "editable-content",
-    "outputSizeBytes": 10290,
+    "outputSizeBytes": 10293,
     "outputMetrics": {
       "reopenedWords": 41,
       "paragraphsExtracted": 1,
@@ -199,7 +199,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 13,
+    "executionTimeMs": 19,
     "status": "PASS",
     "notes": "Valid OpenXML DOCX. Extracted 41 words, 1 paras, 0 headings."
   },
@@ -219,7 +219,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 5,
+    "executionTimeMs": 7,
     "status": "PASS",
     "notes": "Workbook with 1 sheet(s). Sheet 1: 7 rows x 5 columns."
   },
@@ -239,7 +239,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 8,
+    "executionTimeMs": 10,
     "status": "PASS",
     "notes": "Generated 1 slides. Slide aspect ratio 0.707 matched source 0.707."
   },
@@ -250,7 +250,7 @@
     "sourceAspectRatio": 0.707,
     "target": "docx",
     "mode": "editable-content",
-    "outputSizeBytes": 217672,
+    "outputSizeBytes": 217673,
     "outputMetrics": {
       "reopenedWords": 21,
       "paragraphsExtracted": 3,
@@ -260,7 +260,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 1,
-    "executionTimeMs": 94,
+    "executionTimeMs": 137,
     "status": "PASS",
     "notes": "Valid OpenXML DOCX. Extracted 21 words, 3 paras, 0 headings."
   },
@@ -280,7 +280,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 4,
-    "executionTimeMs": 4,
+    "executionTimeMs": 9,
     "status": "PASS",
     "notes": "Workbook with 1 sheet(s). Sheet 1: 3 rows x 1 columns."
   },
@@ -300,7 +300,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 41,
+    "executionTimeMs": 52,
     "status": "PASS",
     "notes": "Generated 3 slides. Slide aspect ratio 0.707 matched source 0.707."
   },
@@ -311,7 +311,7 @@
     "sourceAspectRatio": 0.707,
     "target": "docx",
     "mode": "editable-content",
-    "outputSizeBytes": 9758,
+    "outputSizeBytes": 9759,
     "outputMetrics": {
       "reopenedWords": 14,
       "paragraphsExtracted": 2,
@@ -321,7 +321,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 3,
-    "executionTimeMs": 20,
+    "executionTimeMs": 27,
     "status": "PASS",
     "notes": "Valid OpenXML DOCX. Extracted 14 words, 2 paras, 0 headings."
   },
@@ -341,7 +341,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 3,
-    "executionTimeMs": 5,
+    "executionTimeMs": 8,
     "status": "PASS",
     "notes": "Workbook with 1 sheet(s). Sheet 1: 3 rows x 1 columns."
   },
@@ -361,7 +361,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 22,
+    "executionTimeMs": 28,
     "status": "PASS",
     "notes": "Generated 2 slides. Slide aspect ratio 0.707 matched source 0.707."
   },
@@ -382,7 +382,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 43,
+    "executionTimeMs": 53,
     "status": "PASS",
     "notes": "Valid OpenXML DOCX. Extracted 372 words, 6 paras, 2 headings."
   },
@@ -402,7 +402,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 2,
-    "executionTimeMs": 6,
+    "executionTimeMs": 9,
     "status": "PASS",
     "notes": "Workbook with 2 sheet(s). Sheet 1: 6 rows x 1 columns."
   },
@@ -422,7 +422,7 @@
     },
     "aspectRatioPreserved": true,
     "warningsCount": 0,
-    "executionTimeMs": 24,
+    "executionTimeMs": 26,
     "status": "PASS",
     "notes": "Generated 2 slides. Slide aspect ratio 0.707 matched source 0.707."
   }

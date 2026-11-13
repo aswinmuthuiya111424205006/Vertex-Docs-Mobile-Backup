@@ -24,9 +24,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# --- Prisma ---
+# --- Prisma & Database Backups ---
 *.db
 *.db-journal
+backups/
 
 # --- Flutter & Dart ---
 .dart_tool/

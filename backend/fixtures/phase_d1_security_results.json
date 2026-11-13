@@ -24,7 +24,7 @@
     "actualStatus": 413,
     "errorMessage": "PDF file size (51.00 MB) exceeds maximum allowed limit of 50 MB.",
     "passed": true,
-    "durationMs": 20
+    "durationMs": 31
   },
   {
     "testName": "Corrupted PDF Syntax",
@@ -33,7 +33,7 @@
     "actualStatus": 400,
     "errorMessage": "Cannot parse PDF document: _this.catalog.Pages(...).traverse is not a function",
     "passed": true,
-    "durationMs": 1
+    "durationMs": 2
   },
   {
     "testName": "Password-Protected PDF",
@@ -42,6 +42,6 @@
     "actualStatus": 400,
     "errorMessage": "Invalid file signature. File is not a valid PDF document.",
     "passed": true,
-    "durationMs": 2
+    "durationMs": 3
   }
 ]

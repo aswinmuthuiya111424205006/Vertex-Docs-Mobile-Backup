@@ -294,8 +294,15 @@ async function runPhaseEIntegrationTestSuite() {
     // Test 6: Job Cancellation and Retry Handling
     // -------------------------------------------------------------
     try {
-      // Create a fresh job with unique buffer so it won't deduplicate
-      const uniquePdfBuffer = Buffer.concat([pdfBuffer, Buffer.from(`\n% Unique timestamp: ${Date.now()}`)]);
+      // Create a multi-page PDF to ensure cancellation can catch in-flight execution
+      const multiDoc = await PDFDocument.create();
+      for (let p = 0; p < 8; p++) {
+        const page = multiDoc.addPage([595.28, 841.89]);
+        page.drawText(`Page ${p + 1} processing payload for cancellation lifecycle test ${Date.now()}`, { x: 50, y: 800, size: 12 });
+      }
+      const multiBytes = await multiDoc.save();
+      const uniquePdfBuffer = Buffer.from(multiBytes);
+
       const cancelForm = new FormData();
       cancelForm.append("file", toBlob(uniquePdfBuffer), "cancellable.pdf");
       cancelForm.append("target", "pptx");
@@ -316,6 +323,10 @@ async function runPhaseEIntegrationTestSuite() {
         method: "POST",
         headers: { Authorization: `Bearer ${tokenA}` },
       });
+      if (cancelRes.status !== 200) {
+        const errJson = await cancelRes.json();
+        console.error("Cancel job failed:", errJson);
+      }
       assert(cancelRes.status === 200, `Cancel response 200, got ${cancelRes.status}`);
       const cancelledBody = (await cancelRes.json()) as any;
       const cancelledJob = cancelledBody.job || cancelledBody;

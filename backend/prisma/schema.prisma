@@ -222,17 +222,22 @@ model DocumentChunk {
 }
 
 model AiJob {
-  id           String   @id @default(uuid())
-  userId       String   @map("user_id")
-  documentId   String?  @map("document_id")
-  jobType      String   @map("job_type") // "INGESTION" | "OCR" | "TRANSLATION" | "CONVERSION" | "SUMMARIZATION"
-  status       String   @default("QUEUED") @map("status") // "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED"
-  progress     Int      @default(0)
-  resultUrl    String?  @map("result_url")
-  errorMessage String?  @map("error_message")
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  documentId   String?   @map("document_id")
+  jobType      String    @map("job_type") // "INGESTION" | "OCR" | "TRANSLATION" | "CONVERSION" | "SUMMARIZATION"
+  status       String    @default("QUEUED") @map("status") // "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED"
+  progress     Int       @default(0)
+  resultUrl    String?   @map("result_url")
+  errorMessage String?   @map("error_message")
   metadata     Json?
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  attempts     Int       @default(0)
+  maxAttempts  Int       @default(3) @map("max_attempts")
+  lockedBy     String?   @map("locked_by")
+  lockedAt     DateTime? @map("locked_at")
+  lockedUntil  DateTime? @map("locked_until")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   document Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
@@ -240,6 +245,7 @@ model AiJob {
   @@index([userId])
   @@index([status])
   @@index([documentId])
+  @@index([lockedUntil])
   @@map("ai_jobs")
 }
 
