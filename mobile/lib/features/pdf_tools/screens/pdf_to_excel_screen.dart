@@ -42,8 +42,12 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
   int _pageCount = 0;
   String _sourceLabel = 'Phone Storage';
 
+  // Target format & conversion mode
+  String _selectedFormat = 'xlsx'; // 'xlsx', 'docx', 'pptx'
+  ConversionMode _selectedMode = ConversionMode.editableContent;
+
   bool _isProcessing = false;
-  String _processingStep = 'Detecting tabular data grids...';
+  String _processingStep = 'Uploading PDF...';
   double _processingProgress = 0.0;
   String? _errorMessage;
   PdfConversionResult? _conversionResult;
@@ -123,17 +127,46 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
 
     setState(() {
       _isProcessing = true;
-      _processingStep = 'Synthesizing OpenXML spreadsheet workbook...';
-      _processingProgress = 0.35;
+      _processingStep = 'Preparing conversion...';
+      _processingProgress = 0.05;
       _errorMessage = null;
     });
 
     try {
       final title = _fileName?.replaceAll('.pdf', '') ?? 'Document';
-      final result = await PdfConversionApiService.convertPdfToExcel(
-        file: _selectedFile!,
-        outputTitle: title,
-      );
+      PdfConversionResult result;
+
+      void onProgress(String stage, double progress) {
+        if (mounted) {
+          setState(() {
+            _processingStep = stage;
+            _processingProgress = progress;
+          });
+        }
+      }
+
+      if (_selectedFormat == 'docx') {
+        result = await PdfConversionApiService.convertPdfToWord(
+          file: _selectedFile!,
+          outputTitle: title,
+          mode: _selectedMode,
+          onProgress: onProgress,
+        );
+      } else if (_selectedFormat == 'pptx') {
+        result = await PdfConversionApiService.convertPdfToPowerpoint(
+          file: _selectedFile!,
+          outputTitle: title,
+          mode: _selectedMode,
+          onProgress: onProgress,
+        );
+      } else {
+        result = await PdfConversionApiService.convertPdfToExcel(
+          file: _selectedFile!,
+          outputTitle: title,
+          mode: _selectedMode,
+          onProgress: onProgress,
+        );
+      }
 
       if (mounted) {
         await context.read<DocumentProvider>().addDocument(result.document);
@@ -144,12 +177,18 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
           _isProcessing = false;
         });
 
+        final targetLabel = _selectedFormat == 'docx'
+            ? 'Word DOCX'
+            : _selectedFormat == 'pptx'
+                ? 'PowerPoint PPTX'
+                : 'Excel XLSX';
+
         PdfSuccessResultSheet.show(
           context,
           document: result.document,
           pageCount: _pageCount,
-          toolTitle: 'Converted to Excel XLSX',
-          customNote: 'Extracted ${result.metricCount} structured data rows into OpenXML workbook format',
+          toolTitle: 'Converted to $targetLabel',
+          customNote: 'Extracted ${result.metricCount} data rows/elements with ${_selectedMode.label} mode',
         );
       }
     } catch (e) {
@@ -164,18 +203,29 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final formatExt = _selectedFormat.toUpperCase();
+    final actionLabel = _selectedFormat == 'docx'
+        ? 'Convert to Word DOCX'
+        : _selectedFormat == 'pptx'
+            ? 'Convert to PowerPoint PPTX'
+            : 'Extract to Excel XLSX';
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: const ToolAppBar(
-        title: 'PDF to Excel',
+        title: 'PDF to Excel & Data',
       ),
       bottomNavigationBar: _selectedFile != null
           ? FixedBottomActionBar(
-              label: 'Extract Tables to Excel (.xlsx)',
-              icon: Icons.table_chart_rounded,
+              label: actionLabel,
+              icon: _selectedFormat == 'docx'
+                  ? Icons.description_rounded
+                  : _selectedFormat == 'pptx'
+                      ? Icons.slideshow_rounded
+                      : Icons.table_chart_rounded,
               onPressed: !_isProcessing ? _executeConversion : null,
               isLoading: _isProcessing,
-              summaryText: '$_pageCount pages • OpenXML (.xlsx)',
+              summaryText: '$_pageCount pages • $formatExt (${_selectedMode.label})',
             )
           : null,
       body: Stack(
@@ -188,8 +238,8 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                 if (_selectedFile == null)
                   DocumentPickerHeroCard(
                     icon: Icons.table_chart_rounded,
-                    title: 'PDF to Excel Extractor',
-                    subtitle: 'Extract data tables, matrices, and numeric grids into clean Microsoft Excel XLSX spreadsheets.',
+                    title: 'PDF to Excel Converter',
+                    subtitle: 'Extract tables, structured data grids, and numbers directly into OpenXML Excel spreadsheets.',
                     primaryButtonLabel: 'Select PDF Document',
                     onSelectPressed: _pickFile,
                   ),
@@ -204,8 +254,89 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                   ),
                   const SizedBox(height: 16),
 
+                  // Target Output Format Selector
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: AppColors.subtleShadow,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Target Output Format',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            _buildFormatChip(
+                              format: 'xlsx',
+                              label: 'Excel (.xlsx)',
+                              icon: Icons.table_chart_rounded,
+                              color: AppColors.excelGreen,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildFormatChip(
+                              format: 'docx',
+                              label: 'Word (.docx)',
+                              icon: Icons.description_rounded,
+                              color: AppColors.wordBlue,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildFormatChip(
+                              format: 'pptx',
+                              label: 'Slides (.pptx)',
+                              icon: Icons.slideshow_rounded,
+                              color: AppColors.pptOrange,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Conversion Mode Selector
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: AppColors.subtleShadow,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Conversion Mode',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildModeOption(
+                          mode: ConversionMode.editableContent,
+                          title: 'Reconstructed Data Grids',
+                          description: 'Detects tables and normalizes numeric values into typed spreadsheet cells.',
+                          icon: Icons.grid_on_rounded,
+                        ),
+                        const SizedBox(height: 10),
+                        _buildModeOption(
+                          mode: ConversionMode.layoutPreserving,
+                          title: 'Layout-Preserving Grid',
+                          description: 'Preserves spacing, column offsets, and raw layout structures as Excel rows.',
+                          icon: Icons.table_rows_rounded,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   OperationInsightCard(
-                    title: 'Spreadsheet Extraction Profile',
+                    title: 'Conversion Specifications',
                     metrics: [
                       InsightMetricItem(
                         icon: Icons.pages_rounded,
@@ -217,59 +348,62 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                         label: 'Source Size',
                         value: FileUtils.formatBytes(_fileSize),
                       ),
-                      const InsightMetricItem(
-                        icon: Icons.grid_on_rounded,
+                      InsightMetricItem(
+                        icon: Icons.table_chart_rounded,
                         label: 'Target',
-                        value: 'XLSX',
+                        value: formatExt,
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
 
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: AppColors.subtleShadow,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.excelGreenLight,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.table_chart_rounded,
-                            color: AppColors.excelGreen,
-                            size: 26,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  // Warnings card if present
+                  if (_conversionResult != null && _conversionResult!.warnings.isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.amber.shade700),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
+                              Icon(Icons.warning_amber_rounded, color: Colors.amber.shade900, size: 20),
+                              const SizedBox(width: 8),
                               Text(
-                                'Genuine OpenXML Excel XLSX',
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Detects table borders, columns, and data cells, converting rows directly into structured spreadsheet cells compatible with Excel and Google Sheets.',
-                                style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.35),
+                                'Extraction Notes (${_conversionResult!.warnings.length})',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.amber.shade900,
+                                  fontSize: 13.5,
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          ..._conversionResult!.warnings.map((w) => Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('• ', style: TextStyle(color: Colors.amber.shade900, fontWeight: FontWeight.bold)),
+                                    Expanded(
+                                      child: Text(
+                                        w,
+                                        style: const TextStyle(fontSize: 12.5, color: AppColors.text),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
+                  ],
 
                   if (_conversionResult != null) ...[
                     Container(
@@ -287,9 +421,22 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                             children: [
                               const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 20),
                               const SizedBox(width: 8),
-                              Text(
-                                'XLSX Ready (${FileUtils.formatBytes(_conversionResult!.document.fileSizeBytes)})',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.success, fontSize: 14),
+                              Expanded(
+                                child: Text(
+                                  '$formatExt Ready (${FileUtils.formatBytes(_conversionResult!.document.fileSizeBytes)})',
+                                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.success, fontSize: 14),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  _conversionResult!.mode.toUpperCase(),
+                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                ),
                               ),
                             ],
                           ),
@@ -300,7 +447,7 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                                 child: OutlinedButton.icon(
                                   onPressed: () => OpenFilex.open(_conversionResult!.outputFile.path),
                                   icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                                  label: const Text('Open Excel File'),
+                                  label: Text('Open $formatExt Workbook'),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: AppColors.primary,
                                     side: const BorderSide(color: AppColors.primary),
@@ -349,11 +496,124 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
 
           if (_isProcessing)
             ProcessingProgressOverlay(
-              title: 'Converting to Excel',
+              title: 'Extracting PDF to $formatExt',
               currentStep: _processingStep,
               progress: _processingProgress,
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildFormatChip({
+    required String format,
+    required String label,
+    required IconData icon,
+    required Color color,
+  }) {
+    final isSelected = _selectedFormat == format;
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _selectedFormat = format;
+            _conversionResult = null;
+          });
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? color.withValues(alpha: 0.12) : AppColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected ? color : AppColors.border,
+              width: isSelected ? 1.8 : 1.0,
+            ),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: isSelected ? color : AppColors.textSecondary, size: 22),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? color : AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModeOption({
+    required ConversionMode mode,
+    required String title,
+    required String description,
+    required IconData icon,
+  }) {
+    final isSelected = _selectedMode == mode;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedMode = mode;
+          _conversionResult = null;
+        });
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary.withValues(alpha: 0.06) : AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.border,
+            width: isSelected ? 1.8 : 1.0,
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, size: 16, color: isSelected ? AppColors.primary : AppColors.textSecondary),
+                      const SizedBox(width: 6),
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: isSelected ? AppColors.primary : AppColors.text,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    description,
+                    style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.3),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

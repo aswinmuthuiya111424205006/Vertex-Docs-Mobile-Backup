@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -217,14 +218,28 @@ class PdfSuccessResultSheet extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: () {
                       Navigator.of(context).pop();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => PdfPreviewScreen(document: document),
-                        ),
-                      );
+                      if (document.fileName.toLowerCase().endsWith('.pdf')) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PdfPreviewScreen(document: document),
+                          ),
+                        );
+                      } else if (document.storagePath != null &&
+                          File(document.storagePath!).existsSync()) {
+                        OpenFilex.open(document.storagePath!);
+                      }
                     },
-                    icon: const Icon(Icons.preview_rounded, size: 18),
-                    label: const Text('Preview'),
+                    icon: Icon(
+                      document.fileName.toLowerCase().endsWith('.pdf')
+                          ? Icons.preview_rounded
+                          : Icons.open_in_new_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      document.fileName.toLowerCase().endsWith('.pdf')
+                          ? 'Preview'
+                          : 'Open File',
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,

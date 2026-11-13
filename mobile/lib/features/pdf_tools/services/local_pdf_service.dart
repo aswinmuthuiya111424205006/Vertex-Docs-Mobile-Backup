@@ -4178,6 +4178,9 @@ class PdfConversionResult {
   final String format; // 'docx', 'xlsx', 'pptx'
   final int metricCount; // paragraphs, rows, or slides
   final bool isBackendGenerated;
+  final String mode; // 'editable-content' or 'layout-preserving'
+  final List<String> warnings;
+  final String? downloadUrl;
 
   const PdfConversionResult({
     required this.outputFile,
@@ -4185,5 +4188,8 @@ class PdfConversionResult {
     required this.format,
     required this.metricCount,
     required this.isBackendGenerated,
+    this.mode = 'editable-content',
+    this.warnings = const [],
+    this.downloadUrl,
   });
 }

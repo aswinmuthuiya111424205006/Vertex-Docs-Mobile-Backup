@@ -137,6 +137,31 @@ pdfRouter.post(
   PdfController.pdfToExcel
 );
 
+// 18b. POST /api/pdf/conversion-jobs - Enqueue asynchronous background conversion job
+pdfRouter.post(
+  "/conversion-jobs",
+  pdfUpload.single("file"),
+  PdfController.createConversionJob
+);
+
+// 18c. GET /api/pdf/conversion-jobs/:jobId - Poll job status, stage, progress & result
+pdfRouter.get(
+  "/conversion-jobs/:jobId",
+  PdfController.getConversionJob
+);
+
+// 18d. POST /api/pdf/conversion-jobs/:jobId/cancel - Cancel active conversion job
+pdfRouter.post(
+  "/conversion-jobs/:jobId/cancel",
+  PdfController.cancelConversionJob
+);
+
+// 18e. POST /api/pdf/conversion-jobs/:jobId/retry - Retry failed conversion job
+pdfRouter.post(
+  "/conversion-jobs/:jobId/retry",
+  PdfController.retryConversionJob
+);
+
 // 19. POST /api/pdf/pdf-to-pdfa - Convert PDF to ISO archival PDF/A standard
 pdfRouter.post(
   "/pdf-to-pdfa",

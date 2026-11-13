@@ -6,7 +6,7 @@
     "actualStatus": 400,
     "errorMessage": "PDF buffer is empty or missing.",
     "passed": true,
-    "durationMs": 0
+    "durationMs": 1
   },
   {
     "testName": "Unsupported File Format",
@@ -24,7 +24,7 @@
     "actualStatus": 413,
     "errorMessage": "PDF file size (51.00 MB) exceeds maximum allowed limit of 50 MB.",
     "passed": true,
-    "durationMs": 29
+    "durationMs": 40
   },
   {
     "testName": "Corrupted PDF Syntax",
@@ -42,6 +42,6 @@
     "actualStatus": 400,
     "errorMessage": "Invalid file signature. File is not a valid PDF document.",
     "passed": true,
-    "durationMs": 3
+    "durationMs": 2
   }
 ]
