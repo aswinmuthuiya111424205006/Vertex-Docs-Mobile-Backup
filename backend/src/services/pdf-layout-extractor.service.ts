@@ -32,32 +32,42 @@ export class PdfLayoutExtractorService {
 
     // 1. Load with PDF-Lib for metadata, structure, images & annotations
     let pdfLibDoc: PDFDocument;
+    let pageCount: number;
+    let metadata: DocumentMetadata;
+    let pdfjsDoc: any;
+    let parser: any;
+
     try {
       pdfLibDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+
+      if ((pdfLibDoc as any).isEncrypted) {
+        throw new AppError(400, "BadRequest", "PDF document is password-protected or encrypted. Please decrypt before conversion.");
+      }
+
+      pageCount = pdfLibDoc.getPageCount();
+
+      // 2. Extract Document Metadata
+      metadata = {
+        title: pdfLibDoc.getTitle() || undefined,
+        author: pdfLibDoc.getAuthor() || undefined,
+        subject: pdfLibDoc.getSubject() || undefined,
+        creator: pdfLibDoc.getCreator() || undefined,
+        producer: pdfLibDoc.getProducer() || undefined,
+        creationDate: pdfLibDoc.getCreationDate()?.toISOString(),
+        modificationDate: pdfLibDoc.getModificationDate()?.toISOString(),
+        pageCount,
+        isScanned: false,
+      };
+
+      // 3. Load with pdf-parse (pdf.js engine) for exact glyph coordinates
+      const { PDFParse } = require("pdf-parse");
+      parser = new PDFParse({ data: buffer });
+      await parser.load();
+      pdfjsDoc = parser.doc;
     } catch (err: any) {
+      if (err instanceof AppError) throw err;
       throw new AppError(400, "BadRequest", `Cannot parse PDF document: ${err.message}`);
     }
-
-    const pageCount = pdfLibDoc.getPageCount();
-
-    // 2. Extract Document Metadata
-    const metadata: DocumentMetadata = {
-      title: pdfLibDoc.getTitle() || undefined,
-      author: pdfLibDoc.getAuthor() || undefined,
-      subject: pdfLibDoc.getSubject() || undefined,
-      creator: pdfLibDoc.getCreator() || undefined,
-      producer: pdfLibDoc.getProducer() || undefined,
-      creationDate: pdfLibDoc.getCreationDate()?.toISOString(),
-      modificationDate: pdfLibDoc.getModificationDate()?.toISOString(),
-      pageCount,
-      isScanned: false,
-    };
-
-    // 3. Load with pdf-parse (pdf.js engine) for exact glyph coordinates
-    const { PDFParse } = require("pdf-parse");
-    const parser = new PDFParse({ data: buffer });
-    await parser.load();
-    const pdfjsDoc = parser.doc;
 
     const pages: PageNode[] = [];
     let totalTextChars = 0;
@@ -236,7 +246,9 @@ export class PdfLayoutExtractorService {
       pdfjsPage.cleanup();
     }
 
-    await parser.destroy();
+    if (parser && typeof parser.destroy === "function") {
+      await parser.destroy();
+    }
 
     // Mark as scanned if pageCount > 0 and extracted text is near zero
     metadata.isScanned = totalTextChars < 30 * pageCount;

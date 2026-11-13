@@ -60,13 +60,45 @@ export class PdfToPptxService {
     const ir: DocumentIR = await PdfLayoutExtractorService.extractDocumentIR(buffer, title);
 
     const pptx = new pptxgen();
-    pptx.layout = "LAYOUT_16x9"; // Standard widescreen 10.0 x 5.625 inches
     pptx.title = title;
     pptx.author = ir.metadata.author || "Vertex Docs";
     pptx.subject = ir.metadata.subject || "PDF Conversion";
 
-    const slideWidthIn = 10.0;
-    const slideHeightIn = 5.625;
+    // Adaptive Aspect Ratio Layout Engine:
+    // Avoids forcing portrait documents onto 16:9 widescreen slides.
+    const firstPage = ir.pages[0];
+    const pageW = firstPage?.widthPt || 595.28;
+    const pageH = firstPage?.heightPt || 841.89;
+    const pageAspectRatio = pageW / pageH;
+
+    let slideWidthIn: number;
+    let slideHeightIn: number;
+
+    if (Math.abs(pageAspectRatio - 16 / 9) < 0.08) {
+      // 16:9 Widescreen
+      slideWidthIn = 10.0;
+      slideHeightIn = 5.625;
+      pptx.layout = "LAYOUT_16x9";
+    } else if (Math.abs(pageAspectRatio - 4 / 3) < 0.08) {
+      // 4:3 Standard
+      slideWidthIn = 10.0;
+      slideHeightIn = 7.5;
+      pptx.layout = "LAYOUT_4x3";
+    } else if (pageAspectRatio >= 1.0) {
+      // Landscape (e.g. A4 Landscape: 841.89 x 595.28 pt -> 10.0 x 7.07 inches)
+      slideWidthIn = 10.0;
+      slideHeightIn = Number((10.0 / pageAspectRatio).toFixed(2));
+      const layoutName = `ADAPTIVE_LANDSCAPE_${Math.round(slideWidthIn * 10)}x${Math.round(slideHeightIn * 10)}`;
+      pptx.defineLayout({ name: layoutName, width: slideWidthIn, height: slideHeightIn });
+      pptx.layout = layoutName;
+    } else {
+      // Portrait (e.g. A4 Portrait: 595.28 x 841.89 pt -> 7.07 x 10.0 inches; Letter: 7.73 x 10.0 inches)
+      slideHeightIn = 10.0;
+      slideWidthIn = Number((10.0 * pageAspectRatio).toFixed(2));
+      const layoutName = `ADAPTIVE_PORTRAIT_${Math.round(slideWidthIn * 10)}x${Math.round(slideHeightIn * 10)}`;
+      pptx.defineLayout({ name: layoutName, width: slideWidthIn, height: slideHeightIn });
+      pptx.layout = layoutName;
+    }
 
     let totalHeadings = 0;
     let totalParagraphs = 0;
@@ -107,7 +139,7 @@ export class PdfToPptxService {
       slide.addText(slideTitle.substring(0, 80), {
         x: 0.5,
         y: 0.35,
-        w: 9.0,
+        w: Math.max(4.0, slideWidthIn - 1.0),
         h: 0.7,
         fontSize: 20,
         bold: true,
@@ -140,7 +172,7 @@ export class PdfToPptxService {
             slide.addText(combinedLines, {
               x: 0.6,
               y: currentY,
-              w: 8.8,
+              w: Math.max(4.0, slideWidthIn - 1.2),
               h: Math.min(2.5, combinedLines.length * 0.35),
             });
             currentY += Math.min(2.5, combinedLines.length * 0.35) + 0.2;
@@ -171,8 +203,8 @@ export class PdfToPptxService {
           if (tableRowsData.length > 0) {
             slide.addTable(tableRowsData, {
               x: 0.6,
-              y: Math.min(currentY, 3.2),
-              w: 8.8,
+              y: Math.min(currentY, slideHeightIn - 2.5),
+              w: Math.max(4.0, slideWidthIn - 1.2),
               h: Math.min(1.8, tableRowsData.length * 0.25),
               border: { type: "solid", pt: 1, color: "E5E7EB" },
             });
@@ -188,7 +220,7 @@ export class PdfToPptxService {
                 totalImages++;
                 slide.addImage({
                   data: `data:${img.mimeType || "image/jpeg"};base64,${img.dataBase64}`,
-                  x: 6.0,
+                  x: Math.max(0.6, slideWidthIn - 3.8),
                   y: 1.2,
                   w: 3.2,
                   h: 2.4,
@@ -221,8 +253,8 @@ export class PdfToPptxService {
           slide.addText(bullets, {
             x: 0.6,
             y: 1.3,
-            w: 8.8,
-            h: 3.5,
+            w: Math.max(4.0, slideWidthIn - 1.2),
+            h: Math.min(3.5, slideHeightIn - 2.0),
           });
         }
       }
