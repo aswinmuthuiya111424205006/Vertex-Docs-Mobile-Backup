@@ -153,6 +153,13 @@ export class PdfLayoutExtractorService {
                 const pWidth = wObj instanceof PDFNumber ? wObj.asNumber() : 800;
                 const pHeight = hObj instanceof PDFNumber ? hObj.asNumber() : 600;
                 const filter = resolved.dict.get(PDFName.of("Filter"))?.toString();
+                let dataBase64: string | undefined;
+                try {
+                  const rawBytes = (resolved as any).contents;
+                  if (rawBytes && rawBytes.length > 0) {
+                    dataBase64 = Buffer.from(rawBytes).toString("base64");
+                  }
+                } catch {}
 
                 imageBlocks.push({
                   id: `img-p${p}-${imgIdx++}`,
@@ -163,6 +170,7 @@ export class PdfLayoutExtractorService {
                   mimeType: filter === "/DCTDecode" ? "image/jpeg" : "image/png",
                   pixelWidth: pWidth,
                   pixelHeight: pHeight,
+                  dataBase64,
                   bbox: {
                     x0: 50.0,
                     y0: 150.0,
