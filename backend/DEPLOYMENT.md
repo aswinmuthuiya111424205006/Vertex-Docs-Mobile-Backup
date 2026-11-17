@@ -17,7 +17,7 @@ This guide details the exact steps to deploy the **Vertex Docs Backend** (Node.j
 
 2. **Build and Start Commands**:
    - **Build Command**: `npm install && npx prisma generate && npm run build`
-   - **Start Command**: `npm run start`
+   - **Start Command**: `npx prisma migrate deploy && npm start`
 
 3. **Database Setup (Render PostgreSQL or External)**:
    - Create a PostgreSQL database on Render or use a managed PostgreSQL 18 instance (Neon / Supabase / AWS RDS).
