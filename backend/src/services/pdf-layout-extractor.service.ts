@@ -99,10 +99,10 @@ export class PdfLayoutExtractorService {
         if (pageAnnots) {
           const annotCount = pageAnnots.size();
           for (let a = 0; a < annotCount; a++) {
-            const annotDict = pageAnnots.lookup(a);
+            const annotDict = pageAnnots.lookup(a) as any;
             if (annotDict) {
-              const subtype = annotDict.get(PDFName.of("Subtype"))?.toString();
-              const rect = annotDict.get(PDFName.of("Rect"));
+              const subtype = annotDict.get?.(PDFName.of("Subtype"))?.toString();
+              const rect = annotDict.get?.(PDFName.of("Rect"));
               if (rect) {
                 const rectArr = (rect as any).asArray ? (rect as any).asArray() : [];
                 if (rectArr.length >= 4) {
@@ -120,7 +120,7 @@ export class PdfLayoutExtractorService {
                   };
 
                   if (subtype === "/Link") {
-                    const action = annotDict.get(PDFName.of("A"));
+                    const action = annotDict.get?.(PDFName.of("A"));
                     const uri = action ? (action as any).get?.(PDFName.of("URI"))?.toString() : "";
                     if (uri) {
                       hyperlinks.push({

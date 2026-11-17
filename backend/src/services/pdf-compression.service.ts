@@ -258,7 +258,7 @@ export class PdfCompressionService {
 
           // Apply replacement if optimization succeeded
           if (optimizedStream && optimizedStream.length < originalStreamLength) {
-            obj.contents = new Uint8Array(optimizedStream);
+            (obj as any).contents = new Uint8Array(optimizedStream);
             dict.set(PDFName.of("Length"), PDFNumber.of(optimizedStream.length));
             if (newFilter) {
               dict.set(PDFName.of("Filter"), PDFName.of(newFilter.replace("/", "")));

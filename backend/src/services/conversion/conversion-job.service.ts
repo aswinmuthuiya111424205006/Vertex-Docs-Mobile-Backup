@@ -381,7 +381,7 @@ export class ConversionJobService {
         }
       );
 
-      if (job.status === "cancelled") return;
+      if ((job.status as string) === "cancelled") return;
 
       // Stage 4: Preparing Download & Saving to Private Vault
       job.stage = "Preparing download";
@@ -445,7 +445,7 @@ export class ConversionJobService {
               resultFileSizeBytes: result.buffer.length,
               warnings: result.warnings,
               unsupportedElements: result.unsupportedElements,
-            },
+            } as any,
           },
         })
         .catch(() => {});

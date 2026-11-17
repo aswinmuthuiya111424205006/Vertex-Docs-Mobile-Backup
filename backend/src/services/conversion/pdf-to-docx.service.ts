@@ -539,7 +539,8 @@ export class PdfToDocxService {
               width: displayWidth,
               height: Math.min(displayHeight, 600),
             },
-          }),
+            type: "png",
+          } as any),
         ],
       });
     } catch (err: any) {
