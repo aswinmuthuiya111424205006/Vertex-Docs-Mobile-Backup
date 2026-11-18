@@ -11,6 +11,8 @@ import '../../pdf_intelligence/screens/pdf_to_markdown_screen.dart';
 import '../../pdf_intelligence/screens/pdf_translator_screen.dart';
 import '../../profile/screens/workflows_management_sheet.dart';
 import 'alternate_mix_screen.dart';
+import 'add_image_pdf_screen.dart';
+import 'add_shapes_pdf_screen.dart';
 import 'bates_numbering_screen.dart';
 import 'booklet_screen.dart';
 import 'create_bookmarks_screen.dart';
@@ -953,6 +955,40 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
           _recordToolUsage('Edit PDF');
           Navigator.of(context).push(
             MaterialPageRoute(builder: (ctx) => const EditPdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Add Images & Stamps',
+        subtitle: 'Place logos, signatures & stamps with opacity, rotation & multi-page support',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.add_photo_alternate_rounded,
+        color: const Color(0xFF2563EB),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Add Images & Stamps');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const AddImagePdfScreen()),
+          );
+        },
+      ),
+      PdfToolModel(
+        title: 'Add Shapes',
+        subtitle: 'Vector rectangles, circles, lines, and arrows with customizable stroke and fill',
+        categoryName: 'Edit PDF',
+        badge: 'ACTIVE LOCAL TOOL',
+        isActive: true,
+        badgeColor: AppColors.success,
+        icon: Icons.category_rounded,
+        color: const Color(0xFF10B981),
+        category: PdfToolCategory.edit,
+        onTap: () {
+          _recordToolUsage('Add Shapes');
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (ctx) => const AddShapesPdfScreen()),
           );
         },
       ),

@@ -1,7 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' show Color, Offset, Rect, Size;
 
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
@@ -479,7 +477,7 @@ void main() {
 </hp:sec>''';
       final secBytes = utf8.encode(sectionXml);
       archive.addFile(ArchiveFile('Contents/section0.xml', secBytes.length, secBytes));
-      file.writeAsBytesSync(ZipEncoder().encode(archive)!);
+      file.writeAsBytesSync(ZipEncoder().encode(archive));
 
       final res = await DocumentConversionEngine.convertHwpToPdf(
         file: file,
@@ -512,7 +510,7 @@ void main() {
       archive.addFile(ArchiveFile('OEBPS/content.opf', opfXml.length, utf8.encode(opfXml)));
       const ch1Html = '<html><body><h1>Chapter 1: The Beginning</h1><p>Welcome to Vertex Docs digital book conversion.</p></body></html>';
       archive.addFile(ArchiveFile('OEBPS/ch1.xhtml', ch1Html.length, utf8.encode(ch1Html)));
-      file.writeAsBytesSync(ZipEncoder().encode(archive)!);
+      file.writeAsBytesSync(ZipEncoder().encode(archive));
 
       final res = await DocumentConversionEngine.convertEpubToPdf(
         file: file,
@@ -526,7 +524,7 @@ void main() {
       final zip = File('${tempDir.path}/sample.zip');
       final archive = Archive();
       archive.addFile(ArchiveFile('notes.txt', 15, utf8.encode('Archive Notes 1')));
-      zip.writeAsBytesSync(ZipEncoder().encode(archive)!);
+      zip.writeAsBytesSync(ZipEncoder().encode(archive));
 
       final res = await DocumentConversionEngine.convertZipToPdf(
         file: zip,
@@ -552,7 +550,7 @@ void main() {
       final archive = Archive();
       // Embed preview PDF in QuickLook stream
       archive.addFile(ArchiveFile('QuickLook/Preview.pdf', sample1PagePdf.lengthSync(), sample1PagePdf.readAsBytesSync()));
-      pages.writeAsBytesSync(ZipEncoder().encode(archive)!);
+      pages.writeAsBytesSync(ZipEncoder().encode(archive));
 
       final res = await DocumentConversionEngine.convertPagesToPdf(
         file: pages,
@@ -577,7 +575,7 @@ void main() {
   </office:body>
 </office:document-content>''';
       archive.addFile(ArchiveFile('content.xml', contentXml.length, utf8.encode(contentXml)));
-      file.writeAsBytesSync(ZipEncoder().encode(archive)!);
+      file.writeAsBytesSync(ZipEncoder().encode(archive));
 
       final res = await DocumentConversionEngine.convertOdtToPdf(
         file: file,
@@ -611,7 +609,7 @@ void main() {
   </office:body>
 </office:document-content>''';
       archive.addFile(ArchiveFile('content.xml', contentXml.length, utf8.encode(contentXml)));
-      file.writeAsBytesSync(ZipEncoder().encode(archive)!);
+      file.writeAsBytesSync(ZipEncoder().encode(archive));
 
       final res = await DocumentConversionEngine.convertOdsToPdf(
         file: file,

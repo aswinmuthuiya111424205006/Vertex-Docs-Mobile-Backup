@@ -74,6 +74,7 @@ local.properties
 .gradle/
 *.apk
 *.aab
+VertexDocs-Team-Release/
 
 # --- Temporary & Documentation Screenshots ---
 docs/**/*.png

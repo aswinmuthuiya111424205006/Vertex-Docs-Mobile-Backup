@@ -359,7 +359,7 @@ void main() {
       expect(find.text('Visual E-Signature'), findsOneWidget);
       expect(find.text('Digital Certificate (X.509)'), findsOneWidget);
       expect(find.text('Draw Signature'), findsOneWidget);
-      expect(find.text('Signature Placement & Target Page'), findsOneWidget);
+      expect(find.textContaining('Signature Position'), findsOneWidget);
     });
 
     testWidgets('14. RedactPdfScreen renders warning banner and mode selector', (tester) async {

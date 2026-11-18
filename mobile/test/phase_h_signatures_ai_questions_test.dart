@@ -75,8 +75,8 @@ void main() {
       expect(tool.badgeText, equals('AI GROUNDED'));
     });
 
-    test('Total tool registry count reflects complete 68 tool definitions', () {
-      expect(PdfToolRegistry.tools.length, equals(68));
+    test('Total tool registry count reflects complete tool definitions', () {
+      expect(PdfToolRegistry.tools.length, equals(70));
     });
   });
 

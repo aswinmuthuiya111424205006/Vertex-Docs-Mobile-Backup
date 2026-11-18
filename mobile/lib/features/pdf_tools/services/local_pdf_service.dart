@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -13,6 +14,7 @@ import '../../../core/utils/page_range_parser.dart';
 import '../../documents/models/document_model.dart';
 import '../../pdf_intelligence/models/ocr_models.dart';
 import '../../pdf_intelligence/services/intelligent_ocr_engine.dart';
+import '../models/pdf_operation_models.dart';
 import 'merge_pdf_engine.dart';
 
 /// Item specification for organizing, reordering, rotating, duplicating, and inserting pages
@@ -350,6 +352,8 @@ class PdfSignatureModel {
   final String? reason;
   final String? location;
   final String? contactInfo;
+  final bool applyToAllPages;
+  final List<int>? targetPages;
 
   const PdfSignatureModel({
     this.type = 'visual',
@@ -366,6 +370,8 @@ class PdfSignatureModel {
     this.reason,
     this.location,
     this.contactInfo,
+    this.applyToAllPages = false,
+    this.targetPages,
   });
 }
 
@@ -2626,33 +2632,47 @@ class LocalPdfService {
       doc.form.fields.add(sigField);
     } else {
       // Visual Electronic Signature
-      if (signature.signatureBytes != null && signature.signatureBytes!.isNotEmpty) {
-        final image = sf.PdfBitmap(signature.signatureBytes!);
-        targetPage.graphics.save();
-        if (signature.rotation != 0) {
-          final cx = signature.x + signature.width / 2;
-          final cy = signature.y + signature.height / 2;
-          targetPage.graphics.translateTransform(cx, cy);
-          targetPage.graphics.rotateTransform(signature.rotation);
-          targetPage.graphics.translateTransform(-cx, -cy);
+      final targetPageIndices = <int>[];
+      if (signature.applyToAllPages) {
+        targetPageIndices.addAll(List.generate(count, (i) => i));
+      } else if (signature.targetPages != null && signature.targetPages!.isNotEmpty) {
+        for (final p in signature.targetPages!) {
+          if (p >= 1 && p <= count) targetPageIndices.add(p - 1);
         }
-        targetPage.graphics.drawImage(
-          image,
-          Rect.fromLTWH(signature.x, signature.y, signature.width, signature.height),
-        );
-        targetPage.graphics.restore();
+      } else {
+        targetPageIndices.add((signature.pageNumber - 1).clamp(0, count - 1));
       }
 
-      if (signature.initials != null && signature.initials!.trim().isNotEmpty) {
-        final initialsFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 12, style: sf.PdfFontStyle.bold);
-        final initialsX = signature.x + signature.width + 8;
-        final initialsY = signature.y + (signature.height / 2) - 6;
-        targetPage.graphics.drawString(
-          signature.initials!.trim(),
-          initialsFont,
-          bounds: Rect.fromLTWH(initialsX, initialsY, 60, 20),
-          brush: sf.PdfSolidBrush(sf.PdfColor(84, 37, 232)),
-        );
+      for (final pIdx in targetPageIndices) {
+        final target = doc.pages[pIdx];
+        if (signature.signatureBytes != null && signature.signatureBytes!.isNotEmpty) {
+          final image = sf.PdfBitmap(signature.signatureBytes!);
+          target.graphics.save();
+          if (signature.rotation != 0) {
+            final cx = signature.x + signature.width / 2;
+            final cy = signature.y + signature.height / 2;
+            target.graphics.translateTransform(cx, cy);
+            target.graphics.rotateTransform(signature.rotation);
+            target.graphics.translateTransform(-cx, -cy);
+          }
+          target.graphics.drawImage(
+            image,
+            Rect.fromLTWH(signature.x, signature.y, signature.width, signature.height),
+          );
+          target.graphics.restore();
+        }
+
+        if (signature.initials != null && signature.initials!.trim().isNotEmpty) {
+          final initialsFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 12, style: sf.PdfFontStyle.bold);
+          final initialsX = signature.x + signature.width + 8;
+          final initialsY = signature.y + (signature.height / 2) - 6;
+          target.graphics.drawString(
+            signature.initials!.trim(),
+            initialsFont,
+            bounds: Rect.fromLTWH(initialsX, initialsY, 60, 20),
+            brush: sf.PdfSolidBrush(sf.PdfColor(84, 37, 232)),
+          );
+        }
       }
     }
 
@@ -2667,6 +2687,222 @@ class LocalPdfService {
 
     final docModel = DocumentModel(
       id: 'local-signed-$timestamp',
+      title: title,
+      fileName: '$title.pdf',
+      mimeType: 'application/pdf',
+      fileSizeBytes: await targetFile.length(),
+      storagePath: targetFile.path,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      syncStatus: SyncStatus.localOnly,
+    );
+
+    return LocalPdfResult(
+      document: docModel,
+      pageCount: count,
+      sizeBytes: await targetFile.length(),
+    );
+  }
+
+  /// REAL PDF OPERATION: ADD IMAGES & STAMPS
+  /// Embeds raster PNG/JPG/JPEG images, stamps, and transparent logos into the real PDF stream.
+  static Future<LocalPdfResult> addImagesToPdf({
+    required File file,
+    required List<PdfImageOverlayModel> images,
+    String? outputTitle,
+  }) async {
+    final fileName = file.path.split(RegExp(r'[\\/]')).last;
+    if (!await file.exists()) {
+      throw Exception('File "$fileName" does not exist on device storage.');
+    }
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      throw Exception('File "$fileName" is empty or invalid.');
+    }
+    final sf.PdfDocument doc = _loadPdf(bytes, fileName);
+    final count = doc.pages.count;
+    if (count == 0) {
+      doc.dispose();
+      throw Exception('File "$fileName" contains no pages.');
+    }
+
+    for (final img in images) {
+      final targetPageIndices = <int>[];
+      if (img.applyToAllPages) {
+        targetPageIndices.addAll(List.generate(count, (i) => i));
+      } else if (img.targetPages != null && img.targetPages!.isNotEmpty) {
+        for (final p in img.targetPages!) {
+          if (p >= 1 && p <= count) targetPageIndices.add(p - 1);
+        }
+      } else {
+        targetPageIndices.add((img.pageNumber - 1).clamp(0, count - 1));
+      }
+
+      final sf.PdfBitmap bitmap = sf.PdfBitmap(img.imageBytes);
+
+      for (final pIdx in targetPageIndices) {
+        final page = doc.pages[pIdx];
+        final g = page.graphics;
+        g.save();
+
+        if (img.opacity < 1.0) {
+          g.setTransparency(img.opacity.clamp(0.05, 1.0));
+        }
+
+        if (img.rotation != 0) {
+          final cx = img.x + img.width / 2;
+          final cy = img.y + img.height / 2;
+          g.translateTransform(cx, cy);
+          g.rotateTransform(img.rotation);
+          g.translateTransform(-cx, -cy);
+        }
+
+        g.drawImage(
+          bitmap,
+          Rect.fromLTWH(img.x, img.y, img.width, img.height),
+        );
+        g.restore();
+      }
+    }
+
+    final savedBytes = await doc.save();
+    doc.dispose();
+
+    final vaultDir = await getLocalVaultDirectory();
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final title = outputTitle ?? 'ImageStamped_${timestamp % 10000}';
+    final targetFile = File('${vaultDir.path}/$title.pdf');
+    await targetFile.writeAsBytes(savedBytes, flush: true);
+
+    final docModel = DocumentModel(
+      id: 'local-img-$timestamp',
+      title: title,
+      fileName: '$title.pdf',
+      mimeType: 'application/pdf',
+      fileSizeBytes: await targetFile.length(),
+      storagePath: targetFile.path,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      syncStatus: SyncStatus.localOnly,
+    );
+
+    return LocalPdfResult(
+      document: docModel,
+      pageCount: count,
+      sizeBytes: await targetFile.length(),
+    );
+  }
+
+  /// REAL PDF OPERATION: ADD SHAPES (VECTOR DRAWING)
+  /// Draws genuine vector shapes (Rectangle, Circle, Line, Arrow) onto target PDF page streams.
+  static Future<LocalPdfResult> addShapesToPdf({
+    required File file,
+    required List<PdfShapeOverlayModel> shapes,
+    String? outputTitle,
+  }) async {
+    final fileName = file.path.split(RegExp(r'[\\/]')).last;
+    if (!await file.exists()) {
+      throw Exception('File "$fileName" does not exist on device storage.');
+    }
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      throw Exception('File "$fileName" is empty or invalid.');
+    }
+    final sf.PdfDocument doc = _loadPdf(bytes, fileName);
+    final count = doc.pages.count;
+    if (count == 0) {
+      doc.dispose();
+      throw Exception('File "$fileName" contains no pages.');
+    }
+
+    for (final shape in shapes) {
+      final targetPageIndices = <int>[];
+      if (shape.applyToAllPages) {
+        targetPageIndices.addAll(List.generate(count, (i) => i));
+      } else if (shape.targetPages != null && shape.targetPages!.isNotEmpty) {
+        for (final p in shape.targetPages!) {
+          if (p >= 1 && p <= count) targetPageIndices.add(p - 1);
+        }
+      } else {
+        targetPageIndices.add((shape.pageNumber - 1).clamp(0, count - 1));
+      }
+
+      final red = (shape.strokeColor.r * 255).round().clamp(0, 255);
+      final green = (shape.strokeColor.g * 255).round().clamp(0, 255);
+      final blue = (shape.strokeColor.b * 255).round().clamp(0, 255);
+
+      final pen = sf.PdfPen(
+        sf.PdfColor(red, green, blue),
+        width: shape.strokeWidth,
+      );
+
+      sf.PdfBrush? brush;
+      if (shape.fillMode == ShapeFillMode.lightTint) {
+        brush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, 64)); // 25% tint
+      } else if (shape.fillMode == ShapeFillMode.solid) {
+        brush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, 255));
+      }
+
+      for (final pIdx in targetPageIndices) {
+        final page = doc.pages[pIdx];
+        final g = page.graphics;
+        g.save();
+
+        final rect = Rect.fromLTWH(shape.x, shape.y, shape.width, shape.height);
+
+        switch (shape.type) {
+          case ShapeType.rectangle:
+            g.drawRectangle(pen: pen, brush: brush, bounds: rect);
+            break;
+
+          case ShapeType.circle:
+            g.drawEllipse(rect, pen: pen, brush: brush);
+            break;
+
+          case ShapeType.line:
+            g.drawLine(pen, Offset(shape.x, shape.y), Offset(shape.x + shape.width, shape.y + shape.height));
+            break;
+
+          case ShapeType.arrow:
+            final start = Offset(shape.x, shape.y);
+            final end = Offset(shape.x + shape.width, shape.y + shape.height);
+            g.drawLine(pen, start, end);
+
+            final dx = end.dx - start.dx;
+            final dy = end.dy - start.dy;
+            final angle = atan2(dy, dx);
+            final arrowHeadLength = min(18.0, max(8.0, shape.strokeWidth * 4));
+
+            final p1 = Offset(
+              end.dx - arrowHeadLength * cos(angle - pi / 6),
+              end.dy - arrowHeadLength * sin(angle - pi / 6),
+            );
+            final p2 = Offset(
+              end.dx - arrowHeadLength * cos(angle + pi / 6),
+              end.dy - arrowHeadLength * sin(angle + pi / 6),
+            );
+
+            // Draw filled arrow head polygon
+            final headBrush = brush ?? sf.PdfSolidBrush(sf.PdfColor(red, green, blue));
+            g.drawPolygon([end, p1, p2], pen: pen, brush: headBrush);
+            break;
+        }
+
+        g.restore();
+      }
+    }
+
+    final savedBytes = await doc.save();
+    doc.dispose();
+
+    final vaultDir = await getLocalVaultDirectory();
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final title = outputTitle ?? 'ShapesAdded_${timestamp % 10000}';
+    final targetFile = File('${vaultDir.path}/$title.pdf');
+    await targetFile.writeAsBytes(savedBytes, flush: true);
+
+    final docModel = DocumentModel(
+      id: 'local-shapes-$timestamp',
       title: title,
       fileName: '$title.pdf',
       mimeType: 'application/pdf',

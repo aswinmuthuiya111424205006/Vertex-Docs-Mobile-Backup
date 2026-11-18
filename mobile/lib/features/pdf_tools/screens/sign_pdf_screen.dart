@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +11,8 @@ import '../../profile/models/saved_signature_model.dart';
 import '../../profile/services/signature_api_service.dart';
 import '../../profile/screens/signatures_management_sheet.dart';
 import '../services/local_pdf_service.dart';
+import '../utils/signature_trimmer.dart';
+import '../widgets/interactive_pdf_overlay_preview.dart';
 import '../widgets/local_vault_pdf_picker_modal.dart';
 import '../widgets/pdf_file_picker_header.dart';
 import '../widgets/pdf_source_selection_sheet.dart';
@@ -42,13 +43,16 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
 
   // Visual Signature State
   int _targetPage = 1;
+  bool _applyToAllPages = false;
   double _x = 100;
   double _y = 200;
   double _width = 180;
-  final double _height = 60;
+  double _height = 60;
   double _rotation = 0;
   String _visualMode = 'draw'; // 'draw' | 'saved' | 'image' | 'initials'
-  final List<Offset?> _drawnPoints = [];
+  final List<List<Offset>> _strokes = [];
+  List<Offset> _currentStroke = [];
+  Color _signatureColor = const Color(0xFF111827); // Default black ink
   Uint8List? _uploadedImageBytes;
   String? _uploadedImageName;
   final _initialsController = TextEditingController(text: 'A.K.');
@@ -202,27 +206,18 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
   }
 
   Future<Uint8List?> _renderDrawnPointsToBytes() async {
-    if (_drawnPoints.isEmpty) return null;
-    const width = 400.0;
-    const height = 180.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, width, height));
-
-    final paint = Paint()
-      ..color = const Color(0xFF101638)
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 3.5;
-
-    for (int i = 0; i < _drawnPoints.length - 1; i++) {
-      if (_drawnPoints[i] != null && _drawnPoints[i + 1] != null) {
-        canvas.drawLine(_drawnPoints[i]!, _drawnPoints[i + 1]!, paint);
-      }
+    if (_strokes.isEmpty) return null;
+    final points = <Offset?>[];
+    for (final stroke in _strokes) {
+      points.addAll(stroke);
+      points.add(null);
     }
-
-    final picture = recorder.endRecording();
-    final img = await picture.toImage(width.toInt(), height.toInt());
-    final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
-    return byteData?.buffer.asUint8List();
+    return await SignatureTrimmer.renderTrimmedSignaturePng(
+      points: points,
+      strokeColor: _signatureColor,
+      strokeWidth: 3.5,
+      padding: 10.0,
+    );
   }
 
   Future<void> _handleSign() async {
@@ -248,6 +243,7 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
         sigModel = PdfSignatureModel(
           type: 'digital',
           pageNumber: _targetPage,
+          applyToAllPages: _applyToAllPages,
           x: _x,
           y: _y,
           width: _width,
@@ -276,6 +272,7 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
         sigModel = PdfSignatureModel(
           type: 'visual',
           pageNumber: _targetPage,
+          applyToAllPages: _applyToAllPages,
           x: _x,
           y: _y,
           width: _width,
@@ -368,6 +365,33 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
             const SizedBox(height: 20),
 
             // Placement and Page Controls
+            if (_selectedFile != null) ...[
+              InteractivePdfOverlayPreview(
+                pdfFile: _selectedFile,
+                currentPage: _targetPage,
+                elementX: _x,
+                elementY: _y,
+                elementWidth: _width,
+                elementHeight: _height,
+                elementRotation: _rotation,
+                totalPages: _pageCount,
+                label: 'Signature',
+                overlayChild: _buildSignatureOverlayThumbnail(),
+                onElementChanged: (rect) {
+                  setState(() {
+                    _x = rect.left;
+                    _y = rect.top;
+                    _width = rect.width;
+                    _height = rect.height;
+                  });
+                },
+                onPageChanged: (page) {
+                  setState(() => _targetPage = page);
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -378,45 +402,22 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        'Signature Placement & Target Page',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
                   Row(
                     children: [
+                      const Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
+                      const SizedBox(width: 8),
                       const Expanded(
-                        child: Text('Target Page', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: DropdownButton<int>(
-                          value: _targetPage.clamp(1, _pageCount > 0 ? _pageCount : 1),
-                          underline: const SizedBox(),
-                          isDense: true,
-                          items: List.generate(
-                            _pageCount > 0 ? _pageCount : 1,
-                            (index) => DropdownMenuItem(
-                              value: index + 1,
-                              child: Text('Page ${index + 1} of ${_pageCount > 0 ? _pageCount : 1}', style: const TextStyle(fontSize: 12)),
-                            ),
-                          ),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _targetPage = val);
-                          },
+                        child: Text(
+                          'Signature Position Fine-Tuning',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
                         ),
                       ),
+                      Switch(
+                        value: _applyToAllPages,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (v) => setState(() => _applyToAllPages = v),
+                      ),
+                      const Text('All Pages', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -428,9 +429,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                           children: [
                             Text('X Position: ${_x.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                             Slider(
-                              value: _x,
+                              value: _x.clamp(0, 500),
                               min: 0,
-                              max: 400,
+                              max: 500,
                               activeColor: AppColors.primary,
                               onChanged: (v) => setState(() => _x = v),
                             ),
@@ -444,9 +445,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                           children: [
                             Text('Y Position: ${_y.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                             Slider(
-                              value: _y,
+                              value: _y.clamp(0, 800),
                               min: 0,
-                              max: 700,
+                              max: 800,
                               activeColor: AppColors.primary,
                               onChanged: (v) => setState(() => _y = v),
                             ),
@@ -463,9 +464,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                           children: [
                             Text('Stamp Width: ${_width.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                             Slider(
-                              value: _width,
-                              min: 80,
-                              max: 300,
+                              value: _width.clamp(60, 400),
+                              min: 60,
+                              max: 400,
                               activeColor: AppColors.primary,
                               onChanged: (v) => setState(() => _width = v),
                             ),
@@ -660,6 +661,63 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
         const SizedBox(height: 14),
 
         if (_visualMode == 'draw') ...[
+          // Color Selector Row & Action Controls
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                const Text('Ink Color:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                const SizedBox(width: 8),
+                for (final color in [
+                  const Color(0xFF111827), // Black
+                  const Color(0xFF1D4ED8), // Blue
+                  const Color(0xFFDC2626), // Red
+                  const Color(0xFFEC4899), // Pink
+                ])
+                  GestureDetector(
+                    onTap: () => setState(() => _signatureColor = color),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _signatureColor == color ? AppColors.primary : Colors.transparent,
+                          width: 2.5,
+                        ),
+                        boxShadow: [
+                          if (_signatureColor == color)
+                            BoxShadow(
+                              color: color.withValues(alpha: 0.4),
+                              blurRadius: 6,
+                              spreadRadius: 1,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.undo_rounded, size: 20, color: AppColors.textSecondary),
+                  tooltip: 'Undo last stroke',
+                  onPressed: _strokes.isNotEmpty ? () => setState(() => _strokes.removeLast()) : null,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondary),
+                  tooltip: 'Clear signature',
+                  onPressed: _strokes.isNotEmpty ? () => setState(() => _strokes.clear()) : null,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           Container(
             height: 180,
             width: double.infinity,
@@ -673,36 +731,34 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
               child: Stack(
                 children: [
                   GestureDetector(
-                    onPanUpdate: (details) {
-                      final renderBox = context.findRenderObject() as RenderBox?;
-                      if (renderBox != null) {
-                        setState(() {
-                          _drawnPoints.add(details.localPosition);
-                        });
-                      }
+                    onPanStart: (details) {
+                      setState(() {
+                        _currentStroke = [details.localPosition];
+                        _strokes.add(_currentStroke);
+                      });
                     },
-                    onPanEnd: (_) => setState(() => _drawnPoints.add(null)),
+                    onPanUpdate: (details) {
+                      setState(() {
+                        _currentStroke.add(details.localPosition);
+                      });
+                    },
+                    onPanEnd: (_) {
+                      setState(() {
+                        _currentStroke = [];
+                      });
+                    },
                     child: CustomPaint(
-                      painter: _SignatureCanvasPainter(_drawnPoints),
+                      painter: _MultiStrokeCanvasPainter(_strokes, _signatureColor),
                       size: const Size(double.infinity, 180),
                     ),
                   ),
-                  if (_drawnPoints.isEmpty)
+                  if (_strokes.isEmpty)
                     const Center(
                       child: Text(
                         'Draw signature here using finger or stylus',
                         style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                       ),
                     ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: IconButton(
-                      icon: const Icon(Icons.refresh_rounded, size: 20, color: AppColors.textSecondary),
-                      tooltip: 'Clear canvas',
-                      onPressed: () => setState(() => _drawnPoints.clear()),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -964,27 +1020,63 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
       ],
     );
   }
+  Widget _buildSignatureOverlayThumbnail() {
+    if (_visualMode == 'draw') {
+      if (_strokes.isEmpty) {
+        return const Center(
+          child: Text('Signature', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary)),
+        );
+      }
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: CustomPaint(
+          painter: _MultiStrokeCanvasPainter(_strokes, _signatureColor),
+          size: Size.infinite,
+        ),
+      );
+    } else if ((_visualMode == 'image' || _visualMode == 'saved') && _uploadedImageBytes != null) {
+      return Image.memory(_uploadedImageBytes!, fit: BoxFit.contain);
+    } else if (_visualMode == 'initials' && _initialsController.text.isNotEmpty) {
+      return Center(
+        child: Text(
+          _initialsController.text,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF5425E8), fontStyle: FontStyle.italic),
+        ),
+      );
+    }
+    return const Center(
+      child: Icon(Icons.draw_rounded, color: AppColors.primary, size: 28),
+    );
+  }
 }
 
-class _SignatureCanvasPainter extends CustomPainter {
-  final List<Offset?> points;
+class _MultiStrokeCanvasPainter extends CustomPainter {
+  final List<List<Offset>> strokes;
+  final Color color;
 
-  _SignatureCanvasPainter(this.points);
+  _MultiStrokeCanvasPainter(this.strokes, this.color);
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF101638)
+      ..color = color
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 3.0;
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 3.0
+      ..style = PaintingStyle.stroke;
 
-    for (int i = 0; i < points.length - 1; i++) {
-      if (points[i] != null && points[i + 1] != null) {
-        canvas.drawLine(points[i]!, points[i + 1]!, paint);
+    for (final stroke in strokes) {
+      if (stroke.length == 1) {
+        canvas.drawCircle(stroke.first, 1.5, paint..style = PaintingStyle.fill);
+        paint.style = PaintingStyle.stroke;
+      } else {
+        for (int i = 0; i < stroke.length - 1; i++) {
+          canvas.drawLine(stroke[i], stroke[i + 1], paint);
+        }
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _SignatureCanvasPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _MultiStrokeCanvasPainter oldDelegate) => true;
 }

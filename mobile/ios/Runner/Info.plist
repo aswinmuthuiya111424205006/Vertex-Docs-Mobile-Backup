@@ -34,6 +34,14 @@
 	<string>Vertex Docs requires photo library access to save generated PDF documents and export files.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Vertex Docs uses Face ID to securely authenticate and unlock your private document vault.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Vertex Docs requires microphone access for voice commands and audio input in the document assistant.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Vertex Docs requires speech recognition access for voice command dictation.</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

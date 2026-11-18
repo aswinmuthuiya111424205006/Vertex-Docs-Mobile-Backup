@@ -1,10 +1,12 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
+import '../../../core/config/api_config.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/signature_request_models.dart';
 import '../services/signature_request_service.dart';
@@ -50,6 +52,11 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen> with 
   final TextEditingController _emailController = TextEditingController();
 
   bool _isSubmitting = false;
+
+  String _getSigningUrl(String? tokenHash) {
+    if (tokenHash == null || tokenHash.isEmpty) return '';
+    return '${ApiConfig.baseUrl}/signature-requests/sign/$tokenHash';
+  }
 
   // Track dashboard state
   List<SignatureRequestItem> _trackRequests = [];
@@ -235,11 +242,82 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen> with 
               children: [
                 Icon(Icons.mark_email_read, color: Color(0xFF4F46E5), size: 28),
                 SizedBox(width: 10),
-                Text('Invitation Sent'),
+                Text('Invitation Created'),
               ],
             ),
-            content: Text(
-              'Signature request for "${request.title}" has been created with ${request.recipients.length} recipient(s). Invitations have been dispatched.',
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Signature request for "${request.title}" has been created with ${request.recipients.length} recipient(s). If an SMTP server is active, invitations were delivered to their inboxes.',
+                    style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 12),
+                  const Divider(),
+                  const SizedBox(height: 6),
+                  const Row(
+                    children: [
+                      Icon(Icons.link_rounded, color: Color(0xFF4F46E5), size: 18),
+                      SizedBox(width: 6),
+                      Text(
+                        'Direct Signing Links (Copy & Share)',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (final rec in request.recipients) ...[
+                    Container(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(rec.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                Text(rec.email, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF4F46E5)),
+                            tooltip: 'Copy Signing Link',
+                            onPressed: () {
+                              final link = _getSigningUrl(rec.tokenHash);
+                              Clipboard.setData(ClipboardData(text: link));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Signing link for ${rec.name} copied.')),
+                              );
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.share_rounded, size: 18, color: Color(0xFF4F46E5)),
+                            tooltip: 'Share Invitation Link',
+                            onPressed: () {
+                              final link = _getSigningUrl(rec.tokenHash);
+                              SharePlus.instance.share(
+                                ShareParams(
+                                  text: 'Please review and sign "${request.title}": $link',
+                                  subject: 'Signature Request: ${request.title}',
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -382,6 +460,30 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen> with 
                             ),
                           ),
                           if (r.tokenHash != null && req.status != RequestStatus.cancelled) ...[
+                            IconButton(
+                              icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF4F46E5)),
+                              tooltip: 'Copy Signing Link',
+                              onPressed: () {
+                                final link = _getSigningUrl(r.tokenHash);
+                                Clipboard.setData(ClipboardData(text: link));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Signing link for ${r.name} copied.')),
+                                );
+                              },
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.share_rounded, size: 18, color: Color(0xFF4F46E5)),
+                              tooltip: 'Share Invitation Link',
+                              onPressed: () {
+                                final link = _getSigningUrl(r.tokenHash);
+                                SharePlus.instance.share(
+                                  ShareParams(
+                                    text: 'Please review and sign "${req.title}": $link',
+                                    subject: 'Signature Request: ${req.title}',
+                                  ),
+                                );
+                              },
+                            ),
                             TextButton(
                               onPressed: () {
                                 Navigator.of(ctx).pop();
