@@ -6,6 +6,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../auth/providers/auth_provider.dart';
 import '../../../documents/providers/document_provider.dart';
 import '../../../subscription/models/subscription_plan_model.dart';
+import '../../../subscription/providers/subscription_provider.dart';
 import '../../models/payment_model.dart';
 import '../../providers/payment_provider.dart';
 import '../widgets/payment_button.dart';
@@ -110,16 +111,16 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
     final options = {
       'key': keyId.trim(),
       'amount': _currentOrder!.amount, // in paise
-      'name': 'Vertex Docs',
+      'name': 'JM Doxs Pro',
       'order_id': _currentOrder!.orderId,
-      'description': '${widget.selectedPlan.name} Cloud Storage Plan',
+      'description': 'JM Doxs ${widget.selectedPlan.name} Subscription',
       'timeout': 300, // 5 minutes
       'prefill': {
         'email': user?.email ?? '',
         'contact': '',
       },
       'theme': {
-        'color': '#10264B',
+        'color': '#00A844',
       },
       'modal': {
         'confirm_close': true,
@@ -205,9 +206,12 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
     );
 
     if (result != null && result.success) {
-      // Refresh user profile and cloud documents to immediately apply new quota (5 GB)
+      // Refresh user profile, cloud documents, and subscription info to immediately apply new quota (5 GB)
       await authProvider.refreshProfile();
       await docProvider.loadDocuments();
+      if (mounted) {
+        context.read<SubscriptionProvider>().loadSubscription();
+      }
 
       if (mounted) {
         setState(() {

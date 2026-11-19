@@ -2,6 +2,7 @@ import http from "http";
 import crypto from "crypto";
 import { app } from "../app";
 import { prisma } from "../lib/prisma";
+import { razorpayConfig } from "../config/razorpay";
 
 interface TestResult {
   name: string;
@@ -300,12 +301,21 @@ async function runPaymentTestSuite() {
         },
       };
 
+      const rawPayload = JSON.stringify(webhookPayload);
+      const whHeaders: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (razorpayConfig.webhookSecret) {
+        whHeaders["x-razorpay-signature"] = crypto
+          .createHmac("sha256", razorpayConfig.webhookSecret)
+          .update(Buffer.from(rawPayload, "utf8"))
+          .digest("hex");
+      }
+
       const whRes = await fetch(`${baseUrl}/payments/webhook`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(webhookPayload),
+        headers: whHeaders,
+        body: rawPayload,
       });
 
       assert(whRes.status === 200, `Webhook expected 200, got ${whRes.status}`);
@@ -322,10 +332,8 @@ async function runPaymentTestSuite() {
       // Verify duplicate webhook handling is idempotent
       const whDupRes = await fetch(`${baseUrl}/payments/webhook`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(webhookPayload),
+        headers: whHeaders,
+        body: rawPayload,
       });
       const whDupBody = (await whDupRes.json()) as any;
       assert(whDupRes.status === 200, "Duplicate webhook expected 200");

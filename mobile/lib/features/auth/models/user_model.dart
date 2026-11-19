@@ -29,7 +29,8 @@ class UserModel {
 
   bool get isSubscriptionActive =>
       (storagePlan.toUpperCase() == 'SUBSCRIPTION' ||
-          storagePlan.toUpperCase() == 'PRO') &&
+          storagePlan.toUpperCase() == 'PRO' ||
+          storagePlan.toUpperCase().startsWith('PRO')) &&
       (subscriptionStatus.toUpperCase() == 'ACTIVE' ||
           subscriptionStatus.toUpperCase() == 'SUBSCRIPTION') &&
       !isSubscriptionExpired;
@@ -59,7 +60,8 @@ class UserModel {
         json['has_cloud_access'] == true;
 
     final isSubActive = (plan.toUpperCase() == 'SUBSCRIPTION' ||
-            plan.toUpperCase() == 'PRO') &&
+            plan.toUpperCase() == 'PRO' ||
+            plan.toUpperCase().startsWith('PRO')) &&
         (status.toUpperCase() == 'ACTIVE' ||
             status.toUpperCase() == 'SUBSCRIPTION') &&
         !(expiresAt != null && expiresAt.isBefore(DateTime.now()));

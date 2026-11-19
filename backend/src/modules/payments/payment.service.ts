@@ -281,6 +281,14 @@ export class PaymentService {
               `Payment is in invalid state: ${rzpPayment.status}`
             );
           }
+
+          if (rzpPayment.status === "authorized") {
+            try {
+              await razorpay.payments.capture(paymentId, payment.amount, payment.currency);
+            } catch (captureErr: any) {
+              console.warn("Manual capture attempt notice:", captureErr?.message);
+            }
+          }
         } catch (fetchErr: any) {
           if (fetchErr instanceof AppError) throw fetchErr;
           console.error("Razorpay payment fetch error:", fetchErr);
@@ -467,7 +475,7 @@ export class PaymentService {
 
     if (eventName === "payment.captured" || eventName === "order.paid") {
       const paymentEntity = eventPayload?.payment?.entity;
-      const orderId = paymentEntity?.order_id;
+      const orderId = paymentEntity?.order_id || eventPayload?.order?.entity?.id;
       const paymentId = paymentEntity?.id;
 
       if (orderId) {
