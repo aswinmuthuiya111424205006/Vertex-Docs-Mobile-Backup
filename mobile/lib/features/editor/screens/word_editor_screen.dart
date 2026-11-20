@@ -1,15 +1,25 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../core/constants/app_colors.dart';
+import '../../../core/navigation/universal_document_opener.dart';
+import '../../../core/storage/local_storage_service.dart';
+import '../../../core/theme/jm_editor_theme.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
+import '../services/docx_export_service.dart';
 import '../services/pdf_export_service.dart';
+import '../widgets/a4_document_canvas.dart';
+import '../widgets/advanced_formatting_bar.dart';
+import '../widgets/document_insertion_dialogs.dart';
+import '../widgets/editor_header_bar.dart';
+import '../widgets/editor_more_options_sheet.dart';
+import '../widgets/editor_tab_panel_bar.dart';
 
 class WordEditorScreen extends StatefulWidget {
   final DocumentModel? initialDocument;
@@ -32,38 +42,43 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
   late TextEditingController _contentController;
   late FocusNode _contentFocusNode;
 
-  // Formatting state
-  bool _isBold = false;
-  bool _isItalic = false;
-  bool _isUnderline = false;
-  double _fontSize = 14.0;
-  TextAlign _textAlign = TextAlign.left;
+  // Active Tab & Formatting State
+  EditorTab _activeTab = EditorTab.format;
+  FormattingState _formatting = const FormattingState();
 
-  // Undo / Redo history
+  // Document Elements
+  List<List<String>>? _insertedTable;
+  String? _watermarkText;
+  String? _headerText;
+  String? _footerText;
+  final List<String> _insertedImagePaths = [];
+
+  // Undo / Redo History
   final List<String> _undoStack = [];
   final List<String> _redoStack = [];
   bool _isHistoryAction = false;
+
+  // Autosave and Status
+  EditorSaveStatus _saveStatus = EditorSaveStatus.saved;
   bool _hasUnsavedChanges = false;
-  bool _isSaving = false;
-  bool _isExporting = false;
   Timer? _autosaveTimer;
+  int _pageCount = 1;
 
   @override
   void initState() {
     super.initState();
-    final initTitle =
-        widget.initialDocument?.title ??
+    final initTitle = widget.initialDocument?.title ??
         widget.initialTemplateTitle ??
         'Untitled Document';
-    final initContent =
-        widget.initialDocument?.content ?? widget.initialTemplateContent ?? '';
+    final initContent = widget.initialDocument?.content ??
+        widget.initialTemplateContent ??
+        '';
 
     _titleController = TextEditingController(text: initTitle);
     _contentController = TextEditingController(text: initContent);
     _contentFocusNode = FocusNode();
 
     _undoStack.add(initContent);
-
     _contentController.addListener(_onTextChanged);
   }
 
@@ -75,11 +90,13 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
       _undoStack.add(currentText);
       if (_undoStack.length > 50) _undoStack.removeAt(0);
       _redoStack.clear();
+
       setState(() {
         _hasUnsavedChanges = true;
+        _saveStatus = EditorSaveStatus.unsaved;
       });
 
-      // Debounce autosave: silently persist draft 2 seconds after user stops typing
+      // Debounce autosave: 2 seconds after typing stops
       _autosaveTimer?.cancel();
       _autosaveTimer = Timer(const Duration(seconds: 2), () {
         if (_hasUnsavedChanges && mounted) {
@@ -100,889 +117,807 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
   }
 
   void _undo() {
-    if (_undoStack.length <= 1) return;
-
-    _isHistoryAction = true;
-    final current = _undoStack.removeLast();
-    _redoStack.add(current);
-
-    final previous = _undoStack.last;
-    _contentController.text = previous;
-    _contentController.selection = TextSelection.collapsed(
-      offset: previous.length,
-    );
-    _isHistoryAction = false;
-
-    setState(() {
-      _hasUnsavedChanges = true;
-    });
+    if (_undoStack.length > 1) {
+      _isHistoryAction = true;
+      final current = _undoStack.removeLast();
+      _redoStack.add(current);
+      final prev = _undoStack.last;
+      _contentController.text = prev;
+      _contentController.selection = TextSelection.collapsed(offset: prev.length);
+      setState(() {
+        _hasUnsavedChanges = true;
+        _saveStatus = EditorSaveStatus.unsaved;
+      });
+      _isHistoryAction = false;
+    }
   }
 
   void _redo() {
-    if (_redoStack.isEmpty) return;
-
-    _isHistoryAction = true;
-    final next = _redoStack.removeLast();
-    _undoStack.add(next);
-
-    _contentController.text = next;
-    _contentController.selection = TextSelection.collapsed(offset: next.length);
-    _isHistoryAction = false;
-
-    setState(() {
-      _hasUnsavedChanges = true;
-    });
-  }
-
-  void _insertTextAtCursor(String insertion) {
-    final text = _contentController.text;
-    final selection = _contentController.selection;
-    final start = selection.start >= 0 ? selection.start : text.length;
-    final end = selection.end >= 0 ? selection.end : text.length;
-
-    final newText = text.replaceRange(start, end, insertion);
-    _contentController.text = newText;
-    _contentController.selection = TextSelection.collapsed(
-      offset: start + insertion.length,
-    );
-    _contentFocusNode.requestFocus();
-  }
-
-  void _insertBulletList() {
-    _insertTextAtCursor('\n• Key deliverable or note: ');
-  }
-
-  void _insertNumberedList() {
-    _insertTextAtCursor('\n1. Action item or procedure: ');
-  }
-
-  void _insertTable() {
-    const tableTemplate = '''
-
-| Item / Feature | Specification | Status |
-|---|---|---|
-| Module Architecture | Microservice & REST | Approved |
-| Security Hardening | SHA-256 & Token Rotation | Active |
-| Storage Verification | PostgreSQL 18 Dedicated Role | Verified |
-''';
-    _insertTextAtCursor(tableTemplate);
-  }
-
-  void _insertHyperlink() {
-    final textController = TextEditingController();
-    final urlController = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Insert Hyperlink',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: textController,
-              decoration: const InputDecoration(
-                labelText: 'Display Text',
-                hintText: 'e.g. Vertex Documentation',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: urlController,
-              decoration: const InputDecoration(
-                labelText: 'Web Address (URL)',
-                hintText: 'https://example.com',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final label = textController.text.trim();
-              final url = urlController.text.trim();
-              if (label.isNotEmpty && url.isNotEmpty) {
-                _insertTextAtCursor(' [$label]($url) ');
-              }
-              Navigator.of(ctx).pop();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-            ),
-            child: const Text('Insert'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _insertPageBreak() {
-    _insertTextAtCursor('\n\n--- [ PAGE BREAK / NEW SECTION ] ---\n\n');
-  }
-
-  Future<void> _insertImage() async {
-    try {
-      final files = await FilePicker.pickFiles(
-        type: FileType.image,
-      );
-      if (files.isNotEmpty) {
-        final file = files.first;
-        final path = file.path;
-        final name = file.name;
-        if (path != null && path.isNotEmpty) {
-          _insertTextAtCursor('\n\n![$name]($path)\n\n');
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Inserted image: $name'),
-                backgroundColor: AppColors.primary,
-                duration: const Duration(seconds: 2),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          }
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not pick image: $e'),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+    if (_redoStack.isNotEmpty) {
+      _isHistoryAction = true;
+      final next = _redoStack.removeLast();
+      _undoStack.add(next);
+      _contentController.text = next;
+      _contentController.selection = TextSelection.collapsed(offset: next.length);
+      setState(() {
+        _hasUnsavedChanges = true;
+        _saveStatus = EditorSaveStatus.unsaved;
+      });
+      _isHistoryAction = false;
     }
   }
 
   Future<void> _saveDraftSilently() async {
-    if (!mounted || _isSaving) return;
+    setState(() => _saveStatus = EditorSaveStatus.saving);
     try {
       final docProvider = context.read<DocumentProvider>();
-      final title = _titleController.text.trim().isEmpty
-          ? 'Untitled Document'
-          : _titleController.text.trim();
-      final content = _contentController.text;
-      final fileBytes = content.codeUnits.length;
+      final authProvider = context.read<AuthProvider>();
+      final userId = authProvider.currentUser?.id;
+      final title = _titleController.text.trim();
+      final effectiveTitle = title.isNotEmpty ? title : 'Untitled Document';
 
       final doc = DocumentModel(
-        id: widget.initialDocument?.id ??
-            'draft-${DateTime.now().millisecondsSinceEpoch}',
-        title: title,
-        fileName: '${title.replaceAll(' ', '_')}.docx',
-        mimeType:
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        fileSizeBytes: fileBytes > 0 ? fileBytes : 1024,
-        description: 'Document drafted in Vertex Docs Mobile Editor.',
+        id: widget.initialDocument?.id ?? 'draft_${DateTime.now().millisecondsSinceEpoch}',
+        userId: userId,
+        title: effectiveTitle,
+        fileName: '$effectiveTitle.docx',
+        content: _contentController.text,
+        fileExtension: 'docx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        fileSizeBytes: _contentController.text.length,
+        isLocalDraft: true,
         createdAt: widget.initialDocument?.createdAt ?? DateTime.now(),
         updatedAt: DateTime.now(),
-        isLocalDraft: true,
-        content: content,
       );
 
-      if (widget.initialDocument != null) {
-        await docProvider.updateDocument(doc);
-      } else {
-        await docProvider.addDocument(doc);
-      }
-
+      await docProvider.addDocument(doc);
       if (mounted) {
         setState(() {
           _hasUnsavedChanges = false;
+          _saveStatus = EditorSaveStatus.saved;
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saveStatus = EditorSaveStatus.failed);
+      }
+    }
   }
 
-  Future<void> _saveDraft() async {
-    setState(() {
-      _isSaving = true;
-    });
-
-    final docProvider = context.read<DocumentProvider>();
-    final title = _titleController.text.trim().isEmpty
-        ? 'Untitled Document'
-        : _titleController.text.trim();
-    final content = _contentController.text;
-    final fileBytes = content.codeUnits.length;
-
-    final doc = DocumentModel(
-      id:
-          widget.initialDocument?.id ??
-          'draft-${DateTime.now().millisecondsSinceEpoch}',
-      title: title,
-      fileName: '${title.replaceAll(' ', '_')}.docx',
-      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      fileSizeBytes: fileBytes > 0 ? fileBytes : 1024,
-      description: 'Document drafted in Vertex Docs Mobile Editor.',
-      createdAt: widget.initialDocument?.createdAt ?? DateTime.now(),
-      updatedAt: DateTime.now(),
-      isLocalDraft: true,
-      content: content,
-    );
-
-    if (widget.initialDocument != null) {
-      await docProvider.updateDocument(doc);
-    } else {
-      await docProvider.addDocument(doc);
-    }
-
-    setState(() {
-      _isSaving = false;
-      _hasUnsavedChanges = false;
-    });
-
+  Future<void> _saveDraftExplicit() async {
+    await _saveDraftSilently();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Document draft saved to secure local storage.'),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
+          content: Text('Document draft saved to JM Doxs Vault.'),
+          backgroundColor: JmEditorTheme.forestGreen,
+          duration: Duration(seconds: 2),
         ),
       );
     }
   }
 
-  Future<void> _exportToPdf() async {
-    setState(() {
-      _isExporting = true;
-    });
-
+  Future<void> _exportAsPdf() async {
+    setState(() => _saveStatus = EditorSaveStatus.saving);
     try {
-      final title = _titleController.text.trim().isEmpty
-          ? 'Untitled Document'
-          : _titleController.text.trim();
-      final content = _contentController.text;
+      final authProvider = context.read<AuthProvider>();
+      final docProvider = context.read<DocumentProvider>();
+      final userId = authProvider.currentUser?.id;
 
-      String alignStr = 'left';
-      if (_textAlign == TextAlign.center) alignStr = 'center';
-      if (_textAlign == TextAlign.right) alignStr = 'right';
-      if (_textAlign == TextAlign.justify) alignStr = 'justify';
-
-      final pdfFile = await PdfExportService.generatePdfFromText(
-        title: title,
-        content: content,
-        fontSize: _fontSize,
-        isBold: _isBold,
-        isItalic: _isItalic,
-        alignment: alignStr,
+      final file = await PdfExportService.generatePdfFromText(
+        title: _titleController.text.trim(),
+        content: _contentController.text,
+        userId: userId,
+        fontSize: _formatting.fontSize,
+        isBold: _formatting.isBold,
+        isItalic: _formatting.isItalic,
+        isUnderline: _formatting.isUnderline,
+        isStrikethrough: _formatting.isStrikethrough,
+        alignment: _formatting.alignment.name,
+        headerText: _headerText,
+        footerText: _footerText,
+        watermarkText: _watermarkText,
+        tableData: _insertedTable,
+        imagePaths: _insertedImagePaths,
       );
 
-      // Register generated PDF in DocumentProvider library
-      final pdfDoc = DocumentModel(
-        id: 'pdf-export-${DateTime.now().millisecondsSinceEpoch}',
-        title: '$title (Exported PDF)',
-        fileName: pdfFile.path.split(RegExp(r'[\\/]')).last,
+      // Register with DocumentProvider & LocalStorage
+      final doc = DocumentModel(
+        id: 'pdf_${DateTime.now().millisecondsSinceEpoch}',
+        userId: userId,
+        title: '${_titleController.text.trim()}.pdf',
+        fileName: file.uri.pathSegments.last,
+        storagePath: file.path,
+        fileSizeBytes: await file.length(),
         mimeType: 'application/pdf',
-        fileSizeBytes: await pdfFile.length(),
-        storagePath: pdfFile.path,
-        description: 'Exported from Word-Style Editor to high-resolution PDF.',
+        fileExtension: 'pdf',
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
-        isLocalDraft: false,
-        content: content,
       );
+      await docProvider.addDocument(doc);
 
       if (mounted) {
-        await context.read<DocumentProvider>().addDocument(pdfDoc);
+        setState(() => _saveStatus = EditorSaveStatus.saved);
+        _showExportSuccessDialog(file, 'PDF');
       }
-
-      setState(() {
-        _isExporting = false;
-      });
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('PDF generated successfully: ${pdfDoc.fileName}'),
-          backgroundColor: AppColors.primary,
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'Open',
-            textColor: Colors.white,
-            onPressed: () {
-              OpenFilex.open(pdfFile.path);
-            },
-          ),
-        ),
-      );
     } catch (e) {
-      setState(() {
-        _isExporting = false;
-      });
       if (mounted) {
+        setState(() => _saveStatus = EditorSaveStatus.failed);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('PDF export error: $e'),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
+            content: Text('Export failed: $e'),
+            backgroundColor: Colors.red,
           ),
         );
       }
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final wordCount = _contentController.text.trim().isEmpty
-        ? 0
-        : _contentController.text.trim().split(RegExp(r'\s+')).length;
-    final charCount = _contentController.text.length;
+  Future<void> _exportAsDocx() async {
+    setState(() => _saveStatus = EditorSaveStatus.saving);
+    try {
+      final authProvider = context.read<AuthProvider>();
+      final docProvider = context.read<DocumentProvider>();
+      final userId = authProvider.currentUser?.id;
 
-    return PopScope(
-      canPop: !_hasUnsavedChanges,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        _showUnsavedChangesDialog();
-      },
-      child: Scaffold(
-        backgroundColor: const Color(
-          0xFFE2E8F0,
-        ), // Cool gray backdrop for A4 page elevation
-        appBar: AppBar(
-          backgroundColor: AppColors.surfaceWhite,
-          elevation: 1,
-          titleSpacing: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-            onPressed: () {
-              if (_hasUnsavedChanges) {
-                _showUnsavedChangesDialog();
-              } else {
-                Navigator.of(context).pop();
-              }
-            },
-          ),
-        title: TextField(
-          controller: _titleController,
-          decoration: const InputDecoration(
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            hintText: 'Document Title',
-            isDense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.primary,
-          ),
-        ),
-        actions: [
-          // Undo
-          IconButton(
-            tooltip: 'Undo',
-            icon: Icon(
-              Icons.undo_rounded,
-              color: _undoStack.length > 1
-                  ? AppColors.primary
-                  : AppColors.textMuted,
-            ),
-            onPressed: _undoStack.length > 1 ? _undo : null,
-          ),
-          // Redo
-          IconButton(
-            tooltip: 'Redo',
-            icon: Icon(
-              Icons.redo_rounded,
-              color: _redoStack.isNotEmpty
-                  ? AppColors.primary
-                  : AppColors.textMuted,
-            ),
-            onPressed: _redoStack.isNotEmpty ? _redo : null,
-          ),
-          // Save Draft
-          IconButton(
-            tooltip: 'Save Draft',
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.primary,
-                    ),
-                  )
-                : Icon(
-                    _hasUnsavedChanges
-                        ? Icons.save_rounded
-                        : Icons.check_circle_outline_rounded,
-                    color: _hasUnsavedChanges
-                        ? AppColors.accentViolet
-                        : AppColors.success,
-                  ),
-            onPressed: _isSaving ? null : _saveDraft,
-          ),
-          // More options / Export menu
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert_rounded),
-            onSelected: (val) {
-              if (val == 'export_pdf') {
-                _exportToPdf();
-              } else if (val == 'share') {
-                SharePlus.instance.share(
-                  ShareParams(
-                    text:
-                        '${_titleController.text}\n\n${_contentController.text}',
-                  ),
-                );
-              }
-            },
-            itemBuilder: (ctx) => [
-              const PopupMenuItem(
-                value: 'export_pdf',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.picture_as_pdf_rounded,
-                      color: AppColors.pdfRed,
-                      size: 20,
-                    ),
-                    SizedBox(width: 10),
-                    Text('Export to PDF'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'share',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.share_outlined,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                    SizedBox(width: 10),
-                    Text('Share Text'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Formatting Ribbon / Toolbar (Inspired by Word Mobile)
-          _buildFormattingRibbon(),
+      final vaultDir = await LocalStorageService.getLocalVaultDirectory(userId);
+      final sanitizedTitle = _titleController.text.trim().replaceAll(RegExp(r'[^\w\s\.-]'), '_');
+      final targetFile = File('${vaultDir.path}/${sanitizedTitle}_${DateTime.now().millisecondsSinceEpoch}.docx');
 
-          // Document Page Canvas (A4 Sheet layout)
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 20.0,
-              ),
-              child: Center(
-                child: Container(
-                  width: double.infinity,
-                  constraints: const BoxConstraints(
-                    maxWidth: 620,
-                    minHeight: 800,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28.0,
-                    vertical: 36.0,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.a4PageBackground,
-                    borderRadius: BorderRadius.circular(4),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x18000000),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Header Page Info
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _titleController.text.toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.0,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'PAGE 1 OF ${(_contentController.text.length / 1800).ceil().clamp(1, 99)}',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 20, color: AppColors.borderSubtle),
-                      const SizedBox(height: 12),
+      final file = await DocxExportService.exportDocx(
+        targetFile: targetFile,
+        title: _titleController.text.trim(),
+        content: _contentController.text,
+        isBold: _formatting.isBold,
+        isItalic: _formatting.isItalic,
+        alignment: _formatting.alignment.name,
+        fontSize: _formatting.fontSize,
+        tableData: _insertedTable,
+      );
 
-                      // Editable text area
-                      TextField(
-                        controller: _contentController,
-                        focusNode: _contentFocusNode,
-                        maxLines: null,
-                        keyboardType: TextInputType.multiline,
-                        textAlign: _textAlign,
-                        style: TextStyle(
-                          fontSize: _fontSize,
-                          fontWeight: _isBold
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          fontStyle: _isItalic
-                              ? FontStyle.italic
-                              : FontStyle.normal,
-                          decoration: _isUnderline
-                              ? TextDecoration.underline
-                              : TextDecoration.none,
-                          color: AppColors.textPrimary,
-                          height: 1.6,
-                        ),
-                        decoration: const InputDecoration(
-                          hintText: 'Start typing your document here...\n\nUse the toolbar below for bold, bullet points, font sizing, tables, or export directly to PDF.',
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          fillColor: Colors.transparent,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+      final doc = DocumentModel(
+        id: 'docx_${DateTime.now().millisecondsSinceEpoch}',
+        userId: userId,
+        title: '${_titleController.text.trim()}.docx',
+        fileName: file.uri.pathSegments.last,
+        storagePath: file.path,
+        fileSizeBytes: await file.length(),
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        fileExtension: 'docx',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await docProvider.addDocument(doc);
+
+      if (mounted) {
+        setState(() => _saveStatus = EditorSaveStatus.saved);
+        _showExportSuccessDialog(file, 'Word (.docx)');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saveStatus = EditorSaveStatus.failed);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('DOCX Export failed: $e'),
+            backgroundColor: Colors.red,
           ),
+        );
+      }
+    }
+  }
 
-          // Bottom Word Count & Status Bar
-          SafeArea(
-            top: false,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: const BoxDecoration(
-                color: AppColors.surfaceWhite,
-                border: Border(top: BorderSide(color: AppColors.border)),
-              ),
-              child: Row(
-                children: [
-                  // Save Status
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: _hasUnsavedChanges
-                              ? AppColors.warning
-                              : AppColors.success,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _hasUnsavedChanges ? 'Unsaved' : 'Saved',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 8),
-
-                  // Word and character count
-                  Expanded(
-                    child: Text(
-                      '$wordCount words • $charCount chars',
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // Export to PDF
-                  TextButton.icon(
-                    onPressed: _isExporting ? null : _exportToPdf,
-                    icon: const Icon(
-                      Icons.picture_as_pdf_rounded,
-                      size: 16,
-                      color: AppColors.pdfRed,
-                    ),
-                    label: const Text(
-                      'Export PDF',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.pdfRed,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-  Future<void> _showUnsavedChangesDialog() async {
-    await showDialog(
+  void _showExportSuccessDialog(File file, String format) {
+    showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: JmEditorTheme.emerald, size: 24),
+            const SizedBox(width: 8),
+            Text('$format Export Ready', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
         ),
-        title: const Text('Unsaved Changes'),
-        content: const Text(
-          'Do you want to save your document draft before leaving?',
+        content: Text(
+          'Document successfully exported and saved to JM Doxs Vault:\n\n${file.uri.pathSegments.last}',
+          style: const TextStyle(fontSize: 13, color: JmEditorTheme.black),
         ),
         actions: [
           TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Done', style: TextStyle(color: JmEditorTheme.textMuted)),
+          ),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: JmEditorTheme.forestGreen),
+            ),
+            icon: const Icon(Icons.share_rounded, size: 16, color: JmEditorTheme.forestGreen),
+            label: const Text('Share', style: TextStyle(color: JmEditorTheme.forestGreen)),
             onPressed: () {
               Navigator.of(ctx).pop();
-              Navigator.of(context).pop();
+              SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
             },
-            child: const Text(
-              'Discard',
-              style: TextStyle(color: AppColors.error),
-            ),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              final nav = Navigator.of(context);
-              Navigator.of(ctx).pop();
-              await _saveDraft();
-              if (mounted) nav.pop();
-            },
+          ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: JmEditorTheme.forestGreen,
+              foregroundColor: Colors.white,
             ),
-            child: const Text('Save Draft'),
+            icon: const Icon(Icons.visibility_rounded, size: 16),
+            label: const Text('Open'),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              UniversalDocumentOpener.openInJmDoxs(context, file: file, title: _titleController.text.trim());
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFormattingRibbon() {
-    return Container(
-      height: 48,
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceWhite,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        children: [
-          // Bold
-          IconButton(
-            tooltip: 'Bold',
-            icon: Icon(
-              Icons.format_bold_rounded,
-              color: _isBold ? AppColors.accentViolet : AppColors.primary,
-            ),
-            onPressed: () {
-              setState(() {
-                _isBold = !_isBold;
-              });
-            },
-          ),
-          // Italic
-          IconButton(
-            tooltip: 'Italic',
-            icon: Icon(
-              Icons.format_italic_rounded,
-              color: _isItalic ? AppColors.accentViolet : AppColors.primary,
-            ),
-            onPressed: () {
-              setState(() {
-                _isItalic = !_isItalic;
-              });
-            },
-          ),
-          // Underline
-          IconButton(
-            tooltip: 'Underline',
-            icon: Icon(
-              Icons.format_underlined_rounded,
-              color: _isUnderline ? AppColors.accentViolet : AppColors.primary,
-            ),
-            onPressed: () {
-              setState(() {
-                _isUnderline = !_isUnderline;
-              });
-            },
-          ),
-          const VerticalDivider(width: 16, indent: 10, endIndent: 10),
+  void _handleMoreAction(EditorMoreAction action) {
+    switch (action) {
+      case EditorMoreAction.rename:
+        // Title edit dialog triggered from header or menu
+        break;
+      case EditorMoreAction.saveCopy:
+        _saveDraftExplicit();
+        break;
+      case EditorMoreAction.exportPdf:
+        _exportAsPdf();
+        break;
+      case EditorMoreAction.exportDocx:
+        _exportAsDocx();
+        break;
+      case EditorMoreAction.share:
+        SharePlus.instance.share(
+          ShareParams(text: '${_titleController.text}\n\n${_contentController.text}'),
+        );
+        break;
+      case EditorMoreAction.print:
+        _printDocument();
+        break;
+      case EditorMoreAction.documentInfo:
+        _showDocumentInfoDialog();
+        break;
+      case EditorMoreAction.pageSetup:
+        _showPageSetupDialog();
+        break;
+    }
+  }
 
-          // Font Size Dropdown
-          DropdownButton<double>(
-            value: _fontSize,
-            underline: const SizedBox(),
-            icon: const Icon(Icons.arrow_drop_down, size: 20),
-            items: [11.0, 12.0, 14.0, 16.0, 18.0, 22.0, 26.0].map((size) {
-              return DropdownMenuItem<double>(
-                value: size,
-                child: Text(
-                  '${size.toInt()} pt',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              );
-            }).toList(),
-            onChanged: (val) {
-              if (val != null) {
-                setState(() {
-                  _fontSize = val;
-                });
-              }
-            },
-          ),
-          const VerticalDivider(width: 16, indent: 10, endIndent: 10),
+  Future<void> _printDocument() async {
+    try {
+      final file = await PdfExportService.generatePdfFromText(
+        title: _titleController.text.trim(),
+        content: _contentController.text,
+        fontSize: _formatting.fontSize,
+        isBold: _formatting.isBold,
+        isItalic: _formatting.isItalic,
+        tableData: _insertedTable,
+        watermarkText: _watermarkText,
+      );
+      await Printing.layoutPdf(onLayout: (_) => file.readAsBytes());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Print failed: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
 
-          // Alignment: Left
-          IconButton(
-            tooltip: 'Align Left',
-            icon: Icon(
-              Icons.format_align_left_rounded,
-              color: _textAlign == TextAlign.left
-                  ? AppColors.accentViolet
-                  : AppColors.primary,
-            ),
-            onPressed: () => setState(() => _textAlign = TextAlign.left),
-          ),
-          // Alignment: Center
-          IconButton(
-            tooltip: 'Align Center',
-            icon: Icon(
-              Icons.format_align_center_rounded,
-              color: _textAlign == TextAlign.center
-                  ? AppColors.accentViolet
-                  : AppColors.primary,
-            ),
-            onPressed: () => setState(() => _textAlign = TextAlign.center),
-          ),
-          // Alignment: Right
-          IconButton(
-            tooltip: 'Align Right',
-            icon: Icon(
-              Icons.format_align_right_rounded,
-              color: _textAlign == TextAlign.right
-                  ? AppColors.accentViolet
-                  : AppColors.primary,
-            ),
-            onPressed: () => setState(() => _textAlign = TextAlign.right),
-          ),
-          // Alignment: Justify
-          IconButton(
-            tooltip: 'Align Justify',
-            icon: Icon(
-              Icons.format_align_justify_rounded,
-              color: _textAlign == TextAlign.justify
-                  ? AppColors.accentViolet
-                  : AppColors.primary,
-            ),
-            onPressed: () => setState(() => _textAlign = TextAlign.justify),
-          ),
-          const VerticalDivider(width: 16, indent: 10, endIndent: 10),
+  void _showDocumentInfoDialog() {
+    final text = _contentController.text;
+    final words = text.trim().isEmpty ? 0 : text.trim().split(RegExp(r'\s+')).length;
+    final chars = text.length;
+    final lines = text.split('\n').length;
 
-          // Insert Image
-          IconButton(
-            tooltip: 'Insert Image',
-            icon: const Icon(
-              Icons.add_photo_alternate_rounded,
-              color: AppColors.primary,
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.info_outline_rounded, color: JmEditorTheme.forestGreen, size: 22),
+            SizedBox(width: 8),
+            Text('Document Information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildInfoRow('Title', _titleController.text),
+            _buildInfoRow('Words', '$words words'),
+            _buildInfoRow('Characters', '$chars characters'),
+            _buildInfoRow('Paragraphs / Lines', '$lines lines'),
+            _buildInfoRow('Estimated Pages', '$_pageCount A4 page(s)'),
+            _buildInfoRow('Status', _saveStatus.name.toUpperCase()),
+          ],
+        ),
+        actions: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: JmEditorTheme.forestGreen,
+              foregroundColor: Colors.white,
             ),
-            onPressed: _insertImage,
-          ),
-
-          // Bullet List
-          IconButton(
-            tooltip: 'Bullet List',
-            icon: const Icon(
-              Icons.format_list_bulleted_rounded,
-              color: AppColors.primary,
-            ),
-            onPressed: _insertBulletList,
-          ),
-          // Numbered List
-          IconButton(
-            tooltip: 'Numbered List',
-            icon: const Icon(
-              Icons.format_list_numbered_rounded,
-              color: AppColors.primary,
-            ),
-            onPressed: _insertNumberedList,
-          ),
-          // Table
-          IconButton(
-            tooltip: 'Insert Table',
-            icon: const Icon(
-              Icons.table_chart_outlined,
-              color: AppColors.primary,
-            ),
-            onPressed: _insertTable,
-          ),
-          // Hyperlink
-          IconButton(
-            tooltip: 'Insert Link',
-            icon: const Icon(Icons.link_rounded, color: AppColors.primary),
-            onPressed: _insertHyperlink,
-          ),
-          // Page Break
-          IconButton(
-            tooltip: 'Insert Page Break',
-            icon: const Icon(
-              Icons.insert_page_break_rounded,
-              color: AppColors.primary,
-            ),
-            onPressed: _insertPageBreak,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12, color: JmEditorTheme.textMuted)),
+          Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: JmEditorTheme.black)),
+        ],
+      ),
+    );
+  }
+
+  void _showPageSetupDialog() {
+    DocumentInsertionDialogs.showHeaderFooterDialog(
+      context,
+      currentHeader: _headerText,
+      currentFooter: _footerText,
+    ).then((res) {
+      if (res != null) {
+        setState(() {
+          _headerText = res['header'];
+          _footerText = res['footer'];
+          _hasUnsavedChanges = true;
+          _saveStatus = EditorSaveStatus.unsaved;
+        });
+      }
+    });
+  }
+
+  Widget _buildContextualToolPanel() {
+    switch (_activeTab) {
+      case EditorTab.home:
+        return Container(
+          height: 48,
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _buildPanelAction(
+                icon: Icons.save_outlined,
+                label: 'Save Draft',
+                onTap: _saveDraftExplicit,
+              ),
+              _buildPanelAction(
+                icon: Icons.picture_as_pdf_rounded,
+                label: 'Export PDF',
+                onTap: _exportAsPdf,
+              ),
+              _buildPanelAction(
+                icon: Icons.article_rounded,
+                label: 'Export DOCX',
+                onTap: _exportAsDocx,
+              ),
+              _buildPanelAction(
+                icon: Icons.today_rounded,
+                label: 'Insert Date',
+                onTap: () {
+                  final date = DocumentInsertionDialogs.getFormattedDate();
+                  _contentController.text += '\n$date\n';
+                },
+              ),
+              _buildPanelAction(
+                icon: Icons.format_clear_rounded,
+                label: 'Clear Format',
+                onTap: () => setState(() => _formatting = const FormattingState()),
+              ),
+            ],
+          ),
+        );
+
+      case EditorTab.format:
+        return AdvancedFormattingBar(
+          state: _formatting,
+          onChanged: (newState) => setState(() => _formatting = newState),
+          onClearFormatting: () => setState(() => _formatting = const FormattingState()),
+        );
+
+      case EditorTab.insert:
+        return Container(
+          height: 48,
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _buildPanelAction(
+                icon: Icons.table_chart_rounded,
+                label: 'Table',
+                onTap: () async {
+                  final table = await DocumentInsertionDialogs.showInsertTableDialog(context);
+                  if (table != null) {
+                    setState(() {
+                      _insertedTable = table;
+                      _hasUnsavedChanges = true;
+                      _saveStatus = EditorSaveStatus.unsaved;
+                    });
+                  }
+                },
+              ),
+              _buildPanelAction(
+                icon: Icons.image_rounded,
+                label: 'Image',
+                onTap: () async {
+                  final path = await DocumentInsertionDialogs.pickImage(context);
+                  if (path != null) {
+                    setState(() {
+                      _insertedImagePaths.add(path);
+                      _hasUnsavedChanges = true;
+                      _saveStatus = EditorSaveStatus.unsaved;
+                    });
+                  }
+                },
+              ),
+              _buildPanelAction(
+                icon: Icons.link_rounded,
+                label: 'Hyperlink',
+                onTap: () async {
+                  final link = await DocumentInsertionDialogs.showInsertLinkDialog(context);
+                  if (link != null) {
+                    _contentController.text += ' [${link['text']}](${link['url']}) ';
+                  }
+                },
+              ),
+              _buildPanelAction(
+                icon: Icons.view_headline_rounded,
+                label: 'Header / Footer',
+                onTap: _showPageSetupDialog,
+              ),
+              _buildPanelAction(
+                icon: Icons.branding_watermark_rounded,
+                label: 'Watermark',
+                onTap: () async {
+                  final wm = await DocumentInsertionDialogs.showWatermarkDialog(
+                    context,
+                    currentWatermark: _watermarkText,
+                  );
+                  if (wm != null) {
+                    setState(() => _watermarkText = wm.isEmpty ? null : wm);
+                  }
+                },
+              ),
+              _buildPanelAction(
+                icon: Icons.calendar_today_rounded,
+                label: 'Date',
+                onTap: () {
+                  final d = DocumentInsertionDialogs.getFormattedDate();
+                  _contentController.text += ' $d ';
+                },
+              ),
+            ],
+          ),
+        );
+
+      case EditorTab.annotate:
+        return Container(
+          height: 48,
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _buildPanelAction(
+                icon: Icons.border_color_rounded,
+                label: 'Highlight Text',
+                onTap: () {
+                  setState(() {
+                    _formatting = _formatting.copyWith(
+                      highlightColor: JmEditorTheme.highlightPalette[0],
+                    );
+                  });
+                },
+              ),
+              _buildPanelAction(
+                icon: Icons.note_add_rounded,
+                label: 'Sticky Note',
+                onTap: () {
+                  _contentController.text += '\n[NOTE: Add important revision details here]\n';
+                },
+              ),
+              _buildPanelAction(
+                icon: Icons.format_underlined_rounded,
+                label: 'Underline',
+                onTap: () {
+                  setState(() {
+                    _formatting = _formatting.copyWith(isUnderline: !_formatting.isUnderline);
+                  });
+                },
+              ),
+            ],
+          ),
+        );
+
+      case EditorTab.pages:
+        return Container(
+          height: 48,
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _buildPanelAction(
+                icon: Icons.auto_awesome_mosaic_rounded,
+                label: 'A4 Layout',
+                onTap: () {},
+              ),
+              _buildPanelAction(
+                icon: Icons.view_headline_rounded,
+                label: 'Headers & Footers',
+                onTap: _showPageSetupDialog,
+              ),
+              _buildPanelAction(
+                icon: Icons.exposure_plus_1_rounded,
+                label: 'Page Numbers',
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Page numbers are automatically enabled on A4 canvas.')),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+
+      case EditorTab.sign:
+        return Container(
+          height: 48,
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _buildPanelAction(
+                icon: Icons.draw_rounded,
+                label: 'Add Signature Stamp',
+                onTap: () {
+                  final date = DocumentInsertionDialogs.getFormattedDate();
+                  _contentController.text += '\n\n_______________________\nAuthorized Signature\nDate: $date\n';
+                },
+              ),
+              _buildPanelAction(
+                icon: Icons.today_rounded,
+                label: 'Signature Date',
+                onTap: () {
+                  final date = DocumentInsertionDialogs.getFormattedDate();
+                  _contentController.text += ' Signed on: $date ';
+                },
+              ),
+            ],
+          ),
+        );
+
+      case EditorTab.security:
+        return Container(
+          height: 48,
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _buildPanelAction(
+                icon: Icons.branding_watermark_rounded,
+                label: _watermarkText != null ? 'Edit Watermark' : 'Add Watermark',
+                onTap: () async {
+                  final wm = await DocumentInsertionDialogs.showWatermarkDialog(
+                    context,
+                    currentWatermark: _watermarkText,
+                  );
+                  if (wm != null) {
+                    setState(() => _watermarkText = wm.isEmpty ? null : wm);
+                  }
+                },
+              ),
+              _buildPanelAction(
+                icon: Icons.lock_outline_rounded,
+                label: 'Local Vault Protected',
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Document is securely encrypted in your on-device vault.')),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+
+      case EditorTab.export:
+        return Container(
+          height: 48,
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _buildPanelAction(
+                icon: Icons.picture_as_pdf_rounded,
+                label: 'Export PDF',
+                onTap: _exportAsPdf,
+              ),
+              _buildPanelAction(
+                icon: Icons.article_rounded,
+                label: 'Export DOCX',
+                onTap: _exportAsDocx,
+              ),
+              _buildPanelAction(
+                icon: Icons.save_alt_rounded,
+                label: 'Save Draft',
+                onTap: _saveDraftExplicit,
+              ),
+              _buildPanelAction(
+                icon: Icons.share_rounded,
+                label: 'Share',
+                onTap: () => _handleMoreAction(EditorMoreAction.share),
+              ),
+              _buildPanelAction(
+                icon: Icons.print_rounded,
+                label: 'Print',
+                onTap: _printDocument,
+              ),
+            ],
+          ),
+        );
+    }
+  }
+
+  Widget _buildPanelAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: JmEditorTheme.surfaceMuted,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: JmEditorTheme.border),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: JmEditorTheme.forestGreen),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: JmEditorTheme.forestGreen),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _onWillPop() async {
+    if (!_hasUnsavedChanges) return true;
+
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Unsaved Changes'),
+        content: const Text(
+          'You have unsaved changes in this document. Do you want to save your draft before exiting?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Discard', style: TextStyle(color: Colors.red)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: JmEditorTheme.forestGreen,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              await _saveDraftSilently();
+              if (ctx.mounted) Navigator.of(ctx).pop(true);
+            },
+            child: const Text('Save & Exit'),
+          ),
+        ],
+      ),
+    );
+
+    return shouldLeave ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final canLeave = await _onWillPop();
+        if (canLeave && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: JmEditorTheme.lightBg,
+        appBar: EditorHeaderBar(
+          title: _titleController.text,
+          onTitleChanged: (newTitle) {
+            setState(() {
+              _titleController.text = newTitle;
+              _hasUnsavedChanges = true;
+              _saveStatus = EditorSaveStatus.unsaved;
+            });
+          },
+          saveStatus: _saveStatus,
+          canUndo: _undoStack.length > 1,
+          canRedo: _redoStack.isNotEmpty,
+          onUndo: _undo,
+          onRedo: _redo,
+          onSave: _saveDraftExplicit,
+          onMoreOptions: () {
+            EditorMoreOptionsSheet.show(
+              context,
+              title: _titleController.text,
+              fileSizeBytes: _contentController.text.length,
+              pageCount: _pageCount,
+              wordCount: _contentController.text.trim().isEmpty ? 0 : _contentController.text.trim().split(RegExp(r'\s+')).length,
+              charCount: _contentController.text.length,
+              lastModified: DateTime.now(),
+              isPdfMode: false,
+              onAction: _handleMoreAction,
+            );
+          },
+          onBackPressed: () async {
+            final canLeave = await _onWillPop();
+            if (canLeave && context.mounted) {
+              Navigator.of(context).pop();
+            }
+          },
+        ),
+        body: Column(
+          children: [
+            // 8-Tab Navigation Bar
+            EditorTabPanelBar(
+              activeTab: _activeTab,
+              onTabSelected: (tab) => setState(() => _activeTab = tab),
+              isPdfMode: false,
+            ),
+
+            // Active Tab Contextual Options Panel
+            _buildContextualToolPanel(),
+
+            // Multi-Page A4 Canvas
+            Expanded(
+              child: A4DocumentCanvas(
+                contentController: _contentController,
+                focusNode: _contentFocusNode,
+                formatting: _formatting,
+                title: _titleController.text,
+                headerText: _headerText,
+                footerText: _footerText,
+                watermarkText: _watermarkText,
+                insertedTable: _insertedTable,
+                onPageChanged: (pages) => setState(() => _pageCount = pages),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

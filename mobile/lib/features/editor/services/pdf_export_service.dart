@@ -5,14 +5,24 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/storage/local_storage_service.dart';
+
 class PdfExportService {
   static Future<File> generatePdfFromText({
     required String title,
     required String content,
+    String? userId,
     double fontSize = 12.0,
     bool isBold = false,
     bool isItalic = false,
+    bool isUnderline = false,
+    bool isStrikethrough = false,
     String alignment = 'left',
+    String? headerText,
+    String? footerText,
+    String? watermarkText,
+    List<List<String>>? tableData,
+    List<String>? imagePaths,
   }) async {
     final pdf = pw.Document();
 
@@ -31,17 +41,13 @@ class PdfExportService {
         pwAlign = pw.TextAlign.left;
     }
 
-    // Split content by paragraphs
     final paragraphs = content.split('\n');
 
-    // Pre-load embedded images found in markdown format: ![caption](path)
-    final imageRegExp = RegExp(r'!\[(.*?)\]\((.*?)\)');
+    // Pre-load images
     final Map<String, Uint8List> loadedImages = {};
-    for (final p in paragraphs) {
-      final match = imageRegExp.firstMatch(p.trim());
-      if (match != null) {
-        final path = match.group(2)?.trim() ?? '';
-        if (path.isNotEmpty && File(path).existsSync()) {
+    if (imagePaths != null) {
+      for (final path in imagePaths) {
+        if (File(path).existsSync()) {
           try {
             loadedImages[path] = await File(path).readAsBytes();
           } catch (_) {}
@@ -54,6 +60,7 @@ class PdfExportService {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(36),
         header: (context) {
+          final headerDisplay = (headerText?.isNotEmpty == true ? headerText! : title).toUpperCase();
           return pw.Container(
             padding: const pw.EdgeInsets.only(bottom: 12),
             decoration: const pw.BoxDecoration(
@@ -65,7 +72,7 @@ class PdfExportService {
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 pw.Text(
-                  title.toUpperCase(),
+                  headerDisplay,
                   style: pw.TextStyle(
                     fontSize: 9,
                     fontWeight: pw.FontWeight.bold,
@@ -73,7 +80,7 @@ class PdfExportService {
                   ),
                 ),
                 pw.Text(
-                  'VERTEX DOCS SECURE EXPORT',
+                  'JM DOXS SECURE EXPORT',
                   style: const pw.TextStyle(
                     fontSize: 8,
                     color: PdfColors.grey500,
@@ -84,6 +91,7 @@ class PdfExportService {
           );
         },
         footer: (context) {
+          final footerDisplay = footerText?.isNotEmpty == true ? footerText! : 'Created with JM Doxs Mobile';
           return pw.Container(
             padding: const pw.EdgeInsets.only(top: 12),
             decoration: const pw.BoxDecoration(
@@ -95,7 +103,7 @@ class PdfExportService {
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 pw.Text(
-                  'Created with Vertex Docs Mobile',
+                  footerDisplay,
                   style: const pw.TextStyle(
                     fontSize: 8,
                     color: PdfColors.grey500,
@@ -114,57 +122,42 @@ class PdfExportService {
         },
         build: (context) {
           return [
+            // Title
             pw.Text(
               title,
+              textAlign: pwAlign,
               style: pw.TextStyle(
                 fontSize: 22,
                 fontWeight: pw.FontWeight.bold,
-                color: PdfColors.blueGrey900,
+                color: PdfColor.fromHex('003B20'),
               ),
             ),
             pw.SizedBox(height: 16),
+
+            // Optional Watermark banner
+            if (watermarkText != null && watermarkText.isNotEmpty)
+              pw.Center(
+                child: pw.Transform.rotate(
+                  angle: -0.4,
+                  child: pw.Text(
+                    watermarkText.toUpperCase(),
+                    style: pw.TextStyle(
+                      fontSize: 48,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.grey200,
+                    ),
+                  ),
+                ),
+              ),
+
+            // Content paragraphs
             ...paragraphs.map((p) {
               final trimmed = p.trim();
               if (trimmed.isEmpty) {
                 return pw.SizedBox(height: 8);
               }
 
-              // Check if embedded image ![caption](path)
-              final imgMatch = imageRegExp.firstMatch(trimmed);
-              if (imgMatch != null) {
-                final caption = imgMatch.group(1)?.trim() ?? '';
-                final path = imgMatch.group(2)?.trim() ?? '';
-                if (loadedImages.containsKey(path)) {
-                  return pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(vertical: 8),
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.center,
-                      children: [
-                        pw.Container(
-                          constraints: const pw.BoxConstraints(maxHeight: 220),
-                          child: pw.Image(
-                            pw.MemoryImage(loadedImages[path]!),
-                            fit: pw.BoxFit.contain,
-                          ),
-                        ),
-                        if (caption.isNotEmpty) ...[
-                          pw.SizedBox(height: 4),
-                          pw.Text(
-                            caption,
-                            style: const pw.TextStyle(
-                              fontSize: 9,
-                              color: PdfColors.grey600,
-                              fontStyle: pw.FontStyle.italic,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                }
-              }
-
-              // Check if bullet point
+              // Bullet points
               if (trimmed.startsWith('• ') || trimmed.startsWith('- ')) {
                 return pw.Padding(
                   padding: const pw.EdgeInsets.only(left: 14, bottom: 4),
@@ -173,10 +166,7 @@ class PdfExportService {
                     children: [
                       pw.Text(
                         '• ',
-                        style: pw.TextStyle(
-                          fontSize: fontSize,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
+                        style: pw.TextStyle(fontSize: fontSize, fontWeight: pw.FontWeight.bold),
                       ),
                       pw.Expanded(
                         child: pw.Text(
@@ -189,7 +179,7 @@ class PdfExportService {
                 );
               }
 
-              // Check if numbered list (e.g. "1. ")
+              // Numbered list
               final numMatch = RegExp(r'^(\d+\.)\s+(.+)').firstMatch(trimmed);
               if (numMatch != null) {
                 return pw.Padding(
@@ -199,10 +189,7 @@ class PdfExportService {
                     children: [
                       pw.Text(
                         '${numMatch.group(1)} ',
-                        style: pw.TextStyle(
-                          fontSize: fontSize,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
+                        style: pw.TextStyle(fontSize: fontSize, fontWeight: pw.FontWeight.bold),
                       ),
                       pw.Expanded(
                         child: pw.Text(
@@ -215,7 +202,7 @@ class PdfExportService {
                 );
               }
 
-              // Regular paragraph
+              // Regular text
               return pw.Padding(
                 padding: const pw.EdgeInsets.only(bottom: 8),
                 child: pw.Text(
@@ -223,13 +210,57 @@ class PdfExportService {
                   textAlign: pwAlign,
                   style: pw.TextStyle(
                     fontSize: fontSize,
-                    fontWeight: isBold
-                        ? pw.FontWeight.bold
-                        : pw.FontWeight.normal,
-                    fontStyle: isItalic
-                        ? pw.FontStyle.italic
-                        : pw.FontStyle.normal,
+                    fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+                    fontStyle: isItalic ? pw.FontStyle.italic : pw.FontStyle.normal,
+                    decoration: isUnderline
+                        ? pw.TextDecoration.underline
+                        : isStrikethrough
+                            ? pw.TextDecoration.lineThrough
+                            : pw.TextDecoration.none,
                     lineSpacing: 1.4,
+                  ),
+                ),
+              );
+            }),
+
+            // Table Data
+            if (tableData != null && tableData.isNotEmpty) ...[
+              pw.SizedBox(height: 16),
+              pw.Table(
+                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                children: tableData.asMap().entries.map((entry) {
+                  final isHeader = entry.key == 0;
+                  return pw.TableRow(
+                    decoration: isHeader
+                        ? pw.BoxDecoration(color: PdfColor.fromHex('EDF3EF'))
+                        : null,
+                    children: entry.value.map((cellText) {
+                      return pw.Padding(
+                        padding: const pw.EdgeInsets.all(6),
+                        child: pw.Text(
+                          cellText,
+                          style: pw.TextStyle(
+                            fontSize: 10,
+                            fontWeight: isHeader ? pw.FontWeight.bold : pw.FontWeight.normal,
+                            color: isHeader ? PdfColor.fromHex('003B20') : PdfColors.black,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                }).toList(),
+              ),
+            ],
+
+            // Embedded Images
+            ...loadedImages.values.map((bytes) {
+              return pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(vertical: 10),
+                child: pw.Center(
+                  child: pw.Image(
+                    pw.MemoryImage(bytes),
+                    height: 200,
+                    fit: pw.BoxFit.contain,
                   ),
                 ),
               );
@@ -239,7 +270,14 @@ class PdfExportService {
       ),
     );
 
-    final dir = await getApplicationDocumentsDirectory();
+    // Save in user vault or persistent app directory
+    Directory dir;
+    try {
+      dir = await LocalStorageService.getLocalVaultDirectory(userId);
+    } catch (_) {
+      dir = await getApplicationDocumentsDirectory();
+    }
+
     final sanitizedTitle = title.replaceAll(RegExp(r'[^\w\s\.-]'), '_');
     final filePath =
         '${dir.path}/${sanitizedTitle}_${DateTime.now().millisecondsSinceEpoch}.pdf';

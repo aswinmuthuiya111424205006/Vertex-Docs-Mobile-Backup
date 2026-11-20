@@ -6,7 +6,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vertexdoxs/core/localization/app_localizations.dart';
 import 'package:vertexdoxs/core/localization/locale_provider.dart';
 import 'package:vertexdoxs/core/storage/preference_storage.dart';
 import 'package:vertexdoxs/core/theme/app_theme.dart';

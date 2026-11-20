@@ -2396,6 +2396,7 @@ class LocalPdfService {
     List<int>? insertBlankPages,
     Map<String, dynamic>? formValues,
     bool flattenForms = false,
+    bool sanitizeMetadata = false,
   }) async {
     final fileName = file.path.split(RegExp(r'[\\/]')).last;
     final bytes = await file.readAsBytes();
@@ -2730,14 +2731,32 @@ class LocalPdfService {
       doc.form.flattenAllFields();
     }
 
+    if (sanitizeMetadata) {
+      doc.documentInformation.title = '';
+      doc.documentInformation.author = '';
+      doc.documentInformation.subject = '';
+      doc.documentInformation.keywords = '';
+      doc.documentInformation.producer = 'JM Doxs PDF Security Engine';
+    }
+
     final savedBytes = await doc.save();
     doc.dispose();
+
+    var finalBytes = Uint8List.fromList(savedBytes);
+    final redactionTexts = elements
+        .where((e) => e.type == PdfEditElementType.redaction && e.text != null && e.text!.trim().isNotEmpty)
+        .map((e) => e.text!.trim())
+        .toSet();
+
+    for (final text in redactionTexts) {
+      finalBytes = purgeTextFromPdfBytes(finalBytes, text);
+    }
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final title = outputTitle ?? 'Edited_${timestamp % 10000}';
     final targetFile = File('${vaultDir.path}/$title.pdf');
-    await targetFile.writeAsBytes(savedBytes, flush: true);
+    await targetFile.writeAsBytes(finalBytes, flush: true);
 
     final docModel = DocumentModel(
       id: 'local-edited-$timestamp',
@@ -3258,6 +3277,70 @@ class LocalPdfService {
   }
 
   /// 4. REDACT PDF (Irreversible search-query & coordinate redaction + stream purge + metadata wipe)
+  /// Permanently purges target text from PDF streams (uncompressed and compressed FlateDecode streams).
+  static Uint8List purgeTextFromPdfBytes(Uint8List sourceBytes, String query) {
+    if (query.trim().isEmpty) return sourceBytes;
+    final queryTrimmed = query.trim();
+    final queryBytes = queryTrimmed.codeUnits;
+    final copyBytes = Uint8List.fromList(sourceBytes);
+
+    // 1. Uncompressed byte scanning
+    for (int i = 0; i <= copyBytes.length - queryBytes.length; i++) {
+      bool match = true;
+      for (int j = 0; j < queryBytes.length; j++) {
+        if (copyBytes[i + j] != queryBytes[j]) {
+          match = false;
+          break;
+        }
+      }
+      if (match) {
+        for (int j = 0; j < queryBytes.length; j++) {
+          copyBytes[i + j] = 0x20;
+        }
+      }
+    }
+
+    // 2. Compressed FlateDecode stream scanning & deep purge
+    try {
+      final str = String.fromCharCodes(copyBytes);
+      int pos = 0;
+      while (true) {
+        final streamIdx = str.indexOf('stream', pos);
+        if (streamIdx == -1) break;
+
+        int dataStart = streamIdx + 6;
+        if (dataStart < copyBytes.length && copyBytes[dataStart] == 13) dataStart++;
+        if (dataStart < copyBytes.length && copyBytes[dataStart] == 10) dataStart++;
+
+        final endIdx = str.indexOf('endstream', dataStart);
+        if (endIdx == -1) break;
+
+        final compressed = copyBytes.sublist(dataStart, endIdx);
+        try {
+          final decomp = zlib.decode(compressed);
+          final decompStr = String.fromCharCodes(decomp);
+          if (decompStr.contains(queryTrimmed)) {
+            final spaces = ' ' * queryTrimmed.length;
+            final replacedStr = decompStr.replaceAll(queryTrimmed, spaces);
+            final recompressed = zlib.encode(replacedStr.codeUnits);
+            if (recompressed.length <= compressed.length) {
+              final padded = [
+                ...recompressed,
+                ...List.filled(compressed.length - recompressed.length, 0x20),
+              ];
+              for (int i = 0; i < compressed.length; i++) {
+                copyBytes[dataStart + i] = padded[i];
+              }
+            }
+          }
+        } catch (_) {}
+        pos = endIdx + 9;
+      }
+    } catch (_) {}
+
+    return copyBytes;
+  }
+
   static Future<RedactPdfResult> redactPdf({
     required File file,
     String? searchQuery,
@@ -3331,67 +3414,7 @@ class LocalPdfService {
 
     // 4. Content Stream Purge: Permanently wipe any matched query characters from stream
     if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-      final query = searchQuery.trim();
-      final queryBytes = query.codeUnits;
-      final copyBytes = Uint8List.fromList(savedBytes);
-
-      // 4a. Uncompressed byte scanning
-      for (int i = 0; i <= copyBytes.length - queryBytes.length; i++) {
-        bool match = true;
-        for (int j = 0; j < queryBytes.length; j++) {
-          if (copyBytes[i + j] != queryBytes[j]) {
-            match = false;
-            break;
-          }
-        }
-        if (match) {
-          // Replace with ASCII space (0x20)
-          for (int j = 0; j < queryBytes.length; j++) {
-            copyBytes[i + j] = 0x20;
-          }
-        }
-      }
-
-      // 4b. Compressed FlateDecode stream scanning & deep purge
-      final str = String.fromCharCodes(copyBytes);
-      int pos = 0;
-      while (true) {
-        final streamIdx = str.indexOf('stream', pos);
-        if (streamIdx == -1) break;
-
-        int dataStart = streamIdx + 6;
-        if (dataStart < copyBytes.length && copyBytes[dataStart] == 13) dataStart++;
-        if (dataStart < copyBytes.length && copyBytes[dataStart] == 10) dataStart++;
-
-        final endIdx = str.indexOf('endstream', dataStart);
-        if (endIdx == -1) break;
-
-        final compressed = copyBytes.sublist(dataStart, endIdx);
-        try {
-          final decomp = zlib.decode(compressed);
-          final decompStr = String.fromCharCodes(decomp);
-          if (decompStr.contains(query)) {
-            final spaces = ' ' * query.length;
-            final replacedStr = decompStr.replaceAll(query, spaces);
-            final recompressed = zlib.encode(replacedStr.codeUnits);
-            if (recompressed.length <= compressed.length) {
-              final padded = [
-                ...recompressed,
-                ...List.filled(compressed.length - recompressed.length, 0x20),
-              ];
-              for (int i = 0; i < compressed.length; i++) {
-                copyBytes[dataStart + i] = padded[i];
-              }
-            }
-          }
-        } catch (_) {
-          // not zlib compressed
-        }
-
-        pos = endIdx + 9;
-      }
-
-      savedBytes = copyBytes;
+      savedBytes = purgeTextFromPdfBytes(Uint8List.fromList(savedBytes), searchQuery);
     }
 
     final vaultDir = await getLocalVaultDirectory();
