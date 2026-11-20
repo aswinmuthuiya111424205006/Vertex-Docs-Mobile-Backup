@@ -54,6 +54,8 @@ class FixedBottomActionBar extends StatelessWidget {
                   child: Text(
                     summaryText!,
                     textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
