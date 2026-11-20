@@ -3,10 +3,14 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/app_colors.dart';
+import '../../documents/models/document_model.dart';
+import '../../documents/providers/document_provider.dart';
+import '../../preview/screens/png_gallery_viewer_screen.dart';
 import '../services/extraction_format_engine.dart';
 import '../widgets/document_picker_hero_card.dart';
 import '../widgets/fixed_bottom_action_bar.dart';
@@ -53,6 +57,7 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
   String _processingStep = '';
 
   PdfToPngResult? _result;
+  final Set<String> _registeredFilePaths = {};
 
   @override
   void initState() {
@@ -76,6 +81,7 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
       _sourceLabel = source;
       _fileSize = file.existsSync() ? file.lengthSync() : 0;
       _result = null;
+      _registeredFilePaths.clear();
       _selectedPageNumbers.clear();
       _pageRangeController.clear();
       _outputTitleController.text = '${name.replaceAll('.pdf', '')}_png_${_selectedDpi}dpi';
@@ -154,6 +160,7 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
         setState(() {
           _result = res;
         });
+        await _ensureFilesRegistered();
       }
     } catch (e) {
       if (mounted) {
@@ -169,6 +176,82 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
         setState(() => _isProcessing = false);
       }
     }
+  }
+
+  /// Registers converted PNG page files and ZIP archive in persistent local DocumentProvider
+  /// ensuring they persist across logout, app restart, and login without duplicating records.
+  Future<void> _ensureFilesRegistered() async {
+    if (_result == null || !mounted) return;
+    try {
+      final docProvider = context.read<DocumentProvider>();
+      final baseTitle = _outputTitleController.text.trim().isNotEmpty
+          ? _outputTitleController.text.trim()
+          : (_fileName?.replaceAll('.pdf', '') ?? 'Rendered_Pages');
+
+      for (final info in _result!.imageInfos) {
+        if (!_registeredFilePaths.contains(info.file.path)) {
+          final fileName = info.file.path.split(RegExp(r'[\\/]')).last;
+          final doc = DocumentModel(
+            id: 'vault-png-${info.file.path.hashCode.abs()}',
+            title: '$baseTitle - Page ${info.pageNumber}',
+            fileName: fileName,
+            mimeType: 'image/png',
+            fileSizeBytes: info.sizeBytes,
+            storagePath: info.file.path,
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+            syncStatus: SyncStatus.localOnly,
+          );
+          await docProvider.addDocument(doc);
+          _registeredFilePaths.add(info.file.path);
+        }
+      }
+
+      if (_result!.zipFile != null &&
+          _result!.zipFile!.existsSync() &&
+          !_registeredFilePaths.contains(_result!.zipFile!.path)) {
+        final zipFile = _result!.zipFile!;
+        final zipName = zipFile.path.split(RegExp(r'[\\/]')).last;
+        final zipDoc = DocumentModel(
+          id: 'vault-zip-${zipFile.path.hashCode.abs()}',
+          title: '$baseTitle (ZIP Archive)',
+          fileName: zipName,
+          mimeType: 'application/zip',
+          fileSizeBytes: zipFile.lengthSync(),
+          storagePath: zipFile.path,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+          syncStatus: SyncStatus.localOnly,
+        );
+        await docProvider.addDocument(zipDoc);
+        _registeredFilePaths.add(zipFile.path);
+      }
+    } catch (e) {
+      debugPrint('[PdfToPngScreen] Failed to register files in DocumentProvider: $e');
+    }
+  }
+
+  /// Opens the converted PNG pages in the JM Doxs in-app PngGalleryViewerScreen
+  Future<void> _openInJmDoxs([int initialIndex = 0]) async {
+    if (_result == null || _result!.imageInfos.isEmpty) return;
+
+    await _ensureFilesRegistered();
+    if (!mounted) return;
+
+    final baseTitle = _outputTitleController.text.trim().isNotEmpty
+        ? _outputTitleController.text.trim()
+        : (_fileName?.replaceAll('.pdf', '') ?? 'Rendered Pages');
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => PngGalleryViewerScreen(
+          imageInfos: _result!.imageInfos,
+          initialIndex: initialIndex,
+          documentTitle: baseTitle,
+          dpi: _result!.dpi,
+        ),
+      ),
+    );
   }
 
   Future<void> _shareAllImages() async {
@@ -620,28 +703,31 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${res.totalPages} Pages Converted',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            color: AppColors.text,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${res.totalPages} Pages Converted',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              color: AppColors.text,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'PNG format • ${res.dpi} DPI resolution',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
+                          const SizedBox(height: 2),
+                          Text(
+                            'PNG format • ${res.dpi} DPI resolution',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    if (res.zipFile != null)
+                    if (res.zipFile != null) ...[
+                      const SizedBox(width: 8),
                       OutlinedButton.icon(
                         onPressed: _openZipArchive,
                         icon: const Icon(Icons.folder_zip, size: 16),
@@ -651,15 +737,55 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
                           side: const BorderSide(color: AppColors.primary),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 14),
+
+                // Prominent Open in JM Doxs Button
                 FilledButton.icon(
-                  onPressed: _shareAllImages,
-                  icon: const Icon(Icons.share, size: 16),
-                  label: const Text('Share All PNG Images'),
+                  onPressed: () => _openInJmDoxs(0),
+                  icon: const Icon(Icons.collections_rounded, size: 20, color: Colors.white),
+                  label: const Text(
+                    'Open in JM Doxs',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.forestGreen,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Share All PNG Images
+                OutlinedButton.icon(
+                  onPressed: _shareAllImages,
+                  icon: const Icon(Icons.share_rounded, size: 18, color: AppColors.primary),
+                  label: const Text(
+                    'Share All PNG Images',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary, width: 1.5),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ],
@@ -683,7 +809,8 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
             final info = res.imageInfos[idx];
 
             return InkWell(
-              onTap: () => _showImageDialog(info),
+              onTap: () => _openInJmDoxs(idx),
+              onLongPress: () => _showImageDialog(info),
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 decoration: BoxDecoration(

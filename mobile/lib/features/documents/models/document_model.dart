@@ -127,6 +127,9 @@ class DocumentModel {
       FileUtils.isWord(fileName) ||
       mimeType.contains('word') ||
       mimeType.contains('document');
+  bool get isImage =>
+      FileUtils.isImage(fileName) ||
+      mimeType.startsWith('image/');
 
   bool get isLocallyAvailable =>
       (storagePath != null && storagePath!.isNotEmpty) ||
