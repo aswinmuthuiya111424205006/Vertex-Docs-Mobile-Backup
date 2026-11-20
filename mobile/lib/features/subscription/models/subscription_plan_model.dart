@@ -53,4 +53,5 @@ class SubscriptionPlanModel {
   bool get isFree => id.toUpperCase() == 'FREE';
   bool get isMonthly => billingCycle.toUpperCase() == 'MONTHLY';
   bool get isYearly => billingCycle.toUpperCase() == 'YEARLY';
+  String get formattedPrice => price == 0 ? 'Free' : '₹$price';
 }

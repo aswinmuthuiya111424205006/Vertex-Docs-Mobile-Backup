@@ -25,6 +25,16 @@ class PaymentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Clears in-memory payment orders, transactions, and verification records on logout
+  void clear() {
+    _isLoading = false;
+    _errorMessage = null;
+    _currentOrder = null;
+    _lastVerifiedPayment = null;
+    _history = [];
+    notifyListeners();
+  }
+
   /// Initiates order creation on the backend.
   Future<PaymentOrderModel?> initiateOrder(String planId) async {
     _isLoading = true;

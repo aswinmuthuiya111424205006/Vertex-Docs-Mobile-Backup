@@ -15,6 +15,7 @@
     "test:account": "tsx src/tests/account-phase7.test.ts",
     "test:phase8": "tsx src/tests/phase8-production-audit.test.ts",
     "test:auth": "tsx src/tests/auth.test.ts",
+    "test:rate-limit": "tsx src/tests/rate-limiting.test.ts",
     "test:pdf": "tsx src/tests/pdf-merge.test.ts",
     "test:pdf-phase2": "tsx src/tests/pdf-tools.test.ts",
     "test:pdf-phase3": "tsx src/tests/pdf-phase3.test.ts",

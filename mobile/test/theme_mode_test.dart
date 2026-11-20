@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vertexdoxs/core/constants/app_colors.dart';
 import 'package:vertexdoxs/core/constants/app_constants.dart';
 import 'package:vertexdoxs/core/storage/preference_storage.dart';
 import 'package:vertexdoxs/core/theme/theme_provider.dart';
@@ -150,6 +151,44 @@ void main() {
 
       expect(find.text('LIGHT_MODE_ACTIVE'), findsOneWidget);
       expect(find.text('DARK_MODE_ACTIVE'), findsNothing);
+    });
+  });
+
+  group('JM Vertex Brand Colors & Specifications Tests', () {
+    test('AppColors matches official JM Vertex brand color codes', () {
+      expect(AppColors.deepBlack, const Color(0xFF020B07));
+      expect(AppColors.forestGreen, const Color(0xFF003B20));
+      expect(AppColors.emeraldGreen, const Color(0xFF00A844));
+      expect(AppColors.neonGreen, const Color(0xFF39FF14));
+      expect(AppColors.softWhite, const Color(0xFFF7FAF8));
+      expect(AppColors.white, const Color(0xFFFFFFFF));
+      expect(AppColors.secondaryTextLight, const Color(0xFF66736B));
+    });
+
+    test('Light theme tokens adhere strictly to specifications', () {
+      expect(AppColors.background, const Color(0xFFF7FAF8));
+      expect(AppColors.surface, const Color(0xFFFFFFFF));
+      expect(AppColors.surfaceCard, const Color(0xFFFFFFFF));
+      expect(AppColors.primary, const Color(0xFF00A844));
+      expect(AppColors.primaryDark, const Color(0xFF003B20));
+      expect(AppColors.accent, const Color(0xFF39FF14));
+      expect(AppColors.text, const Color(0xFF102219));
+      expect(AppColors.textSecondary, const Color(0xFF66736B));
+      expect(AppColors.border, const Color(0xFFDCE8E0));
+      expect(AppColors.selectedNavigation, const Color(0xFF00A844));
+    });
+
+    test('Dark theme tokens adhere strictly to specifications', () {
+      expect(AppColors.darkBackground, const Color(0xFF020B07));
+      expect(AppColors.darkSurface, const Color(0xFF071B11));
+      expect(AppColors.darkSurfaceCard, const Color(0xFF071B11));
+      expect(AppColors.darkSecondaryCard, const Color(0xFF003B20));
+      expect(AppColors.darkPrimary, const Color(0xFF00A844));
+      expect(AppColors.darkAccent, const Color(0xFF39FF14));
+      expect(AppColors.darkTextPrimary, const Color(0xFFFFFFFF));
+      expect(AppColors.darkTextSecondary, const Color(0xFFB8C8BE));
+      expect(AppColors.darkBorder, const Color(0xFF145C38));
+      expect(AppColors.darkSelectedNavigation, const Color(0xFF39FF14));
     });
   });
 }

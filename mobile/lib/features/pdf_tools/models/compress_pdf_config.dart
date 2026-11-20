@@ -3,9 +3,21 @@ import '../services/local_pdf_service.dart';
 
 /// Compression preset levels
 enum CompressionPreset {
-  low('Low Compression', 'Top Quality', 'Safe structural optimization, preserves original image fidelity and layout.'),
-  medium('Medium Compression', 'Recommended', 'Balanced reduction, downsamples large photos to 150 DPI with 75% quality.'),
-  high('High Compression', 'Max Space Saved', 'Aggressive reduction, re-encodes photos to 96 DPI with 55% quality.');
+  low(
+    'Low – Quality Priority',
+    'Top Quality',
+    'Light compression. Preserves maximum visual quality, layout fidelity, and document clarity.',
+  ),
+  medium(
+    'Recommended – Balanced',
+    'Recommended',
+    'Balances file size and document quality. Moderate downsampling and safe metadata cleanup.',
+  ),
+  high(
+    'High – Max Compression',
+    'Max Space Saved',
+    'Prioritizes smaller file size. Stronger downsampling and recompression. Image clarity may decrease.',
+  );
 
   final String title;
   final String tag;
@@ -38,7 +50,7 @@ enum DocumentContentType {
   const DocumentContentType(this.displayName, this.description);
 }
 
-/// Advanced manual configuration options for PDF compression
+/// Advanced manual configuration options for PDF and file compression
 class AdvancedCompressionSettings {
   final bool enableDownsampling;
   final int targetDpi; // 72, 96, 120, 150, 200, 300
@@ -46,6 +58,9 @@ class AdvancedCompressionSettings {
   final bool optimizeImages;
   final bool removeUnusedResources;
   final bool removeMetadata;
+  final bool convertToGrayscale;
+  final bool losslessOptimization;
+  final bool preserveDocumentQuality;
   final bool preserveText;
   final bool preserveLinks;
   final bool preserveBookmarks;
@@ -60,6 +75,9 @@ class AdvancedCompressionSettings {
     this.optimizeImages = true,
     this.removeUnusedResources = true,
     this.removeMetadata = true,
+    this.convertToGrayscale = false,
+    this.losslessOptimization = false,
+    this.preserveDocumentQuality = true,
     this.preserveText = true,
     this.preserveLinks = true,
     this.preserveBookmarks = true,
@@ -73,12 +91,15 @@ class AdvancedCompressionSettings {
     switch (preset) {
       case CompressionPreset.low:
         return const AdvancedCompressionSettings(
-          enableDownsampling: false,
+          enableDownsampling: true,
           targetDpi: 220,
           jpegQuality: 88,
-          optimizeImages: false,
+          optimizeImages: true,
           removeUnusedResources: true,
           removeMetadata: false,
+          convertToGrayscale: false,
+          losslessOptimization: false,
+          preserveDocumentQuality: true,
         );
       case CompressionPreset.medium:
         return const AdvancedCompressionSettings(
@@ -88,15 +109,21 @@ class AdvancedCompressionSettings {
           optimizeImages: true,
           removeUnusedResources: true,
           removeMetadata: true,
+          convertToGrayscale: false,
+          losslessOptimization: false,
+          preserveDocumentQuality: true,
         );
       case CompressionPreset.high:
         return const AdvancedCompressionSettings(
           enableDownsampling: true,
           targetDpi: 96,
-          jpegQuality: 55,
+          jpegQuality: 52,
           optimizeImages: true,
           removeUnusedResources: true,
           removeMetadata: true,
+          convertToGrayscale: false,
+          losslessOptimization: false,
+          preserveDocumentQuality: true,
         );
     }
   }
@@ -108,6 +135,9 @@ class AdvancedCompressionSettings {
     bool? optimizeImages,
     bool? removeUnusedResources,
     bool? removeMetadata,
+    bool? convertToGrayscale,
+    bool? losslessOptimization,
+    bool? preserveDocumentQuality,
     bool? preserveText,
     bool? preserveLinks,
     bool? preserveBookmarks,
@@ -122,6 +152,9 @@ class AdvancedCompressionSettings {
       optimizeImages: optimizeImages ?? this.optimizeImages,
       removeUnusedResources: removeUnusedResources ?? this.removeUnusedResources,
       removeMetadata: removeMetadata ?? this.removeMetadata,
+      convertToGrayscale: convertToGrayscale ?? this.convertToGrayscale,
+      losslessOptimization: losslessOptimization ?? this.losslessOptimization,
+      preserveDocumentQuality: preserveDocumentQuality ?? this.preserveDocumentQuality,
       preserveText: preserveText ?? this.preserveText,
       preserveLinks: preserveLinks ?? this.preserveLinks,
       preserveBookmarks: preserveBookmarks ?? this.preserveBookmarks,
@@ -156,6 +189,8 @@ class CompressPdfExecutionResult extends CompressPdfResult {
   final int pageCount;
   final int imagesOptimizedCount;
   final String summaryMessage;
+  final CompressionPreset preset;
+  final String? targetExplanation;
 
   const CompressPdfExecutionResult({
     required super.document,
@@ -172,5 +207,10 @@ class CompressPdfExecutionResult extends CompressPdfResult {
     required this.pageCount,
     required this.imagesOptimizedCount,
     required this.summaryMessage,
+    this.preset = CompressionPreset.medium,
+    this.targetExplanation,
   });
+
+  bool get isLarger => compressedSizeBytes > originalSizeBytes;
+  String get outputFileName => outputFile.path.split(RegExp(r'[\\/]')).last;
 }

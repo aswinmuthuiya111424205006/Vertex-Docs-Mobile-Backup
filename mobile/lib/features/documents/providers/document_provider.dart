@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/storage/device_storage_service.dart';
+import '../../../core/storage/local_storage_service.dart';
 import '../../../core/storage/preference_storage.dart';
 import '../models/document_model.dart';
 import '../services/document_api_service.dart';
@@ -24,8 +25,10 @@ class DocumentProvider extends ChangeNotifier {
   String? _selectedFolder;
   CloudStorageUsage? _cloudUsage;
   bool _hasCloudAccess = false;
+  String? _currentUserId;
 
   List<DocumentModel> get documents => _documents;
+  String? get currentUserId => _currentUserId;
   bool get isLoading => _isLoading;
   bool get isSyncing => _isSyncing;
   String get searchQuery => _searchQuery;
@@ -53,9 +56,9 @@ class DocumentProvider extends ChangeNotifier {
   int _actualVaultUsageBytes = 0;
 
   // Local Vault Quota Metrics (100 MiB = 104,857,600 bytes)
-  static const int defaultLocalVaultQuotaBytes = 104857600; // 100 MiB
+  static const int defaultLocalVaultQuotaBytes = LocalStorageService.defaultLocalVaultQuotaBytes; // 100 MiB
 
-  int get localVaultQuotaBytes => defaultLocalVaultQuotaBytes;
+  int get localVaultQuotaBytes => LocalStorageService.localVaultQuotaBytes;
 
   int get localVaultRemainingBytes =>
       (localVaultQuotaBytes - actualVaultUsageBytes).clamp(0, localVaultQuotaBytes);
@@ -65,10 +68,25 @@ class DocumentProvider extends ChangeNotifier {
     return ((actualVaultUsageBytes / localVaultQuotaBytes) * 100.0).clamp(0.0, 100.0);
   }
 
+  bool get isLocalVaultApproachingLimit => localVaultUsagePercent >= 80.0;
+
   bool get isLocalVaultQuotaExceeded => actualVaultUsageBytes >= localVaultQuotaBytes;
 
   bool hasLocalVaultSpaceFor(int bytes) =>
       (actualVaultUsageBytes + bytes) <= localVaultQuotaBytes;
+
+  StoragePreCheckResult checkCanFitOperation(int estimatedBytes) =>
+      LocalStorageService.checkCanFitOperation(
+        currentUsedBytes: actualVaultUsageBytes,
+        estimatedBytes: estimatedBytes,
+        quotaBytes: localVaultQuotaBytes,
+      );
+
+  StoragePostCheckResult verifyPostProcessingStorage() =>
+      LocalStorageService.verifyPostProcessingStorage(
+        actualUsedBytes: actualVaultUsageBytes,
+        quotaBytes: localVaultQuotaBytes,
+      );
 
   DeviceStorageInfo? get deviceStorage => _deviceStorage;
   int get actualVaultUsageBytes =>
@@ -91,9 +109,7 @@ class DocumentProvider extends ChangeNotifier {
   // Total storage for legacy backward compatibility
   int get totalStorageBytes => localVaultSizeBytes;
 
-  DocumentProvider() {
-    loadDocuments();
-  }
+  DocumentProvider();
 
   void toggleViewMode() {
     _isGridView = !_isGridView;
@@ -117,6 +133,12 @@ class DocumentProvider extends ChangeNotifier {
 
   void setSelectedFolder(String? folder) {
     _selectedFolder = folder;
+    notifyListeners();
+  }
+
+  void setDocumentsForTesting(List<DocumentModel> d) {
+    _documents = d;
+    _isLoading = false;
     notifyListeners();
   }
 
@@ -177,14 +199,49 @@ class DocumentProvider extends ChangeNotifier {
     return sorted.take(5).toList();
   }
 
-  /// Loads both local vault documents and syncs with cloud vault metrics
-  Future<void> loadDocuments() async {
+  /// Sets the active authenticated user ID and reloads user-scoped documents.
+  Future<void> setUserId(String? userId) async {
+    if (_currentUserId != userId) {
+      _currentUserId = userId;
+      LocalStorageService.setActiveUserId(userId);
+      _documents = [];
+      _cloudUsage = null;
+      _actualVaultUsageBytes = 0;
+      await loadDocuments(userId);
+    }
+  }
+
+  /// Clears all in-memory document state and cached metrics on logout.
+  /// Never deletes files on disk or stored user preferences.
+  void clear() {
+    _currentUserId = null;
+    LocalStorageService.setActiveUserId(null);
+    _documents = [];
+    _cloudUsage = null;
+    _actualVaultUsageBytes = 0;
+    _searchQuery = '';
+    _hasCloudAccess = false;
+    notifyListeners();
+  }
+
+  /// Loads both local vault documents and syncs with cloud vault metrics.
+  /// Strictly partitioned per user ID to guarantee new accounts start with 0 documents.
+  Future<void> loadDocuments([String? userId]) async {
+    if (userId != null && userId.isNotEmpty) {
+      _currentUserId = userId;
+      LocalStorageService.setActiveUserId(userId);
+    } else {
+      _currentUserId ??= await PreferenceStorage.getCachedUserId();
+      if (_currentUserId != null) {
+        LocalStorageService.setActiveUserId(_currentUserId);
+      }
+    }
     _isLoading = true;
     notifyListeners();
 
     try {
-      final savedDrafts = await PreferenceStorage.getLocalDrafts();
-      final savedUploads = await PreferenceStorage.getLocalUploadedDocs();
+      final savedDrafts = await PreferenceStorage.getLocalDrafts(_currentUserId);
+      final savedUploads = await PreferenceStorage.getLocalUploadedDocs(_currentUserId);
 
       final combined = <DocumentModel>[];
 
@@ -209,13 +266,17 @@ class DocumentProvider extends ChangeNotifier {
         }
       }
 
-      // If empty on first launch, load starter guide
-      if (combined.isEmpty) {
-        combined.addAll(_getStarterDocuments());
-        await _persistAll(combined);
-      }
+      // Multi-Tenant Isolation & Durability: Reconcile with physical files on disk
+      // so zero documents on disk are ever lost even if preferences were refreshed.
+      final reconciled = await LocalStorageService.syncVaultWithDisk(
+        userId: _currentUserId,
+        knownDocs: combined,
+      );
 
-      _documents = combined;
+      _documents = reconciled;
+      if (reconciled.length > combined.length) {
+        await _persistAll(_documents);
+      }
       await refreshStorageMetrics();
 
       // Local vault documents are ready for immediate interactive display
@@ -225,7 +286,7 @@ class DocumentProvider extends ChangeNotifier {
       // Sync with cloud server in the background without blocking local vault readiness
       unawaited(_syncWithCloudServer());
     } catch (_) {
-      _documents = _getStarterDocuments();
+      _documents = [];
       await refreshStorageMetrics();
       _isLoading = false;
       notifyListeners();
@@ -296,6 +357,7 @@ class DocumentProvider extends ChangeNotifier {
       final storage = await DeviceStorageService.getDeviceStorageInfo();
       final vaultBytes = await DeviceStorageService.calculateLocalVaultUsageBytes(
         documents: _documents,
+        userId: _currentUserId,
       );
       _deviceStorage = storage;
       _actualVaultUsageBytes = vaultBytes;
@@ -440,7 +502,7 @@ class DocumentProvider extends ChangeNotifier {
     if (doc.isCloudAvailable) {
       // Document remains in cloud vault
       _documents[index] = doc.copyWith(
-        storagePath: null,
+        clearStoragePath: true,
         syncStatus: SyncStatus.cloudOnly,
       );
     } else {
@@ -465,7 +527,7 @@ class DocumentProvider extends ChangeNotifier {
     if (doc.isLocallyAvailable) {
       // Local copy remains on device
       _documents[index] = doc.copyWith(
-        storageKey: null,
+        clearStorageKey: true,
         syncStatus: SyncStatus.localOnly,
       );
     } else {
@@ -510,11 +572,71 @@ class DocumentProvider extends ChangeNotifier {
   }
 
   Future<void> addDocument(DocumentModel document) async {
-    _documents.removeWhere((d) => d.id == document.id);
-    _documents.insert(0, document);
+    final effectiveDoc = document.userId != null
+        ? document
+        : document.copyWith(userId: _currentUserId);
+    _documents.removeWhere((d) => d.id == effectiveDoc.id);
+    _documents.insert(0, effectiveDoc);
     await _persistAll(_documents);
     await refreshStorageMetrics();
     notifyListeners();
+  }
+
+  /// Batch deletes multiple documents from local storage (and cloud if present).
+  /// Strictly manual, triggered only by explicit user confirmation.
+  Future<void> deleteDocumentsBatch(List<String> docIds) async {
+    if (docIds.isEmpty) return;
+    for (final id in docIds) {
+      final index = _documents.indexWhere((d) => d.id == id);
+      if (index != -1) {
+        final doc = _documents[index];
+        if (doc.isCloudAvailable) {
+          try {
+            await DocumentApiService.deleteDocument(doc.id);
+          } catch (_) {}
+        }
+        if (doc.storagePath != null) {
+          await LocalStorageService.deleteVaultFile(doc.storagePath);
+        }
+      }
+    }
+    _documents.removeWhere((d) => docIds.contains(d.id));
+    await _persistAll(_documents);
+    await refreshCloudUsage();
+    await refreshStorageMetrics();
+    notifyListeners();
+  }
+
+  /// Batch uploads multiple documents to cloud vault.
+  /// Strictly preserves the local original copy on disk.
+  Future<List<DocumentModel>> uploadDocumentsBatch(
+    List<DocumentModel> docsToUpload, {
+    void Function(int completed, int total, double percent)? onProgress,
+  }) async {
+    if (!_hasCloudAccess) {
+      throw Exception(
+        'Cloud Vault requires an active subscription. Upgrade to access cloud backup.',
+      );
+    }
+
+    final results = <DocumentModel>[];
+    int completed = 0;
+
+    for (final doc in docsToUpload) {
+      if (doc.isLocallyAvailable && doc.storagePath != null) {
+        try {
+          await uploadDocumentToCloud(doc);
+          final updated = _documents.firstWhere((d) => d.id == doc.id, orElse: () => doc);
+          results.add(updated);
+        } catch (e) {
+          debugPrint('[DocumentProvider] Error uploading ${doc.title}: $e');
+        }
+      }
+      completed++;
+      onProgress?.call(completed, docsToUpload.length, completed / docsToUpload.length);
+    }
+
+    return results;
   }
 
   Future<void> updateDocument(DocumentModel document) async {
@@ -568,58 +690,7 @@ class DocumentProvider extends ChangeNotifier {
         .map((d) => d.toJson())
         .toList();
 
-    await PreferenceStorage.saveLocalDrafts(drafts);
-    await PreferenceStorage.saveLocalUploadedDocs(uploads);
-  }
-
-  List<DocumentModel> _getStarterDocuments() {
-    final now = DateTime.now();
-    return [
-      DocumentModel(
-        id: 'doc-welcome-001',
-        title: 'Vertex Docs User Manual & Security Guide',
-        fileName: 'Vertex_Docs_User_Manual.pdf',
-        mimeType: 'application/pdf',
-        fileSizeBytes: 2450000,
-        description:
-            'Comprehensive overview of secure document storage and cryptographic encryption.',
-        createdAt: now.subtract(const Duration(days: 2)),
-        updatedAt: now.subtract(const Duration(hours: 3)),
-        isLocalDraft: false,
-        syncStatus: SyncStatus.localOnly,
-        content:
-            'Welcome to Vertex Docs Mobile.\n\nVertex Docs provides military-grade personal and enterprise document storage, Microsoft Word compatible mobile document drafting, and complete PDF tooling.\n\nKey Highlights:\n- Confidential Cloud Vault with PostgreSQL 18\n- On-device Word-style Document Canvas\n- Full PDF manipulation suite',
-      ),
-      DocumentModel(
-        id: 'doc-sample-word-002',
-        title: 'Project Proposal & Executive Briefing',
-        fileName: 'Project_Proposal_Q4.docx',
-        mimeType:
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        fileSizeBytes: 1120000,
-        description: 'Business proposal draft created in the Word-style editor.',
-        createdAt: now.subtract(const Duration(days: 5)),
-        updatedAt: now.subtract(const Duration(days: 1)),
-        isLocalDraft: true,
-        syncStatus: SyncStatus.localOnly,
-        content:
-            'PROJECT PROPOSAL: ENTERPRISE MOBILE DOCUMENT ARCHITECTURE\n\nExecutive Summary\nThe Vertex Docs Mobile project delivers a high-security document management platform combining modern Flutter client architecture with an Express/TypeScript backend.\n\nCore Deliverables:\n1. Mobile Word-Style Editor with rich formatting\n2. Real-time PDF preview and generation\n3. Client-side cryptographic token rotation\n4. Dedicated non-admin database role integration',
-      ),
-      DocumentModel(
-        id: 'doc-sample-pdf-003',
-        title: 'Quarterly Financial Audit Report',
-        fileName: 'Financial_Audit_2026.pdf',
-        mimeType: 'application/pdf',
-        fileSizeBytes: 4800000,
-        description:
-            'Certified financial statements and compliance verification.',
-        createdAt: now.subtract(const Duration(days: 12)),
-        updatedAt: now.subtract(const Duration(days: 4)),
-        isLocalDraft: false,
-        syncStatus: SyncStatus.localOnly,
-        content:
-            'CONFIDENTIAL FINANCIAL AUDIT REPORT\n\nFiscal Period: 2026 Q1-Q3\nStatus: Certified\nCompliance Verification: Complete',
-      ),
-    ];
+    await PreferenceStorage.saveLocalDrafts(drafts, _currentUserId);
+    await PreferenceStorage.saveLocalUploadedDocs(uploads, _currentUserId);
   }
 }

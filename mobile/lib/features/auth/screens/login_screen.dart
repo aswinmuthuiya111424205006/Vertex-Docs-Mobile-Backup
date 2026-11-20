@@ -54,11 +54,13 @@ class _LoginScreenState extends State<LoginScreen> {
     if (success && mounted) {
       final user = authProvider.currentUser;
       if (user != null) {
-        context.read<DocumentProvider>().updateSubscriptionStatus(
+        final docProvider = context.read<DocumentProvider>();
+        docProvider.setUserId(user.id);
+        docProvider.updateSubscriptionStatus(
               user.hasCloudAccess,
               user.storagePlan,
             );
-        context.read<DocumentProvider>().loadDocuments();
+        docProvider.loadDocuments(user.id);
       }
       Navigator.of(context).pushReplacementNamed('/dashboard');
     } else if (mounted && authProvider.errorMessage != null) {

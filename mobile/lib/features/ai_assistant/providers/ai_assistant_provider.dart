@@ -77,6 +77,28 @@ class AiAssistantProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Clears in-memory AI chat conversations, messages, and quota telemetry on logout
+  void clear() {
+    _conversations = [];
+    _currentConversation = null;
+    _messages = [];
+    _attachedDocumentId = null;
+    _attachedDocumentTitle = null;
+    _attachedDocumentIsLocal = false;
+    _attachedDocumentLocalPath = null;
+    _attachedDocumentSizeBytes = null;
+    _attachedDocumentMimeType = null;
+    _isLoading = false;
+    _isSending = false;
+    _errorMessage = null;
+    _pendingNotice = null;
+    _usage = null;
+    _quotaLimitError = null;
+    _isListening = false;
+    _lastVoiceDurationSeconds = 0;
+    notifyListeners();
+  }
+
   void setLocale(String locale) {
     _selectedLocale = locale;
     _speechService.setLocale(locale);

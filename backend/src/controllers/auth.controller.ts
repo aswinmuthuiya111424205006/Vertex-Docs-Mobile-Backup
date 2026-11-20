@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { AuthService } from "../services/auth.service";
+import { resetAccountLoginAttempts } from "../middlewares/rate-limiter";
 
 export class AuthController {
   public static async register(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -14,6 +15,10 @@ export class AuthController {
   public static async login(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await AuthService.login(req.body);
+      // Reset account failure counter on confirmed successful login
+      if (req.body?.email && typeof req.body.email === "string") {
+        resetAccountLoginAttempts(req.body.email);
+      }
       res.status(200).json(result);
     } catch (err) {
       next(err);

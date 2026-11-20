@@ -29,6 +29,11 @@ void main() {
   });
 
   group('Phase 5: API URL Configuration and Mode Detection', () {
+    test('Production Render mode produces correct URL and detects mode', () {
+      expect(ApiConfig.productionDefaultUrl, 'https://vertex-docs-mobile-app-development.onrender.com/api');
+      expect(ApiConfig.detectMode('https://vertex-docs-mobile-app-development.onrender.com/api'), ConnectionMode.production);
+    });
+
     test('USB mode produces correct URL', () {
       expect(ApiConfig.usbDefaultUrl, 'http://127.0.0.1:5000/api');
       expect(ApiConfig.detectMode('http://127.0.0.1:5000/api'), ConnectionMode.usb);
@@ -133,12 +138,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Backend Connectivity'), findsOneWidget);
+      expect(find.text('Cloud (Render)'), findsOneWidget);
       expect(find.text('USB (ADB)'), findsOneWidget);
       expect(find.text('Wi-Fi (LAN)'), findsOneWidget);
       expect(find.text('Emulator'), findsOneWidget);
       expect(find.text('Custom'), findsOneWidget);
       expect(find.text('Test Connection'), findsOneWidget);
       expect(find.text('Save & Apply'), findsOneWidget);
+
+      // Verify default Render Cloud instruction card is visible
+      expect(find.text('Render Cloud Backend (Production)'), findsOneWidget);
+
+      // Tap USB mode chip to switch and verify USB ADB instructions appear
+      await tester.tap(find.text('USB (ADB)'));
+      await tester.pumpAndSettle();
       expect(find.text('adb reverse tcp:5000 tcp:5000'), findsOneWidget);
     });
   });

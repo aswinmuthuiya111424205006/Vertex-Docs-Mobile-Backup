@@ -1,8 +1,8 @@
-import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 
 /// Connection mode for development & production environments.
 enum ConnectionMode {
+  production,
   usb,
   wifi,
   emulator,
@@ -12,6 +12,8 @@ enum ConnectionMode {
 extension ConnectionModeExtension on ConnectionMode {
   String get label {
     switch (this) {
+      case ConnectionMode.production:
+        return 'Render Cloud (Production)';
       case ConnectionMode.usb:
         return 'USB Cable (ADB Reverse)';
       case ConnectionMode.wifi:
@@ -25,6 +27,8 @@ extension ConnectionModeExtension on ConnectionMode {
 
   String get shortLabel {
     switch (this) {
+      case ConnectionMode.production:
+        return 'Render Cloud';
       case ConnectionMode.usb:
         return 'USB (127.0.0.1)';
       case ConnectionMode.wifi:
@@ -38,6 +42,8 @@ extension ConnectionModeExtension on ConnectionMode {
 
   String get instruction {
     switch (this) {
+      case ConnectionMode.production:
+        return 'Direct HTTPS connection to the deployed Render backend.';
       case ConnectionMode.usb:
         return 'Run "adb reverse tcp:5000 tcp:5000" on host PC.';
       case ConnectionMode.wifi:
@@ -70,7 +76,7 @@ class ApiConfig {
   static const String productionDefaultUrl =
       'https://vertex-docs-mobile-app-development.onrender.com/api';
 
-  static const String defaultDevelopmentUrl = usbDefaultUrl;
+  static const String defaultDevelopmentUrl = productionDefaultUrl;
   static const String defaultProductionUrl = productionDefaultUrl;
 
   /// Returns true if app is running in release mode
@@ -89,10 +95,10 @@ class ApiConfig {
     if (kIsWeb) {
       return 'http://localhost:5000/api';
     }
-    if (Platform.isAndroid) {
-      return defaultDevelopmentUrl;
-    }
-    return 'http://localhost:5000/api';
+
+    // Default to the deployed Render production cloud backend across all platforms
+    // so physical mobile devices (e.g. OnePlus) and cloud workflows connect out of the box.
+    return defaultProductionUrl;
   }
 
   /// Normalizes any input URL to have http/https, no trailing slashes, and /api suffix if omitted.
@@ -143,6 +149,11 @@ class ApiConfig {
   /// Detects the connection mode from an endpoint URL
   static ConnectionMode detectMode(String url) {
     final lower = url.toLowerCase();
+    if (lower.contains('onrender.com') ||
+        lower.contains('vertexdocs.com') ||
+        lower == productionDefaultUrl.toLowerCase()) {
+      return ConnectionMode.production;
+    }
     if (lower.contains('127.0.0.1') || lower.contains('localhost')) {
       return ConnectionMode.usb;
     }

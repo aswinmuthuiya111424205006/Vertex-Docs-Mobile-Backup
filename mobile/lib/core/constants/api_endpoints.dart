@@ -97,4 +97,11 @@ class ApiEndpoints {
   static const String assistantConversations = '/assistant/conversations';
   static String assistantConversation(String id) => '/assistant/conversations/$id';
   static const String assistantFeedback = '/assistant/feedback';
+
+  // Admin Panel & Management (RBAC: MAIN_ADMIN, TEAM_ADMIN)
+  static const String adminDashboard = '/admin/dashboard';
+  static const String adminUsers = '/admin/users';
+  static String adminUserStatus(String id) => '/admin/users/$id/status';
+  static String adminUserRole(String id) => '/admin/users/$id/role';
+  static const String adminAuditLogs = '/admin/audit-logs';
 }

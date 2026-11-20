@@ -1,17 +1,18 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/navigation/universal_document_opener.dart';
+import '../../../core/theme/jm_editor_theme.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/print_utils.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../editor/screens/word_editor_screen.dart';
 import '../../pdf_intelligence/services/ocr_service.dart';
-import '../../preview/screens/pdf_preview_screen.dart';
-import '../../preview/screens/word_preview_screen.dart';
+import '../../pdf_tools/screens/edit_pdf_screen.dart';
+import '../../subscription/screens/cloud_storage_upgrade_screen.dart';
 import '../../ai_assistant/screens/ai_chat_screen.dart';
 import '../models/document_model.dart';
 import '../providers/document_provider.dart';
@@ -390,21 +391,34 @@ class DocumentDetailSheet extends StatelessWidget {
                     : null,
                 onTap: () {
                   Navigator.of(context).pop();
-                  if (isPdf) {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (ctx) => PdfPreviewScreen(document: document),
-                      ),
-                    );
-                  } else {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (ctx) => WordPreviewScreen(document: document),
-                      ),
-                    );
-                  }
+                  UniversalDocumentOpener.openDocument(context, document);
                 },
               ),
+
+              // 1b. PDF Editor (if PDF and local file exists)
+              if (isPdf && document.storagePath != null && File(document.storagePath!).existsSync())
+                ListTile(
+                  leading: const Icon(
+                    Icons.draw_rounded,
+                    color: Color(0xFF00A844),
+                  ),
+                  title: const Text('Edit in JM Doxs PDF Editor'),
+                  subtitle: const Text(
+                    'Add text, links, forms, whiteout, signatures & annotations',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (ctx) => EditPdfScreen(
+                          initialFile: File(document.storagePath!),
+                          initialFileName: document.fileName,
+                        ),
+                      ),
+                    );
+                  },
+                ),
 
               // 2. Word Editor (if Word or Draft)
               if (document.isWord || document.isLocalDraft)
@@ -529,9 +543,9 @@ class DocumentDetailSheet extends StatelessWidget {
                       Icons.cloud_upload_outlined,
                       color: AppColors.accentViolet,
                     ),
-                    title: const Text('Upload to Cloud Vault'),
+                    title: const Text('Move / Upload to Cloud Vault'),
                     subtitle: const Text(
-                      'Backup to your Cloud Vault across all devices',
+                      'Backup to your Cloud Vault across all devices (Keeps local copy)',
                       style: TextStyle(fontSize: 11),
                     ),
                     onTap: () async {
@@ -547,7 +561,7 @@ class DocumentDetailSheet extends StatelessWidget {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Document backed up to Cloud Vault!'),
+                              content: Text('Document backed up to Cloud Vault! Local copy preserved.'),
                               backgroundColor: AppColors.success,
                               behavior: SnackBarBehavior.floating,
                             ),
@@ -564,6 +578,26 @@ class DocumentDetailSheet extends StatelessWidget {
                           );
                         }
                       }
+                    },
+                  )
+                else
+                  ListTile(
+                    leading: const Icon(
+                      Icons.cloud_upload_outlined,
+                      color: JmEditorTheme.forestGreen,
+                    ),
+                    title: const Text('Move to Cloud (5 GB Cloud Vault)'),
+                    subtitle: const Text(
+                      'Upgrade to sync and back up this file to the cloud',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const CloudStorageUpgradeScreen(),
+                        ),
+                      );
                     },
                   ),
                 ListTile(
@@ -763,7 +797,12 @@ class DocumentDetailSheet extends StatelessWidget {
                   subtitle: const Text('Open with native Android/iOS document reader'),
                   onTap: () async {
                     Navigator.of(context).pop();
-                    await OpenFilex.open(document.storagePath!);
+                    await UniversalDocumentOpener.openWithAnotherApp(
+                      context,
+                      file: File(document.storagePath!),
+                      title: document.title,
+                      document: document,
+                    );
                   },
                 ),
                 if (document.isPdf)

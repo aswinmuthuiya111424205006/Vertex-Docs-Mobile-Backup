@@ -155,7 +155,7 @@ class AuthApiService {
 
   static Future<ServerHealthResult> testServerHealthDetailed({
     String? baseUrl,
-    Duration timeout = const Duration(seconds: 5),
+    Duration timeout = const Duration(seconds: 10),
   }) async {
     final targetBase = baseUrl != null && baseUrl.trim().isNotEmpty
         ? ApiConfig.normalizeUrl(baseUrl)
@@ -225,7 +225,9 @@ class AuthApiService {
       sw.stop();
       final tip = mode == ConnectionMode.usb
           ? 'The phone timed out reaching 127.0.0.1:5000.\n\nRequired steps:\n1. Keep USB cable connected.\n2. Run: adb reverse tcp:5000 tcp:5000 on your PC.\n3. Ensure backend is running (npm run dev in vertex-docs-backend).\n4. Tap "Retry Connection".'
-          : 'Check if PC and phone are on the same Wi-Fi network and port 5000 is open in firewall.';
+          : mode == ConnectionMode.production
+              ? 'The Render cloud service may be spinning up from idle (cold start takes 30-50s). Please wait a few seconds and tap "Retry Connection".'
+              : 'Check if PC and phone are on the same Wi-Fi network and port 5000 is open in firewall.';
       return ServerHealthResult(
         isHealthy: false,
         backendRunning: false,
@@ -251,7 +253,11 @@ class AuthApiService {
       String failureTitle;
       ConnectionFailureReason failureReason;
 
-      if (mode == ConnectionMode.usb) {
+      if (mode == ConnectionMode.production) {
+        failureReason = ConnectionFailureReason.networkUnreachable;
+        failureTitle = 'Render Cloud Backend Unreachable';
+        tip = 'Could not reach Render cloud backend ($targetBase). Verify your device has an active Internet connection (Wi-Fi or Mobile Data).';
+      } else if (mode == ConnectionMode.usb) {
         failureReason = ConnectionFailureReason.adbReverseMissing;
         failureTitle = 'Connection Refused (ADB Reverse Missing or Server Offline)';
         tip = 'The phone cannot reach 127.0.0.1:5000.\n\nRequired steps:\n1. Open a terminal on PC\n2. Run: adb reverse tcp:5000 tcp:5000\n3. Start backend: npm run dev in vertex-docs-backend\n4. Tap "Retry Connection"';

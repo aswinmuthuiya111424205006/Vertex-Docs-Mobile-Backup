@@ -580,10 +580,10 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF7C3AED).withValues(alpha: 0.1),
+                color: AppColors.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.draw_rounded, size: 36, color: Color(0xFF7C3AED)),
+              child: const Icon(Icons.draw_rounded, size: 36, color: AppColors.primary),
             ),
             const SizedBox(height: 16),
             const Text(

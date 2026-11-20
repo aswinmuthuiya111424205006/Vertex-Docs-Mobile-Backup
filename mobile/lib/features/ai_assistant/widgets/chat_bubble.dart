@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../models/ai_message_model.dart';
+import '../services/text_to_speech_service.dart';
 import 'citation_chip.dart';
 
 class ChatBubble extends StatelessWidget {
@@ -380,6 +383,72 @@ class ChatBubble extends StatelessWidget {
                       }).toList(),
                     ),
                   ],
+
+                  // Message Actions Footer (Timestamp, Copy, Share, Read Aloud TTS)
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        DateFormatter.formatTime(message.createdAt),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const Spacer(),
+                      // Copy Response
+                      IconButton(
+                        icon: const Icon(Icons.copy_rounded, size: 14, color: AppColors.textSecondary),
+                        tooltip: 'Copy response',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: message.content));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Response copied to clipboard'),
+                              duration: Duration(seconds: 2),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        },
+                      ),
+                      // Share Response
+                      IconButton(
+                        icon: const Icon(Icons.share_outlined, size: 14, color: AppColors.textSecondary),
+                        tooltip: 'Share response',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                        onPressed: () {
+                          SharePlus.instance.share(
+                            ShareParams(text: message.content, subject: 'Vertex AI Document Assistant'),
+                          );
+                        },
+                      ),
+                      // Read Aloud (TTS)
+                      StreamBuilder<String?>(
+                        stream: TextToSpeechService().messageIdStream,
+                        builder: (context, snapshot) {
+                          final isCurrent = snapshot.data == message.id;
+                          final isPlaying = isCurrent && TextToSpeechService().isPlaying;
+                          return IconButton(
+                            icon: Icon(
+                              isPlaying ? Icons.pause_circle_rounded : Icons.volume_up_rounded,
+                              size: 16,
+                              color: isPlaying ? AppColors.emeraldGreen : AppColors.textSecondary,
+                            ),
+                            tooltip: isPlaying ? 'Pause reading' : 'Read aloud',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                            onPressed: () {
+                              TextToSpeechService().speak(message.content, messageId: message.id);
+                            },
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),

@@ -22,6 +22,7 @@ void main() {
   late File smallPdf;
   late File encryptedPdf;
   late File corruptedPdf;
+  late File sampleJpgImage;
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -54,7 +55,6 @@ void main() {
     // 2. Scanned PDF (1 page with full-page scan image and minimal OCR text)
     final scanImg = img.Image(width: 300, height: 400);
     img.fill(scanImg, color: img.ColorRgb8(240, 240, 240));
-    // draw noise or lines
     for (int y = 0; y < 400; y += 10) {
       img.drawLine(scanImg, x1: 20, y1: y, x2: 280, y2: y, color: img.ColorRgb8(50, 50, 50));
     }
@@ -131,6 +131,16 @@ void main() {
     // 8. Corrupted PDF (Invalid header and missing EOF)
     corruptedPdf = File('${tempDir.path}/corrupted.pdf');
     corruptedPdf.writeAsBytesSync(utf8.encode('NOT_A_VALID_PDF_STREAM_1234567890'));
+
+    // 9. Standalone Sample JPG Image
+    final sampleImg = img.Image(width: 800, height: 600);
+    for (int y = 0; y < 600; y++) {
+      for (int x = 0; x < 800; x++) {
+        sampleImg.setPixelRgb(x, y, (x * 2) % 256, (y * 2) % 256, ((x + y) * 2) % 256);
+      }
+    }
+    sampleJpgImage = File('${tempDir.path}/sample_image.jpg');
+    sampleJpgImage.writeAsBytesSync(img.encodeJpg(sampleImg, quality: 95));
   });
 
   tearDownAll(() async {
@@ -164,6 +174,13 @@ void main() {
       expect(val.isCorrupted, isTrue);
       expect(val.errorMessage, contains('magic header'));
     });
+
+    test('Validates standalone image file', () async {
+      final val = await CompressPdfEngine.validateFile(sampleJpgImage);
+      expect(val.isValid, isTrue);
+      expect(val.pageCount, equals(1));
+      expect(val.contentType, equals(DocumentContentType.photoHeavy));
+    });
   });
 
   group('2. Document Content Type Detection Tests', () {
@@ -191,6 +208,33 @@ void main() {
   });
 
   group('3. Compression Level Presets Tests', () {
+    test('Verify that Low, Recommended, and High presets produce genuinely different configurations', () {
+      final low = AdvancedCompressionSettings.fromPreset(CompressionPreset.low);
+      final medium = AdvancedCompressionSettings.fromPreset(CompressionPreset.medium);
+      final high = AdvancedCompressionSettings.fromPreset(CompressionPreset.high);
+
+      // Low: Conservative quality 88%, DPI 220, Metadata kept
+      expect(low.targetDpi, equals(220));
+      expect(low.jpegQuality, equals(88));
+      expect(low.removeMetadata, isFalse);
+
+      // Recommended: Balanced quality 75%, DPI 150, Metadata removed
+      expect(medium.targetDpi, equals(150));
+      expect(medium.jpegQuality, equals(75));
+      expect(medium.removeMetadata, isTrue);
+
+      // High: Aggressive quality 52%, DPI 96, Metadata removed
+      expect(high.targetDpi, equals(96));
+      expect(high.jpegQuality, equals(52));
+      expect(high.removeMetadata, isTrue);
+
+      // Presets must be distinct
+      expect(low.targetDpi, greaterThan(medium.targetDpi));
+      expect(medium.targetDpi, greaterThan(high.targetDpi));
+      expect(low.jpegQuality, greaterThan(medium.jpegQuality));
+      expect(medium.jpegQuality, greaterThan(high.jpegQuality));
+    });
+
     test('Low Preset executes structural optimization without aggressive downsampling', () async {
       final config = CompressPdfConfig(
         preset: CompressionPreset.low,
@@ -204,6 +248,7 @@ void main() {
 
       expect(res.outputFile.existsSync(), isTrue);
       expect(res.pageCount, equals(2));
+      expect(res.preset, equals(CompressionPreset.low));
 
       // Reopen output to verify structure
       final outputDoc = sf.PdfDocument(inputBytes: await res.outputFile.readAsBytes());
@@ -227,6 +272,7 @@ void main() {
       expect(res.outputFile.existsSync(), isTrue);
       expect(res.pageCount, equals(2));
       expect(res.compressedSizeBytes, lessThanOrEqualTo(res.originalSizeBytes));
+      expect(res.preset, equals(CompressionPreset.medium));
 
       // Verify reopened output
       final outputDoc = sf.PdfDocument(inputBytes: await res.outputFile.readAsBytes());
@@ -251,19 +297,22 @@ void main() {
       expect(res.isReduced, isTrue);
       expect(res.reductionPercentage, greaterThan(0));
       expect(res.spaceSavedBytes, equals(res.originalSizeBytes - res.compressedSizeBytes));
+      expect(res.preset, equals(CompressionPreset.high));
     });
   });
 
   group('4. Target Output Size & Validation Tests', () {
     test('Target size units convert accurately to bytes', () {
+      expect(200 * TargetSizeUnit.kb.byteMultiplier, equals(204800));
       expect(500 * TargetSizeUnit.kb.byteMultiplier, equals(512000));
-      expect(2 * TargetSizeUnit.mb.byteMultiplier, equals(2097152));
       expect(1 * TargetSizeUnit.mb.byteMultiplier, equals(1048576));
+      expect(2 * TargetSizeUnit.mb.byteMultiplier, equals(2097152));
+      expect(3 * TargetSizeUnit.mb.byteMultiplier, equals(3145728));
+      expect(5 * TargetSizeUnit.mb.byteMultiplier, equals(5242880));
     });
 
     test('When document is already smaller than target size, does not claim false success', () async {
       final smallSize = await smallPdf.length();
-      // Target: 5 MB (much larger than smallPdf)
       final target5Mb = 5 * 1024 * 1024;
       expect(smallSize, lessThan(target5Mb));
 
@@ -307,6 +356,52 @@ void main() {
   });
 
   group('5. Advanced Optimization & Preservation Guarantees', () {
+    test('Lossless optimization applies stream compaction without lossy re-quantization', () async {
+      final config = CompressPdfConfig(
+        preset: CompressionPreset.medium,
+        advanced: const AdvancedCompressionSettings(
+          losslessOptimization: true,
+          removeMetadata: true,
+        ),
+      );
+
+      final res = await CompressPdfEngine.executeSmartCompression(
+        file: textOnlyPdf,
+        config: config,
+        outputTitle: 'test_lossless_mode',
+      );
+
+      expect(res.outputFile.existsSync(), isTrue);
+      final doc = sf.PdfDocument(inputBytes: await res.outputFile.readAsBytes());
+      expect(doc.pages.count, equals(2));
+      doc.dispose();
+    });
+
+    test('Grayscale conversion reduces photo-heavy document size', () async {
+      final config = CompressPdfConfig(
+        preset: CompressionPreset.high,
+        advanced: const AdvancedCompressionSettings(
+          convertToGrayscale: true,
+          enableDownsampling: true,
+          targetDpi: 96,
+          jpegQuality: 50,
+          removeMetadata: true,
+        ),
+      );
+
+      final res = await CompressPdfEngine.executeSmartCompression(
+        file: photoHeavyPdf,
+        config: config,
+        outputTitle: 'test_grayscale_compression',
+      );
+
+      expect(res.isReduced, isTrue);
+      expect(res.compressedSizeBytes, lessThan(res.originalSizeBytes));
+      final doc = sf.PdfDocument(inputBytes: await res.outputFile.readAsBytes());
+      expect(doc.pages.count, equals(2));
+      doc.dispose();
+    });
+
     test('Preserves selectable text, bookmarks, and page dimensions after compression', () async {
       final config = CompressPdfConfig(
         preset: CompressionPreset.medium,
@@ -332,7 +427,6 @@ void main() {
     });
 
     test('Non-expansion guarantee: never outputs file larger than original', () async {
-      // Small file already maximally compressed
       final config = CompressPdfConfig(
         preset: CompressionPreset.low,
       );
@@ -359,6 +453,52 @@ void main() {
       final doc = sf.PdfDocument(inputBytes: await res.outputFile.readAsBytes());
       expect(doc.pages.count, equals(5));
       doc.dispose();
+    });
+
+    test('Preserves original uploaded file intact', () async {
+      final beforeBytes = await photoHeavyPdf.readAsBytes();
+      final beforeLength = beforeBytes.length;
+
+      final config = CompressPdfConfig(
+        preset: CompressionPreset.high,
+      );
+
+      final res = await CompressPdfEngine.executeSmartCompression(
+        file: photoHeavyPdf,
+        config: config,
+        outputTitle: 'test_original_preservation',
+      );
+
+      // Verify original file still exists and has identical length
+      expect(photoHeavyPdf.existsSync(), isTrue);
+      final afterBytes = await photoHeavyPdf.readAsBytes();
+      expect(afterBytes.length, equals(beforeLength));
+
+      // Output must be a distinct separate file
+      expect(res.outputFile.path, isNot(equals(photoHeavyPdf.path)));
+    });
+
+    test('Compresses standalone image files with quality controls', () async {
+      final originalImageSize = await sampleJpgImage.length();
+      final config = CompressPdfConfig(
+        preset: CompressionPreset.high,
+        advanced: const AdvancedCompressionSettings(
+          jpegQuality: 40,
+          enableDownsampling: true,
+          targetDpi: 72,
+        ),
+      );
+
+      final res = await CompressPdfEngine.executeSmartCompression(
+        file: sampleJpgImage,
+        config: config,
+        outputTitle: 'test_compressed_image',
+      );
+
+      expect(res.outputFile.existsSync(), isTrue);
+      expect(res.compressedSizeBytes, lessThan(originalImageSize));
+      expect(res.isReduced, isTrue);
+      expect(res.document.mimeType, equals('image/jpeg'));
     });
   });
 }

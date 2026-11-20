@@ -2,18 +2,18 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
-import '../../preview/screens/pdf_preview_screen.dart';
+import '../../documents/widgets/storage_limit_dialog.dart';
 import '../services/local_pdf_service.dart';
 import '../widgets/local_vault_pdf_picker_modal.dart';
 import '../widgets/pdf_source_selection_sheet.dart';
+import '../widgets/pdf_success_result_sheet.dart';
 
 enum LocalPdfToolType {
   split,
@@ -193,6 +193,22 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
 
     try {
       final docProvider = context.read<DocumentProvider>();
+
+      // Pre-Execution Storage Check (100 MB Limit)
+      final estimatedBytes = LocalStorageService.estimateOutputSizeBytes(_selectedFile!);
+      if (!docProvider.hasLocalVaultSpaceFor(estimatedBytes)) {
+        final proceed = await StorageLimitDialog.show(
+          context,
+          currentUsageBytes: docProvider.actualVaultUsageBytes,
+          requiredBytes: estimatedBytes,
+          quotaBytes: docProvider.localVaultQuotaBytes,
+        );
+        if (!proceed) {
+          setState(() => _isProcessing = false);
+          return;
+        }
+      }
+
       final outTitle = _titleController.text.trim().isNotEmpty
           ? _titleController.text.trim()
           : null;
@@ -291,175 +307,25 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
   }
 
   void _showSuccess(DocumentModel doc, int pages, {String? customNote}) {
-    showModalBottomSheet(
-      context: context,
-      isDismissible: false,
-      enableDrag: false,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.success,
-                    size: 36,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                '$_toolTitle Completed!',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                customNote ?? 'Processed locally on device and saved to your Local Vault.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 18),
+    final docProvider = context.read<DocumentProvider>();
+    final postCheck = docProvider.verifyPostProcessingStorage();
+    if (postCheck.isExceeded) {
+      StorageLimitDialog.show(
+        context,
+        currentUsageBytes: postCheck.actualUsedBytes,
+        requiredBytes: doc.fileSizeBytes,
+        quotaBytes: postCheck.quotaBytes,
+        isPostExecutionWarning: true,
+      );
+    }
 
-              // File card
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.pdfRedLight,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.picture_as_pdf_rounded,
-                        color: AppColors.pdfRed,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            doc.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${doc.formattedSize} • $pages pages',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        if (doc.storagePath != null) {
-                          SharePlus.instance.share(
-                            ShareParams(
-                              files: [XFile(doc.storagePath!)],
-                              text: doc.title,
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.share_outlined, size: 16),
-                      label: const Text('Share'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        side: const BorderSide(color: AppColors.border),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        if (doc.storagePath != null &&
-                            File(doc.storagePath!).existsSync()) {
-                          OpenFilex.open(doc.storagePath!);
-                        } else {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => PdfPreviewScreen(document: doc),
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.visibility_outlined, size: 16),
-                      label: const Text('Open PDF'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _toolColor,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  Navigator.of(context).pop();
-                },
-                child: const Text('Back to PDF Tools'),
-              ),
-            ],
-          ),
-        ),
-      ),
+    PdfSuccessResultSheet.show(
+      context,
+      document: doc,
+      pageCount: pages,
+      toolTitle: _toolTitle,
+      originalFileName: _selectedFileName,
+      customNote: customNote,
     );
   }
 

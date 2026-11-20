@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../documents/providers/document_provider.dart';
@@ -28,6 +29,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
     final docProvider = context.watch<DocumentProvider>();
+    final themeProvider = context.watch<ThemeProvider>();
     final user = authProvider.currentUser;
 
     return Scaffold(
@@ -117,7 +119,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Security & Device Management Card
+          // Appearance & Theme Selection Card
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -129,47 +131,119 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  context.l10n.securityAndPrivacy,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textColor(context),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        Icons.palette_rounded,
+                        color: AppColors.primaryColor(context),
+                        size: 18,
+                      ),
                     ),
-                    child: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
-                  ),
-                  title: Text(context.l10n.changePassword, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textColor(context))),
-                  subtitle: Text(context.l10n.changePasswordDesc, style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context))),
-                  trailing: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.textSecondaryColor(context)),
-                  onTap: () => AccountSecurityScreen.show(context),
-                ),
-                Divider(color: AppColors.borderColor(context)),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
+                    const SizedBox(width: 10),
+                    Text(
+                      context.l10n.themeMode,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textColor(context),
+                      ),
                     ),
-                    child: const Icon(Icons.devices_rounded, color: Color(0xFF0284C7)),
-                  ),
-                  title: Text(context.l10n.activeDevicesAndSessions, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textColor(context))),
-                  subtitle: Text(context.l10n.activeDevicesDesc, style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context))),
-                  trailing: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.textSecondaryColor(context)),
-                  onTap: () => ActiveSessionsScreen.show(context),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _buildThemeOptionTile(
+                  context: context,
+                  mode: ThemeMode.system,
+                  title: context.l10n.themeSystem,
+                  icon: Icons.brightness_auto_rounded,
+                  currentMode: themeProvider.themeMode,
+                  onSelect: () => themeProvider.setThemeMode(ThemeMode.system),
+                ),
+                Divider(color: AppColors.borderColor(context), height: 1),
+                _buildThemeOptionTile(
+                  context: context,
+                  mode: ThemeMode.light,
+                  title: context.l10n.themeLight,
+                  icon: Icons.light_mode_rounded,
+                  currentMode: themeProvider.themeMode,
+                  onSelect: () => themeProvider.setThemeMode(ThemeMode.light),
+                ),
+                Divider(color: AppColors.borderColor(context), height: 1),
+                _buildThemeOptionTile(
+                  context: context,
+                  mode: ThemeMode.dark,
+                  title: context.l10n.themeDark,
+                  icon: Icons.dark_mode_rounded,
+                  currentMode: themeProvider.themeMode,
+                  onSelect: () => themeProvider.setThemeMode(ThemeMode.dark),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Security & Device Management Card
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceCardColor(context),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.borderColor(context)),
+              boxShadow: AppColors.subtleShadow,
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n.securityAndPrivacy,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textColor(context),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
+                    ),
+                    title: Text(context.l10n.changePassword, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textColor(context))),
+                    subtitle: Text(context.l10n.changePasswordDesc, style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context))),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.textSecondaryColor(context)),
+                    onTap: () => AccountSecurityScreen.show(context),
+                  ),
+                  Divider(color: AppColors.borderColor(context)),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.devices_rounded, color: Color(0xFF0284C7)),
+                    ),
+                    title: Text(context.l10n.activeDevicesAndSessions, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textColor(context))),
+                    subtitle: Text(context.l10n.activeDevicesDesc, style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context))),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.textSecondaryColor(context)),
+                    onTap: () => ActiveSessionsScreen.show(context),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -236,6 +310,69 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           ),
           const SizedBox(height: 24),
         ],
+      ),
+    );
+  }
+
+  Widget _buildThemeOptionTile({
+    required BuildContext context,
+    required ThemeMode mode,
+    required String title,
+    required IconData icon,
+    required ThemeMode currentMode,
+    required VoidCallback onSelect,
+  }) {
+    final isSelected = currentMode == mode;
+    return InkWell(
+      onTap: onSelect,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.primary.withValues(alpha: 0.15)
+                    : AppColors.borderColor(context).withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icon,
+                color: isSelected
+                    ? AppColors.primaryColor(context)
+                    : AppColors.textSecondaryColor(context),
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected
+                      ? AppColors.primaryColor(context)
+                      : AppColors.textColor(context),
+                ),
+              ),
+            ),
+            if (isSelected)
+              Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.primaryColor(context),
+                size: 22,
+              )
+            else
+              Icon(
+                Icons.radio_button_unchecked_rounded,
+                color: AppColors.textSecondaryColor(context).withValues(alpha: 0.6),
+                size: 22,
+              ),
+          ],
+        ),
       ),
     );
   }

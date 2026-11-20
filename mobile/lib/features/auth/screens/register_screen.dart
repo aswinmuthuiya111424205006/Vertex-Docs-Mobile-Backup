@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/custom_text_field.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/vertex_logo.dart';
+import '../../documents/providers/document_provider.dart';
 import '../providers/auth_provider.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -48,6 +49,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
 
     if (success && mounted) {
+      final user = authProvider.currentUser;
+      if (user != null) {
+        final docProvider = context.read<DocumentProvider>();
+        docProvider.setUserId(user.id);
+        docProvider.updateSubscriptionStatus(
+              user.hasCloudAccess,
+              user.storagePlan,
+            );
+        docProvider.loadDocuments(user.id);
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(

@@ -43,6 +43,13 @@ class UserModel {
 
   bool get isFreePlan => !hasCloudAccess && !isSubscriptionActive;
 
+  bool get isAdmin =>
+      role.toUpperCase() == 'MAIN_ADMIN' ||
+      role.toUpperCase() == 'TEAM_ADMIN' ||
+      role.toUpperCase() == 'ADMIN';
+
+  bool get isMainAdmin => role.toUpperCase() == 'MAIN_ADMIN';
+
   factory UserModel.fromJson(Map<String, dynamic> json) {
     final plan = json['storagePlan']?.toString() ??
         json['storage_plan']?.toString() ??

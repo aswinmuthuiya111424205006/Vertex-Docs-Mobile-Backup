@@ -2,7 +2,7 @@ name: vertexdoxs
 description: "A secure document management app to upload, view, and manage personal documents. Built with Flutter, Node.js, and PostgreSQL for secure and easy document access."
 publish_to: 'none'
 
-version: 1.0.1+2
+version: 1.0.4+6
 
 environment:
   sdk: ^3.13.7
@@ -47,6 +47,7 @@ dependencies:
   google_mlkit_text_recognition: ^0.15.0
   flutter_image_compress: ^2.4.0
   speech_to_text: ^7.0.0
+  flutter_tts: ^4.2.2
 
 dependency_overrides:
   xml: ^7.0.1

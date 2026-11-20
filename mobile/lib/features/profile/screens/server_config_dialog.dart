@@ -23,7 +23,7 @@ class ServerConfigDialog extends StatefulWidget {
 }
 
 class _ServerConfigDialogState extends State<ServerConfigDialog> {
-  ConnectionMode _selectedMode = ConnectionMode.usb;
+  ConnectionMode _selectedMode = ConnectionMode.production;
   final TextEditingController _urlController = TextEditingController();
   final TextEditingController _wifiIpController = TextEditingController();
 
@@ -60,6 +60,8 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
 
   String _computeTargetUrl() {
     switch (_selectedMode) {
+      case ConnectionMode.production:
+        return ApiConfig.productionDefaultUrl;
       case ConnectionMode.usb:
         return ApiConfig.usbDefaultUrl;
       case ConnectionMode.wifi:
@@ -78,7 +80,9 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
     setState(() {
       _selectedMode = mode;
       _healthResult = null;
-      if (mode == ConnectionMode.usb) {
+      if (mode == ConnectionMode.production) {
+        _urlController.text = ApiConfig.productionDefaultUrl;
+      } else if (mode == ConnectionMode.usb) {
         _urlController.text = ApiConfig.usbDefaultUrl;
       } else if (mode == ConnectionMode.wifi) {
         final ip = _wifiIpController.text.trim().isEmpty
@@ -101,7 +105,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
 
     final result = await AuthApiService.testServerHealthDetailed(
       baseUrl: targetUrl,
-      timeout: const Duration(seconds: 6),
+      timeout: const Duration(seconds: 10),
     );
 
     if (!mounted) return;
@@ -127,6 +131,9 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
     );
 
     if (mounted) {
+      setState(() {
+        _currentlyActiveUrl = targetUrl;
+      });
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -255,8 +262,8 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                         children: [
                           Text(
                             isCurrentlyActive
-                                ? context.l10n.activeConfiguration
-                                : context.l10n.draftConfiguration,
+                                ? 'Active Live API URL (Connected)'
+                                : 'Pending Configuration Change',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -268,13 +275,15 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                             ),
                           ),
                           Text(
-                            targetUrl,
+                            isCurrentlyActive
+                                ? (_currentlyActiveUrl ?? targetUrl)
+                                : 'Target: $targetUrl\n(Current: ${_currentlyActiveUrl ?? 'None'})',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: textColor,
                             ),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
@@ -299,6 +308,12 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  _buildModeChip(
+                    mode: ConnectionMode.production,
+                    label: 'Cloud (Render)',
+                    icon: Icons.cloud_done_rounded,
+                    isDark: isDark,
+                  ),
                   _buildModeChip(
                     mode: ConnectionMode.usb,
                     label: 'USB (ADB)',
@@ -328,7 +343,16 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
               const SizedBox(height: 14),
 
               // Mode Specific Controls & Instructions
-              if (_selectedMode == ConnectionMode.usb) ...[
+              if (_selectedMode == ConnectionMode.production) ...[
+                _buildModeInstructionCard(
+                  title: 'Render Cloud Backend (Production)',
+                  description:
+                      'Direct HTTPS connection to the live Render deployment.\nPostgreSQL Database • Multi-User Isolation • Cloud Vault Synchronized.',
+                  commandToCopy: null,
+                  icon: Icons.cloud_done_rounded,
+                  isDark: isDark,
+                ),
+              ] else if (_selectedMode == ConnectionMode.usb) ...[
                 _buildModeInstructionCard(
                   title: 'USB Cable Connection (Fastest & Most Reliable)',
                   description:

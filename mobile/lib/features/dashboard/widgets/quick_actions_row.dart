@@ -67,9 +67,9 @@ class QuickActionsRow extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         context.l10n.aiAssistantCardSubtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFFF1EAFF),
+                          color: Colors.white.withValues(alpha: 0.9),
                           height: 1.3,
                         ),
                       ),

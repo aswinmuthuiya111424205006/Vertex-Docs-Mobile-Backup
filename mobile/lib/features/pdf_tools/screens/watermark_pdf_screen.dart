@@ -44,7 +44,7 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
   File? _watermarkImageFile;
 
   final double _fontSize = 36;
-  final Color _color = const Color(0xFF7138F0);
+  final Color _color = AppColors.primary;
   double _opacity = 0.25;
   double _rotationDegrees = 45;
   bool _applyToAll = true;

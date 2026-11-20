@@ -6,6 +6,9 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../documents/providers/document_provider.dart';
+import '../../ai_assistant/providers/ai_assistant_provider.dart';
+import '../../payments/providers/payment_provider.dart';
+import '../../subscription/providers/subscription_provider.dart';
 import '../../subscription/screens/compare_plans_screen.dart';
 import '../../subscription/screens/manage_subscription_screen.dart';
 import '../../subscription/screens/upgrade_to_pro_screen.dart';
@@ -16,6 +19,7 @@ import 'server_config_dialog.dart';
 import 'signatures_management_sheet.dart';
 import 'team_management_sheet.dart';
 import 'workflows_management_sheet.dart';
+import '../../admin/screens/admin_dashboard_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -43,7 +47,18 @@ class ProfileScreen extends StatelessWidget {
           ElevatedButton(
             onPressed: () async {
               Navigator.of(ctx).pop();
+              final docProvider = context.read<DocumentProvider>();
+              final subProvider = context.read<SubscriptionProvider>();
+              final aiProvider = context.read<AiAssistantProvider>();
+              final paymentProvider = context.read<PaymentProvider>();
+
               await context.read<AuthProvider>().logout();
+
+              docProvider.clear();
+              subProvider.clear();
+              aiProvider.clear();
+              paymentProvider.clear();
+
               if (context.mounted) {
                 Navigator.of(context)
                     .pushNamedAndRemoveUntil('/login', (route) => false);
@@ -396,6 +411,27 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
+          // Admin Console Card (Exclusive to MAIN_ADMIN & TEAM_ADMIN)
+          if (user?.isAdmin == true) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.forestGreen.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.emeraldGreen, width: 1.5),
+              ),
+              child: _buildListOption(
+                context,
+                icon: Icons.admin_panel_settings_rounded,
+                color: AppColors.emeraldGreen,
+                title: 'Admin Console',
+                subtitle: 'Manage users, system metrics & audit logs (${user?.role})',
+                onTap: () => AdminDashboardScreen.show(context),
+              ),
+            ),
+          ],
+
           // Upgrade to Pro Promo Card
           if (!isPro)
             Container(
@@ -496,7 +532,7 @@ class ProfileScreen extends StatelessWidget {
                 _buildListOption(
                   context,
                   icon: Icons.draw_rounded,
-                  color: const Color(0xFF7C3AED),
+                  color: AppColors.primary,
                   title: context.l10n.signaturesStamps,
                   subtitle: context.l10n.signaturesStampsDesc,
                   onTap: () => SignaturesManagementSheet.show(context),

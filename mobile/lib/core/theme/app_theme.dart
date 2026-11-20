@@ -13,7 +13,8 @@ class AppTheme {
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
         onPrimary: AppColors.textWhite,
-        secondary: AppColors.accentViolet,
+        secondary: AppColors.forestGreen,
+        tertiary: AppColors.neonGreen,
         onSecondary: AppColors.textWhite,
         surface: AppColors.surface,
         onSurface: AppColors.text,
@@ -166,7 +167,7 @@ class AppTheme {
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.surface,
-        selectedItemColor: AppColors.primary,
+        selectedItemColor: AppColors.selectedNavigation,
         unselectedItemColor: AppColors.textSecondary,
         type: BottomNavigationBarType.fixed,
         elevation: 8,
@@ -214,7 +215,8 @@ class AppTheme {
       colorScheme: const ColorScheme.dark(
         primary: AppColors.darkPrimary,
         onPrimary: AppColors.textWhite,
-        secondary: AppColors.accentViolet,
+        secondary: AppColors.forestGreen,
+        tertiary: AppColors.neonGreen,
         onSecondary: AppColors.textWhite,
         surface: AppColors.darkSurface,
         onSurface: AppColors.darkTextPrimary,
@@ -291,21 +293,21 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.accentViolet,
+          foregroundColor: AppColors.darkAccent,
           disabledForegroundColor: AppColors.darkDisabledForeground,
           side: const BorderSide(color: AppColors.darkBorder, width: 1.5),
           minimumSize: const Size.fromHeight(52),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.button),
           ),
-          textStyle: AppTypography.buttonLarge.copyWith(color: AppColors.accentViolet),
+          textStyle: AppTypography.buttonLarge.copyWith(color: AppColors.darkAccent),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.accentViolet,
+          foregroundColor: AppColors.darkAccent,
           disabledForegroundColor: AppColors.darkDisabledForeground,
-          textStyle: AppTypography.buttonMedium.copyWith(color: AppColors.accentViolet),
+          textStyle: AppTypography.buttonMedium.copyWith(color: AppColors.darkAccent),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -350,25 +352,25 @@ class AppTheme {
           fontWeight: FontWeight.w600,
         ),
         floatingLabelStyle: const TextStyle(
-          color: AppColors.darkPrimary,
+          color: AppColors.darkAccent,
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return AppColors.darkPrimary;
+          if (states.contains(WidgetState.selected)) return AppColors.neonGreen;
           return AppColors.darkTextMuted;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return AppColors.darkSurfaceMuted;
+          if (states.contains(WidgetState.selected)) return AppColors.darkSecondaryCard;
           return AppColors.darkBorder;
         }),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.darkSurface,
-        selectedItemColor: AppColors.accentViolet,
-        unselectedItemColor: AppColors.darkTextMuted,
+        selectedItemColor: AppColors.darkSelectedNavigation,
+        unselectedItemColor: AppColors.darkTextSecondary,
         type: BottomNavigationBarType.fixed,
         elevation: 8,
         selectedLabelStyle: TextStyle(

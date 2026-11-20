@@ -10,6 +10,7 @@ class FixedBottomActionBar extends StatelessWidget {
   final IconData? icon;
   final String? summaryText;
   final Widget? secondaryAction;
+  final Color? buttonColor;
 
   const FixedBottomActionBar({
     super.key,
@@ -19,6 +20,7 @@ class FixedBottomActionBar extends StatelessWidget {
     this.icon,
     this.summaryText,
     this.secondaryAction,
+    this.buttonColor,
   });
 
   @override
@@ -73,7 +75,7 @@ class FixedBottomActionBar extends StatelessWidget {
                         onPressed: isEnabled ? onPressed : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: isEnabled
-                              ? AppColors.primary
+                              ? (buttonColor ?? AppColors.primary)
                               : AppColors.disabledBackground,
                           foregroundColor: isEnabled
                               ? Colors.white
@@ -81,7 +83,7 @@ class FixedBottomActionBar extends StatelessWidget {
                           disabledBackgroundColor: AppColors.disabledBackground,
                           disabledForegroundColor: AppColors.disabledForeground,
                           elevation: isEnabled ? 2 : 0,
-                          shadowColor: AppColors.primary.withValues(alpha: 0.35),
+                          shadowColor: (buttonColor ?? AppColors.primary).withValues(alpha: 0.35),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),

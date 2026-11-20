@@ -25,6 +25,13 @@ class PaymentSuccessScreen extends StatelessWidget {
 
     return PopScope(
       canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          '/dashboard',
+          (route) => false,
+        );
+      },
       child: Scaffold(
         backgroundColor: Colors.white,
         body: SafeArea(

@@ -3,6 +3,13 @@ import { AuthController } from "../controllers/auth.controller";
 import { validateBody } from "../middlewares/validate.middleware";
 import { authenticateToken } from "../middlewares/auth.middleware";
 import {
+  loginIpLimiter,
+  loginAccountLimiter,
+  registerLimiter,
+  passwordResetRequestLimiter,
+  passwordResetSubmitLimiter,
+} from "../middlewares/rate-limiter";
+import {
   registerSchema,
   loginSchema,
   refreshTokenSchema,
@@ -13,13 +20,41 @@ import {
 
 export const authRouter = Router();
 
-authRouter.post("/register", validateBody(registerSchema), AuthController.register);
-authRouter.post("/login", validateBody(loginSchema), AuthController.login);
+// 1. Sensitive credential endpoints with targeted rate limiting
+authRouter.post(
+  "/register",
+  registerLimiter,
+  validateBody(registerSchema),
+  AuthController.register
+);
+
+authRouter.post(
+  "/login",
+  loginIpLimiter,
+  loginAccountLimiter,
+  validateBody(loginSchema),
+  AuthController.login
+);
+
+// 2. High-frequency non-credential & session endpoints (exempt from login-attempt quotas)
 authRouter.post("/refresh", validateBody(refreshTokenSchema), AuthController.refresh);
 authRouter.post("/logout", validateBody(refreshTokenSchema), AuthController.logout);
 authRouter.get("/me", authenticateToken, AuthController.me);
-authRouter.post("/forgot-password", validateBody(forgotPasswordSchema), AuthController.forgotPassword);
-authRouter.post("/reset-password", validateBody(resetPasswordSchema), AuthController.resetPassword);
+
+// 3. Password recovery endpoints with targeted rate limiting
+authRouter.post(
+  "/forgot-password",
+  passwordResetRequestLimiter,
+  validateBody(forgotPasswordSchema),
+  AuthController.forgotPassword
+);
+
+authRouter.post(
+  "/reset-password",
+  passwordResetSubmitLimiter,
+  validateBody(resetPasswordSchema),
+  AuthController.resetPassword
+);
 
 // Phase 7: Account security and session management
 authRouter.post(

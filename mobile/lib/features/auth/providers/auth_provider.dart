@@ -22,18 +22,28 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isInitialized => _isInitialized;
 
+  /// Global callback invoked whenever the user session ends (manual logout or auth expiration)
+  static VoidCallback? onUserLoggedOut;
+
   AuthProvider() {
     ApiClient.onAuthenticationLost = _handleAuthLost;
   }
 
   void _handleAuthLost() {
     _currentUser = null;
+    TokenStorage.clearTokens();
     PreferenceStorage.clearUserCache();
+    onUserLoggedOut?.call();
     notifyListeners();
   }
 
   void clearError() {
     _errorMessage = null;
+    notifyListeners();
+  }
+
+  void setCurrentUserForTesting(UserModel user) {
+    _currentUser = user;
     notifyListeners();
   }
 
@@ -244,10 +254,15 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    await AuthApiService.logout();
+    try {
+      await AuthApiService.logout();
+    } catch (_) {}
+
+    await TokenStorage.clearTokens();
     await PreferenceStorage.clearUserCache();
     _currentUser = null;
     _isLoading = false;
+    onUserLoggedOut?.call();
     notifyListeners();
   }
 

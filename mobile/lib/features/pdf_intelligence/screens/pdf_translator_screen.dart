@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
+import '../../pdf_tools/widgets/pdf_success_result_sheet.dart';
 import '../models/pdf_translation_model.dart';
 import '../services/ai_intelligence_api_service.dart';
 import '../services/local_pdf_intelligence_service.dart';
@@ -183,11 +184,12 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
 
       if (mounted) {
         context.read<DocumentProvider>().loadDocuments();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Saved translated PDF to Local Vault (${docModel.fileName})!'),
-            backgroundColor: AppColors.success,
-          ),
+        PdfSuccessResultSheet.show(
+          context,
+          document: docModel,
+          pageCount: 1,
+          toolTitle: 'PDF Translator',
+          originalFileName: _selectedDocument?.fileName ?? _fileName,
         );
       }
     } catch (e) {

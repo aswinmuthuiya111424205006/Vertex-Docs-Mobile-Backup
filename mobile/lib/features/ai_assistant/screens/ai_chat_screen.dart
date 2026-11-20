@@ -13,6 +13,7 @@ import '../../documents/services/document_api_service.dart';
 import '../../pdf_tools/widgets/local_vault_pdf_picker_modal.dart';
 import '../models/assistant_usage_model.dart';
 import '../providers/ai_assistant_provider.dart';
+import '../services/text_to_speech_service.dart';
 import '../widgets/attached_document_card.dart';
 import '../widgets/chat_bubble.dart';
 
@@ -66,6 +67,7 @@ class _AiChatScreenState extends State<AiChatScreen>
 
   @override
   void dispose() {
+    TextToSpeechService().stop();
     _recordingTimer?.cancel();
     _pulseController.dispose();
     _inputController.dispose();

@@ -439,59 +439,30 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
         : _contentController.text.trim().split(RegExp(r'\s+')).length;
     final charCount = _contentController.text.length;
 
-    return Scaffold(
-      backgroundColor: const Color(
-        0xFFE2E8F0,
-      ), // Cool gray backdrop for A4 page elevation
-      appBar: AppBar(
-        backgroundColor: AppColors.surfaceWhite,
-        elevation: 1,
-        titleSpacing: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () {
-            if (_hasUnsavedChanges) {
-              showDialog(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  title: const Text('Unsaved Changes'),
-                  content: const Text(
-                    'Do you want to save your document draft before leaving?',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        Navigator.of(context).pop();
-                      },
-                      child: const Text(
-                        'Discard',
-                        style: TextStyle(color: AppColors.error),
-                      ),
-                    ),
-                    ElevatedButton(
-                      onPressed: () async {
-                        final nav = Navigator.of(context);
-                        Navigator.of(ctx).pop();
-                        await _saveDraft();
-                        if (mounted) nav.pop();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                      ),
-                      child: const Text('Save Draft'),
-                    ),
-                  ],
-                ),
-              );
-            } else {
-              Navigator.of(context).pop();
-            }
-          },
-        ),
+    return PopScope(
+      canPop: !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _showUnsavedChangesDialog();
+      },
+      child: Scaffold(
+        backgroundColor: const Color(
+          0xFFE2E8F0,
+        ), // Cool gray backdrop for A4 page elevation
+        appBar: AppBar(
+          backgroundColor: AppColors.surfaceWhite,
+          elevation: 1,
+          titleSpacing: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+            onPressed: () {
+              if (_hasUnsavedChanges) {
+                _showUnsavedChangesDialog();
+              } else {
+                Navigator.of(context).pop();
+              }
+            },
+          ),
         title: TextField(
           controller: _titleController,
           decoration: const InputDecoration(
@@ -788,6 +759,46 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+  Future<void> _showUnsavedChangesDialog() async {
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text('Unsaved Changes'),
+        content: const Text(
+          'Do you want to save your document draft before leaving?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text(
+              'Discard',
+              style: TextStyle(color: AppColors.error),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final nav = Navigator.of(context);
+              Navigator.of(ctx).pop();
+              await _saveDraft();
+              if (mounted) nav.pop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+            ),
+            child: const Text('Save Draft'),
           ),
         ],
       ),

@@ -263,7 +263,7 @@ class _VertexAiDashboardScreenState extends State<VertexAiDashboardScreen> {
               title: 'Ask Questions About My PDF',
               subtitle: 'Interactive Q&A with citations pointing to exact pages',
               icon: Icons.question_answer_rounded,
-              gradientColors: [const Color(0xFF7C3AED), const Color(0xFF6D28D9)],
+              gradientColors: const [AppColors.forestGreen, AppColors.emeraldGreen],
               tag: 'CONVERSATIONAL',
               onTap: () => _navigateToChat(),
             ),

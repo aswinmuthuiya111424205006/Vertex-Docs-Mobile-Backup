@@ -321,14 +321,14 @@ class ComparePlansScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: highlight
-            ? (isDark ? const Color(0xFF281C56) : const Color(0xFFEFF6FF))
-            : (isDark ? const Color(0xFF312B54) : const Color(0xFFF1F5F9)),
+            ? (isDark ? AppColors.forestGreen : AppColors.primarySoft)
+            : (isDark ? AppColors.darkSurfaceMuted : const Color(0xFFF1F5F9)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         val,
         style: TextStyle(
-          color: highlight ? AppColors.accentViolet : AppColors.textSecondaryColor(context),
+          color: highlight ? (isDark ? AppColors.neonGreen : AppColors.primary) : AppColors.textSecondaryColor(context),
           fontSize: 11,
           fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
         ),

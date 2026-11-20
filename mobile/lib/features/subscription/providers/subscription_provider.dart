@@ -39,6 +39,17 @@ class SubscriptionProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Clears in-memory subscription and transaction state on logout
+  void clear() {
+    _subscriptionInfo = null;
+    _transactions = [];
+    _selectedPlan = null;
+    _errorMessage = null;
+    _isLoading = false;
+    _isProcessingPayment = false;
+    notifyListeners();
+  }
+
   Future<void> loadPlans() async {
     try {
       _plans = await SubscriptionApiService.getPlans();
@@ -56,6 +67,14 @@ class SubscriptionProvider extends ChangeNotifier {
     } catch (_) {
       // Graceful fallback
     }
+  }
+
+  void setPlansForTesting(List<SubscriptionPlanModel> p) {
+    _plans = p;
+    if (p.isNotEmpty) {
+      _selectedPlan = p.first;
+    }
+    notifyListeners();
   }
 
   Future<void> loadSubscription() async {

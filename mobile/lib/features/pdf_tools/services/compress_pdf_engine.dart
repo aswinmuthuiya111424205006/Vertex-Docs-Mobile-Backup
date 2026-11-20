@@ -7,11 +7,12 @@ import 'package:image/image.dart' as img;
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/file_utils.dart';
 import '../../documents/models/document_model.dart';
 import '../models/compress_pdf_config.dart';
 import 'local_pdf_service.dart';
 
-/// Validation report produced prior to running PDF compression
+/// Validation report produced prior to running compression
 class PdfValidationInfo {
   final bool isValid;
   final int pageCount;
@@ -90,6 +91,8 @@ class _IsolateCompressionResult {
   final int pageCount;
   final int imagesOptimizedCount;
   final String summaryMessage;
+  final CompressionPreset preset;
+  final String? targetExplanation;
 
   const _IsolateCompressionResult({
     required this.outputBytes,
@@ -102,22 +105,24 @@ class _IsolateCompressionResult {
     required this.pageCount,
     required this.imagesOptimizedCount,
     required this.summaryMessage,
+    this.preset = CompressionPreset.medium,
+    this.targetExplanation,
   });
 }
 
-/// High-performance Smart PDF Compression Engine
-/// Integrates on-device adaptive stream optimization with background isolate execution
-/// and seamless cloud API synchronization.
+/// High-performance Smart PDF & File Compression Engine
+/// Integrates on-device adaptive stream optimization with background isolate execution,
+/// lossless stream filtering, raster image transcoding, grayscale conversion, and target-size enforcement.
 class CompressPdfEngine {
-  /// Validates a PDF file prior to compression, inspecting encryption, structure, and page count.
-  static Future<PdfValidationInfo> validatePdf(File file) async {
+  /// Validates a PDF or image file prior to compression, inspecting encryption, structure, and page count.
+  static Future<PdfValidationInfo> validateFile(File file) async {
     if (!await file.exists()) {
       return const PdfValidationInfo(
         isValid: false,
         pageCount: 0,
         fileSizeBytes: 0,
         isCorrupted: true,
-        errorMessage: 'The selected PDF file does not exist on disk.',
+        errorMessage: 'The selected file does not exist on disk.',
       );
     }
 
@@ -128,7 +133,35 @@ class CompressPdfEngine {
         pageCount: 0,
         fileSizeBytes: bytes.length,
         isCorrupted: true,
-        errorMessage: 'File is too small to be a valid PDF document.',
+        errorMessage: 'File is too small to be a valid document or image.',
+      );
+    }
+
+    final pathLower = file.path.toLowerCase();
+    final isImage = pathLower.endsWith('.jpg') ||
+        pathLower.endsWith('.jpeg') ||
+        pathLower.endsWith('.png') ||
+        pathLower.endsWith('.webp');
+
+    if (isImage) {
+      try {
+        final decoded = img.decodeImage(bytes);
+        if (decoded != null) {
+          return PdfValidationInfo(
+            isValid: true,
+            pageCount: 1,
+            fileSizeBytes: bytes.length,
+            contentType: DocumentContentType.photoHeavy,
+            imageCount: 1,
+          );
+        }
+      } catch (_) {}
+      return PdfValidationInfo(
+        isValid: false,
+        pageCount: 0,
+        fileSizeBytes: bytes.length,
+        isCorrupted: true,
+        errorMessage: 'Corrupted or unreadable image file.',
       );
     }
 
@@ -194,6 +227,9 @@ class CompressPdfEngine {
       doc?.dispose();
     }
   }
+
+  /// Backward-compatible alias for validateFile
+  static Future<PdfValidationInfo> validatePdf(File file) => validateFile(file);
 
   /// Internal classifier for document characteristics
   static DocumentContentType _resolveContentType({
@@ -407,20 +443,20 @@ class CompressPdfEngine {
 
     if (config.targetSizeBytes != null && config.targetSizeBytes! < originalSize) {
       final ratio = config.targetSizeBytes! / originalSize;
-      if (ratio < 0.4) {
+      if (ratio < 0.35) {
         targetDpi = 96;
-        jpegQuality = 45;
-      } else if (ratio < 0.7) {
+        jpegQuality = 42;
+      } else if (ratio < 0.65) {
         targetDpi = 120;
         jpegQuality = 60;
       }
     }
 
-    // 3. Image Optimization in PDF Byte Stream
+    // 3. Image Optimization in PDF Byte Stream (Bypassed if Lossless Optimization is Selected)
     Uint8List workingBytes = originalBytes;
     int imagesOptimized = 0;
 
-    if (config.advanced.optimizeImages && imageStreams.isNotEmpty) {
+    if (!config.advanced.losslessOptimization && config.advanced.optimizeImages && imageStreams.isNotEmpty) {
       // Sort in descending order of dictStart to safely splice bytes
       imageStreams.sort((a, b) => b.dictStart.compareTo(a.dictStart));
       final bufferList = List<int>.from(workingBytes);
@@ -445,27 +481,44 @@ class CompressPdfEngine {
           }
 
           if (decoded != null) {
-            // Calculate max dimension based on targetDpi
-            final maxDim = ((11.69) * targetDpi).round();
             img.Image processed = decoded;
 
-            if (config.advanced.enableDownsampling && (decoded.width > maxDim || decoded.height > maxDim)) {
-              if (decoded.width >= decoded.height) {
-                processed = img.copyResize(decoded, width: maxDim, interpolation: img.Interpolation.linear);
-              } else {
-                processed = img.copyResize(decoded, height: maxDim, interpolation: img.Interpolation.linear);
+            // Grayscale conversion if requested
+            if (config.advanced.convertToGrayscale) {
+              processed = img.grayscale(processed);
+            }
+
+            // Downsample if enabled
+            if (config.advanced.enableDownsampling) {
+              // Calculate max dimension based on targetDpi
+              // A4 height is roughly 11.69 inches
+              final maxDim = ((11.69) * targetDpi).round();
+              if (processed.width > maxDim || processed.height > maxDim) {
+                if (processed.width >= processed.height) {
+                  processed = img.copyResize(processed, width: maxDim, interpolation: img.Interpolation.linear);
+                } else {
+                  processed = img.copyResize(processed, height: maxDim, interpolation: img.Interpolation.linear);
+                }
               }
             }
 
             final encodedJpg = Uint8List.fromList(img.encodeJpg(processed, quality: jpegQuality));
 
-            // Only substitute if we achieved real size reduction
-            if (encodedJpg.length < item.streamBytes.length) {
-              final newDict = item.dictText
+            // Substitute if smaller or if converted to grayscale
+            if (encodedJpg.length < item.streamBytes.length || config.advanced.convertToGrayscale) {
+              var newDict = item.dictText
                   .replaceAll(RegExp(r'/Filter\s*(\[[^\]]*\]|/[A-Za-z0-9]+)'), '/Filter /DCTDecode')
                   .replaceAll(RegExp(r'/Width\s+\d+'), '/Width ${processed.width}')
                   .replaceAll(RegExp(r'/Height\s+\d+'), '/Height ${processed.height}')
                   .replaceAll(RegExp(r'/Length\s+\d+'), '/Length ${encodedJpg.length}');
+
+              if (config.advanced.convertToGrayscale) {
+                if (newDict.contains('/ColorSpace')) {
+                  newDict = newDict.replaceAll(RegExp(r'/ColorSpace\s*/[A-Za-z0-9]+'), '/ColorSpace /DeviceGray');
+                } else {
+                  newDict = newDict.replaceFirst('<<', '<< /ColorSpace /DeviceGray ');
+                }
+              }
 
               final newDictBytes = latin1.encode(newDict);
               final newBlock = [
@@ -541,8 +594,12 @@ class CompressPdfEngine {
 
     // Target size validation
     bool targetMet = true;
+    String? targetExplanation;
     if (config.targetSizeBytes != null) {
       targetMet = finalSize <= config.targetSizeBytes!;
+      if (!targetMet) {
+        targetExplanation = 'Target size of ${FileUtils.formatBytes(config.targetSizeBytes!)} could not be reached without excessive visual corruption. Preserved at ${FileUtils.formatBytes(finalSize)}.';
+      }
     }
 
     String summary;
@@ -563,10 +620,12 @@ class CompressPdfEngine {
       pageCount: pageCount,
       imagesOptimizedCount: imagesOptimized,
       summaryMessage: summary,
+      preset: config.preset,
+      targetExplanation: targetExplanation,
     );
   }
 
-  /// Primary smart compression execution method
+  /// Primary smart compression execution method supporting PDF and Image files
   static Future<CompressPdfExecutionResult> executeSmartCompression({
     required File file,
     required CompressPdfConfig config,
@@ -576,10 +635,20 @@ class CompressPdfEngine {
     final startTime = DateTime.now();
 
     // Step 1: Pre-flight validation
-    onProgress?.call(0.1, 'Validating document integrity and security...');
-    final val = await validatePdf(file);
+    onProgress?.call(0.1, 'Validating file integrity and security...');
+    final val = await validateFile(file);
     if (!val.isValid) {
-      throw FormatException(val.errorMessage ?? 'Invalid PDF document.');
+      throw FormatException(val.errorMessage ?? 'Invalid document or image.');
+    }
+
+    final ext = file.path.split('.').last.toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'webp'].contains(ext)) {
+      return executeImageCompression(
+        file: file,
+        config: config,
+        outputTitle: outputTitle,
+        onProgress: onProgress,
+      );
     }
 
     final originalSize = val.fileSizeBytes;
@@ -619,6 +688,8 @@ class CompressPdfEngine {
         pageCount: val.pageCount,
         imagesOptimizedCount: 0,
         summaryMessage: 'Document is already smaller than or equal to the requested target size.',
+        preset: config.preset,
+        targetExplanation: 'Current size (${FileUtils.formatBytes(originalSize)}) already meets or is below target (${FileUtils.formatBytes(config.targetSizeBytes!)}).',
       );
     }
 
@@ -676,6 +747,126 @@ class CompressPdfEngine {
       pageCount: workerResult.pageCount,
       imagesOptimizedCount: workerResult.imagesOptimizedCount,
       summaryMessage: workerResult.summaryMessage,
+      preset: workerResult.preset,
+      targetExplanation: workerResult.targetExplanation,
+    );
+  }
+
+  /// Compresses a standalone raster image file (JPG, PNG, WEBP)
+  static Future<CompressPdfExecutionResult> executeImageCompression({
+    required File file,
+    required CompressPdfConfig config,
+    String? outputTitle,
+    void Function(double progress, String step)? onProgress,
+  }) async {
+    final startTime = DateTime.now();
+    onProgress?.call(0.1, 'Reading image file...');
+
+    final bytes = await file.readAsBytes();
+    final originalSize = bytes.length;
+    final title = outputTitle ?? '${file.path.split(RegExp(r'[\\/]')).last.split('.').first}_compressed';
+
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) {
+      throw const FormatException('Unable to decode image. File may be corrupted or unsupported.');
+    }
+
+    onProgress?.call(0.3, 'Applying image optimization parameters...');
+    img.Image processed = decoded;
+
+    if (config.advanced.convertToGrayscale) {
+      processed = img.grayscale(processed);
+    }
+
+    int targetDpi = config.advanced.targetDpi;
+    int jpegQuality = config.advanced.jpegQuality;
+
+    if (config.targetSizeBytes != null && config.targetSizeBytes! < originalSize) {
+      final ratio = config.targetSizeBytes! / originalSize;
+      if (ratio < 0.35) {
+        targetDpi = 96;
+        jpegQuality = 42;
+      } else if (ratio < 0.65) {
+        targetDpi = 120;
+        jpegQuality = 60;
+      }
+    }
+
+    if (config.advanced.enableDownsampling) {
+      final maxDim = ((11.69) * targetDpi).round();
+      if (processed.width > maxDim || processed.height > maxDim) {
+        if (processed.width >= processed.height) {
+          processed = img.copyResize(processed, width: maxDim, interpolation: img.Interpolation.linear);
+        } else {
+          processed = img.copyResize(processed, height: maxDim, interpolation: img.Interpolation.linear);
+        }
+      }
+    }
+
+    onProgress?.call(0.65, 'Encoding compressed image...');
+    Uint8List encodedBytes;
+    if (config.advanced.losslessOptimization) {
+      encodedBytes = Uint8List.fromList(img.encodePng(processed, level: 9));
+    } else {
+      encodedBytes = Uint8List.fromList(img.encodeJpg(processed, quality: jpegQuality));
+    }
+
+    // Non-expansion check
+    final isReduced = encodedBytes.length < originalSize;
+    final finalBytes = isReduced ? encodedBytes : bytes;
+    final finalSize = finalBytes.length;
+    final reductionPct = isReduced
+        ? double.parse((((originalSize - finalSize) / originalSize) * 100).toStringAsFixed(1))
+        : 0.0;
+
+    onProgress?.call(0.85, 'Saving to Local Vault...');
+    final vaultDir = await LocalPdfService.getLocalVaultDirectory();
+    final outExt = config.advanced.losslessOptimization ? 'png' : 'jpg';
+    final targetFile = File('${vaultDir.path}/$title.$outExt');
+    await targetFile.writeAsBytes(finalBytes, flush: true);
+
+    bool targetMet = true;
+    String? targetExplanation;
+    if (config.targetSizeBytes != null) {
+      targetMet = finalSize <= config.targetSizeBytes!;
+      if (!targetMet) {
+        targetExplanation = 'Target size could not be fully met without severe artifacts. Preserved at ${FileUtils.formatBytes(finalSize)}.';
+      }
+    }
+
+    final docModel = DocumentModel(
+      id: 'compressed-${DateTime.now().millisecondsSinceEpoch}',
+      title: title,
+      fileName: '$title.$outExt',
+      mimeType: outExt == 'png' ? 'image/png' : 'image/jpeg',
+      fileSizeBytes: finalSize,
+      storagePath: targetFile.path,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      syncStatus: SyncStatus.localOnly,
+    );
+
+    onProgress?.call(1.0, 'Image compression complete.');
+
+    return CompressPdfExecutionResult(
+      document: docModel,
+      outputFile: targetFile,
+      originalSizeBytes: originalSize,
+      compressedSizeBytes: finalSize,
+      spaceSavedBytes: originalSize > finalSize ? originalSize - finalSize : 0,
+      reductionPercentage: reductionPct,
+      isReduced: isReduced,
+      targetMet: targetMet,
+      targetSizeBytes: config.targetSizeBytes,
+      duration: DateTime.now().difference(startTime),
+      detectedType: DocumentContentType.photoHeavy,
+      pageCount: 1,
+      imagesOptimizedCount: 1,
+      summaryMessage: isReduced
+          ? 'Reduced by $reductionPct% (${FileUtils.formatBytes(originalSize)} -> ${FileUtils.formatBytes(finalSize)}).'
+          : 'Image is already maximally optimized; original retained.',
+      preset: config.preset,
+      targetExplanation: targetExplanation,
     );
   }
 
@@ -747,6 +938,9 @@ class CompressPdfEngine {
           pageCount: 1,
           imagesOptimizedCount: 1,
           summaryMessage: isReduced ? 'Reduced by $reductionPct%' : 'Document maximally optimized',
+          preset: level == 'low'
+              ? CompressionPreset.low
+              : (level == 'high' ? CompressionPreset.high : CompressionPreset.medium),
         );
       }
     } catch (_) {

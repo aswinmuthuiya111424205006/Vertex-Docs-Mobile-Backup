@@ -5,10 +5,10 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:archive/archive.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import 'package:xml/xml.dart';
 
+import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../../core/utils/page_range_parser.dart';
 import '../../documents/models/document_model.dart';
@@ -233,15 +233,28 @@ class CropBoxConfig {
 /// PDF Edit Element Types
 enum PdfEditElementType {
   text,
-  rectangle,
-  line,
-  highlight,
-  drawing,
+  link,
+  formTextField,
+  formCheckbox,
+  formDropdown,
   image,
+  signature,
+  whiteout,
+  redaction,
+  highlight,
+  underline,
+  strikethrough,
+  stickyNote,
+  rectangle,
+  circle,
+  arrow,
+  line,
+  drawing,
 }
 
 /// PDF Edit Element Overlay
 class PdfEditElement {
+  final String? id;
   final PdfEditElementType type;
   final int pageNumber; // 1-based
   final double x;
@@ -251,14 +264,26 @@ class PdfEditElement {
   final String? text;
   final double? fontSize;
   final Color color;
+  final Color? fillColor;
   final double opacity;
   final double strokeWidth;
   final List<Offset>? points;
   final File? imageFile;
+  final String? url;
+  final bool isBold;
+  final bool isItalic;
+  final TextAlign textAlign;
+  final double rotation;
+  final bool isCertificate;
+  final String? signerName;
+  final List<String>? options;
+  final bool isChecked;
+  final String? fieldName;
 
   const PdfEditElement({
     required this.type,
     required this.pageNumber,
+    this.id,
     this.x = 50,
     this.y = 50,
     this.width,
@@ -266,11 +291,78 @@ class PdfEditElement {
     this.text,
     this.fontSize,
     this.color = const Color(0xFF17172B),
+    this.fillColor,
     this.opacity = 1.0,
     this.strokeWidth = 2.0,
     this.points,
     this.imageFile,
+    this.url,
+    this.isBold = false,
+    this.isItalic = false,
+    this.textAlign = TextAlign.left,
+    this.rotation = 0.0,
+    this.isCertificate = false,
+    this.signerName,
+    this.options,
+    this.isChecked = false,
+    this.fieldName,
   });
+
+  PdfEditElement copyWith({
+    String? id,
+    PdfEditElementType? type,
+    int? pageNumber,
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    String? text,
+    double? fontSize,
+    Color? color,
+    Color? fillColor,
+    double? opacity,
+    double? strokeWidth,
+    List<Offset>? points,
+    File? imageFile,
+    String? url,
+    bool? isBold,
+    bool? isItalic,
+    TextAlign? textAlign,
+    double? rotation,
+    bool? isCertificate,
+    String? signerName,
+    List<String>? options,
+    bool? isChecked,
+    String? fieldName,
+  }) {
+    return PdfEditElement(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      pageNumber: pageNumber ?? this.pageNumber,
+      x: x ?? this.x,
+      y: y ?? this.y,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      text: text ?? this.text,
+      fontSize: fontSize ?? this.fontSize,
+      color: color ?? this.color,
+      fillColor: fillColor ?? this.fillColor,
+      opacity: opacity ?? this.opacity,
+      strokeWidth: strokeWidth ?? this.strokeWidth,
+      points: points ?? this.points,
+      imageFile: imageFile ?? this.imageFile,
+      url: url ?? this.url,
+      isBold: isBold ?? this.isBold,
+      isItalic: isItalic ?? this.isItalic,
+      textAlign: textAlign ?? this.textAlign,
+      rotation: rotation ?? this.rotation,
+      isCertificate: isCertificate ?? this.isCertificate,
+      signerName: signerName ?? this.signerName,
+      options: options ?? this.options,
+      isChecked: isChecked ?? this.isChecked,
+      fieldName: fieldName ?? this.fieldName,
+    );
+  }
 }
 
 /// PDF Form Field Types
@@ -471,19 +563,9 @@ class LocalPdfResult {
 /// within the app-private Local Vault.
 class LocalPdfService {
   /// Ensures the dedicated app-private local vault directory exists.
-  static Future<Directory> getLocalVaultDirectory() async {
-    Directory baseDir;
-    try {
-      baseDir = await getApplicationDocumentsDirectory();
-    } catch (_) {
-      baseDir = Directory.systemTemp;
-    }
-    final vaultDir = Directory('${baseDir.path}/vault_documents');
-    if (!await vaultDir.exists()) {
-      await vaultDir.create(recursive: true);
-    }
-    return vaultDir;
-  }
+  /// Partitioned per user ID to enforce complete client-side data isolation.
+  static Future<Directory> getLocalVaultDirectory([String? userId]) =>
+      LocalStorageService.getLocalVaultDirectory(userId);
 
   /// Inspects a PDF file and returns its exact page count and validity.
   static Future<int> getPageCount(File file) async {
@@ -2309,12 +2391,83 @@ class LocalPdfService {
     required File file,
     required List<PdfEditElement> elements,
     String? outputTitle,
+    Map<int, int>? pageRotations,
+    List<int>? deletePages,
+    List<int>? insertBlankPages,
+    Map<String, dynamic>? formValues,
+    bool flattenForms = false,
   }) async {
     final fileName = file.path.split(RegExp(r'[\\/]')).last;
     final bytes = await file.readAsBytes();
     final doc = _loadPdf(bytes, fileName);
+
+    // 1. Page Operations: Rotations
+    if (pageRotations != null && pageRotations.isNotEmpty) {
+      for (final entry in pageRotations.entries) {
+        if (entry.key >= 1 && entry.key <= doc.pages.count) {
+          final page = doc.pages[entry.key - 1];
+          switch (entry.value % 360) {
+            case 90:
+              page.rotation = sf.PdfPageRotateAngle.rotateAngle90;
+              break;
+            case 180:
+              page.rotation = sf.PdfPageRotateAngle.rotateAngle180;
+              break;
+            case 270:
+              page.rotation = sf.PdfPageRotateAngle.rotateAngle270;
+              break;
+            default:
+              page.rotation = sf.PdfPageRotateAngle.rotateAngle0;
+          }
+        }
+      }
+    }
+
+    // 2. Page Operations: Insert Blank Pages
+    if (insertBlankPages != null && insertBlankPages.isNotEmpty) {
+      final sortedInserts = List<int>.from(insertBlankPages)..sort((a, b) => b.compareTo(a));
+      for (final insertIndex in sortedInserts) {
+        if (insertIndex >= 0 && insertIndex <= doc.pages.count) {
+          doc.pages.insert(insertIndex, sf.PdfPageSize.a4);
+        }
+      }
+    }
+
+    // 3. Page Operations: Delete Pages
+    if (deletePages != null && deletePages.isNotEmpty) {
+      final sortedDeletes = List<int>.from(deletePages)..sort((a, b) => b.compareTo(a));
+      if (doc.pages.count - sortedDeletes.length >= 1) {
+        for (final p in sortedDeletes) {
+          if (p >= 1 && p <= doc.pages.count) {
+            doc.pages.removeAt(p - 1);
+          }
+        }
+      }
+    }
+
     final count = doc.pages.count;
 
+    // 4. Form Field Values (existing AcroForms)
+    if (formValues != null && formValues.isNotEmpty && doc.form.fields.count > 0) {
+      for (int i = 0; i < doc.form.fields.count; i++) {
+        final f = doc.form.fields[i];
+        final name = f.name;
+        if (name != null && formValues.containsKey(name)) {
+          final val = formValues[name];
+          if (f is sf.PdfTextBoxField) {
+            f.text = val?.toString() ?? '';
+          } else if (f is sf.PdfCheckBoxField) {
+            f.isChecked = val == true || val == 'true';
+          } else if (f is sf.PdfComboBoxField) {
+            f.selectedValue = val?.toString() ?? '';
+          } else if (f is sf.PdfRadioButtonListField) {
+            f.selectedValue = val?.toString() ?? '';
+          }
+        }
+      }
+    }
+
+    // 5. Render Overlays
     for (final elem in elements) {
       if (elem.pageNumber < 1 || elem.pageNumber > count) continue;
       final page = doc.pages[elem.pageNumber - 1];
@@ -2326,42 +2479,211 @@ class LocalPdfService {
       final blue = (elem.color.b * 255).round();
       final alpha = (elem.opacity * 255).round().clamp(0, 255);
 
+      final bounds = Rect.fromLTWH(
+        elem.x,
+        elem.y,
+        elem.width ?? 140,
+        elem.height ?? 40,
+      );
+
       switch (elem.type) {
         case PdfEditElementType.text:
           if (elem.text != null && elem.text!.isNotEmpty) {
-            final font = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, elem.fontSize ?? 14);
+            sf.PdfFontStyle style = sf.PdfFontStyle.regular;
+            if (elem.isBold) {
+              style = sf.PdfFontStyle.bold;
+            } else if (elem.isItalic) {
+              style = sf.PdfFontStyle.italic;
+            }
+
+            final font = sf.PdfStandardFont(
+              sf.PdfFontFamily.helvetica,
+              elem.fontSize ?? 14,
+              style: style,
+            );
             final brush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, alpha));
+
+            sf.PdfTextAlignment sfAlign = sf.PdfTextAlignment.left;
+            if (elem.textAlign == TextAlign.center) {
+              sfAlign = sf.PdfTextAlignment.center;
+            } else if (elem.textAlign == TextAlign.right) {
+              sfAlign = sf.PdfTextAlignment.right;
+            }
+
             g.drawString(
               elem.text!,
               font,
               brush: brush,
-              bounds: Rect.fromLTWH(elem.x, elem.y, elem.width ?? 300, elem.height ?? 50),
+              bounds: bounds,
+              format: sf.PdfStringFormat(alignment: sfAlign),
             );
           }
           break;
 
+        case PdfEditElementType.link:
+          final linkText = elem.text ?? elem.url ?? 'Link';
+          final linkFont = sf.PdfStandardFont(
+            sf.PdfFontFamily.helvetica,
+            elem.fontSize ?? 12,
+            style: sf.PdfFontStyle.underline,
+          );
+          final linkBrush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, alpha));
+          g.drawString(
+            linkText,
+            linkFont,
+            brush: linkBrush,
+            bounds: bounds,
+          );
+          if (elem.url != null && elem.url!.isNotEmpty) {
+            final uriAnno = sf.PdfUriAnnotation(
+              bounds: bounds,
+              uri: elem.url!,
+            );
+            page.annotations.add(uriAnno);
+          }
+          break;
+
+        case PdfEditElementType.formTextField:
+          final fieldName = elem.fieldName ?? 'Field_${DateTime.now().microsecondsSinceEpoch}';
+          final tf = sf.PdfTextBoxField(page, fieldName, bounds);
+          tf.text = elem.text ?? '';
+          doc.form.fields.add(tf);
+          break;
+
+        case PdfEditElementType.formCheckbox:
+          final cbName = elem.fieldName ?? 'Check_${DateTime.now().microsecondsSinceEpoch}';
+          final cb = sf.PdfCheckBoxField(page, cbName, bounds);
+          cb.isChecked = elem.isChecked;
+          doc.form.fields.add(cb);
+          break;
+
+        case PdfEditElementType.formDropdown:
+          final ddName = elem.fieldName ?? 'Drop_${DateTime.now().microsecondsSinceEpoch}';
+          final dd = sf.PdfComboBoxField(page, ddName, bounds);
+          final opts = elem.options ?? ['Option 1', 'Option 2', 'Option 3'];
+          for (final opt in opts) {
+            dd.items.add(sf.PdfListFieldItem(opt, opt));
+          }
+          dd.selectedValue = elem.text ?? opts.first;
+          doc.form.fields.add(dd);
+          break;
+
         case PdfEditElementType.highlight:
-          final hBrush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, (alpha * 0.4).round()));
+          final hBrush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, (alpha * 0.35).round()));
           g.drawRectangle(
             brush: hBrush,
-            bounds: Rect.fromLTWH(elem.x, elem.y, elem.width ?? 120, elem.height ?? 18),
+            bounds: bounds,
           );
+          break;
+
+        case PdfEditElementType.underline:
+          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          g.drawLine(
+            pen,
+            Offset(bounds.left, bounds.bottom),
+            Offset(bounds.right, bounds.bottom),
+          );
+          break;
+
+        case PdfEditElementType.strikethrough:
+          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          final midY = bounds.top + bounds.height / 2;
+          g.drawLine(
+            pen,
+            Offset(bounds.left, midY),
+            Offset(bounds.right, midY),
+          );
+          break;
+
+        case PdfEditElementType.whiteout:
+          final wBrush = sf.PdfSolidBrush(sf.PdfColor(255, 255, 255, 255));
+          g.drawRectangle(
+            brush: wBrush,
+            bounds: bounds,
+          );
+          break;
+
+        case PdfEditElementType.redaction:
+          final rBrush = sf.PdfSolidBrush(sf.PdfColor(0, 0, 0, 255));
+          g.drawRectangle(
+            brush: rBrush,
+            bounds: bounds,
+          );
+          break;
+
+        case PdfEditElementType.stickyNote:
+          final noteBrush = sf.PdfSolidBrush(sf.PdfColor(255, 243, 196, 240));
+          final notePen = sf.PdfPen(sf.PdfColor(217, 119, 6, 255), width: 1);
+          g.drawRectangle(pen: notePen, brush: noteBrush, bounds: bounds);
+          if (elem.text != null && elem.text!.isNotEmpty) {
+            final noteFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 9);
+            final textBrush = sf.PdfSolidBrush(sf.PdfColor(120, 53, 15, 255));
+            g.drawString(
+              elem.text!,
+              noteFont,
+              brush: textBrush,
+              bounds: Rect.fromLTWH(bounds.left + 4, bounds.top + 4, bounds.width - 8, bounds.height - 8),
+            );
+          }
           break;
 
         case PdfEditElementType.rectangle:
           final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          sf.PdfBrush? fillBrush;
+          if (elem.fillColor != null) {
+            final fRed = (elem.fillColor!.r * 255).round();
+            final fGreen = (elem.fillColor!.g * 255).round();
+            final fBlue = (elem.fillColor!.b * 255).round();
+            final fAlpha = (elem.fillColor!.a * 255).round();
+            fillBrush = sf.PdfSolidBrush(sf.PdfColor(fRed, fGreen, fBlue, fAlpha));
+          }
           g.drawRectangle(
             pen: pen,
-            bounds: Rect.fromLTWH(elem.x, elem.y, elem.width ?? 100, elem.height ?? 60),
+            brush: fillBrush,
+            bounds: bounds,
           );
+          break;
+
+        case PdfEditElementType.circle:
+          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          sf.PdfBrush? fillBrush;
+          if (elem.fillColor != null) {
+            final fRed = (elem.fillColor!.r * 255).round();
+            final fGreen = (elem.fillColor!.g * 255).round();
+            final fBlue = (elem.fillColor!.b * 255).round();
+            final fAlpha = (elem.fillColor!.a * 255).round();
+            fillBrush = sf.PdfSolidBrush(sf.PdfColor(fRed, fGreen, fBlue, fAlpha));
+          }
+          g.drawEllipse(bounds, pen: pen, brush: fillBrush);
+          break;
+
+        case PdfEditElementType.arrow:
+          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          final brush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, alpha));
+          final start = bounds.topLeft;
+          final end = bounds.bottomRight;
+          g.drawLine(pen, start, end);
+          final dx = end.dx - start.dx;
+          final dy = end.dy - start.dy;
+          final angle = atan2(dy, dx);
+          const arrowLength = 12.0;
+          final p1 = Offset(
+            end.dx - arrowLength * cos(angle - pi / 6),
+            end.dy - arrowLength * sin(angle - pi / 6),
+          );
+          final p2 = Offset(
+            end.dx - arrowLength * cos(angle + pi / 6),
+            end.dy - arrowLength * sin(angle + pi / 6),
+          );
+          g.drawPolygon([end, p1, p2], pen: pen, brush: brush);
           break;
 
         case PdfEditElementType.line:
           final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
           g.drawLine(
             pen,
-            Offset(elem.x, elem.y),
-            Offset(elem.x + (elem.width ?? 100), elem.y + (elem.height ?? 0)),
+            bounds.topLeft,
+            bounds.bottomRight,
           );
           break;
 
@@ -2374,23 +2696,38 @@ class LocalPdfService {
           }
           break;
 
+        case PdfEditElementType.signature:
         case PdfEditElementType.image:
           if (elem.imageFile != null && await elem.imageFile!.exists()) {
             final imgBytes = await elem.imageFile!.readAsBytes();
             final sf.PdfBitmap bmp = sf.PdfBitmap(imgBytes);
             g.drawImage(
               bmp,
-              Rect.fromLTWH(
-                elem.x,
-                elem.y,
-                elem.width ?? bmp.width.toDouble(),
-                elem.height ?? bmp.height.toDouble(),
-              ),
+              bounds,
+            );
+          } else if (elem.points != null && elem.points!.length > 1) {
+            final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+            for (int i = 0; i < elem.points!.length - 1; i++) {
+              g.drawLine(pen, elem.points![i], elem.points![i + 1]);
+            }
+          }
+          if (elem.isCertificate) {
+            final certFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 7);
+            final certBrush = sf.PdfSolidBrush(sf.PdfColor(0, 168, 68));
+            g.drawString(
+              '✓ Certified Digital Signature • ${elem.signerName ?? "JM Doxs User"}',
+              certFont,
+              brush: certBrush,
+              bounds: Rect.fromLTWH(bounds.left, bounds.bottom + 2, bounds.width, 10),
             );
           }
           break;
       }
       g.restore();
+    }
+
+    if (flattenForms && doc.form.fields.count > 0) {
+      doc.form.flattenAllFields();
     }
 
     final savedBytes = await doc.save();

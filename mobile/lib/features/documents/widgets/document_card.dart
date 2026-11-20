@@ -1,35 +1,40 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/navigation/universal_document_opener.dart';
 import '../../../core/theme/app_radius.dart';
-import '../../preview/screens/pdf_preview_screen.dart';
-import '../../preview/screens/word_preview_screen.dart';
 import '../models/document_model.dart';
 import 'document_detail_sheet.dart';
 
 class DocumentCard extends StatelessWidget {
   final DocumentModel document;
   final bool isGrid;
+  final bool isSelectionMode;
+  final bool isSelected;
+  final ValueChanged<bool?>? onSelectChanged;
 
-  const DocumentCard({super.key, required this.document, this.isGrid = false});
+  const DocumentCard({
+    super.key,
+    required this.document,
+    this.isGrid = false,
+    this.isSelectionMode = false,
+    this.isSelected = false,
+    this.onSelectChanged,
+  });
 
   void _openPreview(BuildContext context) {
-    if (document.isPdf) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (ctx) => PdfPreviewScreen(document: document),
-        ),
-      );
+    if (isSelectionMode) {
+      onSelectChanged?.call(!isSelected);
     } else {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (ctx) => WordPreviewScreen(document: document),
-        ),
-      );
+      UniversalDocumentOpener.openDocument(context, document);
     }
   }
 
   void _showOptions(BuildContext context) {
+    if (isSelectionMode) {
+      onSelectChanged?.call(!isSelected);
+      return;
+    }
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -56,9 +61,9 @@ class DocumentCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
             boxShadow: AppColors.subtleShadow,
           ),
           child: Column(
@@ -108,6 +113,14 @@ class DocumentCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
+                    if (isSelectionMode)
+                      Checkbox(
+                        value: isSelected,
+                        onChanged: onSelectChanged,
+                        activeColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                      )
+                    else
                       IconButton(
                         icon: const Icon(
                           Icons.more_vert_rounded,
@@ -127,10 +140,10 @@ class DocumentCard extends StatelessWidget {
                 document.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+                  color: AppColors.textColor(context),
                   height: 1.3,
                 ),
               ),
@@ -143,19 +156,19 @@ class DocumentCard extends StatelessWidget {
                       document.formattedSize,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                   ),
                   const SizedBox(width: 4),
                   Text(
                     document.formattedDate,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: AppColors.textMuted,
+                      color: AppColors.textSecondaryColor(context),
                     ),
                   ),
                 ],
@@ -174,13 +187,22 @@ class DocumentCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppColors.borderColor(context)),
           boxShadow: AppColors.subtleShadow,
         ),
         child: Row(
           children: [
+            if (isSelectionMode) ...[
+              Checkbox(
+                value: isSelected,
+                onChanged: onSelectChanged,
+                activeColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+              ),
+              const SizedBox(width: 4),
+            ],
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -198,10 +220,10 @@ class DocumentCard extends StatelessWidget {
                     document.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.text,
+                      color: AppColors.textColor(context),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -212,10 +234,10 @@ class DocumentCard extends StatelessWidget {
                     children: [
                       Text(
                         document.formattedSize,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryColor(context),
                         ),
                       ),
                       const Text(
@@ -227,9 +249,9 @@ class DocumentCard extends StatelessWidget {
                       ),
                       Text(
                         document.formattedDate,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryColor(context),
                         ),
                       ),
                       const Text(

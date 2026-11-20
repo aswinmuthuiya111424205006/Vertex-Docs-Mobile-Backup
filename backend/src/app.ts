@@ -17,14 +17,19 @@ import { signatureRequestRouter } from "./routes/signature-request.routes";
 import { workflowRouter } from "./routes/workflow.routes";
 import { assistantRouter } from "./modules/assistant/assistant.routes";
 import { ocrRouter } from "./routes/ocr.routes";
+import { adminRouter } from "./routes/admin.routes";
 import { env } from "./config/environment";
 import { AppError } from "./errors/app-error";
 import { UsageLimitError } from "./errors/usage-limit-error";
 import { ZodError } from "zod";
-import { globalApiLimiter, authRateLimiter, conversionRateLimiter } from "./middlewares/rate-limiter";
+import { globalApiLimiter, conversionRateLimiter } from "./middlewares/rate-limiter";
 import { requestTimeout } from "./middlewares/timeout.middleware";
 
 export const app: Application = express();
+
+// Security & Reverse Proxy configuration
+// Trust 1 reverse proxy hop (Render / Cloudflare edge) so Express correctly resolves client IP from X-Forwarded-For
+app.set("trust proxy", 1);
 
 // Security middlewares
 app.use(helmet());
@@ -80,7 +85,7 @@ app.get("/", (_req: Request, res: Response) => {
 
 // API Routes
 app.use("/api/health", healthRouter);
-app.use("/api/auth", authRateLimiter, authRouter);
+app.use("/api/auth", authRouter);
 app.use("/api/documents", documentRouter);
 app.use("/api/pdf", conversionRateLimiter, pdfRouter);
 app.use("/api/storage", storageRouter);
@@ -94,6 +99,7 @@ app.use("/api/signature-requests", signatureRequestRouter);
 app.use("/api/workflows", workflowRouter);
 app.use("/api/assistant", assistantRouter);
 app.use("/api/ocr", ocrRouter);
+app.use("/api/admin", adminRouter);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {

@@ -45,10 +45,10 @@ class CustomTextField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: AppColors.text,
+            color: AppColors.textColor(context),
             letterSpacing: -0.1,
           ),
         ),
@@ -67,26 +67,26 @@ class CustomTextField extends StatelessWidget {
           readOnly: readOnly,
           onTap: onTap,
           onChanged: onChanged,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
-            color: AppColors.text,
+            color: AppColors.textColor(context),
             fontWeight: FontWeight.w500,
           ),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(
-              color: AppColors.textMuted,
+            hintStyle: TextStyle(
+              color: AppColors.textSecondaryColor(context),
               fontSize: 14,
               fontWeight: FontWeight.w400,
             ),
             filled: true,
-            fillColor: AppColors.surface,
+            fillColor: AppColors.surfaceCardColor(context),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 16,
             ),
             prefixIcon: prefixIcon != null
-                ? Icon(prefixIcon, color: AppColors.primary, size: 20)
+                ? Icon(prefixIcon, color: AppColors.primaryColor(context), size: 20)
                 : null,
             suffixIcon: isPassword
                 ? IconButton(
@@ -95,7 +95,7 @@ class CustomTextField extends StatelessWidget {
                       isPasswordVisible
                           ? Icons.visibility_off_rounded
                           : Icons.visibility_rounded,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryColor(context),
                       size: 20,
                     ),
                     onPressed: onTogglePasswordVisibility,
@@ -103,15 +103,15 @@ class CustomTextField extends StatelessWidget {
                 : suffix,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: AppColors.borderColor(context)),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: AppColors.borderColor(context)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.primary, width: 2),
+              borderSide: BorderSide(color: AppColors.primaryColor(context), width: 2),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),

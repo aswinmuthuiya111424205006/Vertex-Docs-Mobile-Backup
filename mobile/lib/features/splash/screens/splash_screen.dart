@@ -78,11 +78,13 @@ class _SplashScreenState extends State<SplashScreen>
       if (!mounted) return;
       final user = context.read<AuthProvider>().currentUser;
       if (user != null) {
-        context.read<DocumentProvider>().updateSubscriptionStatus(
+        final docProvider = context.read<DocumentProvider>();
+        docProvider.setUserId(user.id);
+        docProvider.updateSubscriptionStatus(
               user.hasCloudAccess,
               user.storagePlan,
             );
-        unawaited(context.read<DocumentProvider>().loadDocuments());
+        unawaited(docProvider.loadDocuments(user.id));
       }
       Navigator.of(context).pushReplacementNamed('/dashboard');
     } else {

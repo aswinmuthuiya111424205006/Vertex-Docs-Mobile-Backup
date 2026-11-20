@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../shared/widgets/app_search_bar.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../documents/screens/documents_screen.dart';
 import '../../pdf_tools/screens/pdf_tools_screen.dart';
@@ -24,8 +26,27 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _currentTabIndex = 0;
+  final List<int> _tabHistory = [0];
   final _searchController = TextEditingController();
   PdfToolCategory _toolsInitialCategory = PdfToolCategory.all;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final user = context.read<AuthProvider>().currentUser;
+      if (user != null) {
+        final docProvider = context.read<DocumentProvider>();
+        if (docProvider.currentUserId != user.id) {
+          docProvider.setUserId(user.id);
+          docProvider.updateSubscriptionStatus(
+            user.hasCloudAccess,
+            user.storagePlan,
+          );
+        }
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -38,6 +59,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // Central Create Floating Button tapped
       CreateOptionsModal.show(context);
       return;
+    }
+    if (_currentTabIndex != index) {
+      _tabHistory.add(index);
     }
     setState(() {
       _currentTabIndex = index;
@@ -56,105 +80,235 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.backgroundColor(context),
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(
-          index: _currentTabIndex == 2 ? 0 : _currentTabIndex,
+  Future<bool> _showExitConfirmationDialog(BuildContext context) async {
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceCardColor(ctx),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: AppColors.borderColor(ctx), width: 1.0),
+        ),
+        title: Row(
           children: [
-            // Tab 0: Home Dashboard
-            _buildHomeTab(),
-
-            // Tab 1: Documents Library
-            const DocumentsScreen(),
-
-            // Placeholder for index 2 (modal trigger)
-            const SizedBox(),
-
-            // Tab 3: PDF Tools Suite with active category key
-            PdfToolsScreen(
-              key: ValueKey(_toolsInitialCategory),
-              initialCategory: _toolsInitialCategory,
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.exit_to_app_rounded,
+                color: AppColors.primary,
+                size: 22,
+              ),
             ),
-
-            // Tab 4: Profile & Settings
-            const ProfileScreen(),
+            const SizedBox(width: 12),
+            Text(
+              'Exit JM Doxs',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textColor(ctx),
+              ),
+            ),
           ],
         ),
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.surfaceCardColor(context),
-            border: Border(top: BorderSide(color: AppColors.borderColor(context), width: 1.0)),
-            boxShadow: AppColors.subtleShadow,
+        content: Text(
+          'Are you sure you want to exit JM Doxs?',
+          style: TextStyle(
+            fontSize: 14,
+            color: AppColors.textSecondaryColor(ctx),
+            height: 1.4,
           ),
-          child: BottomNavigationBar(
-            currentIndex: _currentTabIndex,
-            onTap: (idx) => _onTabSelected(idx),
-            type: BottomNavigationBarType.fixed,
-            selectedItemColor: AppColors.primary,
-            unselectedItemColor: AppColors.textSecondaryColor(context),
-            backgroundColor: AppColors.surfaceCardColor(context),
-            elevation: 0,
-            selectedFontSize: 11,
-            unselectedFontSize: 11,
-            selectedLabelStyle: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.1,
-            ),
-            unselectedLabelStyle: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-            ),
-            items: [
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.home_outlined),
-                activeIcon: const Icon(Icons.home_rounded),
-                label: context.l10n.tabHome,
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
               ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.folder_outlined),
-                activeIcon: const Icon(Icons.folder_rounded),
-                label: context.l10n.tabDocuments,
+            ),
+            child: Text(
+              'Stay',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textColor(ctx),
               ),
-              BottomNavigationBarItem(
-                icon: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGradient,
-                    shape: BoxShape.circle,
-                    boxShadow: AppColors.primaryGlow,
-                    border: Border.all(
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              elevation: 0,
+            ),
+            child: const Text(
+              'Exit',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+
+        // Clean up redundant entries from tab history matching current tab
+        while (_tabHistory.isNotEmpty && _tabHistory.last == _currentTabIndex) {
+          _tabHistory.removeLast();
+        }
+
+        if (_tabHistory.isNotEmpty) {
+          final previousTab = _tabHistory.removeLast();
+          setState(() {
+            _currentTabIndex = previousTab;
+          });
+          if (previousTab == 0 || previousTab == 1) {
+            final docProvider = context.read<DocumentProvider>();
+            docProvider.refreshStorageMetrics();
+            if (previousTab == 1) {
+              docProvider.loadDocuments();
+            }
+          }
+          return;
+        }
+
+        // If not on Home tab (0), return to Home tab
+        if (_currentTabIndex != 0) {
+          setState(() {
+            _currentTabIndex = 0;
+            _tabHistory.clear();
+          });
+          final docProvider = context.read<DocumentProvider>();
+          docProvider.refreshStorageMetrics();
+          return;
+        }
+
+        // We are on the root Home screen: Show exit confirmation dialog
+        final shouldExit = await _showExitConfirmationDialog(context);
+        if (shouldExit && context.mounted) {
+          SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.backgroundColor(context),
+        body: SafeArea(
+          bottom: false,
+          child: IndexedStack(
+            index: _currentTabIndex == 2 ? 0 : _currentTabIndex,
+            children: [
+              // Tab 0: Home Dashboard
+              _buildHomeTab(),
+
+              // Tab 1: Documents Library
+              const DocumentsScreen(),
+
+              // Placeholder for index 2 (modal trigger)
+              const SizedBox(),
+
+              // Tab 3: PDF Tools Suite with active category key
+              PdfToolsScreen(
+                key: ValueKey(_toolsInitialCategory),
+                initialCategory: _toolsInitialCategory,
+              ),
+
+              // Tab 4: Profile & Settings
+              const ProfileScreen(),
+            ],
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surfaceCardColor(context),
+              border: Border(top: BorderSide(color: AppColors.borderColor(context), width: 1.0)),
+              boxShadow: AppColors.subtleShadow,
+            ),
+            child: BottomNavigationBar(
+              currentIndex: _currentTabIndex,
+              onTap: (idx) => _onTabSelected(idx),
+              type: BottomNavigationBarType.fixed,
+              selectedItemColor: AppColors.selectedNavigationColor(context),
+              unselectedItemColor: AppColors.textSecondaryColor(context),
+              backgroundColor: AppColors.surfaceCardColor(context),
+              elevation: 0,
+              selectedFontSize: 11,
+              unselectedFontSize: 11,
+              selectedLabelStyle: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.1,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+              items: [
+                BottomNavigationBarItem(
+                  icon: const Icon(Icons.home_outlined),
+                  activeIcon: const Icon(Icons.home_rounded),
+                  label: context.l10n.tabHome,
+                ),
+                BottomNavigationBarItem(
+                  icon: const Icon(Icons.folder_outlined),
+                  activeIcon: const Icon(Icons.folder_rounded),
+                  label: context.l10n.tabDocuments,
+                ),
+                BottomNavigationBarItem(
+                  icon: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGradient,
+                      shape: BoxShape.circle,
+                      boxShadow: AppColors.primaryGlow,
+                      border: Border.all(
+                        color: Colors.white,
+                        width: 2.2,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.add_rounded,
                       color: Colors.white,
-                      width: 2.2,
+                      size: 26,
                     ),
                   ),
-                  child: const Icon(
-                    Icons.add_rounded,
-                    color: Colors.white,
-                    size: 26,
-                  ),
+                  label: context.l10n.tabCreate,
                 ),
-                label: context.l10n.tabCreate,
-              ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.auto_fix_normal_outlined),
-                activeIcon: const Icon(Icons.auto_fix_normal_rounded),
-                label: context.l10n.tabTools,
-              ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.person_outline_rounded),
-                activeIcon: const Icon(Icons.person_rounded),
-                label: context.l10n.tabProfile,
-              ),
-            ],
+                BottomNavigationBarItem(
+                  icon: const Icon(Icons.auto_fix_normal_outlined),
+                  activeIcon: const Icon(Icons.auto_fix_normal_rounded),
+                  label: context.l10n.tabTools,
+                ),
+                BottomNavigationBarItem(
+                  icon: const Icon(Icons.person_outline_rounded),
+                  activeIcon: const Icon(Icons.person_rounded),
+                  label: context.l10n.tabProfile,
+                ),
+              ],
+            ),
           ),
         ),
       ),

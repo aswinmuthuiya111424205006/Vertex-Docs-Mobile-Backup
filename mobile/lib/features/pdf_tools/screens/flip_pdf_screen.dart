@@ -368,7 +368,7 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
                     width: 14,
                     height: 14,
                     decoration: BoxDecoration(
-                      color: isTarget ? AppColors.primary : Colors.purple.shade300,
+                      color: isTarget ? AppColors.primary : AppColors.borderStrong,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),

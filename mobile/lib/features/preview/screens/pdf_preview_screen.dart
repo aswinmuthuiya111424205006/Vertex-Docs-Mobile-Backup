@@ -10,6 +10,7 @@ import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/print_utils.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
+import '../../pdf_tools/screens/edit_pdf_screen.dart';
 
 class PdfPreviewScreen extends StatefulWidget {
   final DocumentModel document;
@@ -252,6 +253,21 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
       appBar: AppBar(
         title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          if (_fileExists && widget.document.storagePath != null)
+            IconButton(
+              tooltip: 'Edit in JM Doxs PDF Editor',
+              icon: const Icon(Icons.draw_rounded, color: Color(0xFF00A844)),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => EditPdfScreen(
+                      initialFile: File(widget.document.storagePath!),
+                      initialFileName: widget.document.fileName,
+                    ),
+                  ),
+                );
+              },
+            ),
           IconButton(
             tooltip: 'Print PDF',
             icon: const Icon(Icons.print_outlined),

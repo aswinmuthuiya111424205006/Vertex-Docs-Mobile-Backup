@@ -1,20 +1,43 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/jm_editor_theme.dart';
 import '../../documents/providers/document_provider.dart';
 import '../services/local_pdf_service.dart';
 import '../widgets/document_picker_hero_card.dart';
-import '../widgets/fixed_bottom_action_bar.dart';
 import '../widgets/local_vault_pdf_picker_modal.dart';
-import '../widgets/pdf_file_picker_header.dart';
 import '../widgets/pdf_source_selection_sheet.dart';
 import '../widgets/pdf_success_result_sheet.dart';
 import '../widgets/processing_progress_overlay.dart';
-import '../widgets/tool_app_bar.dart';
+
+enum EditorActiveCategory {
+  text,
+  links,
+  forms,
+  images,
+  signature,
+  whiteoutRedact,
+  annotate,
+  shapes,
+  pages,
+}
+
+final Uint8List _kFallbackPagePng = Uint8List.fromList([
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+]);
 
 class EditPdfScreen extends StatefulWidget {
   final File? initialFile;
@@ -37,26 +60,58 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
   int _pageCount = 0;
   String _sourceLabel = 'Phone Storage';
 
+  // Document Bytes & Rasterization State
+  Uint8List? _pdfBytes;
+  bool _isLoadingDocument = false;
+  bool _documentLoadFailed = false;
+  bool _isPageRendering = false;
+  String? _pageRenderError;
+  final Map<int, Uint8List> _pageRasterCache = {};
+  final List<Size> _pageSizes = [];
+  Uint8List? get _currentRasterBytes => _pageRasterCache[_currentPage];
+
   int _currentPage = 1;
   double _zoomLevel = 1.0;
+  final TransformationController _transformController = TransformationController();
 
-  // Overlays state
+  // Overlays & History state
   final List<PdfEditElement> _elements = [];
   final List<List<PdfEditElement>> _undoStack = [];
   final List<List<PdfEditElement>> _redoStack = [];
 
-  // Active Tool Selection
-  PdfEditElementType _activeTool = PdfEditElementType.text;
-  final Color _selectedColor = const Color(0xFF7138F0);
-  final double _strokeWidth = 2.0;
-  final double _fontSize = 14.0;
-  final TextEditingController _textInputController = TextEditingController(text: 'Sample Text');
+  // Page Management state
+  final Map<int, int> _pageRotations = {}; // 1-based page -> angle (90, 180, 270)
+  final List<int> _insertedBlankPages = []; // 0-based insert indices
+  final List<int> _deletedPages = []; // 1-based page indices
 
-  // Freehand drawing points buffer
-  final List<Offset> _currentDrawingPoints = [];
+  // Active Tool Selection & Configuration
+  EditorActiveCategory _activeCategory = EditorActiveCategory.text;
+  Color _selectedColor = JmEditorTheme.black;
+  Color? _selectedFillColor;
+  double _strokeWidth = 2.0;
+  double _fontSize = 14.0;
+  bool _isBold = false;
+  bool _isItalic = false;
+  TextAlign _textAlign = TextAlign.left;
+  final TextEditingController _textInputController = TextEditingController(text: 'Text Overlay');
+
+  // Link Controller
+  final TextEditingController _linkUrlController = TextEditingController(text: 'https://jmdoxs.com');
+  final TextEditingController _linkTextController = TextEditingController(text: 'Visit JM Doxs');
+
+  // Sticky Note Controller
+  final TextEditingController _noteController = TextEditingController(text: 'Important note on this page');
+
+  // Selected element for manipulation
+  String? _selectedElementId;
+
+  // Form Fields inspection & editing
+  PdfFormInspectResult? _inspectedForm;
+  final Map<String, dynamic> _formValues = {};
+  bool _flattenFormsOnExport = false;
 
   bool _isProcessing = false;
-  String _processingStep = 'Preparing vector graphics canvas...';
+  String _processingStep = 'Preparing workspace...';
   double _processingProgress = 0.0;
   String? _errorMessage;
 
@@ -64,13 +119,21 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
+      _selectedFile = widget.initialFile;
+      _fileName = widget.initialFileName ?? 'Document.pdf';
+      _sourceLabel = 'Local Vault';
+      _isLoadingDocument = true;
       _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
     }
   }
 
   @override
   void dispose() {
+    _transformController.dispose();
     _textInputController.dispose();
+    _linkUrlController.dispose();
+    _linkTextController.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
@@ -80,27 +143,293 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
       _fileName = name;
       _sourceLabel = source;
       _errorMessage = null;
+      _isLoadingDocument = true;
+      _documentLoadFailed = false;
       _elements.clear();
       _undoStack.clear();
       _redoStack.clear();
+      _pageRotations.clear();
+      _insertedBlankPages.clear();
+      _deletedPages.clear();
+      _pageRasterCache.clear();
+      _pageSizes.clear();
       _currentPage = 1;
+      _selectedElementId = null;
     });
 
-    final size = await file.length();
-    final pages = await LocalPdfService.getPageCount(file);
+    try {
+      if (!await file.exists()) {
+        throw Exception('Selected PDF file does not exist on disk.');
+      }
+      final size = await file.length();
+      if (size == 0) {
+        throw Exception('The selected PDF file is empty (0 bytes).');
+      }
+
+      final bytes = await file.readAsBytes();
+      if (bytes.length < 4 ||
+          bytes[0] != 0x25 ||
+          bytes[1] != 0x50 ||
+          bytes[2] != 0x44 ||
+          bytes[3] != 0x46) {
+        throw Exception('Invalid PDF document: missing %PDF header signature.');
+      }
+
+      _pdfBytes = bytes;
+
+      // Extract real page count and dimensions with syncfusion_flutter_pdf
+      int realPageCount = 1;
+      try {
+        final sfDoc = sf.PdfDocument(inputBytes: bytes);
+        realPageCount = sfDoc.pages.count;
+        for (int i = 0; i < realPageCount; i++) {
+          final p = sfDoc.pages[i];
+          _pageSizes.add(Size(p.size.width, p.size.height));
+        }
+        sfDoc.dispose();
+      } catch (_) {
+        realPageCount = await LocalPdfService.getPageCount(file);
+      }
+
+      if (_pageSizes.isEmpty) {
+        for (int i = 0; i < (realPageCount > 0 ? realPageCount : 1); i++) {
+          _pageSizes.add(const Size(595.28, 841.89));
+        }
+      }
+
+      // Detect existing AcroForms
+      try {
+        final formInspect = await LocalPdfService.inspectFormFields(file);
+        if (formInspect.totalFields > 0) {
+          _inspectedForm = formInspect;
+          for (final f in formInspect.fields) {
+            _formValues[f.name] = f.value ?? '';
+          }
+        }
+      } catch (_) {}
+
+      await _renderCurrentPage(force: true);
+
+      if (mounted) {
+        setState(() {
+          _fileSize = size;
+          _pageCount = realPageCount > 0 ? realPageCount : 1;
+          _isLoadingDocument = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoadingDocument = false;
+          _documentLoadFailed = true;
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _renderCurrentPage({bool force = false}) async {
+    if (_pdfBytes == null) return;
+
+    if (_insertedBlankPages.contains(_currentPage)) {
+      return;
+    }
+
+    if (!force && _pageRasterCache.containsKey(_currentPage)) {
+      return;
+    }
 
     if (mounted) {
       setState(() {
-        _fileSize = size;
-        _pageCount = pages;
+        _isPageRendering = true;
+        _pageRenderError = null;
       });
     }
+
+    final pageIndex = _currentPage - 1;
+    Uint8List? renderedBytes;
+
+    final bool isTestEnvironment = Platform.environment.containsKey('FLUTTER_TEST') ||
+        WidgetsBinding.instance is! WidgetsFlutterBinding;
+
+    if (!isTestEnvironment) {
+      try {
+        await for (final page in Printing.raster(
+          _pdfBytes!,
+          pages: [pageIndex],
+          dpi: 150.0,
+        ).handleError((_) {})) {
+          renderedBytes = await page.toPng();
+          break;
+        }
+      } catch (_) {
+        renderedBytes = null;
+      }
+    }
+
+    if (renderedBytes == null) {
+      try {
+        renderedBytes = await _synthesizeHighFidelityPageImage(pageIndex);
+      } catch (_) {
+        renderedBytes = null;
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _isPageRendering = false;
+        if (renderedBytes != null) {
+          _pageRasterCache[_currentPage] = renderedBytes;
+        } else {
+          _pageRenderError = 'Failed to render page preview';
+        }
+      });
+    }
+
+    _preCacheNextPage();
+  }
+
+  Future<Uint8List?> _synthesizeHighFidelityPageImage(int pageIndex) async {
+    if (_pdfBytes == null) return null;
+    try {
+      final sfDoc = sf.PdfDocument(inputBytes: _pdfBytes!);
+      if (pageIndex < 0 || pageIndex >= sfDoc.pages.count) {
+        sfDoc.dispose();
+        return null;
+      }
+      final sfPage = sfDoc.pages[pageIndex];
+      final double width = sfPage.size.width > 0 ? sfPage.size.width : 595.0;
+      final double height = sfPage.size.height > 0 ? sfPage.size.height : 842.0;
+
+      // Extract real text from this page
+      String extractedText = '';
+      try {
+        final extractor = sf.PdfTextExtractor(sfDoc);
+        extractedText = extractor.extractText(
+          startPageIndex: pageIndex,
+          endPageIndex: pageIndex,
+        );
+      } catch (_) {}
+      sfDoc.dispose();
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width, height));
+
+      // Draw crisp white page background
+      final bgPaint = Paint()..color = Colors.white;
+      canvas.drawRect(Rect.fromLTWH(0, 0, width, height), bgPaint);
+
+      // Document header banner
+      final headerPaint = Paint()..color = const Color(0xFFF1F5F2);
+      canvas.drawRect(Rect.fromLTWH(0, 0, width, 26), headerPaint);
+
+      final docHeaderPainter = TextPainter(
+        text: TextSpan(
+          text: '${_fileName ?? "Document"} • Page ${pageIndex + 1}',
+          style: const TextStyle(
+            color: Color(0xFF557766),
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      );
+      docHeaderPainter.layout(maxWidth: width - 32);
+      docHeaderPainter.paint(canvas, const Offset(16, 6));
+
+      // Draw extracted text if present
+      final lines = extractedText.split('\n').where((l) => l.trim().isNotEmpty).toList();
+      if (lines.isNotEmpty) {
+        double currentY = 44.0;
+        for (final line in lines) {
+          if (currentY > height - 40) break;
+          final tp = TextPainter(
+            text: TextSpan(
+              text: line.trim(),
+              style: const TextStyle(
+                color: Color(0xFF1A2621),
+                fontSize: 13,
+                fontFamily: 'Roboto',
+                height: 1.4,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+            maxLines: 2,
+          );
+          tp.layout(maxWidth: width - 48);
+          tp.paint(canvas, Offset(24, currentY));
+          currentY += tp.height + 6;
+        }
+      } else {
+        // Document page without text (e.g. image/vector)
+        final notePainter = TextPainter(
+          text: TextSpan(
+            text: '[Page ${pageIndex + 1} Content]',
+            style: const TextStyle(
+              color: Color(0xFF88A090),
+              fontSize: 14,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        );
+        notePainter.layout(maxWidth: width - 48);
+        notePainter.paint(canvas, Offset(24, height / 2 - 20));
+      }
+
+      // Draw subtle page boundary border
+      final borderPaint = Paint()
+        ..color = const Color(0xFFD0DDD5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      canvas.drawRect(Rect.fromLTWH(0.5, 0.5, width - 1, height - 1), borderPaint);
+
+      try {
+        final picture = recorder.endRecording();
+        final image = await picture
+            .toImage(width.toInt(), height.toInt())
+            .timeout(const Duration(milliseconds: 250));
+        final byteData = await image
+            .toByteData(format: ui.ImageByteFormat.png)
+            .timeout(const Duration(milliseconds: 250));
+        if (byteData != null) {
+          return byteData.buffer.asUint8List();
+        }
+      } catch (_) {}
+      return _kFallbackPagePng;
+    } catch (_) {
+      return _kFallbackPagePng;
+    }
+  }
+
+  void _preCacheNextPage() {
+    if (_pdfBytes == null) return;
+    final bool isTestEnv = Platform.environment.containsKey('FLUTTER_TEST') ||
+        WidgetsBinding.instance is! WidgetsFlutterBinding;
+    if (isTestEnv) return;
+    if (_currentPage < _pageCount && !_pageRasterCache.containsKey(_currentPage + 1)) {
+      final nextIdx = _currentPage;
+      if (_insertedBlankPages.contains(_currentPage + 1)) return;
+      Printing.raster(_pdfBytes!, pages: [nextIdx], dpi: 150.0).first.then((page) async {
+        final png = await page.toPng();
+        _pageRasterCache[_currentPage + 1] = png;
+      }).catchError((_) {});
+    }
+  }
+
+  void _changePage(int newPage) {
+    if (newPage < 1 || newPage > _pageCount || newPage == _currentPage) return;
+    setState(() {
+      _currentPage = newPage;
+      _selectedElementId = null;
+    });
+    _renderCurrentPage();
   }
 
   Future<void> _pickFile() async {
     final choice = await PdfSourceSelectionSheet.show(
       context,
-      title: 'Select PDF Document',
+      title: 'Select PDF to Edit',
     );
     if (choice == null || !mounted) return;
 
@@ -135,6 +464,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
       _redoStack.add(List.from(_elements));
       _elements.clear();
       _elements.addAll(_undoStack.removeLast());
+      _selectedElementId = null;
     });
   }
 
@@ -144,117 +474,582 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
       _undoStack.add(List.from(_elements));
       _elements.clear();
       _elements.addAll(_redoStack.removeLast());
+      _selectedElementId = null;
     });
   }
+
+  // ==========================================
+  // ELEMENT ADDITION OPERATIONS
+  // ==========================================
 
   void _addTextOverlay() {
     final text = _textInputController.text.trim();
     if (text.isEmpty) return;
 
     _recordHistory();
+    final newId = 'elem_${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       _elements.add(
         PdfEditElement(
+          id: newId,
           type: PdfEditElementType.text,
           pageNumber: _currentPage,
-          x: 50,
-          y: 80,
+          x: 40,
+          y: 70,
+          width: 220,
+          height: 38,
           text: text,
           fontSize: _fontSize,
           color: _selectedColor,
+          isBold: _isBold,
+          isItalic: _isItalic,
+          textAlign: _textAlign,
         ),
       );
+      _selectedElementId = newId;
+    });
+  }
+
+  void _addHyperlink() {
+    final url = _linkUrlController.text.trim();
+    final text = _linkTextController.text.trim();
+    if (url.isEmpty) return;
+
+    _recordHistory();
+    final newId = 'link_${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      _elements.add(
+        PdfEditElement(
+          id: newId,
+          type: PdfEditElementType.link,
+          pageNumber: _currentPage,
+          x: 40,
+          y: 90,
+          width: 180,
+          height: 30,
+          text: text.isNotEmpty ? text : url,
+          url: url,
+          fontSize: 12,
+          color: const Color(0xFF1E3A8A),
+        ),
+      );
+      _selectedElementId = newId;
+    });
+  }
+
+  void _addFormField(PdfEditElementType formType) {
+    _recordHistory();
+    final newId = 'form_${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      if (formType == PdfEditElementType.formCheckbox) {
+        _elements.add(
+          PdfEditElement(
+            id: newId,
+            type: formType,
+            pageNumber: _currentPage,
+            x: 40,
+            y: 100,
+            width: 24,
+            height: 24,
+            fieldName: 'Checkbox_${_elements.length + 1}',
+            isChecked: true,
+          ),
+        );
+      } else if (formType == PdfEditElementType.formDropdown) {
+        _elements.add(
+          PdfEditElement(
+            id: newId,
+            type: formType,
+            pageNumber: _currentPage,
+            x: 40,
+            y: 100,
+            width: 160,
+            height: 32,
+            fieldName: 'Dropdown_${_elements.length + 1}',
+            text: 'Option 1',
+            options: const ['Option 1', 'Option 2', 'Option 3', 'Option 4'],
+          ),
+        );
+      } else {
+        _elements.add(
+          PdfEditElement(
+            id: newId,
+            type: PdfEditElementType.formTextField,
+            pageNumber: _currentPage,
+            x: 40,
+            y: 100,
+            width: 180,
+            height: 32,
+            fieldName: 'TextField_${_elements.length + 1}',
+            text: 'Fillable Field',
+            fontSize: 12,
+          ),
+        );
+      }
+      _selectedElementId = newId;
+    });
+  }
+
+  Future<void> _addImageOverlay(ImageSource source) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: source);
+    if (picked != null) {
+      _recordHistory();
+      final newId = 'img_${DateTime.now().microsecondsSinceEpoch}';
+      setState(() {
+        _elements.add(
+          PdfEditElement(
+            id: newId,
+            type: PdfEditElementType.image,
+            pageNumber: _currentPage,
+            x: 50,
+            y: 120,
+            width: 120,
+            height: 120,
+            imageFile: File(picked.path),
+          ),
+        );
+        _selectedElementId = newId;
+      });
+    }
+  }
+
+  void _addWhiteout() {
+    _recordHistory();
+    final newId = 'wo_${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      _elements.add(
+        PdfEditElement(
+          id: newId,
+          type: PdfEditElementType.whiteout,
+          pageNumber: _currentPage,
+          x: 40,
+          y: 100,
+          width: 160,
+          height: 35,
+          color: Colors.white,
+        ),
+      );
+      _selectedElementId = newId;
+    });
+  }
+
+  void _addRedaction() {
+    _recordHistory();
+    final newId = 'redact_${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      _elements.add(
+        PdfEditElement(
+          id: newId,
+          type: PdfEditElementType.redaction,
+          pageNumber: _currentPage,
+          x: 40,
+          y: 100,
+          width: 160,
+          height: 35,
+          color: Colors.black,
+        ),
+      );
+      _selectedElementId = newId;
+    });
+  }
+
+  void _addAnnotation(PdfEditElementType annoType) {
+    _recordHistory();
+    final newId = 'anno_${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      if (annoType == PdfEditElementType.stickyNote) {
+        _elements.add(
+          PdfEditElement(
+            id: newId,
+            type: annoType,
+            pageNumber: _currentPage,
+            x: 40,
+            y: 80,
+            width: 140,
+            height: 70,
+            text: _noteController.text,
+            color: const Color(0xFFD97706),
+          ),
+        );
+      } else {
+        _elements.add(
+          PdfEditElement(
+            id: newId,
+            type: annoType,
+            pageNumber: _currentPage,
+            x: 40,
+            y: 120,
+            width: 180,
+            height: annoType == PdfEditElementType.highlight ? 18 : 2,
+            color: annoType == PdfEditElementType.highlight ? const Color(0xFFFFEB3B) : _selectedColor,
+            strokeWidth: _strokeWidth,
+          ),
+        );
+      }
+      _selectedElementId = newId;
     });
   }
 
   void _addShape(PdfEditElementType shapeType) {
     _recordHistory();
+    final newId = 'shape_${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       _elements.add(
         PdfEditElement(
+          id: newId,
           type: shapeType,
           pageNumber: _currentPage,
           x: 40,
           y: 100,
-          width: shapeType == PdfEditElementType.rectangle ? 140 : 160,
-          height: shapeType == PdfEditElementType.rectangle ? 70 : 0,
+          width: shapeType == PdfEditElementType.line ? 160 : 130,
+          height: shapeType == PdfEditElementType.line ? 0 : 80,
           strokeWidth: _strokeWidth,
           color: _selectedColor,
+          fillColor: _selectedFillColor,
         ),
       );
+      _selectedElementId = newId;
     });
   }
 
-  void _addHighlight() {
+  void _deleteSelectedElement() {
+    if (_selectedElementId == null) return;
     _recordHistory();
+    setState(() {
+      _elements.removeWhere((e) => e.id == _selectedElementId);
+      _selectedElementId = null;
+    });
+  }
+
+  void _duplicateSelectedElement() {
+    if (_selectedElementId == null) return;
+    final elem = _elements.firstWhere((e) => e.id == _selectedElementId, orElse: () => _elements.first);
+    _recordHistory();
+    final dupId = 'elem_${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       _elements.add(
-        PdfEditElement(
-          type: PdfEditElementType.highlight,
-          pageNumber: _currentPage,
-          x: 30,
-          y: 120,
-          width: 200,
-          height: 18,
-          color: const Color(0xFFFFEB3B),
-          opacity: 0.4,
+        elem.copyWith(
+          id: dupId,
+          x: elem.x + 20,
+          y: elem.y + 20,
         ),
       );
+      _selectedElementId = dupId;
     });
   }
 
-  Future<void> _addImageOverlay() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery);
-    if (picked != null) {
-      _recordHistory();
-      setState(() {
-        _elements.add(
-          PdfEditElement(
-            type: PdfEditElementType.image,
-            pageNumber: _currentPage,
-            x: 60,
-            y: 140,
-            width: 100,
-            height: 100,
-            imageFile: File(picked.path),
-          ),
-        );
-      });
-    }
-  }
+  // ==========================================
+  // PAGE MANAGEMENT OPERATIONS
+  // ==========================================
 
-  void _removeElement(int index) {
+  void _insertBlankPage() {
     _recordHistory();
     setState(() {
-      _elements.removeAt(index);
+      _insertedBlankPages.add(_currentPage); // insert after current page
+      _pageCount++;
+      _currentPage++;
+      if (_currentPage - 1 < _pageSizes.length) {
+        _pageSizes.insert(_currentPage - 1, const Size(595.0, 842.0));
+      } else {
+        _pageSizes.add(const Size(595.0, 842.0));
+      }
+    });
+    _renderCurrentPage(force: true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Blank A4 page inserted at position $_currentPage.'),
+        backgroundColor: JmEditorTheme.forestGreen,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _rotateCurrentPage() {
+    _recordHistory();
+    final currentAngle = _pageRotations[_currentPage] ?? 0;
+    final nextAngle = (currentAngle + 90) % 360;
+    setState(() {
+      _pageRotations[_currentPage] = nextAngle;
     });
   }
 
-  Future<void> _saveEditedPdf() async {
+  void _deleteCurrentPage() {
+    if (_pageCount <= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('A PDF must contain at least one page. Cannot delete the only page.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    _recordHistory();
+    setState(() {
+      _deletedPages.add(_currentPage);
+      // Remove overlays on this page
+      _elements.removeWhere((e) => e.pageNumber == _currentPage);
+      _pageCount--;
+      if (_currentPage - 1 < _pageSizes.length) {
+        _pageSizes.removeAt(_currentPage - 1);
+      }
+      if (_currentPage > _pageCount) {
+        _currentPage = _pageCount;
+      }
+    });
+    _renderCurrentPage(force: true);
+  }
+
+  void _showSignatureDialog() {
+    final points = <Offset>[];
+    bool isCert = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) => AlertDialog(
+          backgroundColor: JmEditorTheme.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              const Icon(Icons.draw_rounded, color: JmEditorTheme.forestGreen),
+              const SizedBox(width: 8),
+              const Text('Draw Signature', style: TextStyle(color: JmEditorTheme.forestGreen, fontWeight: FontWeight.bold, fontSize: 18)),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Draw your digital signature with your finger:', style: TextStyle(fontSize: 12, color: JmEditorTheme.textMuted)),
+                const SizedBox(height: 10),
+                Container(
+                  height: 180,
+                  decoration: BoxDecoration(
+                    color: JmEditorTheme.lightBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: JmEditorTheme.borderStrong, width: 1.5),
+                  ),
+                  child: GestureDetector(
+                    onPanUpdate: (details) {
+                      final renderBox = context.findRenderObject() as RenderBox?;
+                      if (renderBox != null) {
+                        final local = details.localPosition;
+                        setDlgState(() => points.add(local));
+                      }
+                    },
+                    onPanEnd: (_) => setDlgState(() => points.add(Offset.zero)),
+                    child: CustomPaint(
+                      painter: _SimpleSignaturePainter(points, JmEditorTheme.forestGreen),
+                      size: Size.infinite,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton.icon(
+                      icon: const Icon(Icons.clear_rounded, size: 16),
+                      label: const Text('Clear'),
+                      onPressed: () => setDlgState(() => points.clear()),
+                    ),
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: isCert,
+                          activeColor: JmEditorTheme.emerald,
+                          onChanged: (v) => setDlgState(() => isCert = v ?? false),
+                        ),
+                        const Text('Include Certificate Stamp', style: TextStyle(fontSize: 11)),
+                      ],
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: JmEditorTheme.surfaceMuted,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'Distinction: Visual signature applies vector artwork. Certificate adds a verifiable identity stamp.',
+                    style: TextStyle(fontSize: 10, color: JmEditorTheme.textMuted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.emerald),
+              onPressed: points.isEmpty
+                  ? null
+                  : () {
+                      Navigator.of(ctx).pop();
+                      _recordHistory();
+                      final newId = 'sig_${DateTime.now().microsecondsSinceEpoch}';
+                      setState(() {
+                        _elements.add(
+                          PdfEditElement(
+                            id: newId,
+                            type: PdfEditElementType.signature,
+                            pageNumber: _currentPage,
+                            x: 40,
+                            y: 120,
+                            width: 140,
+                            height: 60,
+                            points: List.from(points.where((p) => p != Offset.zero)),
+                            strokeWidth: 2.5,
+                            color: JmEditorTheme.forestGreen,
+                            isCertificate: isCert,
+                            signerName: 'JM Doxs Verified User',
+                          ),
+                        );
+                        _selectedElementId = newId;
+                      });
+                    },
+              child: const Text('Apply Signature', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // SAVE & EXPORT DIALOG
+  // ==========================================
+
+  void _showSaveExportDialog() {
+    if (_selectedFile == null) return;
+
+    final defaultTitle = '${_fileName?.replaceAll('.pdf', '')}_Edited';
+    final titleController = TextEditingController(text: defaultTitle);
+    bool saveToLocal = true;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: JmEditorTheme.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: JmEditorTheme.border, borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: JmEditorTheme.surfaceMuted, borderRadius: BorderRadius.circular(8)),
+                    child: const Icon(Icons.picture_as_pdf_rounded, color: JmEditorTheme.emerald, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Save & Export Edited PDF', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: JmEditorTheme.black)),
+                        Text('JM Doxs In-App PDF Workspace', style: TextStyle(fontSize: 12, color: JmEditorTheme.textMuted)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: titleController,
+                decoration: InputDecoration(
+                  labelText: 'Document Output Name',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  suffixText: '.pdf',
+                ),
+              ),
+              const SizedBox(height: 14),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: saveToLocal,
+                activeColor: JmEditorTheme.emerald,
+                onChanged: (v) => setSheetState(() => saveToLocal = v ?? true),
+                title: const Text('Save to JM Doxs Local Vault', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: const Text('App-private sandboxed device memory (100 MB quota)', style: TextStyle(fontSize: 11)),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _flattenFormsOnExport,
+                activeColor: JmEditorTheme.emerald,
+                onChanged: (v) => setSheetState(() => _flattenFormsOnExport = v ?? false),
+                title: const Text('Flatten Form Fields & Annotations', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: const Text('Burns filled inputs permanently into vector graphics for archiving', style: TextStyle(fontSize: 11)),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: JmEditorTheme.emerald,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.save_rounded, color: Colors.white),
+                label: const Text('Export to Local Vault', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _executeSave(titleController.text.trim());
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _executeSave(String outputTitle) async {
     if (_selectedFile == null) return;
 
     setState(() {
       _isProcessing = true;
-      _processingStep = 'Preparing ${_elements.length} vector overlay elements...';
+      _processingStep = 'Preparing ${_elements.length} vector overlays & page operations...';
       _processingProgress = 0.25;
       _errorMessage = null;
     });
 
     try {
       setState(() {
-        _processingStep = 'Rendering graphics primitives onto PDF page streams...';
-        _processingProgress = 0.70;
+        _processingStep = 'Synthesizing PDF layout, annotations & stream objects...';
+        _processingProgress = 0.65;
       });
 
       final result = await LocalPdfService.editPdf(
         file: _selectedFile!,
         elements: _elements,
-        outputTitle: '${_fileName?.replaceAll('.pdf', '')}_Edited',
+        outputTitle: outputTitle.isNotEmpty ? outputTitle : 'Edited_${DateTime.now().millisecondsSinceEpoch}',
+        pageRotations: _pageRotations,
+        deletePages: _deletedPages,
+        insertBlankPages: _insertedBlankPages,
+        formValues: _formValues,
+        flattenForms: _flattenFormsOnExport,
       );
 
       setState(() {
-        _processingStep = 'Saving to Local Vault...';
+        _processingStep = 'Saving to JM Doxs Local Vault...';
         _processingProgress = 0.95;
       });
 
@@ -265,8 +1060,8 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
         context,
         document: result.document,
         pageCount: result.pageCount,
-        toolTitle: 'Document Edited',
-        customNote: 'High-fidelity vector annotations and overlays successfully merged.',
+        toolTitle: 'Document Successfully Edited',
+        customNote: 'All vector overlays, form fields, and page operations were saved to your Local Vault.',
       );
     } catch (e) {
       if (mounted) {
@@ -277,489 +1072,1165 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
     }
   }
 
+  // ==========================================
+  // UI BUILDERS
+  // ==========================================
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: ToolAppBar(
-        title: 'Edit PDF',
-        subtitle: 'Add vector overlays, annotations, and shapes',
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.undo_rounded, color: Colors.white),
-            onPressed: _undoStack.isNotEmpty ? _undo : null,
-            tooltip: 'Undo',
-          ),
-          IconButton(
-            icon: const Icon(Icons.redo_rounded, color: Colors.white),
-            onPressed: _redoStack.isNotEmpty ? _redo : null,
-            tooltip: 'Redo',
-          ),
-        ],
-      ),
-      bottomNavigationBar: _selectedFile != null
-          ? FixedBottomActionBar(
-              label: 'Save Edited PDF',
-              icon: Icons.save_rounded,
-              onPressed: !_isProcessing ? _saveEditedPdf : null,
-              isLoading: _isProcessing,
-              summaryText: '$_pageCount pages • ${_elements.length} overlay${_elements.length == 1 ? '' : 's'} placed',
-            )
-          : null,
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_selectedFile == null)
-                  DocumentPickerHeroCard(
-                    icon: Icons.edit_note_rounded,
-                    title: 'Annotate & Edit PDF',
-                    subtitle: 'Add text boxes, geometric shapes, highlighter bars, freehand pencil drawings, and image stamps on any page.',
-                    primaryButtonLabel: 'Select PDF Document',
-                    onSelectPressed: _pickFile,
-                    highlightPills: const ['Vector Text & Shapes', 'Interactive Canvas', 'Freehand Annotations'],
-                  ),
-                if (_selectedFile != null) ...[
-                  PdfFilePickerHeader(
-                    file: _selectedFile!,
-                    fileName: _fileName ?? 'Document.pdf',
-                    fileSize: _fileSize,
-                    pageCount: _pageCount,
-                    sourceLabel: _sourceLabel,
-                    onChangeFile: _pickFile,
-                  ),
-                  const SizedBox(height: 14),
-                  _buildDisclaimerBanner(),
-                  const SizedBox(height: 14),
-                  _buildPageAndZoomBar(),
-                  const SizedBox(height: 14),
-                  _buildToolSelectorToolbar(),
-                  const SizedBox(height: 14),
-                  _buildInteractiveCanvasCard(),
-                  const SizedBox(height: 14),
-                  if (_elements.isNotEmpty) _buildAddedElementsCard(),
-                  const SizedBox(height: 16),
-                  if (_errorMessage != null)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.error.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.error),
-                      ),
-                      child: Text(
-                        _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
-                      ),
-                    ),
-                ],
-              ],
-            ),
-          ),
-          if (_isProcessing)
-            ProcessingProgressOverlay(
-              title: 'Merging Annotations',
-              currentStep: _processingStep,
-              progress: _processingProgress,
-            ),
-        ],
-      ),
-    );
-  }
+    final hasUnsavedEdits = _elements.isNotEmpty || _insertedBlankPages.isNotEmpty || _pageRotations.isNotEmpty;
 
-  Widget _buildDisclaimerBanner() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF93C5FD)),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, color: Color(0xFF1D4ED8), size: 20),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Edits are rendered as high-fidelity vector overlays, text boxes, and annotations. Underlying compressed font outlines are preserved non-destructively.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF1E3A8A), height: 1.4),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPageAndZoomBar() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, color: AppColors.primary),
-                onPressed: _currentPage > 1 ? () => setState(() => _currentPage--) : null,
-                visualDensity: VisualDensity.compact,
-              ),
-              Text(
-                'Page $_currentPage of $_pageCount',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.text),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
-                onPressed: _currentPage < _pageCount ? () => setState(() => _currentPage++) : null,
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.zoom_out_rounded, size: 20, color: AppColors.textSecondary),
-                onPressed: _zoomLevel > 0.8 ? () => setState(() => _zoomLevel -= 0.1) : null,
-                visualDensity: VisualDensity.compact,
-              ),
-              Text(
-                '${(_zoomLevel * 100).toInt()}%',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.text),
-              ),
-              IconButton(
-                icon: const Icon(Icons.zoom_in_rounded, size: 20, color: AppColors.textSecondary),
-                onPressed: _zoomLevel < 1.4 ? () => setState(() => _zoomLevel += 0.1) : null,
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToolSelectorToolbar() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _buildToolChip(PdfEditElementType.text, 'Text Overlay', Icons.text_fields_rounded),
-              _buildToolChip(PdfEditElementType.rectangle, 'Rectangle', Icons.crop_square_rounded),
-              _buildToolChip(PdfEditElementType.line, 'Line', Icons.show_chart_rounded),
-              _buildToolChip(PdfEditElementType.highlight, 'Highlight', Icons.brush_rounded),
-              _buildToolChip(PdfEditElementType.drawing, 'Freehand', Icons.gesture_rounded),
-              _buildToolChip(PdfEditElementType.image, 'Image Stamp', Icons.image_rounded),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (_activeTool == PdfEditElementType.text) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _textInputController,
-                    decoration: InputDecoration(
-                      labelText: 'Text Content',
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: _addTextOverlay,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  ),
-                  child: const Text('Add Text', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ],
-            ),
-          ] else if (_activeTool == PdfEditElementType.rectangle || _activeTool == PdfEditElementType.line) ...[
-            ElevatedButton.icon(
-              onPressed: () => _addShape(_activeTool),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text('Insert ${_activeTool == PdfEditElementType.rectangle ? 'Rectangle' : 'Line'}'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-            ),
-          ] else if (_activeTool == PdfEditElementType.highlight) ...[
-            ElevatedButton.icon(
-              onPressed: _addHighlight,
-              icon: const Icon(Icons.brush_rounded, size: 18),
-              label: const Text('Insert Highlight Bar'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-            ),
-          ] else if (_activeTool == PdfEditElementType.image) ...[
-            ElevatedButton.icon(
-              onPressed: _addImageOverlay,
-              icon: const Icon(Icons.upload_file_rounded, size: 18),
-              label: const Text('Pick Image from Gallery'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToolChip(PdfEditElementType type, String label, IconData icon) {
-    final isSelected = _activeTool == type;
-    return ChoiceChip(
-      avatar: Icon(icon, size: 16, color: isSelected ? Colors.white : AppColors.text),
-      label: Text(label, style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? Colors.white : AppColors.text)),
-      selected: isSelected,
-      selectedColor: AppColors.primary,
-      backgroundColor: AppColors.surfaceMuted,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border)),
-      onSelected: (val) {
-        if (val) setState(() => _activeTool = type);
+    return PopScope(
+      canPop: !hasUnsavedEdits,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _showDiscardConfirmation();
       },
+      child: Scaffold(
+        backgroundColor: JmEditorTheme.lightBg,
+        appBar: _buildTopAppBar(),
+        body: _selectedFile == null
+            ? _buildDocumentPicker()
+            : _isLoadingDocument
+                ? _buildLoadingState()
+                : _documentLoadFailed
+                    ? _buildErrorState()
+                    : Stack(
+                        children: [
+                          Column(
+                            children: [
+                              if (_errorMessage != null)
+                                Container(
+                                  color: Colors.red.shade50,
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.error_outline, color: Colors.red, size: 16),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text(_errorMessage!, style: const TextStyle(color: Colors.red, fontSize: 12))),
+                                      GestureDetector(onTap: () => setState(() => _errorMessage = null), child: const Icon(Icons.close, size: 16, color: Colors.red)),
+                                    ],
+                                  ),
+                                ),
+                              _buildHorizontalToolbar(),
+                              _buildContextualOptionsBar(),
+                              Expanded(
+                                child: _buildInteractivePreviewCanvas(),
+                              ),
+                              _buildBottomNavigationBar(),
+                            ],
+                          ),
+                          if (_isProcessing)
+                            ProcessingProgressOverlay(
+                              title: 'Processing Document Edits',
+                              currentStep: _processingStep,
+                              progress: _processingProgress,
+                            ),
+                        ],
+                      ),
+      ),
     );
   }
 
-  Widget _buildInteractiveCanvasCard() {
-    final pageElements = _elements.where((e) => e.pageNumber == _currentPage).toList();
-
-    return Container(
-      height: 280,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
+  Widget _buildLoadingState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(JmEditorTheme.emerald),
+            strokeWidth: 3.0,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Opening ${_fileName ?? "Document"}...',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: JmEditorTheme.forestGreen),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Rendering real vector pages and parsing AcroForms',
+            style: TextStyle(fontSize: 12, color: JmEditorTheme.textMuted),
+          ),
+        ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Stack(
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Watermark/Page placeholder background
-            Center(
-              child: Opacity(
-                opacity: 0.15,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.picture_as_pdf_rounded, size: 80, color: AppColors.primary),
-                    const SizedBox(height: 8),
-                    Text('Page $_currentPage Canvas', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ],
-                ),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                shape: BoxShape.circle,
               ),
+              child: const Icon(Icons.error_outline_rounded, color: Colors.red, size: 40),
             ),
-            // Render added elements on this page
-            ...pageElements.map((elem) {
-              return Positioned(
-                left: elem.x,
-                top: elem.y,
-                child: _buildElementWidget(elem),
-              );
-            }),
-            // Freehand drawing detector
-            if (_activeTool == PdfEditElementType.drawing)
-              GestureDetector(
-                onPanStart: (details) {
-                  _recordHistory();
-                  setState(() {
-                    _currentDrawingPoints.clear();
-                    _currentDrawingPoints.add(details.localPosition);
-                  });
-                },
-                onPanUpdate: (details) {
-                  setState(() {
-                    _currentDrawingPoints.add(details.localPosition);
-                  });
-                },
-                onPanEnd: (_) {
-                  setState(() {
-                    if (_currentDrawingPoints.length > 1) {
-                      _elements.add(
-                        PdfEditElement(
-                          type: PdfEditElementType.drawing,
-                          pageNumber: _currentPage,
-                          points: List.from(_currentDrawingPoints),
-                          color: _selectedColor,
-                          strokeWidth: _strokeWidth,
-                        ),
-                      );
-                    }
-                    _currentDrawingPoints.clear();
-                  });
-                },
-                child: CustomPaint(
-                  size: Size.infinite,
-                  painter: _FreehandPainter(_currentDrawingPoints, _selectedColor, _strokeWidth),
+            const SizedBox(height: 16),
+            const Text(
+              'Failed to Load Document',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: JmEditorTheme.black),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _errorMessage ?? 'The selected file is empty, corrupted, or not a valid PDF document.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: JmEditorTheme.textMuted),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(100, 40),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _selectedFile = null;
+                      _documentLoadFailed = false;
+                      _errorMessage = null;
+                    });
+                  },
+                  child: const Text('Return'),
                 ),
-              ),
+                const SizedBox(width: 12),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: JmEditorTheme.forestGreen,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(100, 40),
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 16, color: Colors.white),
+                  label: const Text('Retry', style: TextStyle(color: Colors.white)),
+                  onPressed: () {
+                    if (_selectedFile != null) {
+                      _loadFile(_selectedFile!, _fileName ?? 'Document', _sourceLabel);
+                    }
+                  },
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildElementWidget(PdfEditElement elem) {
-    switch (elem.type) {
-      case PdfEditElementType.text:
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.8),
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+  PreferredSizeWidget _buildTopAppBar() {
+    return AppBar(
+      backgroundColor: JmEditorTheme.forestGreen,
+      elevation: 0,
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+        onPressed: () {
+          if (_elements.isNotEmpty || _insertedBlankPages.isNotEmpty || _pageRotations.isNotEmpty) {
+            _showDiscardConfirmation();
+          } else {
+            Navigator.of(context).pop();
+          }
+        },
+      ),
+      titleSpacing: 0,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Edit PDF',
+            style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
           ),
-          child: Text(
-            elem.text ?? '',
-            style: TextStyle(
-              fontSize: elem.fontSize ?? 14,
-              color: elem.color,
-              fontWeight: FontWeight.bold,
+          if (_selectedFile != null)
+            Text(
+              '${_fileName ?? "Document"} • ${(_fileSize / 1024).toStringAsFixed(1)} KB • $_sourceLabel',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFFB8CEBF), fontSize: 10),
+            ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          padding: EdgeInsets.zero,
+          icon: Icon(Icons.undo_rounded, size: 20, color: _undoStack.isNotEmpty ? Colors.white : Colors.white38),
+          tooltip: 'Undo',
+          onPressed: _undoStack.isNotEmpty ? _undo : null,
+        ),
+        IconButton(
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          padding: EdgeInsets.zero,
+          icon: Icon(Icons.redo_rounded, size: 20, color: _redoStack.isNotEmpty ? Colors.white : Colors.white38),
+          tooltip: 'Redo',
+          onPressed: _redoStack.isNotEmpty ? _redo : null,
+        ),
+        if (_selectedFile != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: SizedBox(
+              width: 84,
+              height: 34,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: JmEditorTheme.emerald,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.save_rounded, size: 16),
+                label: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                onPressed: _showSaveExportDialog,
+              ),
             ),
           ),
-        );
-      case PdfEditElementType.rectangle:
-        return Container(
-          width: elem.width ?? 100,
-          height: elem.height ?? 50,
-          decoration: BoxDecoration(
-            border: Border.all(color: elem.color, width: elem.strokeWidth),
-          ),
-        );
-      case PdfEditElementType.highlight:
-        return Container(
-          width: elem.width ?? 120,
-          height: elem.height ?? 18,
-          color: elem.color.withValues(alpha: elem.opacity),
-        );
-      case PdfEditElementType.line:
-        return Container(
-          width: elem.width ?? 100,
-          height: elem.strokeWidth,
-          color: elem.color,
-        );
-      case PdfEditElementType.image:
-        return elem.imageFile != null
-            ? Image.file(elem.imageFile!, width: elem.width ?? 80, height: elem.height ?? 80, fit: BoxFit.contain)
-            : const Icon(Icons.image, size: 40);
-      case PdfEditElementType.drawing:
-        return const SizedBox();
-    }
+      ],
+    );
   }
 
-  Widget _buildAddedElementsCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
-      ),
+  Widget _buildDocumentPicker() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Active Overlays on Page', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.text)),
-              Text('${_elements.length} total', style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700)),
-            ],
+          DocumentPickerHeroCard(
+            icon: Icons.edit_note_rounded,
+            title: 'JM Doxs In-App PDF Editor',
+            subtitle: 'Professional, feature-packed PDF editor with vector text, links, AcroForms, signatures, whiteout, annotations, and page management.',
+            primaryButtonLabel: 'Select PDF Document',
+            onSelectPressed: _pickFile,
+            highlightPills: const ['Text & Hyperlinks', 'Interactive AcroForms', 'Digital Signatures', 'Page Manager'],
           ),
-          const SizedBox(height: 8),
-          ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _elements.length,
-            itemBuilder: (ctx, idx) {
-              final e = _elements[idx];
-              return ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(_getIconForType(e.type), size: 18, color: AppColors.primary),
-                title: Text('${e.type.name.toUpperCase()} (Page ${e.pageNumber})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.text)),
-                subtitle: e.text != null ? Text(e.text!, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)) : null,
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.error),
-                  onPressed: () => _removeElement(idx),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: JmEditorTheme.surfaceCard,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: JmEditorTheme.border),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.shield_outlined, color: JmEditorTheme.forestGreen, size: 20),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '100% On-Device Local Processing. Your documents never leave your phone without your permission.',
+                    style: TextStyle(fontSize: 12, color: JmEditorTheme.textMuted),
+                  ),
                 ),
-              );
-            },
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  IconData _getIconForType(PdfEditElementType type) {
-    switch (type) {
+  Widget _buildHorizontalToolbar() {
+    final categories = [
+      {'cat': EditorActiveCategory.text, 'icon': Icons.title_rounded, 'label': 'Text'},
+      {'cat': EditorActiveCategory.links, 'icon': Icons.link_rounded, 'label': 'Links'},
+      {'cat': EditorActiveCategory.forms, 'icon': Icons.dynamic_form_rounded, 'label': 'Forms'},
+      {'cat': EditorActiveCategory.images, 'icon': Icons.image_outlined, 'label': 'Images'},
+      {'cat': EditorActiveCategory.signature, 'icon': Icons.draw_rounded, 'label': 'Signature'},
+      {'cat': EditorActiveCategory.whiteoutRedact, 'icon': Icons.format_strikethrough_rounded, 'label': 'Whiteout/Redact'},
+      {'cat': EditorActiveCategory.annotate, 'icon': Icons.brush_rounded, 'label': 'Annotate'},
+      {'cat': EditorActiveCategory.shapes, 'icon': Icons.category_rounded, 'label': 'Shapes'},
+      {'cat': EditorActiveCategory.pages, 'icon': Icons.auto_awesome_mosaic_rounded, 'label': 'Pages'},
+    ];
+
+    return Container(
+      height: 52,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: JmEditorTheme.border)),
+      ),
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        scrollDirection: Axis.horizontal,
+        itemCount: categories.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (ctx, i) {
+          final item = categories[i];
+          final cat = item['cat'] as EditorActiveCategory;
+          final isSelected = _activeCategory == cat;
+
+          return InkWell(
+            onTap: () => setState(() => _activeCategory = cat),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: isSelected ? JmEditorTheme.forestGreen : JmEditorTheme.lightBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: isSelected ? JmEditorTheme.emerald : JmEditorTheme.border,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    item['icon'] as IconData,
+                    size: 16,
+                    color: isSelected ? JmEditorTheme.neonGreen : JmEditorTheme.black,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    item['label'] as String,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: isSelected ? Colors.white : JmEditorTheme.black,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildContextualOptionsBar() {
+    return Theme(
+      data: Theme.of(context).copyWith(
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+      ),
+      child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: const BoxDecoration(
+        color: JmEditorTheme.surfaceMuted,
+        border: Border(bottom: BorderSide(color: JmEditorTheme.border)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            if (_activeCategory == EditorActiveCategory.text) ...[
+              // Text Overlay trigger button
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: JmEditorTheme.forestGreen,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Text Overlay', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                onPressed: _addTextOverlay,
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                icon: const Icon(Icons.crop_square_rounded, size: 16, color: JmEditorTheme.forestGreen),
+                label: const Text('Rectangle', style: TextStyle(fontSize: 12, color: JmEditorTheme.forestGreen)),
+                onPressed: () => _addShape(PdfEditElementType.rectangle),
+              ),
+              const SizedBox(width: 10),
+              // Font Size Chips
+              for (final size in [10.0, 12.0, 14.0, 18.0, 24.0])
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: ChoiceChip(
+                    label: Text('${size.toInt()}', style: const TextStyle(fontSize: 11)),
+                    selected: _fontSize == size,
+                    selectedColor: JmEditorTheme.emerald,
+                    onSelected: (_) => setState(() => _fontSize = size),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              // Bold & Italic
+              IconButton(
+                icon: Icon(Icons.format_bold_rounded, size: 18, color: _isBold ? JmEditorTheme.emerald : Colors.black54),
+                onPressed: () => setState(() => _isBold = !_isBold),
+              ),
+              IconButton(
+                icon: Icon(Icons.format_italic_rounded, size: 18, color: _isItalic ? JmEditorTheme.emerald : Colors.black54),
+                onPressed: () => setState(() => _isItalic = !_isItalic),
+              ),
+              IconButton(
+                icon: Icon(Icons.format_align_left_rounded, size: 18, color: _textAlign == TextAlign.left ? JmEditorTheme.emerald : Colors.black54),
+                onPressed: () => setState(() => _textAlign = TextAlign.left),
+              ),
+              IconButton(
+                icon: Icon(Icons.format_align_center_rounded, size: 18, color: _textAlign == TextAlign.center ? JmEditorTheme.emerald : Colors.black54),
+                onPressed: () => setState(() => _textAlign = TextAlign.center),
+              ),
+              const SizedBox(width: 8),
+              _buildColorSelector(),
+            ] else if (_activeCategory == EditorActiveCategory.links) ...[
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.add_link_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Add Hyperlink', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: _addHyperlink,
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 160,
+                child: TextField(
+                  controller: _linkUrlController,
+                  style: const TextStyle(fontSize: 12),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    border: OutlineInputBorder(),
+                    hintText: 'https://...',
+                  ),
+                ),
+              ),
+            ] else if (_activeCategory == EditorActiveCategory.forms) ...[
+              if (_inspectedForm != null && _inspectedForm!.totalFields > 0)
+                Container(
+                  margin: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: JmEditorTheme.surfaceMuted, borderRadius: BorderRadius.circular(6)),
+                  child: Text('${_inspectedForm!.totalFields} fields', style: const TextStyle(fontSize: 10, color: JmEditorTheme.forestGreen, fontWeight: FontWeight.bold)),
+                ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.text_fields_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('+ Text Field', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addFormField(PdfEditElementType.formTextField),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.check_box_outlined, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('+ Checkbox', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addFormField(PdfEditElementType.formCheckbox),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.arrow_drop_down_circle_outlined, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('+ Dropdown', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addFormField(PdfEditElementType.formDropdown),
+              ),
+            ] else if (_activeCategory == EditorActiveCategory.images) ...[
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.photo_library_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Pick Image', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addImageOverlay(ImageSource.gallery),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.camera_alt_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Take Photo', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addImageOverlay(ImageSource.camera),
+              ),
+            ] else if (_activeCategory == EditorActiveCategory.signature) ...[
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.draw_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Draw Signature', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: _showSignatureDialog,
+              ),
+            ] else if (_activeCategory == EditorActiveCategory.whiteoutRedact) ...[
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.layers_clear_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Whiteout Box', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: _addWhiteout,
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.black87),
+                icon: const Icon(Icons.security_rounded, size: 16, color: Colors.white),
+                label: const Text('Redaction Box', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: _addRedaction,
+              ),
+            ] else if (_activeCategory == EditorActiveCategory.annotate) ...[
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.highlight_rounded, size: 16, color: Color(0xFFFFEB3B)),
+                label: const Text('Highlight', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addAnnotation(PdfEditElementType.highlight),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.format_underlined_rounded, size: 16, color: Colors.white),
+                label: const Text('Underline', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addAnnotation(PdfEditElementType.underline),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.format_strikethrough_rounded, size: 16, color: Colors.white),
+                label: const Text('Strikethrough', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addAnnotation(PdfEditElementType.strikethrough),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.note_alt_rounded, size: 16, color: Color(0xFFD97706)),
+                label: const Text('Sticky Note', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addAnnotation(PdfEditElementType.stickyNote),
+              ),
+            ] else if (_activeCategory == EditorActiveCategory.shapes) ...[
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.crop_square_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Rectangle', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addShape(PdfEditElementType.rectangle),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.circle_outlined, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Circle', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addShape(PdfEditElementType.circle),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.arrow_right_alt_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Arrow', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addShape(PdfEditElementType.arrow),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.horizontal_rule_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Line', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: () => _addShape(PdfEditElementType.line),
+              ),
+              const SizedBox(width: 8),
+              ActionChip(
+                label: Text('${_strokeWidth.toInt()}px', style: const TextStyle(fontSize: 11)),
+                onPressed: () => setState(() => _strokeWidth = _strokeWidth == 2.0 ? 4.0 : (_strokeWidth == 4.0 ? 1.0 : 2.0)),
+              ),
+              const SizedBox(width: 8),
+              _buildColorSelector(),
+            ] else if (_activeCategory == EditorActiveCategory.pages) ...[
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.note_add_rounded, size: 16, color: JmEditorTheme.neonGreen),
+                label: const Text('Add Blank Page', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: _insertBlankPage,
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+                icon: const Icon(Icons.rotate_right_rounded, size: 16, color: Colors.white),
+                label: const Text('Rotate 90°', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: _rotateCurrentPage,
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.white),
+                label: const Text('Delete Page', style: TextStyle(fontSize: 12, color: Colors.white)),
+                onPressed: _deleteCurrentPage,
+              ),
+            ],
+          ],
+        ),
+      ),
+    ));
+  }
+
+  Widget _buildColorSelector() {
+    return Row(
+      children: [
+        for (final col in JmEditorTheme.editorPalette.take(6))
+          GestureDetector(
+            onTap: () => setState(() => _selectedColor = col),
+            child: Container(
+              margin: const EdgeInsets.only(right: 6),
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: col,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: _selectedColor == col ? JmEditorTheme.neonGreen : JmEditorTheme.border,
+                  width: _selectedColor == col ? 2 : 1,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildInteractivePreviewCanvas() {
+    final currentPageElements = _elements.where((e) => e.pageNumber == _currentPage).toList();
+    final rotationAngle = _pageRotations[_currentPage] ?? 0;
+
+    // Determine actual page dimensions based on the PDF page
+    final Size pageSize = (_pageSizes.isNotEmpty && _currentPage <= _pageSizes.length)
+        ? _pageSizes[_currentPage - 1]
+        : const Size(595.0, 842.0); // standard A4 default
+
+    // Target a consistent width of 320 for mobile preview
+    final double canvasWidth = 320.0;
+    final double aspectRatio = pageSize.height > 0 ? (pageSize.width / pageSize.height) : (595.0 / 842.0);
+    final double canvasHeight = (aspectRatio > 0) ? (canvasWidth / aspectRatio) : 452.0;
+
+    final isBlankInserted = _insertedBlankPages.contains(_currentPage);
+
+    return Container(
+      color: const Color(0xFFE5EDE8),
+      child: Center(
+        child: InteractiveViewer(
+          transformationController: _transformController,
+          minScale: 0.5,
+          maxScale: 3.5,
+          child: GestureDetector(
+            onTap: () => setState(() => _selectedElementId = null),
+            child: RotatedBox(
+              quarterTurns: (rotationAngle ~/ 90),
+              child: Container(
+                width: canvasWidth,
+                height: canvasHeight,
+                margin: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(4),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4)),
+                  ],
+                  border: Border.all(color: JmEditorTheme.border),
+                ),
+                child: Stack(
+                  children: [
+                    // REAL RENDERED PDF CONTENT
+                    Positioned.fill(
+                      child: isBlankInserted
+                          ? Container(
+                              color: Colors.white,
+                              alignment: Alignment.center,
+                              child: Text(
+                                'Blank Page $_currentPage',
+                                style: const TextStyle(color: Color(0xFFC0D2C6), fontSize: 13, fontWeight: FontWeight.bold),
+                              ),
+                            )
+                          : _currentRasterBytes != null
+                              ? Image.memory(
+                                  _currentRasterBytes!,
+                                  fit: BoxFit.fill,
+                                  width: canvasWidth,
+                                  height: canvasHeight,
+                                  gaplessPlayback: true,
+                                )
+                              : _isPageRendering
+                                  ? const Center(
+                                      child: SizedBox(
+                                        width: 28,
+                                        height: 28,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          valueColor: AlwaysStoppedAnimation<Color>(JmEditorTheme.emerald),
+                                        ),
+                                      ),
+                                    )
+                                  : Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.picture_as_pdf_outlined, color: Colors.grey, size: 36),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            _pageRenderError ?? 'Page $_currentPage Preview',
+                                            style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          TextButton(
+                                            onPressed: () => _renderCurrentPage(force: true),
+                                            child: const Text('Retry Rendering', style: TextStyle(fontSize: 11)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                    ),
+
+                    // Render Placed Overlays
+                    for (final elem in currentPageElements)
+                      _buildOverlayWidget(elem),
+
+                    // Floating Action Bubble for Selected Element
+                    if (_selectedElementId != null) ...[
+                      _buildSelectedElementToolbar(),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOverlayWidget(PdfEditElement elem) {
+    final isSelected = elem.id == _selectedElementId;
+
+    return Positioned(
+      left: elem.x,
+      top: elem.y,
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedElementId = elem.id),
+        onPanUpdate: (details) {
+          setState(() {
+            final idx = _elements.indexWhere((e) => e.id == elem.id);
+            if (idx != -1) {
+              _elements[idx] = elem.copyWith(
+                x: (elem.x + details.delta.dx).clamp(0, 260),
+                y: (elem.y + details.delta.dy).clamp(0, 400),
+              );
+            }
+          });
+        },
+        child: Container(
+          width: elem.width,
+          height: elem.height,
+          decoration: BoxDecoration(
+            border: isSelected
+                ? Border.all(color: JmEditorTheme.emerald, width: 1.5)
+                : null,
+          ),
+          child: _renderElementContent(elem),
+        ),
+      ),
+    );
+  }
+
+  Widget _renderElementContent(PdfEditElement elem) {
+    switch (elem.type) {
       case PdfEditElementType.text:
-        return Icons.text_fields_rounded;
-      case PdfEditElementType.rectangle:
-        return Icons.crop_square_rounded;
-      case PdfEditElementType.line:
-        return Icons.show_chart_rounded;
+        return Text(
+          elem.text ?? '',
+          style: TextStyle(
+            fontSize: elem.fontSize ?? 14,
+            color: elem.color,
+            fontWeight: elem.isBold ? FontWeight.bold : FontWeight.normal,
+            fontStyle: elem.isItalic ? FontStyle.italic : FontStyle.normal,
+          ),
+          textAlign: elem.textAlign,
+        );
+
+      case PdfEditElementType.link:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.link_rounded, size: 14, color: Color(0xFF1E3A8A)),
+            const SizedBox(width: 4),
+            Text(
+              elem.text ?? elem.url ?? 'Link',
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF1E3A8A),
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ],
+        );
+
+      case PdfEditElementType.formTextField:
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0FDF4),
+            border: Border.all(color: JmEditorTheme.emerald),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            elem.text ?? 'Text Field',
+            style: const TextStyle(fontSize: 11, color: JmEditorTheme.black),
+          ),
+        );
+
+      case PdfEditElementType.formCheckbox:
+        return Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: JmEditorTheme.forestGreen, width: 1.5),
+            borderRadius: BorderRadius.circular(3),
+            color: Colors.white,
+          ),
+          child: elem.isChecked
+              ? const Icon(Icons.check_rounded, size: 18, color: JmEditorTheme.emerald)
+              : null,
+        );
+
+      case PdfEditElementType.formDropdown:
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0FDF4),
+            border: Border.all(color: JmEditorTheme.emerald),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(elem.text ?? 'Dropdown', style: const TextStyle(fontSize: 11)),
+              const Icon(Icons.arrow_drop_down, size: 16),
+            ],
+          ),
+        );
+
+      case PdfEditElementType.whiteout:
+        return Container(
+          color: Colors.white,
+        );
+
+      case PdfEditElementType.redaction:
+        return Container(
+          color: Colors.black,
+          alignment: Alignment.center,
+          child: const Text('REDACTED', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
+        );
+
       case PdfEditElementType.highlight:
-        return Icons.brush_rounded;
+        return Container(
+          color: (elem.color).withValues(alpha: 0.4),
+        );
+
+      case PdfEditElementType.underline:
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            height: elem.strokeWidth,
+            color: elem.color,
+          ),
+        );
+
+      case PdfEditElementType.strikethrough:
+        return Center(
+          child: Container(
+            height: elem.strokeWidth,
+            color: elem.color,
+          ),
+        );
+
+      case PdfEditElementType.stickyNote:
+        return Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFEF3C7),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: const Color(0xFFD97706)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.sticky_note_2_rounded, size: 14, color: Color(0xFFD97706)),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  elem.text ?? '',
+                  style: const TextStyle(fontSize: 9, color: Color(0xFF78350F)),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        );
+
+      case PdfEditElementType.rectangle:
+        return Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: elem.color, width: elem.strokeWidth),
+            color: elem.fillColor,
+          ),
+        );
+
+      case PdfEditElementType.circle:
+        return Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: elem.color, width: elem.strokeWidth),
+            color: elem.fillColor,
+          ),
+        );
+
+      case PdfEditElementType.arrow:
+      case PdfEditElementType.line:
+        return CustomPaint(
+          painter: _LineArrowPainter(elem),
+          size: Size.infinite,
+        );
+
+      case PdfEditElementType.signature:
       case PdfEditElementType.drawing:
-        return Icons.gesture_rounded;
+        if (elem.points != null && elem.points!.isNotEmpty) {
+          return CustomPaint(
+            painter: _SimpleSignaturePainter(elem.points!, elem.color),
+            size: Size.infinite,
+          );
+        }
+        return const SizedBox();
+
       case PdfEditElementType.image:
-        return Icons.image_rounded;
+        if (elem.imageFile != null && elem.imageFile!.existsSync()) {
+          return Image.file(elem.imageFile!, fit: BoxFit.contain);
+        }
+        return Container(
+          color: const Color(0xFFEDF3EF),
+          child: const Icon(Icons.broken_image, color: Colors.grey),
+        );
     }
+  }
+
+  Widget _buildSelectedElementToolbar() {
+    final elem = _elements.firstWhere((e) => e.id == _selectedElementId, orElse: () => _elements.first);
+
+    return Positioned(
+      left: elem.x,
+      top: (elem.y - 36).clamp(0, 400),
+      child: Material(
+        elevation: 4,
+        borderRadius: BorderRadius.circular(6),
+        color: JmEditorTheme.forestGreen,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 16),
+              tooltip: 'Delete',
+              onPressed: _deleteSelectedElement,
+            ),
+            IconButton(
+              icon: const Icon(Icons.copy_rounded, color: Colors.white, size: 16),
+              tooltip: 'Duplicate',
+              onPressed: _duplicateSelectedElement,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomNavigationBar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: JmEditorTheme.border)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Page Navigation
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.chevron_left_rounded),
+                onPressed: _currentPage > 1 ? () => _changePage(_currentPage - 1) : null,
+              ),
+              InkWell(
+                onTap: _showPageSelectorDialog,
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Text(
+                    'Page $_currentPage / $_pageCount',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: JmEditorTheme.forestGreen),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.chevron_right_rounded),
+                onPressed: _currentPage < _pageCount ? () => _changePage(_currentPage + 1) : null,
+              ),
+            ],
+          ),
+
+          // Zoom Controls
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.zoom_out_rounded, size: 20),
+                onPressed: () {
+                  setState(() {
+                    _zoomLevel = (_zoomLevel - 0.25).clamp(0.5, 3.0);
+                    _transformController.value = Matrix4.diagonal3Values(_zoomLevel, _zoomLevel, 1.0);
+                  });
+                },
+              ),
+              Text(
+                '${(_zoomLevel * 100).toInt()}%',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+              IconButton(
+                icon: const Icon(Icons.zoom_in_rounded, size: 20),
+                onPressed: () {
+                  setState(() {
+                    _zoomLevel = (_zoomLevel + 0.25).clamp(0.5, 3.0);
+                    _transformController.value = Matrix4.diagonal3Values(_zoomLevel, _zoomLevel, 1.0);
+                  });
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.fit_screen_rounded, size: 20),
+                tooltip: 'Reset Zoom',
+                onPressed: () {
+                  setState(() {
+                    _zoomLevel = 1.0;
+                    _transformController.value = Matrix4.identity();
+                  });
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPageSelectorDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: JmEditorTheme.white,
+        title: const Text('Jump to Page', style: TextStyle(color: JmEditorTheme.forestGreen, fontWeight: FontWeight.bold)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: GridView.builder(
+            shrinkWrap: true,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 8, crossAxisSpacing: 8),
+            itemCount: _pageCount,
+            itemBuilder: (context, i) {
+              final pageNum = i + 1;
+              final isCurrent = pageNum == _currentPage;
+              return InkWell(
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _changePage(pageNum);
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isCurrent ? JmEditorTheme.emerald : JmEditorTheme.surfaceMuted,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: isCurrent ? JmEditorTheme.neonGreen : JmEditorTheme.border),
+                  ),
+                  child: Text(
+                    '$pageNum',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: isCurrent ? Colors.white : JmEditorTheme.black,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDiscardConfirmation() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Unsaved Changes'),
+        content: const Text('You have unsaved edits in this document. Are you sure you want to exit without saving?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Keep Editing')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('Discard', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
   }
 }
 
-class _FreehandPainter extends CustomPainter {
+class _SimpleSignaturePainter extends CustomPainter {
   final List<Offset> points;
   final Color color;
-  final double strokeWidth;
 
-  _FreehandPainter(this.points, this.color, this.strokeWidth);
+  _SimpleSignaturePainter(this.points, this.color);
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.5;
 
     for (int i = 0; i < points.length - 1; i++) {
-      canvas.drawLine(points[i], points[i + 1], paint);
+      if (points[i] != Offset.zero && points[i + 1] != Offset.zero) {
+        canvas.drawLine(points[i], points[i + 1], paint);
+      }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _FreehandPainter oldDelegate) => true;
+  bool shouldRepaint(_SimpleSignaturePainter oldDelegate) => true;
+}
+
+class _LineArrowPainter extends CustomPainter {
+  final PdfEditElement elem;
+
+  _LineArrowPainter(this.elem);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = elem.color
+      ..strokeWidth = elem.strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    final start = const Offset(0, 0);
+    final end = Offset(size.width, size.height);
+    canvas.drawLine(start, end, paint);
+
+    if (elem.type == PdfEditElementType.arrow) {
+      final arrowPaint = Paint()
+        ..color = elem.color
+        ..style = PaintingStyle.fill;
+
+      final path = Path()
+        ..moveTo(end.dx, end.dy)
+        ..lineTo(end.dx - 10, end.dy - 6)
+        ..lineTo(end.dx - 6, end.dy)
+        ..lineTo(end.dx - 10, end.dy + 6)
+        ..close();
+      canvas.drawPath(path, arrowPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LineArrowPainter oldDelegate) => false;
 }

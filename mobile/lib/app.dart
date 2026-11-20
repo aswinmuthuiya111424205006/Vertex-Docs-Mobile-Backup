@@ -53,35 +53,45 @@ class VertexDocsApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AiAssistantProvider()),
         ChangeNotifierProvider(create: (_) => PaymentProvider()),
       ],
-      child: Consumer2<ThemeProvider, LocaleProvider>(
-        builder: (context, themeProvider, localeProvider, child) {
-          return MaterialApp(
-            title: 'Vertex Docs',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
-            themeMode: themeProvider.themeMode,
-            locale: localeProvider.locale,
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            initialRoute: '/',
-            routes: {
-              '/': (context) => const SplashScreen(),
-              '/login': (context) => const LoginScreen(),
-              '/register': (context) => const RegisterScreen(),
-              '/forgot_password': (context) => const ForgotPasswordScreen(),
-              '/dashboard': (context) => const DashboardScreen(),
-              '/documents': (context) => const DocumentsScreen(),
-              '/editor': (context) => const WordEditorScreen(),
-              '/upload': (context) => const UploadDocumentScreen(),
-              '/pdf_tools': (context) => const PdfToolsScreen(),
-              '/vertex_ai': (context) => const VertexAiDashboardScreen(),
-              '/ai_chat': (context) => const AiChatScreen(),
-              '/subscription/upgrade': (context) => const UpgradeToProScreen(),
-              '/subscription/compare': (context) => const ComparePlansScreen(),
-              '/subscription/manage': (context) => const ManageSubscriptionScreen(),
-              '/subscription/expired': (context) => const SubscriptionExpiredScreen(),
-              '/payments/history': (context) => const PaymentHistoryScreen(),
+      child: Builder(
+        builder: (appContext) {
+          AuthProvider.onUserLoggedOut = () {
+            appContext.read<DocumentProvider>().clear();
+            appContext.read<SubscriptionProvider>().clear();
+            appContext.read<AiAssistantProvider>().clear();
+            appContext.read<PaymentProvider>().clear();
+          };
+          return Consumer2<ThemeProvider, LocaleProvider>(
+            builder: (context, themeProvider, localeProvider, child) {
+              return MaterialApp(
+                title: 'Vertex Docs',
+                debugShowCheckedModeBanner: false,
+                theme: AppTheme.lightTheme,
+                darkTheme: AppTheme.darkTheme,
+                themeMode: themeProvider.themeMode,
+                locale: localeProvider.locale,
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                initialRoute: '/',
+                routes: {
+                  '/': (context) => const SplashScreen(),
+                  '/login': (context) => const LoginScreen(),
+                  '/register': (context) => const RegisterScreen(),
+                  '/forgot_password': (context) => const ForgotPasswordScreen(),
+                  '/dashboard': (context) => const DashboardScreen(),
+                  '/documents': (context) => const DocumentsScreen(),
+                  '/editor': (context) => const WordEditorScreen(),
+                  '/upload': (context) => const UploadDocumentScreen(),
+                  '/pdf_tools': (context) => const PdfToolsScreen(),
+                  '/vertex_ai': (context) => const VertexAiDashboardScreen(),
+                  '/ai_chat': (context) => const AiChatScreen(),
+                  '/subscription/upgrade': (context) => const UpgradeToProScreen(),
+                  '/subscription/compare': (context) => const ComparePlansScreen(),
+                  '/subscription/manage': (context) => const ManageSubscriptionScreen(),
+                  '/subscription/expired': (context) => const SubscriptionExpiredScreen(),
+                  '/payments/history': (context) => const PaymentHistoryScreen(),
+                },
+              );
             },
           );
         },

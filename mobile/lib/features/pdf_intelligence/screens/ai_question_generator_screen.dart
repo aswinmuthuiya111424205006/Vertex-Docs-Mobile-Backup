@@ -3,14 +3,18 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/app_colors.dart';
+import '../../documents/models/document_model.dart';
+import '../../documents/providers/document_provider.dart';
+import '../../pdf_tools/services/local_pdf_service.dart';
 import '../../pdf_tools/widgets/document_picker_hero_card.dart';
 import '../../pdf_tools/widgets/local_vault_pdf_picker_modal.dart';
 import '../../pdf_tools/widgets/pdf_source_selection_sheet.dart';
+import '../../pdf_tools/widgets/pdf_success_result_sheet.dart';
 import '../../pdf_tools/widgets/tool_app_bar.dart';
 import '../models/ai_question_model.dart';
 import '../services/ai_question_service.dart';
@@ -166,10 +170,34 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
     if (_result == null) return;
     try {
       final bytes = AiQuestionService.exportToPdf(_result!);
-      await Printing.sharePdf(
-        bytes: bytes,
-        filename: 'Questions_${_result!.documentTitle.replaceAll('.pdf', '')}.pdf',
+      final vaultDir = await LocalPdfService.getLocalVaultDirectory();
+      final safeName = 'Questions_${_result!.documentTitle.replaceAll('.pdf', '')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final file = File('${vaultDir.path}/$safeName');
+      await file.writeAsBytes(bytes, flush: true);
+
+      final doc = DocumentModel(
+        id: 'doc_${DateTime.now().millisecondsSinceEpoch}',
+        title: 'Questions - ${_result!.documentTitle}',
+        fileName: safeName,
+        fileExtension: 'pdf',
+        mimeType: 'application/pdf',
+        fileSizeBytes: bytes.length,
+        storagePath: file.path,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
       );
+
+      if (mounted) {
+        await context.read<DocumentProvider>().addDocument(doc);
+        if (!mounted) return;
+        PdfSuccessResultSheet.show(
+          context,
+          document: doc,
+          pageCount: 1,
+          toolTitle: 'AI Question Generator',
+          originalFileName: _result!.documentTitle,
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

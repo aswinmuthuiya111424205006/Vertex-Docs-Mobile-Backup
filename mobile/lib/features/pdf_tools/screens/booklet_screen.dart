@@ -367,7 +367,7 @@ class _BookletScreenState extends State<BookletScreen> {
                               ),
                             ),
                           ),
-                          Container(width: 1, color: Colors.purple.shade200),
+                          Container(width: 1, color: AppColors.borderColor(context)),
                           Expanded(
                             child: Center(
                               child: Text(
@@ -419,7 +419,7 @@ class _BookletScreenState extends State<BookletScreen> {
                               ),
                             ),
                           ),
-                          Container(width: 1, color: Colors.purple.shade200),
+                          Container(width: 1, color: AppColors.borderColor(context)),
                           Expanded(
                             child: Center(
                               child: Text(

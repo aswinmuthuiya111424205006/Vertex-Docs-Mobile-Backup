@@ -100,6 +100,7 @@ class DocumentModel {
   final String? content;
   final SyncStatus syncStatus;
   final String? folder;
+  final String? userId;
 
   DocumentModel({
     required this.id,
@@ -118,6 +119,7 @@ class DocumentModel {
     this.content,
     this.syncStatus = SyncStatus.localOnly,
     this.folder,
+    this.userId,
   });
 
   bool get isPdf => FileUtils.isPdf(fileName) || mimeType.contains('pdf');
@@ -188,6 +190,7 @@ class DocumentModel {
       content: json['content']?.toString(),
       syncStatus: resolvedSyncStatus,
       folder: json['folder']?.toString(),
+      userId: json['userId']?.toString() ?? json['user_id']?.toString(),
     );
   }
 
@@ -209,6 +212,7 @@ class DocumentModel {
       'content': content,
       'syncStatus': syncStatus.name,
       if (folder != null) 'folder': folder,
+      if (userId != null) 'userId': userId,
     };
   }
 
@@ -219,7 +223,9 @@ class DocumentModel {
     String? mimeType,
     int? fileSizeBytes,
     String? storagePath,
+    bool clearStoragePath = false,
     String? storageKey,
+    bool clearStorageKey = false,
     String? checksumSha256,
     String? fileExtension,
     String? description,
@@ -229,6 +235,7 @@ class DocumentModel {
     String? content,
     SyncStatus? syncStatus,
     String? folder,
+    String? userId,
   }) {
     return DocumentModel(
       id: id ?? this.id,
@@ -236,8 +243,8 @@ class DocumentModel {
       fileName: fileName ?? this.fileName,
       mimeType: mimeType ?? this.mimeType,
       fileSizeBytes: fileSizeBytes ?? this.fileSizeBytes,
-      storagePath: storagePath ?? this.storagePath,
-      storageKey: storageKey ?? this.storageKey,
+      storagePath: clearStoragePath ? null : (storagePath ?? this.storagePath),
+      storageKey: clearStorageKey ? null : (storageKey ?? this.storageKey),
       checksumSha256: checksumSha256 ?? this.checksumSha256,
       fileExtension: fileExtension ?? this.fileExtension,
       description: description ?? this.description,
@@ -247,6 +254,7 @@ class DocumentModel {
       content: content ?? this.content,
       syncStatus: syncStatus ?? this.syncStatus,
       folder: folder ?? this.folder,
+      userId: userId ?? this.userId,
     );
   }
 }
