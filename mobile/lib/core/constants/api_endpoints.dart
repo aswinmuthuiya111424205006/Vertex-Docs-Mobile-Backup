@@ -56,6 +56,13 @@ class ApiEndpoints {
   static String pdfAiJob(String jobId) => '/pdf/ai/jobs/$jobId';
   static String pdfAiHistoryItem(String id) => '/pdf/ai/history/$id';
 
+  // Translation Service Endpoints
+  static const String translationDetectLanguage = '/translation/detect-language';
+  static const String translationTranslateText = '/translation/translate-text';
+  static const String translationTranslatePdf = '/translation/translate-pdf';
+  static const String translationLanguages = '/translation/languages';
+  static String translationJob(String jobId) => '/translation/jobs/$jobId';
+
   // Phase 7 & Phase H: Account, Security, Teams, Signatures & Workflows
   static const String profile = '/profile';
   static const String profileAvatar = '/profile/avatar';

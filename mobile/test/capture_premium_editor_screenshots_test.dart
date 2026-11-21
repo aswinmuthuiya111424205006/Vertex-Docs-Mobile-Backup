@@ -52,7 +52,10 @@ void main() {
           theme: AppTheme.lightTheme,
           debugShowCheckedModeBanner: false,
           home: const RepaintBoundary(
-            child: WordEditorScreen(),
+            child: WordEditorScreen(
+              initialTemplateTitle: 'JM Doxs Executive Project Charter',
+              initialTemplateContent: '1. Executive Overview\nJM Doxs delivers an enterprise-grade mobile document workspace with genuine on-device PDF processing, coordinate-aware layout extraction, and a high-fidelity Microsoft Word-style document editor.\n\n2. Authentic A4 Paper Proportions\nThis canvas features authentic A4 proportions (210 × 297 mm), subtle double-layer drop shadows, standard 20mm margins, and dark slate typography hierarchy with standard subtle selection.',
+            ),
           ),
         ),
       ),

@@ -9,6 +9,8 @@ import '../../documents/models/document_model.dart';
 import 'local_pdf_service.dart';
 import 'split_pdf_engine.dart';
 
+export 'split_by_size_engine.dart';
+
 // ============================================================================
 // ENUMS & MODELS FOR ADVANCED SPLIT & MIX
 // ============================================================================
@@ -40,16 +42,6 @@ class TextMatchPage {
     required this.pageNumber,
     required this.matchedText,
     required this.snippet,
-  });
-}
-
-class PageSizeEstimate {
-  final int pageNumber;
-  final int estimatedSizeBytes;
-
-  const PageSizeEstimate({
-    required this.pageNumber,
-    required this.estimatedSizeBytes,
   });
 }
 
@@ -563,144 +555,9 @@ class SplitInHalfEngine {
 }
 
 // ============================================================================
-// 4. SPLIT BY SIZE ENGINE
+// 4. SPLIT BY SIZE ENGINE is now standalone in split_by_size_engine.dart
+// (Exported at top of this file for backwards compatibility)
 // ============================================================================
-
-class SplitBySizeEngine {
-  /// Estimates page sizes by measuring slice increments.
-  static Future<List<PageSizeEstimate>> inspectPageSizes(File file) async {
-    final bytes = await file.readAsBytes();
-    final doc = sf.PdfDocument(inputBytes: bytes);
-    final count = doc.pages.count;
-    final totalSize = bytes.length;
-    doc.dispose();
-
-    final avgSize = count > 0 ? (totalSize / count).round() : totalSize;
-    return List.generate(
-      count,
-      (i) => PageSizeEstimate(pageNumber: i + 1, estimatedSizeBytes: avgSize),
-    );
-  }
-
-  /// Splits a document into chunks strictly keeping each chunk under [targetSizeBytes].
-  static Future<SplitPdfResult> splitBySize({
-    required File file,
-    required int targetSizeBytes,
-    String? outputTitle,
-    void Function(double progress, String step)? onProgress,
-  }) async {
-    final sw = Stopwatch()..start();
-    onProgress?.call(0.10, 'Inspecting file structure and page count...');
-    final bytes = await file.readAsBytes();
-    final initialDoc = sf.PdfDocument(inputBytes: bytes);
-    final totalPages = initialDoc.pages.count;
-    initialDoc.dispose();
-
-    final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
-
-    // Determine chunk ranges
-    final chunkRanges = <List<int>>[];
-    int currentStart = 1;
-
-    while (currentStart <= totalPages) {
-      int currentEnd = currentStart;
-
-      while (currentEnd < totalPages) {
-        final testEnd = currentEnd + 1;
-        final testDoc = sf.PdfDocument(inputBytes: bytes);
-        final sliceDoc = sf.PdfDocument();
-
-        for (int p = currentStart; p <= testEnd; p++) {
-          final page = testDoc.pages[p - 1];
-          sliceDoc.pageSettings.size = page.size;
-          sliceDoc.pages.add().graphics.drawPdfTemplate(page.createTemplate(), const Offset(0, 0));
-        }
-
-        final testBytes = sliceDoc.saveSync();
-        sliceDoc.dispose();
-        testDoc.dispose();
-
-        if (testBytes.length > targetSizeBytes && currentEnd >= currentStart) {
-          // Reached maximum pages for this chunk
-          break;
-        }
-        currentEnd = testEnd;
-      }
-
-      chunkRanges.add([currentStart, currentEnd]);
-      currentStart = currentEnd + 1;
-    }
-
-    final outputFiles = <File>[];
-    final outputDocuments = <DocumentModel>[];
-    final chunkDescriptions = <String>[];
-
-    for (int i = 0; i < chunkRanges.length; i++) {
-      final range = chunkRanges[i];
-      final start = range[0];
-      final end = range[1];
-
-      onProgress?.call(
-        0.30 + (0.65 * (i / chunkRanges.length)),
-        'Generating Part ${i + 1} (Pages $start–$end)...',
-      );
-
-      final chunkDoc = sf.PdfDocument();
-      final sourceDoc = sf.PdfDocument(inputBytes: bytes);
-
-      for (int p = start; p <= end; p++) {
-        final page = sourceDoc.pages[p - 1];
-        chunkDoc.pageSettings.size = page.size;
-        chunkDoc.pages.add().graphics.drawPdfTemplate(page.createTemplate(), const Offset(0, 0));
-      }
-
-      final chunkBytes = chunkDoc.saveSync();
-      chunkDoc.dispose();
-      sourceDoc.dispose();
-
-      final partIdx = i + 1;
-      final partFileName = '${baseName}_part$partIdx.pdf';
-      final partFile = File('${vaultDir.path}/$partFileName');
-      await partFile.writeAsBytes(chunkBytes);
-
-      outputFiles.add(partFile);
-      chunkDescriptions.add('Pages $start–$end');
-      outputDocuments.add(
-        DocumentModel(
-          id: 'doc_${DateTime.now().millisecondsSinceEpoch}_$partIdx',
-          title: '$baseName (Part $partIdx)',
-          fileName: partFileName,
-          mimeType: 'application/pdf',
-          fileSizeBytes: chunkBytes.length,
-          storagePath: partFile.path,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-          syncStatus: SyncStatus.localOnly,
-        ),
-      );
-    }
-
-    sw.stop();
-    onProgress?.call(1.0, 'Split by size completed!');
-
-    return SplitPdfResult(
-      documents: outputDocuments,
-      outputFiles: outputFiles,
-      telemetry: SplitTelemetry(
-        totalInputPages: totalPages,
-        totalOutputFiles: outputFiles.length,
-        totalInputSizeBytes: bytes.length,
-        totalOutputSizeBytes: outputFiles.fold(0, (sum, f) => sum + f.lengthSync()),
-        durationMs: sw.elapsedMilliseconds,
-        strategy: SplitStrategy.customRanges,
-        chunkDescriptions: chunkDescriptions,
-      ),
-    );
-  }
-}
 
 // ============================================================================
 // 5. SPLIT BY TEXT ENGINE

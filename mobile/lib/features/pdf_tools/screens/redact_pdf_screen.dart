@@ -4,14 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/universal_operation_success_screen.dart';
 import '../../documents/providers/document_provider.dart';
 import '../services/local_pdf_service.dart';
 import '../widgets/local_vault_pdf_picker_modal.dart';
 import '../widgets/pdf_file_picker_header.dart';
 import '../widgets/pdf_source_selection_sheet.dart';
-import '../widgets/pdf_success_result_sheet.dart';
 import '../widgets/tool_app_bar.dart';
 
+/// Redact PDF Screen with strict JM Doxs Green Brand UI Consistency.
+///
+/// Follows the official JM Doxs visual identity:
+/// - Deep Black: #020B07
+/// - Forest Green: #003B20
+/// - Emerald Green: #00A844
+/// - Neon Green: #39FF14
+/// - Soft White: #F7FAF8
+/// - White: #FFFFFF
 class RedactPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
@@ -51,6 +60,18 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant RedactPdfScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialFile != oldWidget.initialFile && widget.initialFile != null) {
       _loadFile(
         widget.initialFile!,
         widget.initialFileName ?? 'Document.pdf',
@@ -122,16 +143,26 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
       return;
     }
 
-    // Display mandatory permanent redaction confirmation warning
+    // Display permanent redaction confirmation with JM Doxs Green branding
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 24),
-            SizedBox(width: 8),
-            Text('Confirm Permanent Redaction', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Icon(Icons.shield_outlined, color: AppColors.forestGreen, size: 24),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Confirm Redaction',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
           ],
         ),
         content: const Column(
@@ -140,7 +171,7 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
           children: [
             Text(
               'Redaction is irreversible and permanent. Both visible raster pixels and underlying content stream characters are purged.',
-              style: TextStyle(fontSize: 13, height: 1.4),
+              style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.text),
             ),
             SizedBox(height: 12),
             Text(
@@ -152,16 +183,27 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
+              backgroundColor: AppColors.forestGreen,
               foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Proceed with Redaction'),
+            child: const Text(
+              'Proceed with Redaction',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -202,21 +244,37 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
       );
 
       if (!mounted) return;
-      context.read<DocumentProvider>().loadDocuments();
+      context.read<DocumentProvider>().addDocument(result.document);
 
-      await PdfSuccessResultSheet.show(
+      setState(() {
+        _isProcessing = false;
+      });
+
+      await UniversalOperationSuccessScreen.show(
         context,
-        toolTitle: 'Redact PDF',
         document: result.document,
+        operationName: 'Redact PDF',
+        successTitle: 'Redaction Completed Successfully!',
+        successDescription: 'Permanently removed ${result.redactedOccurrences} confidential occurrences and sanitized stream bytes.',
+        originalFileName: _fileName,
+        originalFileSizeBytes: _fileSize,
         pageCount: result.pageCount,
-        customNote: 'Sanitized ${result.redactedOccurrences} confidential occurrences. Content stream purged & metadata wiped.',
+        securityNote: result.metadataSanitized
+            ? 'Content stream purged & metadata sanitized'
+            : 'Content stream purged',
+        customMetrics: {
+          'Redacted Items': '${result.redactedOccurrences}',
+          'Mode': _redactionMode == 'text' ? 'Search & Redact' : 'Coordinate Box',
+          'Metadata Sanitized': result.metadataSanitized ? 'Yes' : 'No',
+        },
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(() {
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _isProcessing = false;
+        });
       }
-    } finally {
-      if (mounted) setState(() => _isProcessing = false);
     }
   }
 
@@ -224,12 +282,13 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: true,
       appBar: const ToolAppBar(
         title: 'Redact PDF',
         subtitle: 'Permanently blackout confidential text and areas',
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -244,32 +303,52 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
                 sourceLabel: _sourceLabel,
                 onChangeFile: _pickFile,
               ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // Warning Notice Card
+            // Warning Notice Card (Strict JM Doxs Green Branding)
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFE5484D).withValues(alpha: 0.08),
+                color: AppColors.primarySoft,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
+                border: Border.all(color: AppColors.borderStrong),
               ),
-              child: const Row(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.security_rounded, color: AppColors.error, size: 22),
-                  SizedBox(width: 12),
-                  Expanded(
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: AppColors.forestGreen.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.shield_outlined,
+                      color: AppColors.forestGreen,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Irreversible Confidential Redaction',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: AppColors.forestGreen,
+                          ),
                         ),
-                        SizedBox(height: 2),
+                        SizedBox(height: 4),
                         Text(
                           'Permanently blacks out target areas and purges text bytes from PDF streams. Text cannot be copied or extracted.',
-                          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                            height: 1.35,
+                          ),
                         ),
                       ],
                     ),
@@ -277,207 +356,19 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // Mode Selector
-            Row(
-              children: [
-                ChoiceChip(
-                  label: const Text('Search & Redact Query'),
-                  selected: _redactionMode == 'text',
-                  onSelected: (v) => setState(() => _redactionMode = 'text'),
-                ),
-                const SizedBox(width: 10),
-                ChoiceChip(
-                  label: const Text('Coordinate Box Area'),
-                  selected: _redactionMode == 'box',
-                  onSelected: (v) => setState(() => _redactionMode = 'box'),
-                ),
-              ],
-            ),
+            // Mode Selector (Responsive Tabs without overflow)
+            _buildResponsiveModeSelector(),
             const SizedBox(height: 16),
 
             // Mode Configuration Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: _redactionMode == 'text'
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.search_rounded, color: AppColors.primary, size: 20),
-                            SizedBox(width: 8),
-                            Text(
-                              'Target Text Search Query',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _searchQueryController,
-                          decoration: InputDecoration(
-                            labelText: 'Text to Redact',
-                            hintText: 'e.g. Confidential, SSN, Account Number',
-                            prefixIcon: const Icon(Icons.format_strikethrough_rounded, size: 20),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'All occurrences of this text across all pages will be permanently redacted.',
-                          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.crop_square_rounded, color: AppColors.primary, size: 20),
-                            SizedBox(width: 8),
-                            Text(
-                              'Coordinate Redaction Bounds',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Text('Target Page', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.background,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: DropdownButton<int>(
-                                value: _targetPage.clamp(1, _pageCount > 0 ? _pageCount : 1),
-                                underline: const SizedBox(),
-                                isDense: true,
-                                items: List.generate(
-                                  _pageCount > 0 ? _pageCount : 1,
-                                  (index) => DropdownMenuItem(
-                                    value: index + 1,
-                                    child: Text('Page ${index + 1} of ${_pageCount > 0 ? _pageCount : 1}', style: const TextStyle(fontSize: 12)),
-                                  ),
-                                ),
-                                onChanged: (val) {
-                                  if (val != null) setState(() => _targetPage = val);
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('X Offset: ${_x.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                                  Slider(
-                                    value: _x,
-                                    min: 0,
-                                    max: 400,
-                                    activeColor: AppColors.error,
-                                    onChanged: (v) => setState(() => _x = v),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Y Offset: ${_y.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                                  Slider(
-                                    value: _y,
-                                    min: 0,
-                                    max: 700,
-                                    activeColor: AppColors.error,
-                                    onChanged: (v) => setState(() => _y = v),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Box Width: ${_width.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                                  Slider(
-                                    value: _width,
-                                    min: 40,
-                                    max: 500,
-                                    activeColor: AppColors.error,
-                                    onChanged: (v) => setState(() => _width = v),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Box Height: ${_height.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                                  Slider(
-                                    value: _height,
-                                    min: 15,
-                                    max: 200,
-                                    activeColor: AppColors.error,
-                                    onChanged: (v) => setState(() => _height = v),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-            ),
-            const SizedBox(height: 20),
+            _buildConfigurationCard(),
+            const SizedBox(height: 16),
 
             // Metadata Sanitization Card
-            Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: SwitchListTile.adaptive(
-                  value: _sanitizeMetadata,
-                  contentPadding: EdgeInsets.zero,
-                  activeTrackColor: AppColors.error,
-                  title: const Text('Sanitize Document Metadata', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                  subtitle: const Text('Wipes author, title, keywords, and creation tools to prevent metadata leakage.', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                  onChanged: (v) => setState(() => _sanitizeMetadata = v),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
+            _buildMetadataSanitizationCard(),
+            const SizedBox(height: 16),
 
             if (_errorMessage != null)
               Container(
@@ -495,49 +386,453 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
 
-            // Redact Button
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _isProcessing ? null : _confirmAndExecuteRedaction,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.error,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 0,
+            // Bottom space for comfortable scroll clearance
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+      bottomNavigationBar: _buildBottomActionBar(),
+    );
+  }
+
+  /// Responsive Segmented Mode Selector (Zero overflow on all mobile widths)
+  Widget _buildResponsiveModeSelector() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildModeTabItem(
+              title: 'Search & Redact',
+              icon: Icons.search_rounded,
+              isSelected: _redactionMode == 'text',
+              onTap: () => setState(() => _redactionMode = 'text'),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _buildModeTabItem(
+              title: 'Coordinate Box',
+              icon: Icons.crop_square_rounded,
+              isSelected: _redactionMode == 'box',
+              onTap: () => setState(() => _redactionMode = 'box'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeTabItem({
+    required String title,
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeInOut,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.forestGreen : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: AppColors.forestGreen.withValues(alpha: 0.18),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: isSelected ? AppColors.neonGreen : AppColors.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected ? Colors.white : AppColors.textSecondary,
+                  ),
                 ),
-                child: _isProcessing
-                    ? const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConfigurationCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppColors.subtleShadow,
+      ),
+      child: _redactionMode == 'text'
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.search_rounded, color: AppColors.primary, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Target Text Search Query',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _searchQueryController,
+                  decoration: InputDecoration(
+                    labelText: 'Text to Redact',
+                    labelStyle: const TextStyle(color: AppColors.textSecondary),
+                    hintText: 'e.g. Confidential, SSN, Account Number',
+                    prefixIcon: const Icon(
+                      Icons.format_strikethrough_rounded,
+                      size: 20,
+                      color: AppColors.primary,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'All occurrences of this text across all pages will be permanently redacted.',
+                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.crop_square_rounded, color: AppColors.primary, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Coordinate Redaction Bounds',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Target Page',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: DropdownButton<int>(
+                        value: _targetPage.clamp(1, _pageCount > 0 ? _pageCount : 1),
+                        underline: const SizedBox(),
+                        isDense: true,
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.forestGreen),
+                        items: List.generate(
+                          _pageCount > 0 ? _pageCount : 1,
+                          (index) => DropdownMenuItem(
+                            value: index + 1,
+                            child: Text(
+                              'Page ${index + 1} of ${_pageCount > 0 ? _pageCount : 1}',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                            ),
                           ),
-                          SizedBox(width: 12),
-                          Text('Purging & Sanitizing...', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        ],
-                      )
-                    : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        ),
+                        onChanged: (val) {
+                          if (val != null) setState(() => _targetPage = val);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.format_strikethrough_rounded, size: 20),
-                          SizedBox(width: 8),
-                          Text('Apply Permanent Redaction', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'X Offset: ${_x.toInt()} pt',
+                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                          ),
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              activeTrackColor: AppColors.primary,
+                              inactiveTrackColor: AppColors.border,
+                              thumbColor: AppColors.forestGreen,
+                              overlayColor: AppColors.primary.withValues(alpha: 0.15),
+                            ),
+                            child: Slider(
+                              value: _x,
+                              min: 0,
+                              max: 400,
+                              onChanged: (v) => setState(() => _x = v),
+                            ),
+                          ),
                         ],
                       ),
-              ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Y Offset: ${_y.toInt()} pt',
+                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                          ),
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              activeTrackColor: AppColors.primary,
+                              inactiveTrackColor: AppColors.border,
+                              thumbColor: AppColors.forestGreen,
+                              overlayColor: AppColors.primary.withValues(alpha: 0.15),
+                            ),
+                            child: Slider(
+                              value: _y,
+                              min: 0,
+                              max: 700,
+                              onChanged: (v) => setState(() => _y = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Box Width: ${_width.toInt()} pt',
+                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                          ),
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              activeTrackColor: AppColors.primary,
+                              inactiveTrackColor: AppColors.border,
+                              thumbColor: AppColors.forestGreen,
+                              overlayColor: AppColors.primary.withValues(alpha: 0.15),
+                            ),
+                            child: Slider(
+                              value: _width,
+                              min: 40,
+                              max: 500,
+                              onChanged: (v) => setState(() => _width = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Box Height: ${_height.toInt()} pt',
+                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                          ),
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              activeTrackColor: AppColors.primary,
+                              inactiveTrackColor: AppColors.border,
+                              thumbColor: AppColors.forestGreen,
+                              overlayColor: AppColors.primary.withValues(alpha: 0.15),
+                            ),
+                            child: Slider(
+                              value: _height,
+                              min: 15,
+                              max: 200,
+                              onChanged: (v) => setState(() => _height = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+    );
+  }
+
+  Widget _buildMetadataSanitizationCard() {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+          boxShadow: AppColors.subtleShadow,
+        ),
+        child: SwitchListTile.adaptive(
+          value: _sanitizeMetadata,
+          contentPadding: EdgeInsets.zero,
+          activeTrackColor: AppColors.primary,
+          activeThumbColor: AppColors.forestGreen,
+          secondary: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.primarySoft,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.verified_user_outlined, size: 20, color: AppColors.forestGreen),
+          ),
+          title: const Text(
+            'Sanitize Document Metadata',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          ),
+          subtitle: const Text(
+            'Wipes author, title, keywords, and creation tools to prevent metadata leakage.',
+            style: TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.3),
+          ),
+          onChanged: (v) => setState(() => _sanitizeMetadata = v),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomActionBar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(top: BorderSide(color: AppColors.border, width: 1)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton(
+            onPressed: _isProcessing ? null : _confirmAndExecuteRedaction,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: AppColors.disabledBackground,
+              disabledForegroundColor: AppColors.disabledForeground,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              elevation: 0,
+            ),
+            child: _isProcessing
+                ? const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      ),
+                      SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          'Purging & Sanitizing...',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  )
+                : const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.format_strikethrough_rounded, size: 20, color: Colors.white),
+                      SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Apply Permanent Redaction',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -559,10 +854,14 @@ class _RedactPdfScreenState extends State<RedactPdfScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.1),
+                color: AppColors.primarySoft,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.format_strikethrough_rounded, size: 36, color: AppColors.error),
+              child: const Icon(
+                Icons.format_strikethrough_rounded,
+                size: 36,
+                color: AppColors.primary,
+              ),
             ),
             const SizedBox(height: 16),
             const Text(

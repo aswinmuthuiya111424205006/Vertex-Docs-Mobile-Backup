@@ -7,9 +7,16 @@ import { PdfAiController } from "../controllers/pdf-ai.controller";
 
 export const pdfRouter = Router();
 
-// All PDF processing routes require authentication and active cloud subscription access
+// All PDF processing routes require authentication
 pdfRouter.use(authenticateToken);
-pdfRouter.use(requireCloudAccess);
+
+// Exempt /ai/translate from mandatory Cloud Vault subscription check
+pdfRouter.use((req, res, next) => {
+  if (req.path === "/ai/translate" || req.path.startsWith("/ai/translate")) {
+    return next();
+  }
+  return requireCloudAccess(req, res, next);
+});
 
 // 1. POST /api/pdf/merge - Merge multiple uploaded PDFs or cloud document IDs
 pdfRouter.post(

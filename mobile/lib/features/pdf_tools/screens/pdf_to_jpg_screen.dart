@@ -1,21 +1,31 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
+import '../../../core/widgets/universal_operation_success_screen.dart';
+import '../../documents/models/document_model.dart';
+import '../../documents/providers/document_provider.dart';
 import '../services/local_pdf_service.dart';
-import '../widgets/document_picker_hero_card.dart';
-import '../widgets/fixed_bottom_action_bar.dart';
 import '../widgets/local_vault_pdf_picker_modal.dart';
-import '../widgets/operation_insight_card.dart';
 import '../widgets/pdf_file_picker_header.dart';
 import '../widgets/pdf_source_selection_sheet.dart';
 import '../widgets/processing_progress_overlay.dart';
 import '../widgets/tool_app_bar.dart';
 
+/// PDF to JPG / PNG Conversion Screen with responsive layout and JM Doxs Green Branding.
+///
+/// Follows the official JM Doxs visual identity:
+/// - Deep Black: #020B07
+/// - Forest Green: #003B20
+/// - Emerald Green: #00A844
+/// - Neon Green: #39FF14
+/// - Soft White: #F7FAF8
+/// - White: #FFFFFF
 class PdfToJpgScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
@@ -66,6 +76,14 @@ class _PdfToJpgScreenState extends State<PdfToJpgScreen> {
       } else {
         _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
       }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant PdfToJpgScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialFile != oldWidget.initialFile && widget.initialFile != null) {
+      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
     }
   }
 
@@ -134,17 +152,54 @@ class _PdfToJpgScreenState extends State<PdfToJpgScreen> {
         asZip: _asZip,
       );
 
-      if (mounted) {
-        setState(() {
-          _result = res;
-          _isProcessing = false;
-        });
+      if (!mounted) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Successfully extracted ${res.totalImages} images!'),
-            backgroundColor: AppColors.success,
-          ),
+      final primaryFile = res.zipFile ?? (res.imageFiles.isNotEmpty ? res.imageFiles.first : null);
+      DocumentModel? docModel;
+
+      if (primaryFile != null) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final baseName = primaryFile.path.split(RegExp(r'[\\/]')).last.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
+        final fileLength = primaryFile.existsSync() ? primaryFile.lengthSync() : 0;
+
+        docModel = DocumentModel(
+          id: 'local-img-$timestamp',
+          title: baseName,
+          fileName: primaryFile.path.split(RegExp(r'[\\/]')).last,
+          mimeType: res.zipFile != null ? 'application/zip' : (_format == 'png' ? 'image/png' : 'image/jpeg'),
+          fileSizeBytes: fileLength,
+          storagePath: primaryFile.path,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+          syncStatus: SyncStatus.localOnly,
+        );
+
+        context.read<DocumentProvider>().addDocument(docModel);
+      }
+
+      setState(() {
+        _result = res;
+        _isProcessing = false;
+      });
+
+      if (docModel != null) {
+        await UniversalOperationSuccessScreen.show(
+          context,
+          document: docModel,
+          operationName: 'PDF to ${_format.toUpperCase()}',
+          successTitle: 'Images Converted Successfully!',
+          successDescription: 'Extracted ${res.totalImages} pages into high-resolution ${_format.toUpperCase()} images.',
+          originalFileName: _fileName,
+          originalFileSizeBytes: _fileSize,
+          pageCount: _pageCount,
+          imageCount: res.totalImages,
+          securityNote: 'Preserved locally in your private JM Doxs Vault',
+          customMetrics: {
+            'Format': _format.toUpperCase(),
+            'Quality': '$_quality%',
+            'Extracted Images': '${res.totalImages}',
+            'Archive': _asZip ? 'ZIP Archive' : 'Direct Images',
+          },
         );
       }
     } catch (e) {
@@ -161,34 +216,23 @@ class _PdfToJpgScreenState extends State<PdfToJpgScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: true,
       appBar: const ToolAppBar(
         title: 'PDF to JPG',
+        subtitle: 'Extract pages to crisp, high-resolution images',
       ),
-      bottomNavigationBar: _selectedFile != null
-          ? FixedBottomActionBar(
-              label: 'Convert $_pageCount Pages to ${_format.toUpperCase()}',
-              icon: Icons.image_rounded,
-              onPressed: !_isProcessing ? _executeConversion : null,
-              isLoading: _isProcessing,
-              summaryText: '$_pageCount pages • ${_format.toUpperCase()} ($_quality%)',
-            )
-          : null,
+      bottomNavigationBar: _selectedFile != null ? _buildStickyBottomActionBar() : null,
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+            // 120px bottom padding ensures the last card is never covered by the sticky button
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_selectedFile == null)
-                  DocumentPickerHeroCard(
-                    icon: Icons.image_outlined,
-                    title: 'PDF to JPG Images',
-                    subtitle: 'Extract individual pages into crisp, high-resolution JPG or PNG images with ZIP packaging.',
-                    primaryButtonLabel: 'Select PDF Document',
-                    onSelectPressed: _pickFile,
-                  ),
-                if (_selectedFile != null) ...[
+                  _buildPickFileCard()
+                else ...[
                   PdfFilePickerHeader(
                     file: _selectedFile!,
                     fileName: _fileName ?? 'Document.pdf',
@@ -199,87 +243,13 @@ class _PdfToJpgScreenState extends State<PdfToJpgScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  OperationInsightCard(
-                    title: 'Image Extraction Profile',
-                    metrics: [
-                      InsightMetricItem(
-                        icon: Icons.pages_rounded,
-                        label: 'Total Pages',
-                        value: '$_pageCount',
-                      ),
-                      InsightMetricItem(
-                        icon: Icons.data_usage_rounded,
-                        label: 'Source Size',
-                        value: FileUtils.formatBytes(_fileSize),
-                      ),
-                      InsightMetricItem(
-                        icon: Icons.photo_size_select_actual_rounded,
-                        label: 'Format',
-                        value: _format.toUpperCase(),
-                      ),
-                    ],
-                  ),
+                  // Image Extraction Profile Card
+                  _buildExtractionProfileCard(),
                   const SizedBox(height: 16),
 
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: AppColors.subtleShadow,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Export Format & Quality', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                initialValue: _format,
-                                decoration: const InputDecoration(labelText: 'Image Format', border: OutlineInputBorder()),
-                                items: const [
-                                  DropdownMenuItem(value: 'jpg', child: Text('JPG (Smaller size)')),
-                                  DropdownMenuItem(value: 'png', child: Text('PNG (Lossless)')),
-                                ],
-                                onChanged: (v) => setState(() => _format = v!),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: DropdownButtonFormField<int>(
-                                initialValue: _quality,
-                                decoration: const InputDecoration(labelText: 'Quality', border: OutlineInputBorder()),
-                                items: const [
-                                  DropdownMenuItem(value: 70, child: Text('Standard (70%)')),
-                                  DropdownMenuItem(value: 85, child: Text('High (85%)')),
-                                  DropdownMenuItem(value: 100, child: Text('Maximum (100%)')),
-                                ],
-                                onChanged: (v) => setState(() => _quality = v!),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Material(
-                          color: Colors.transparent,
-                          child: SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Package All Images into ZIP Archive', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                            subtitle: const Text('Convenient for downloading and sharing multi-page documents', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                            value: _asZip,
-                            activeTrackColor: AppColors.primary,
-                            onChanged: (v) => setState(() => _asZip = v),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  if (_result != null) _buildResultCard(),
+                  // Export Format, Quality & ZIP Options Card
+                  _buildExportOptionsCard(),
+                  const SizedBox(height: 16),
 
                   if (_errorMessage != null)
                     Container(
@@ -287,11 +257,28 @@ class _PdfToJpgScreenState extends State<PdfToJpgScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppColors.error.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
                       ),
-                      child: Text(_errorMessage!, style: const TextStyle(color: AppColors.error)),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _errorMessage!,
+                              style: const TextStyle(
+                                color: AppColors.error,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+
+                  if (_result != null) _buildResultCard(),
                 ],
               ],
             ),
@@ -308,6 +295,605 @@ class _PdfToJpgScreenState extends State<PdfToJpgScreen> {
     );
   }
 
+  /// Empty State Hero Card with JM Doxs Green branding
+  Widget _buildPickFileCard() {
+    return GestureDetector(
+      onTap: _pickFile,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border, width: 1.5),
+          boxShadow: AppColors.subtleShadow,
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                color: AppColors.primarySoft,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.picture_as_pdf_rounded,
+                size: 36,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Select PDF Document',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Extract individual pages into crisp, high-resolution JPG or PNG images with ZIP packaging.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.forestGreen,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                  SizedBox(width: 6),
+                  Text(
+                    'Choose PDF File',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Responsive Image Extraction Profile Card
+  Widget _buildExtractionProfileCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppColors.subtleShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.analytics_outlined,
+                  size: 16,
+                  color: AppColors.forestGreen,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Image Extraction Profile',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isVeryNarrow = constraints.maxWidth < 320;
+              if (isVeryNarrow) {
+                return Column(
+                  children: [
+                    _buildProfileTile(
+                      icon: Icons.pages_rounded,
+                      label: 'Total Pages',
+                      value: '$_pageCount pages',
+                    ),
+                    const SizedBox(height: 8),
+                    _buildProfileTile(
+                      icon: Icons.data_usage_rounded,
+                      label: 'Source Size',
+                      value: FileUtils.formatBytes(_fileSize),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildProfileTile(
+                      icon: Icons.photo_size_select_actual_rounded,
+                      label: 'Target Format',
+                      value: '${_format.toUpperCase()} ($_quality%)',
+                    ),
+                  ],
+                );
+              } else {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: _buildProfileTile(
+                        icon: Icons.pages_rounded,
+                        label: 'Total Pages',
+                        value: '$_pageCount',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildProfileTile(
+                        icon: Icons.data_usage_rounded,
+                        label: 'Source Size',
+                        value: FileUtils.formatBytes(_fileSize),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildProfileTile(
+                        icon: Icons.photo_size_select_actual_rounded,
+                        label: 'Format',
+                        value: _format.toUpperCase(),
+                      ),
+                    ),
+                  ],
+                );
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileTile({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      constraints: const BoxConstraints(minHeight: 70),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 14, color: AppColors.primary),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Responsive Export Options Card (Vertically stacked on mobile, side-by-side on tablet)
+  Widget _buildExportOptionsCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppColors.subtleShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Export Format & Quality',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Responsive Dropdowns: Stacks on mobile (< 500px), side-by-side on tablet
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 500;
+              if (isCompact) {
+                return Column(
+                  children: [
+                    _buildFormatDropdown(),
+                    const SizedBox(height: 14),
+                    _buildQualityDropdown(),
+                  ],
+                );
+              } else {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildFormatDropdown()),
+                    const SizedBox(width: 16),
+                    Expanded(child: _buildQualityDropdown()),
+                  ],
+                );
+              }
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // ZIP Archive Option (Non-overlapping, green toggle)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.archive_outlined,
+                    size: 20,
+                    color: AppColors.forestGreen,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Package All Images into ZIP',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      const Text(
+                        'Bundles all extracted pages into a single compressed archive for quick sharing.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Switch.adaptive(
+                  value: _asZip,
+                  activeTrackColor: AppColors.primary,
+                  activeThumbColor: AppColors.forestGreen,
+                  onChanged: (v) => setState(() => _asZip = v),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormatDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Image Format',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          initialValue: _format,
+          isExpanded: true,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.forestGreen),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.image_outlined, color: AppColors.primary, size: 20),
+            filled: true,
+            fillColor: AppColors.surfaceMuted,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.primary, width: 2),
+            ),
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: 'jpg',
+              child: Text(
+                'JPG (Smaller file size, compressed)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.text),
+              ),
+            ),
+            DropdownMenuItem(
+              value: 'png',
+              child: Text(
+                'PNG (High quality, lossless raster)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.text),
+              ),
+            ),
+          ],
+          onChanged: (v) {
+            if (v != null) setState(() => _format = v);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQualityDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Image Quality',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<int>(
+          initialValue: _quality,
+          isExpanded: true,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.forestGreen),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
+            filled: true,
+            fillColor: AppColors.surfaceMuted,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.primary, width: 2),
+            ),
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: 70,
+              child: Text(
+                'Standard (70% - Compact web size)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.text),
+              ),
+            ),
+            DropdownMenuItem(
+              value: 85,
+              child: Text(
+                'High (85% - Recommended clarity)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.text),
+              ),
+            ),
+            DropdownMenuItem(
+              value: 100,
+              child: Text(
+                'Maximum (100% - Pixel-perfect raster)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.text),
+              ),
+            ),
+          ],
+          onChanged: (v) {
+            if (v != null) setState(() => _quality = v);
+          },
+        ),
+      ],
+    );
+  }
+
+  /// Sticky Bottom Action Bar with responsive text, summary, and SafeArea
+  Widget _buildStickyBottomActionBar() {
+    final labelText = _pageCount > 0
+        ? 'Convert $_pageCount ${_pageCount == 1 ? "Page" : "Pages"} to ${_format.toUpperCase()}'
+        : 'Convert PDF to ${_format.toUpperCase()}';
+
+    final summaryText = '$_pageCount ${_pageCount == 1 ? "page" : "pages"}  •  ${_format.toUpperCase()} ($_quality%)  •  ${_asZip ? "ZIP Archive" : "Direct Images"}';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(top: BorderSide(color: AppColors.border, width: 1)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            offset: const Offset(0, -4),
+            blurRadius: 16,
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  summaryText,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: !_isProcessing ? _executeConversion : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: AppColors.disabledBackground,
+                    disabledForegroundColor: AppColors.disabledForeground,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: _isProcessing
+                      ? const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            ),
+                            SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                'Converting Pages...',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.image_rounded, size: 20, color: Colors.white),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                labelText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// On-page Result Card after conversion
   Widget _buildResultCard() {
     final res = _result!;
     return Container(
@@ -316,7 +902,7 @@ class _PdfToJpgScreenState extends State<PdfToJpgScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -324,35 +910,86 @@ class _PdfToJpgScreenState extends State<PdfToJpgScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.check_circle, color: AppColors.success),
-              const SizedBox(width: 8),
-              Text('Generated ${res.totalImages} Image(s)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.success)),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Extracted ${res.totalImages} ${_format.toUpperCase()} Image${res.totalImages == 1 ? "" : "s"}',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textPrimary),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          if (res.zipFile != null)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text('ZIP: ${res.zipFile!.path.split(Platform.pathSeparator).last}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                      overflow: TextOverflow.ellipsis),
-                ),
-                TextButton.icon(
-                  onPressed: () {
-                    SharePlus.instance.share(
-                      ShareParams(
-                        files: [XFile(res.zipFile!.path)],
-                        text: 'Sharing converted image archive from Vertex Docs',
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.share, size: 16),
-                  label: const Text('Share ZIP'),
-                ),
-              ],
+          if (res.zipFile != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.folder_zip_outlined, size: 20, color: AppColors.forestGreen),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      res.zipFile!.path.split(RegExp(r'[\\/]')).last,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.forestGreen,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () {
+                      SharePlus.instance.share(
+                        ShareParams(
+                          files: [XFile(res.zipFile!.path)],
+                          text: 'Sharing converted image archive from JM Doxs',
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.share_outlined, size: 16),
+                    label: const Text('Share ZIP', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
+                ],
+              ),
             ),
+          ] else if (res.imageFiles.isNotEmpty) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.forestGreen,
+                  side: const BorderSide(color: AppColors.borderStrong),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () {
+                  final xFiles = res.imageFiles.map((f) => XFile(f.path)).toList();
+                  SharePlus.instance.share(
+                    ShareParams(
+                      files: xFiles,
+                      text: 'Sharing ${res.totalImages} converted ${_format.toUpperCase()} images from JM Doxs',
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.share_outlined, size: 18),
+                label: Text('Share All ${res.totalImages} Images', style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
         ],
       ),
     );

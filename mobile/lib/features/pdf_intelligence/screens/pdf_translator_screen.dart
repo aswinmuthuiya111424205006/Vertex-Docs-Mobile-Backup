@@ -7,9 +7,10 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/universal_operation_success_screen.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
-import '../../pdf_tools/widgets/pdf_success_result_sheet.dart';
+import '../../preview/screens/pdf_preview_screen.dart';
 import '../models/pdf_translation_model.dart';
 import '../services/ai_intelligence_api_service.dart';
 import '../services/local_pdf_intelligence_service.dart';
@@ -27,7 +28,8 @@ class PdfTranslatorScreen extends StatefulWidget {
   State<PdfTranslatorScreen> createState() => _PdfTranslatorScreenState();
 }
 
-class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTickerProviderStateMixin {
+class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
+    with SingleTickerProviderStateMixin {
   DocumentModel? _selectedDocument;
   Uint8List? _fileBytes;
   String? _fileName;
@@ -41,8 +43,10 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
   final TextEditingController _selectedTextController = TextEditingController();
 
   bool _isProcessing = false;
+  String _processingStage = 'Translating document...';
   String? _errorMessage;
   PdfTranslationResult? _translationResult;
+  DocumentModel? _translatedDocModel;
 
   late TabController _tabController;
 
@@ -98,6 +102,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
           _fileName = platformFile.name;
           _fileSizeBytes = size;
           _translationResult = null;
+          _translatedDocModel = null;
           _errorMessage = null;
         });
       }
@@ -142,11 +147,17 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
 
     setState(() {
       _isProcessing = true;
+      _processingStage = 'Extracting document text & detecting script...';
       _errorMessage = null;
       _translationResult = null;
+      _translatedDocModel = null;
     });
 
     try {
+      setState(() {
+        _processingStage = 'Translating into ${_targetLanguage.name} (${_targetLanguage.nativeName})...';
+      });
+
       final result = await AiIntelligenceApiService.translate(
         fileBytes: _fileBytes,
         fileName: _fileName,
@@ -161,7 +172,24 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
       );
 
       setState(() {
-        _translationResult = result;
+        _processingStage = 'Saving translated PDF into JM Doxs Local Vault...';
+      });
+
+      // Automatically compile and register translated PDF in Local Vault
+      final docModel = await LocalPdfIntelligenceService.exportTextToPdf(
+        title: '${result.documentTitle} - ${result.targetLanguage}',
+        subtitle: 'JM Doxs Multilingual Translation (${result.sourceLanguage} → ${result.targetLanguage})',
+        textContent: result.translatedText,
+        keyTopics: [result.targetLanguage, _selectedMode.label],
+      );
+
+      if (mounted) {
+        context.read<DocumentProvider>().loadDocuments();
+      }
+
+      setState(() {
+        _translationResult = result.copyWith(outputPdfPath: docModel.storagePath);
+        _translatedDocModel = docModel;
         _isProcessing = false;
       });
     } catch (e) {
@@ -172,33 +200,36 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
     }
   }
 
+  Future<void> _openInJmDoxs() async {
+    if (_translatedDocModel == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => PdfPreviewScreen(document: _translatedDocModel!),
+      ),
+    );
+  }
+
   Future<void> _exportTranslatedPdf() async {
-    if (_translationResult == null) return;
-    try {
+    if (_translatedDocModel == null && _translationResult != null) {
       final docModel = await LocalPdfIntelligenceService.exportTextToPdf(
         title: '${_translationResult!.documentTitle} - ${_translationResult!.targetLanguage}',
-        subtitle: 'Vertex AI Document Translation (${_translationResult!.sourceLanguage} → ${_translationResult!.targetLanguage})',
+        subtitle: 'JM Doxs Multilingual Translation (${_translationResult!.sourceLanguage} → ${_translationResult!.targetLanguage})',
         textContent: _translationResult!.translatedText,
         keyTopics: [_translationResult!.targetLanguage, _selectedMode.label],
       );
+      setState(() {
+        _translatedDocModel = docModel;
+      });
+    }
 
-      if (mounted) {
-        context.read<DocumentProvider>().loadDocuments();
-        PdfSuccessResultSheet.show(
-          context,
-          document: docModel,
-          pageCount: 1,
-          toolTitle: 'PDF Translator',
-          originalFileName: _selectedDocument?.fileName ?? _fileName,
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to export PDF: $e'),
-          backgroundColor: AppColors.error,
-        ),
+    if (_translatedDocModel != null && mounted) {
+      UniversalOperationSuccessScreen.show(
+        context,
+        document: _translatedDocModel!,
+        pageCount: _translationResult?.pageReferences.length ?? 1,
+        operationName: 'PDF Translator',
+        originalFileName: _selectedDocument?.fileName ?? _fileName,
+        securityNote: 'Translated document encrypted and stored in JM Doxs Vault.',
       );
     }
   }
@@ -214,7 +245,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Saved translated Markdown to Local Vault (${file.path.split('/').last})!'),
-            backgroundColor: AppColors.success,
+            backgroundColor: AppColors.emeraldGreen,
           ),
         );
       }
@@ -235,7 +266,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Translated text copied to clipboard!'),
-        backgroundColor: AppColors.text,
+        backgroundColor: AppColors.forestGreen,
       ),
     );
   }
@@ -253,18 +284,18 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.softWhite,
       appBar: AppBar(
         title: const Text(
           'PDF Translator',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.text,
-        elevation: 0.5,
+        backgroundColor: AppColors.forestGreen,
+        foregroundColor: Colors.white,
+        elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.history_rounded, color: AppColors.primary),
+            icon: const Icon(Icons.history_rounded, color: AppColors.neonGreen),
             tooltip: 'AI Document History',
             onPressed: () {
               Navigator.of(context).push(
@@ -296,6 +327,10 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
             ],
             const SizedBox(height: 20),
             _buildSubmitButton(),
+            if (_isProcessing) ...[
+              const SizedBox(height: 16),
+              _buildProcessingIndicator(),
+            ],
             if (_errorMessage != null) ...[
               const SizedBox(height: 16),
               _buildErrorCard(),
@@ -317,34 +352,34 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
-      elevation: 1,
+      elevation: 1.5,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                color: AppColors.forestGreen.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.translate_rounded, color: Color(0xFF059669), size: 24),
+              child: const Icon(Icons.translate_rounded, color: AppColors.forestGreen, size: 26),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     hasFile ? _fileName! : 'Select PDF to Translate',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.text),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.deepBlack),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
-                    hasFile ? '$sizeKb KB • Local / Cloud Vault' : 'Multi-language document translation',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    hasFile ? '$sizeKb KB • Local JM Doxs Vault' : '10+ Languages • Offline & Cloud Support',
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                   ),
                 ],
               ),
@@ -354,7 +389,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
               icon: Icon(hasFile ? Icons.refresh_rounded : Icons.upload_file_rounded, size: 18),
               label: Text(hasFile ? 'Change' : 'Browse'),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF059669),
+                foregroundColor: AppColors.forestGreen,
                 textStyle: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -368,7 +403,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
-      elevation: 1,
+      elevation: 1.5,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Row(
@@ -380,17 +415,23 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
                   const Text('Source Language', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey)),
                   const SizedBox(height: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: AppColors.softWhite,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.grey.shade300),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: const [
-                        Text('Auto Detect', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.text)),
-                        Icon(Icons.auto_awesome, size: 16, color: AppColors.primary),
+                    child: const Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Auto Detect',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.deepBlack),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(Icons.auto_awesome, size: 16, color: AppColors.emeraldGreen),
                       ],
                     ),
                   ),
@@ -399,7 +440,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
             ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 10),
-              child: Icon(Icons.arrow_forward_rounded, color: AppColors.primary, size: 20),
+              child: Icon(Icons.arrow_forward_rounded, color: AppColors.emeraldGreen, size: 22),
             ),
             Expanded(
               child: Column(
@@ -412,20 +453,37 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.primary, width: 1.5),
+                      border: Border.all(color: AppColors.emeraldGreen, width: 1.5),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<SupportedLanguage>(
                         value: _targetLanguage,
                         isExpanded: true,
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.primary),
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.forestGreen),
                         items: kSupportedLanguages.map((lang) {
                           return DropdownMenuItem<SupportedLanguage>(
                             value: lang,
-                            child: Text(
-                              '${lang.name} (${lang.nativeName})',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.text),
-                              overflow: TextOverflow.ellipsis,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${lang.name} (${lang.nativeName})',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.deepBlack),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (lang.isRtl) ...[
+                                  const SizedBox(width: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.forestGreen.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text('RTL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.forestGreen)),
+                                  ),
+                                ],
+                              ],
                             ),
                           );
                         }).toList(),
@@ -454,7 +512,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
       children: [
         const Text(
           'Translation Scope & Mode',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.text),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.deepBlack),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -472,24 +530,24 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
                   });
                 }
               },
-              selectedColor: const Color(0xFF059669),
+              selectedColor: AppColors.emeraldGreen,
               backgroundColor: Colors.white,
               labelStyle: TextStyle(
-                color: isSelected ? Colors.white : AppColors.text,
+                color: isSelected ? Colors.white : AppColors.deepBlack,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 fontSize: 12,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: isSelected ? const Color(0xFF059669) : Colors.grey.shade300),
+                side: BorderSide(color: isSelected ? AppColors.emeraldGreen : Colors.grey.shade300),
               ),
             );
           }).toList(),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           _selectedMode.description,
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontStyle: FontStyle.italic),
         ),
       ],
     );
@@ -529,14 +587,41 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
           : const Icon(Icons.translate_rounded, size: 20),
       label: Text(
-        _isProcessing ? 'Translating Document...' : 'Translate to ${_targetLanguage.name}',
+        _isProcessing ? 'Translating Document...' : 'Translate to ${_targetLanguage.name} (${_targetLanguage.nativeName})',
         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
       ),
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF059669),
+        backgroundColor: AppColors.forestGreen,
         foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 15),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+  }
+
+  Widget _buildProcessingIndicator() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.forestGreen.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.emeraldGreen.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.emeraldGreen),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              _processingStage,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.forestGreen),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -558,15 +643,16 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
   Widget _buildResultsContainer() {
     final res = _translationResult!;
     final durationSec = (res.durationMs / 1000).toStringAsFixed(1);
+    final isRtl = _targetLanguage.isRtl;
 
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
-      elevation: 1.5,
+      elevation: 2,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
@@ -576,33 +662,54 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
                     children: [
                       Text(
                         '${res.documentTitle} (${res.targetLanguage})',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.text),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.deepBlack),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      Text('Completed in ${durationSec}s • Unicode script preserved', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                      Text('Completed in ${durationSec}s • Script preserved • Local Vault saved',
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
                     ],
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF059669).withValues(alpha: 0.1),
+                    color: AppColors.forestGreen.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     res.targetLanguage.toUpperCase(),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF059669)),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: AppColors.forestGreen),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
+
+            // Prominent OPEN IN JM DOXS Button
+            ElevatedButton.icon(
+              onPressed: _openInJmDoxs,
+              icon: const Icon(Icons.open_in_new_rounded, size: 20),
+              label: const Text(
+                'Open in JM Doxs',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.emeraldGreen,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 1,
+              ),
+            ),
+            const SizedBox(height: 14),
+
             TabBar(
               controller: _tabController,
-              labelColor: const Color(0xFF059669),
+              labelColor: AppColors.forestGreen,
               unselectedLabelColor: Colors.grey.shade600,
-              indicatorColor: const Color(0xFF059669),
+              indicatorColor: AppColors.emeraldGreen,
+              indicatorWeight: 3,
               tabs: const [
                 Tab(text: 'Side-by-side'),
                 Tab(text: 'Translated'),
@@ -615,9 +722,9 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  _buildSideBySideTab(res),
-                  _buildTextScrollable(res.translatedText),
-                  _buildTextScrollable(res.originalText),
+                  _buildSideBySideTab(res, isRtl),
+                  _buildTextScrollable(res.translatedText, isRtl: isRtl),
+                  _buildTextScrollable(res.originalText, isRtl: false),
                 ],
               ),
             ),
@@ -631,7 +738,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
                   icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
                   label: const Text('Export PDF'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
+                    backgroundColor: AppColors.forestGreen,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -641,8 +748,8 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
                   icon: const Icon(Icons.code_rounded, size: 16),
                   label: const Text('Export .md'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF059669),
-                    side: const BorderSide(color: Color(0xFF059669)),
+                    foregroundColor: AppColors.forestGreen,
+                    side: const BorderSide(color: AppColors.forestGreen),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
@@ -651,13 +758,13 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
                   icon: const Icon(Icons.copy_rounded, size: 16),
                   label: const Text('Copy'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.text,
+                    foregroundColor: AppColors.deepBlack,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
                 IconButton(
                   onPressed: _shareTranslation,
-                  icon: const Icon(Icons.share_rounded, size: 20),
+                  icon: const Icon(Icons.share_rounded, size: 20, color: AppColors.forestGreen),
                   tooltip: 'Share Translation',
                 ),
               ],
@@ -668,9 +775,9 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
     );
   }
 
-  Widget _buildSideBySideTab(PdfTranslationResult res) {
+  Widget _buildSideBySideTab(PdfTranslationResult res, bool isRtl) {
     if (res.sideBySideEntries.isEmpty) {
-      return _buildTextScrollable(res.translatedText);
+      return _buildTextScrollable(res.translatedText, isRtl: isRtl);
     }
     return ListView.separated(
       itemCount: res.sideBySideEntries.length,
@@ -692,7 +799,13 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
               child: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(8)),
-                child: Text(entry.translated, style: const TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w500)),
+                child: Directionality(
+                  textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+                  child: Text(
+                    entry.translated,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF003B20), fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
             ),
           ],
@@ -701,7 +814,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
     );
   }
 
-  Widget _buildTextScrollable(String text) {
+  Widget _buildTextScrollable(String text, {bool isRtl = false}) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -710,9 +823,12 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen> with SingleTi
         border: Border.all(color: Colors.grey.shade200),
       ),
       child: SingleChildScrollView(
-        child: SelectableText(
-          text,
-          style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF1E293B)),
+        child: Directionality(
+          textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+          child: SelectableText(
+            text,
+            style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF020B07)),
+          ),
         ),
       ),
     );

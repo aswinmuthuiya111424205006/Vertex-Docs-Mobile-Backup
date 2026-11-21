@@ -22,16 +22,6 @@ class FileUtils {
         lower.endsWith('.txt');
   }
 
-  static bool isImage(String fileName) {
-    final lower = fileName.trim().toLowerCase();
-    return lower.endsWith('.png') ||
-        lower.endsWith('.jpg') ||
-        lower.endsWith('.jpeg') ||
-        lower.endsWith('.webp') ||
-        lower.endsWith('.bmp') ||
-        lower.endsWith('.gif');
-  }
-
   static String getFileExtension(String fileName) {
     final parts = fileName.split('.');
     if (parts.length > 1) {

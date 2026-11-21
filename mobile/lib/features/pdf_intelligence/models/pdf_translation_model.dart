@@ -64,12 +64,24 @@ class SupportedLanguage {
   final String code;
   final String name;
   final String nativeName;
+  final bool isRtl;
 
   const SupportedLanguage({
     required this.code,
     required this.name,
     required this.nativeName,
+    this.isRtl = false,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SupportedLanguage &&
+          runtimeType == other.runtimeType &&
+          code == other.code;
+
+  @override
+  int get hashCode => code.hashCode;
 }
 
 const List<SupportedLanguage> kSupportedLanguages = [
@@ -81,14 +93,30 @@ const List<SupportedLanguage> kSupportedLanguages = [
   SupportedLanguage(code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ'),
   SupportedLanguage(code: 'bn', name: 'Bengali', nativeName: 'বাংলা'),
   SupportedLanguage(code: 'mr', name: 'Marathi', nativeName: 'मराठी'),
+  SupportedLanguage(code: 'ar', name: 'Arabic', nativeName: 'العربية', isRtl: true),
+  SupportedLanguage(code: 'fr', name: 'French', nativeName: 'Français'),
   SupportedLanguage(code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી'),
   SupportedLanguage(code: 'es', name: 'Spanish', nativeName: 'Español'),
-  SupportedLanguage(code: 'fr', name: 'French', nativeName: 'Français'),
   SupportedLanguage(code: 'de', name: 'German', nativeName: 'Deutsch'),
-  SupportedLanguage(code: 'ar', name: 'Arabic', nativeName: 'العربية'),
   SupportedLanguage(code: 'zh', name: 'Chinese', nativeName: '中文'),
   SupportedLanguage(code: 'ja', name: 'Japanese', nativeName: '日本語'),
 ];
+
+SupportedLanguage findLanguageByCode(String code) {
+  final clean = code.trim().toLowerCase();
+  return kSupportedLanguages.firstWhere(
+    (l) => l.code.toLowerCase() == clean,
+    orElse: () => kSupportedLanguages.first,
+  );
+}
+
+SupportedLanguage findLanguageByName(String name) {
+  final clean = name.trim().toLowerCase();
+  return kSupportedLanguages.firstWhere(
+    (l) => l.name.toLowerCase() == clean || l.nativeName.toLowerCase() == clean,
+    orElse: () => kSupportedLanguages.first,
+  );
+}
 
 class SideBySideEntry {
   final String original;
@@ -127,6 +155,7 @@ class PdfTranslationResult {
   final List<int> pageReferences;
   final int durationMs;
   final String? jobId;
+  final String? outputPdfPath;
 
   const PdfTranslationResult({
     required this.documentTitle,
@@ -139,6 +168,7 @@ class PdfTranslationResult {
     required this.pageReferences,
     required this.durationMs,
     this.jobId,
+    this.outputPdfPath,
   });
 
   factory PdfTranslationResult.fromJson(Map<String, dynamic> json) {
@@ -168,6 +198,35 @@ class PdfTranslationResult {
       pageReferences: pagesRaw.map((e) => int.tryParse(e.toString()) ?? 1).toList(),
       durationMs: json['durationMs'] as int? ?? 0,
       jobId: json['jobId'] as String?,
+      outputPdfPath: json['outputPdfPath'] as String?,
+    );
+  }
+
+  PdfTranslationResult copyWith({
+    String? documentTitle,
+    String? sourceLanguage,
+    String? targetLanguage,
+    TranslationMode? mode,
+    String? originalText,
+    String? translatedText,
+    List<SideBySideEntry>? sideBySideEntries,
+    List<int>? pageReferences,
+    int? durationMs,
+    String? jobId,
+    String? outputPdfPath,
+  }) {
+    return PdfTranslationResult(
+      documentTitle: documentTitle ?? this.documentTitle,
+      sourceLanguage: sourceLanguage ?? this.sourceLanguage,
+      targetLanguage: targetLanguage ?? this.targetLanguage,
+      mode: mode ?? this.mode,
+      originalText: originalText ?? this.originalText,
+      translatedText: translatedText ?? this.translatedText,
+      sideBySideEntries: sideBySideEntries ?? this.sideBySideEntries,
+      pageReferences: pageReferences ?? this.pageReferences,
+      durationMs: durationMs ?? this.durationMs,
+      jobId: jobId ?? this.jobId,
+      outputPdfPath: outputPdfPath ?? this.outputPdfPath,
     );
   }
 
@@ -182,5 +241,6 @@ class PdfTranslationResult {
         'pageReferences': pageReferences,
         'durationMs': durationMs,
         'jobId': jobId,
+        'outputPdfPath': outputPdfPath,
       };
 }

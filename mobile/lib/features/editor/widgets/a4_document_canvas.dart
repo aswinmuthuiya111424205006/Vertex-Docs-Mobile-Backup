@@ -71,10 +71,18 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
     final pages = (totalWeight / 2200).ceil();
     final safePages = pages < 1 ? 1 : pages;
     if (safePages != _estimatedPageCount) {
-      setState(() {
+      if (mounted) {
+        setState(() {
+          _estimatedPageCount = safePages;
+        });
+      } else {
         _estimatedPageCount = safePages;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.onPageChanged?.call(_estimatedPageCount);
+        }
       });
-      widget.onPageChanged?.call(_estimatedPageCount);
     }
   }
 

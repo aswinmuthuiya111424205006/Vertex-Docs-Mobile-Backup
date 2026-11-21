@@ -13,6 +13,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
 import '../services/docx_export_service.dart';
+import '../services/docx_import_service.dart';
 import '../services/pdf_export_service.dart';
 import '../widgets/a4_document_canvas.dart';
 import '../widgets/advanced_formatting_bar.dart';
@@ -23,12 +24,14 @@ import '../widgets/editor_tab_panel_bar.dart';
 
 class WordEditorScreen extends StatefulWidget {
   final DocumentModel? initialDocument;
+  final File? initialFile;
   final String? initialTemplateTitle;
   final String? initialTemplateContent;
 
   const WordEditorScreen({
     super.key,
     this.initialDocument,
+    this.initialFile,
     this.initialTemplateTitle,
     this.initialTemplateContent,
   });
@@ -64,13 +67,25 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
   Timer? _autosaveTimer;
   int _pageCount = 1;
 
+  // File & Document Loading State
+  bool _isLoadingDocument = false;
+  File? _sourceFile;
+
   @override
   void initState() {
     super.initState();
-    final initTitle = widget.initialDocument?.title ??
+    final doc = widget.initialDocument;
+    _sourceFile = widget.initialFile ??
+        (doc?.storagePath != null && doc!.storagePath!.isNotEmpty
+            ? File(doc.storagePath!)
+            : null);
+
+    final initTitle = doc?.title ??
         widget.initialTemplateTitle ??
-        'Untitled Document';
-    final initContent = widget.initialDocument?.content ??
+        (_sourceFile != null
+            ? _sourceFile!.path.split(RegExp(r'[\\/]')).last.replaceAll('.docx', '')
+            : 'Untitled Document');
+    final initContent = doc?.content ??
         widget.initialTemplateContent ??
         '';
 
@@ -80,6 +95,68 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
 
     _undoStack.add(initContent);
     _contentController.addListener(_onTextChanged);
+
+    if (_sourceFile != null && _sourceFile!.existsSync()) {
+      _loadFromDocxFile(_sourceFile!);
+    }
+  }
+
+  Future<void> _loadFromDocxFile(File file) async {
+    final needsText = _contentController.text.trim().isEmpty;
+    if (needsText) {
+      setState(() => _isLoadingDocument = true);
+    }
+
+    try {
+      final parsed = await DocxImportService.importDocxFile(file);
+      if (!mounted) return;
+
+      if (parsed.isValid && (parsed.fullText.isNotEmpty || parsed.primaryTable != null)) {
+        setState(() {
+          if (needsText && parsed.fullText.isNotEmpty) {
+            _contentController.text = parsed.fullText;
+            _undoStack.clear();
+            _undoStack.add(parsed.fullText);
+          }
+
+          if (parsed.title.isNotEmpty &&
+              (_titleController.text.isEmpty || _titleController.text == 'Untitled Document')) {
+            _titleController.text = parsed.title;
+          }
+
+          if (parsed.primaryTable != null && parsed.primaryTable!.isNotEmpty && _insertedTable == null) {
+            _insertedTable = parsed.primaryTable;
+          }
+
+          if (parsed.isBold || parsed.isItalic || parsed.alignment != TextAlign.left) {
+            _formatting = _formatting.copyWith(
+              isBold: parsed.isBold,
+              isItalic: parsed.isItalic,
+              alignment: parsed.alignment,
+              fontSize: parsed.fontSize > 0 ? parsed.fontSize : _formatting.fontSize,
+            );
+          }
+
+          _hasUnsavedChanges = false;
+          _saveStatus = EditorSaveStatus.saved;
+          _isLoadingDocument = false;
+        });
+      } else {
+        if (mounted) {
+          setState(() => _isLoadingDocument = false);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingDocument = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Notice: Could not load DOCX formatting ($e)'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    }
   }
 
   void _onTextChanged() {
@@ -165,6 +242,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
         fileExtension: 'docx',
         mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         fileSizeBytes: _contentController.text.length,
+        storagePath: _sourceFile?.path ?? widget.initialDocument?.storagePath,
         isLocalDraft: true,
         createdAt: widget.initialDocument?.createdAt ?? DateTime.now(),
         updatedAt: DateTime.now(),
@@ -185,15 +263,125 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
   }
 
   Future<void> _saveDraftExplicit() async {
-    await _saveDraftSilently();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Document draft saved to JM Doxs Vault.'),
-          backgroundColor: JmEditorTheme.forestGreen,
-          duration: Duration(seconds: 2),
+    if (_sourceFile != null && _sourceFile!.existsSync()) {
+      _showSaveOptionsDialog();
+    } else {
+      await _saveDraftSilently();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Document draft saved to JM Doxs Vault.'),
+            backgroundColor: JmEditorTheme.forestGreen,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    }
+  }
+
+  void _showSaveOptionsDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.save_rounded, color: JmEditorTheme.forestGreen, size: 24),
+            SizedBox(width: 8),
+            Text('Save Document', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
         ),
+        content: Text(
+          'Do you want to update the original file (${_sourceFile!.path.split(RegExp(r"[\\/]")).last}) or save as a new copy in JM Doxs Vault?',
+          style: const TextStyle(fontSize: 13, color: JmEditorTheme.black),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel', style: TextStyle(color: JmEditorTheme.textMuted)),
+          ),
+          OutlinedButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await _exportAsDocx();
+            },
+            child: const Text('Save as New Copy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: JmEditorTheme.forestGreen,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await _overwriteExistingFile();
+            },
+            child: const Text('Update Original'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _overwriteExistingFile() async {
+    if (_sourceFile == null) return;
+    setState(() => _saveStatus = EditorSaveStatus.saving);
+
+    try {
+      await DocxExportService.exportDocx(
+        targetFile: _sourceFile!,
+        title: _titleController.text.trim(),
+        content: _contentController.text,
+        isBold: _formatting.isBold,
+        isItalic: _formatting.isItalic,
+        alignment: _formatting.alignment.name,
+        fontSize: _formatting.fontSize,
+        tableData: _insertedTable,
       );
+
+      if (!mounted) return;
+      final docProvider = context.read<DocumentProvider>();
+      final updatedDoc = (widget.initialDocument ?? DocumentModel(
+        id: 'docx_${DateTime.now().millisecondsSinceEpoch}',
+        title: _titleController.text.trim(),
+        fileName: _sourceFile!.path.split(RegExp(r'[\\/]')).last,
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        storagePath: _sourceFile!.path,
+        fileSizeBytes: _sourceFile!.lengthSync(),
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      )).copyWith(
+        title: _titleController.text.trim(),
+        content: _contentController.text,
+        fileSizeBytes: _sourceFile!.lengthSync(),
+        updatedAt: DateTime.now(),
+      );
+
+      await docProvider.addDocument(updatedDoc);
+
+      if (mounted) {
+        setState(() {
+          _hasUnsavedChanges = false;
+          _saveStatus = EditorSaveStatus.saved;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Original DOCX document updated successfully!'),
+            backgroundColor: JmEditorTheme.forestGreen,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saveStatus = EditorSaveStatus.failed);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update file: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
@@ -892,6 +1080,13 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
         ),
         body: Column(
           children: [
+            if (_isLoadingDocument)
+              const LinearProgressIndicator(
+                backgroundColor: JmEditorTheme.border,
+                valueColor: AlwaysStoppedAnimation<Color>(JmEditorTheme.forestGreen),
+                minHeight: 3,
+              ),
+
             // 8-Tab Navigation Bar
             EditorTabPanelBar(
               activeTab: _activeTab,

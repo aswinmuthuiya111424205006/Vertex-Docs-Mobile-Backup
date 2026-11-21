@@ -3703,6 +3703,9 @@ class LocalPdfService {
 
     final title = outputTitle ?? file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
     final paragraphsXml = StringBuffer();
+    final plainTextBuffer = StringBuffer();
+    plainTextBuffer.writeln(title);
+    plainTextBuffer.writeln();
     int paragraphCount = 0;
 
     // Document Title
@@ -3753,6 +3756,7 @@ class LocalPdfService {
         );
         for (int r = 0; r < tableRows.length; r++) {
           final row = tableRows[r];
+          plainTextBuffer.writeln(row.join(' | '));
           final isHeader = r == 0;
           paragraphsXml.write('<w:tr>');
           for (final cell in row) {
@@ -3800,6 +3804,7 @@ class LocalPdfService {
             '<w:t>${_xmlEscape(line)}</w:t></w:r></w:p>',
           );
         }
+        plainTextBuffer.writeln(line);
         paragraphCount++;
       }
       flushTable();
@@ -3815,6 +3820,7 @@ class LocalPdfService {
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
         '<Default Extension="xml" ContentType="application/xml"/>'
         '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
         '</Types>';
     final contentTypesBytes = utf8.encode(contentTypesXml);
     archive.addFile(ArchiveFile('[Content_Types].xml', contentTypesBytes.length, contentTypesBytes));
@@ -3834,6 +3840,14 @@ class LocalPdfService {
     final docXmlBytes = utf8.encode(docXml);
     archive.addFile(ArchiveFile('word/document.xml', docXmlBytes.length, docXmlBytes));
 
+    // 4. word/styles.xml
+    const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults>'
+        '</w:styles>';
+    final stylesBytes = utf8.encode(stylesXml);
+    archive.addFile(ArchiveFile('word/styles.xml', stylesBytes.length, stylesBytes));
+
     final zipBytes = ZipEncoder().encode(archive);
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
@@ -3844,6 +3858,7 @@ class LocalPdfService {
       id: 'local-docx-$timestamp',
       title: title,
       fileName: '$title.docx',
+      content: plainTextBuffer.toString().trim(),
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       fileSizeBytes: zipBytes.length,
       storagePath: outputFile.path,

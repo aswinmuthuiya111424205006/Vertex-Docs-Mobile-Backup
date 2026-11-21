@@ -56,3 +56,64 @@ export async function authenticateToken(
     });
   }
 }
+
+/**
+ * Optional authentication middleware: Allows authenticated users while providing
+ * a graceful guest/local user context for unauthenticated or offline operations
+ * without returning HTTP 401.
+ */
+export async function optionalAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const authHeader = req.headers.authorization;
+  let token: string | undefined;
+
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    token = authHeader.substring(7).trim();
+  } else if (typeof req.query.token === "string" && req.query.token.trim().length > 0) {
+    token = req.query.token.trim();
+  }
+
+  if (!token) {
+    req.user = {
+      id: "guest-local-user",
+      email: "local@jmdoxs.vault",
+      role: "USER",
+    };
+    next();
+    return;
+  }
+
+  try {
+    const payload = verifyAccessToken(token);
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, email: true, role: true, isActive: true },
+    });
+
+    if (user && user.isActive) {
+      req.user = {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+      };
+    } else {
+      req.user = {
+        id: "guest-local-user",
+        email: "local@jmdoxs.vault",
+        role: "USER",
+      };
+    }
+    next();
+  } catch {
+    req.user = {
+      id: "guest-local-user",
+      email: "local@jmdoxs.vault",
+      role: "USER",
+    };
+    next();
+  }
+}
+

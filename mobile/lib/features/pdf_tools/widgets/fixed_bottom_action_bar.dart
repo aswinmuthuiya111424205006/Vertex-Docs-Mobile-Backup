@@ -108,16 +108,12 @@ class FixedBottomActionBar extends StatelessWidget {
                                     Icon(icon, size: 20),
                                     const SizedBox(width: 8),
                                   ],
-                                  Flexible(
-                                    child: Text(
-                                      label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.2,
-                                      ),
+                                  Text(
+                                    label,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.2,
                                     ),
                                   ),
                                 ],

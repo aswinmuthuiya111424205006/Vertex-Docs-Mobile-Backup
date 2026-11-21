@@ -2,24 +2,29 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
+import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
-import '../services/advanced_split_mix_engine.dart';
+import '../../preview/screens/pdf_preview_screen.dart';
+import '../services/split_by_size_engine.dart';
 import '../widgets/document_picker_hero_card.dart';
 import '../widgets/fixed_bottom_action_bar.dart';
 import '../widgets/local_vault_pdf_picker_modal.dart';
-import '../widgets/multi_document_result_sheet.dart';
 import '../widgets/pdf_file_picker_header.dart';
 import '../widgets/pdf_source_selection_sheet.dart';
 import '../widgets/processing_progress_overlay.dart';
 import '../widgets/tool_app_bar.dart';
 
 /// Screen for splitting a large PDF file into multiple smaller PDFs
-/// guaranteed to stay under a specified file size limit (e.g. 5 MB for email attachments).
+/// strictly staying under a specified file size limit (e.g. 5 MB for email attachments).
+///
+/// Fully separated from PDF Compressor. Never downsamples or compresses pages.
 class SplitBySizeScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
@@ -47,6 +52,13 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
   bool _isProcessing = false;
   double _processingProgress = 0.0;
   String _processingStep = '';
+
+  // Live page distribution plan
+  bool _isCalculatingPlan = false;
+  SplitBySizePlan? _currentPlan;
+
+  // Finalized result after execution
+  SplitBySizeResult? _completedResult;
 
   @override
   void initState() {
@@ -76,14 +88,43 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
       _sourceLabel = source;
       _fileSize = file.existsSync() ? file.lengthSync() : 0;
       _pageCount = pCount;
+      _completedResult = null;
     });
+
+    _recalculatePlan();
+  }
+
+  Future<void> _recalculatePlan() async {
+    if (_selectedFile == null || _pageCount == 0) {
+      setState(() => _currentPlan = null);
+      return;
+    }
+
+    setState(() => _isCalculatingPlan = true);
+
+    try {
+      final plan = await SplitBySizeEngine.calculatePlan(
+        file: _selectedFile!,
+        targetSizeBytes: _targetSizeBytes,
+      );
+      if (mounted) {
+        setState(() {
+          _currentPlan = plan;
+          _isCalculatingPlan = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isCalculatingPlan = false);
+      }
+    }
   }
 
   Future<void> _pickFile() async {
     final choice = await PdfSourceSelectionSheet.show(
       context,
       title: 'Select PDF to Split by Size',
-      subtitle: 'Reduce large files to fit email, portal, or upload limits.',
+      subtitle: 'Divide large documents at page boundaries without compression.',
     );
     if (choice == null || !mounted) return;
 
@@ -112,11 +153,15 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
       _targetSizeMb = mb;
       _customSizeController.text = mb.toStringAsFixed(mb.truncateToDouble() == mb ? 0 : 1);
     });
+    _recalculatePlan();
   }
 
   int get _targetSizeBytes => (_targetSizeMb * 1024 * 1024).round();
 
-  int get _estimatedParts {
+  int get _estimatedPartsCount {
+    if (_currentPlan != null && _currentPlan!.projectedParts.isNotEmpty) {
+      return _currentPlan!.projectedParts.length;
+    }
     if (_fileSize == 0 || _targetSizeBytes == 0) return 1;
     final raw = (_fileSize / _targetSizeBytes).ceil();
     return raw < 1 ? 1 : raw;
@@ -128,7 +173,7 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
     if (_targetSizeBytes >= _fileSize) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Target size is larger than or equal to the entire file! Select a smaller limit.'),
+          content: Text('Target size is larger than or equal to the entire file! Select a smaller limit to split.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -138,7 +183,7 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
     setState(() {
       _isProcessing = true;
       _processingProgress = 0.05;
-      _processingStep = 'Analyzing page weight profile...';
+      _processingStep = 'Analyzing document structure & page sizes...';
     });
 
     try {
@@ -159,17 +204,10 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
       final docProvider = Provider.of<DocumentProvider>(context, listen: false);
       await docProvider.loadDocuments();
 
-      setState(() => _isProcessing = false);
-
-      if (!mounted) return;
-      MultiDocumentResultSheet.show(
-        context,
-        title: 'Size-Based Split Complete!',
-        subtitle: '${result.documents.length} chunks generated (each < $_targetSizeMb MB).',
-        documents: result.documents,
-        executionTelemetry: 'Generated in ${result.telemetry.formattedDuration}',
-        onDone: () => Navigator.of(context).pop(),
-      );
+      setState(() {
+        _isProcessing = false;
+        _completedResult = result;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _isProcessing = false);
@@ -182,6 +220,57 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
     }
   }
 
+  void _previewDocument(DocumentModel doc) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PdfPreviewScreen(document: doc),
+      ),
+    );
+  }
+
+  Future<void> _openFile(File file) async {
+    if (!file.existsSync()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('File not found'), backgroundColor: AppColors.error),
+      );
+      return;
+    }
+    await OpenFilex.open(file.path);
+  }
+
+  Future<void> _shareFile(File file, String label) async {
+    if (!file.existsSync()) return;
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path)],
+        text: label,
+      ),
+    );
+  }
+
+  Future<void> _shareAllZip() async {
+    final zip = _completedResult?.zipFile;
+    if (zip != null && zip.existsSync()) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(zip.path)],
+          text: 'JM Doxs Size-Based Split Archive',
+        ),
+      );
+    }
+  }
+
+  void _resetScreen() {
+    setState(() {
+      _selectedFile = null;
+      _fileName = null;
+      _fileSize = 0;
+      _pageCount = 0;
+      _currentPlan = null;
+      _completedResult = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -191,7 +280,7 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
-              onPressed: () => setState(() => _selectedFile = null),
+              onPressed: _resetScreen,
               child: const Text('Reset', style: TextStyle(color: AppColors.error)),
             ),
         ],
@@ -200,14 +289,14 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
         children: [
           if (_selectedFile == null)
             DocumentPickerHeroCard(
-              icon: Icons.data_usage_rounded,
+              icon: Icons.call_split_rounded,
               title: 'Split PDF by File Size Limit',
               subtitle:
-                  'Partition bulky documents into smaller PDF chunks strictly staying under a target MB threshold (e.g. 5 MB for email, 10 MB for portals).',
+                  'Partition large documents into smaller standalone PDF chunks strictly staying under an email or upload megabyte limit.',
               highlightPills: const [
-                'Guaranteed Size Bound',
-                'Email Ready Chunks',
-                'Strict Integrity',
+                'Zero Quality Loss',
+                'Page Boundary Split',
+                'Original Fidelity',
                 '100% On-Device',
               ],
               onSelectPressed: _pickFile,
@@ -221,35 +310,18 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
                 }
               },
             )
+          else if (_completedResult != null)
+            _buildResultsView()
           else
-            SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  PdfFilePickerHeader(
-                    file: _selectedFile!,
-                    fileName: _fileName ?? 'Document.pdf',
-                    fileSize: _fileSize,
-                    pageCount: _pageCount,
-                    sourceLabel: _sourceLabel,
-                    onChangeFile: _pickFile,
-                  ),
-                  const SizedBox(height: 16),
-                  _buildSizeTargetCard(),
-                  const SizedBox(height: 16),
-                  _buildEstimationCard(),
-                ],
-              ),
-            ),
-          if (_selectedFile != null)
+            _buildConfigurationView(),
+          if (_selectedFile != null && _completedResult == null)
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: FixedBottomActionBar(
-                label: 'Split into ~$_estimatedParts Chunks (< $_targetSizeMb MB)',
-                icon: Icons.compress_rounded,
+                label: 'Split into $_estimatedPartsCount Parts (< $_targetSizeMb MB)',
+                icon: Icons.call_split_rounded,
                 isLoading: _isProcessing,
                 onPressed: _executeSplit,
               ),
@@ -260,6 +332,33 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
               currentStep: _processingStep,
               progress: _processingProgress,
             ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================================
+  // CONFIGURATION VIEW (PRE-SPLIT)
+  // ============================================================================
+
+  Widget _buildConfigurationView() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PdfFilePickerHeader(
+            file: _selectedFile!,
+            fileName: _fileName ?? 'Document.pdf',
+            fileSize: _fileSize,
+            pageCount: _pageCount,
+            sourceLabel: _sourceLabel,
+            onChangeFile: _pickFile,
+          ),
+          const SizedBox(height: 16),
+          _buildSizeTargetCard(),
+          const SizedBox(height: 16),
+          _buildLiveDistributionCard(),
         ],
       ),
     );
@@ -283,9 +382,9 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
             'Maximum File Size per Chunk',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           const Text(
-            'Select standard email/upload presets or specify a custom megabyte limit.',
+            'Select standard email/upload presets or enter a custom MB limit.',
             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 14),
@@ -333,6 +432,7 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
                     final d = double.tryParse(val);
                     if (d != null && d > 0) {
                       setState(() => _targetSizeMb = d);
+                      _recalculatePlan();
                     }
                   },
                 ),
@@ -344,9 +444,10 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
     );
   }
 
-  Widget _buildEstimationCard() {
+  Widget _buildLiveDistributionCard() {
     final avgBytes = _pageCount > 0 ? (_fileSize / _pageCount).round() : 0;
     final isSmallerThanTotal = _targetSizeBytes < _fileSize;
+    final plan = _currentPlan;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -362,29 +463,36 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
           Row(
             children: [
               const Text(
-                'Partition Projection',
+                'Page Distribution Preview',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
               ),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: (isSmallerThanTotal ? AppColors.primary : AppColors.warning).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  isSmallerThanTotal ? '~$_estimatedParts Output Files' : 'Single File Only',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: isSmallerThanTotal ? AppColors.primary : AppColors.warning,
+              if (_isCalculatingPlan)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: (isSmallerThanTotal ? AppColors.primary : AppColors.warning).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    isSmallerThanTotal ? '$_estimatedPartsCount Parts Projected' : 'Single Part Only',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: isSmallerThanTotal ? AppColors.primary : AppColors.warning,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
-          _buildInfoRow('Current File Size', FileUtils.formatBytes(_fileSize)),
+          _buildInfoRow('Current Document Size', FileUtils.formatBytes(_fileSize)),
           const Divider(height: 12),
           _buildInfoRow('Total Pages', '$_pageCount pages'),
           const Divider(height: 12),
@@ -394,18 +502,19 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
           if (!isSmallerThanTotal) ...[
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.amber.shade50,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.amber.shade200),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.info_outline, color: Colors.amber.shade800, size: 18),
+                  Icon(Icons.info_outline, color: Colors.amber.shade800, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Target size is greater than current file size. The document will not need splitting.',
+                      'Target size ($_targetSizeMb MB) is larger than the file (${FileUtils.formatBytes(_fileSize)}). The entire document fits within a single part.',
                       style: TextStyle(fontSize: 12, color: Colors.amber.shade900),
                     ),
                   ),
@@ -413,8 +522,446 @@ class _SplitBySizeScreenState extends State<SplitBySizeScreen> {
               ),
             ),
           ],
+          if (plan != null && plan.hasOversizedPages) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.amber.shade50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.amber.shade300),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: Colors.amber.shade900, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Oversized Page Detected',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.amber.shade900,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Page(s) ${plan.singleOversizedPages.join(', ')} exceed(s) the $_targetSizeMb MB target limit individually. The engine never compresses or degrades quality; these pages will be isolated into their own standalone parts at 100% original fidelity.',
+                          style: TextStyle(fontSize: 11, color: Colors.amber.shade900, height: 1.3),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (plan != null && plan.projectedParts.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Text(
+              'Projected Part Ranges:',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: plan.projectedParts.length,
+                separatorBuilder: (_, _) => const Divider(height: 1, indent: 12, endIndent: 12),
+                itemBuilder: (ctx, index) {
+                  final part = plan.projectedParts[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: part.isSingleOversizedPage
+                                ? Colors.amber.shade100
+                                : AppColors.primary.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${part.partNumber}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: part.isSingleOversizedPage ? Colors.amber.shade900 : AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Part ${part.partNumber}: ${part.pageRangeLabel}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              if (part.isSingleOversizedPage)
+                                Text(
+                                  'Single oversized page (~${part.formattedSize})',
+                                  style: TextStyle(fontSize: 10, color: Colors.amber.shade900),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Text(
+                            '~${part.formattedSize}',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  // ============================================================================
+  // COMPLETED RESULTS VIEW (POST-SPLIT)
+  // ============================================================================
+
+  Widget _buildResultsView() {
+    final res = _completedResult!;
+    final totalOutBytes = res.parts.fold(0, (sum, p) => sum + p.actualSizeBytes);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Success Card
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+              boxShadow: AppColors.subtleShadow,
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 36),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Size-Based Partition Complete!',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Generated ${res.parts.length} independent PDF files strictly staying under $_targetSizeMb MB without compression.',
+                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildMetricColumn('Parts', '${res.parts.length} files'),
+                      Container(width: 1, height: 28, color: AppColors.border),
+                      _buildMetricColumn('Total Output', FileUtils.formatBytes(totalOutBytes)),
+                      Container(width: 1, height: 28, color: AppColors.border),
+                      _buildMetricColumn('Time', '${(res.duration.inMilliseconds / 1000).toStringAsFixed(1)}s'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // ZIP Download Option Card
+          if (res.zipFile != null && res.zipFile!.existsSync()) ...[
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF003B20).withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.folder_zip_rounded, color: Colors.white, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'All Parts Packaged in ZIP',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${res.parts.length} files (${FileUtils.formatBytes(res.zipFile!.lengthSync())})',
+                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: _shareAllZip,
+                    icon: const Icon(Icons.share_rounded, size: 16),
+                    label: const Text('Share ZIP'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Oversized Notice if applicable
+          if (res.hasOversizedPages) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.amber.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.amber.shade300),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, color: Colors.amber.shade900, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Page(s) ${res.singleOversizedPages.join(', ')} exceeded target size individually and were saved at 100% full original quality in their own parts.',
+                      style: TextStyle(fontSize: 11, color: Colors.amber.shade900),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Section Title
+          const Text(
+            'Generated PDF Parts',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          ),
+          const SizedBox(height: 10),
+
+          // List of Generated Parts
+          ...res.parts.map((part) => _buildGeneratedPartCard(part)),
+
+          const SizedBox(height: 20),
+
+          // Bottom Action Row
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _resetScreen,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    side: const BorderSide(color: AppColors.border),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Split Another File', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Done', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGeneratedPartCard(SplitPartPartition part) {
+    final file = part.file;
+    final doc = part.document;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppColors.subtleShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.primary, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Part ${part.partNumber} (${part.pageRangeLabel})',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      part.file?.path.split(RegExp(r'[\\/]')).last ?? 'part_${part.partNumber}.pdf',
+                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  part.formattedSize,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(Icons.shield_rounded, size: 13, color: AppColors.primary),
+                  SizedBox(width: 4),
+                  Text('Local Vault', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                ],
+              ),
+              const Spacer(),
+              if (doc != null)
+                TextButton.icon(
+                  onPressed: () => _previewDocument(doc),
+                  icon: const Icon(Icons.visibility_outlined, size: 16),
+                  label: const Text('Preview', style: TextStyle(fontSize: 12)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  ),
+                ),
+              if (file != null) ...[
+                TextButton.icon(
+                  onPressed: () => _openFile(file),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: const Text('Open', style: TextStyle(fontSize: 12)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => _shareFile(file, 'Part ${part.partNumber}'),
+                  icon: const Icon(Icons.share_outlined, size: 16),
+                  label: const Text('Share', style: TextStyle(fontSize: 12)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricColumn(String label, String value) {
+    return Column(
+      children: [
+        Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+        const SizedBox(height: 2),
+        Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+      ],
     );
   }
 

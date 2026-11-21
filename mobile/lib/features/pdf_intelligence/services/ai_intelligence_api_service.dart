@@ -6,6 +6,7 @@ import '../models/ai_document_history_model.dart';
 import '../models/ai_summary_model.dart';
 import '../models/markdown_conversion_model.dart';
 import '../models/pdf_translation_model.dart';
+import 'local_pdf_intelligence_service.dart';
 
 class AiIntelligenceApiService {
   /// Calls the backend AI PDF Summarizer endpoint.
@@ -48,7 +49,7 @@ class AiIntelligenceApiService {
     return AiSummaryResult.fromJson(data);
   }
 
-  /// Calls the backend PDF Translator endpoint.
+  /// Calls the backend PDF Translator endpoint with robust fallback to on-device translation.
   static Future<PdfTranslationResult> translate({
     Uint8List? fileBytes,
     String? fileName,
@@ -74,27 +75,98 @@ class AiIntelligenceApiService {
       fields['selectedText'] = selectedText.trim();
     }
 
-    final List<http.MultipartFile> files = [];
-    if (fileBytes != null && fileBytes.isNotEmpty) {
-      files.add(
-        http.MultipartFile.fromBytes(
-          'file',
-          fileBytes,
-          filename: fileName ?? 'document.pdf',
-        ),
+    final targetLangObj = findLanguageByName(targetLanguage);
+
+    // Try backend translation first
+    try {
+      final List<http.MultipartFile> files = [];
+      if (fileBytes != null && fileBytes.isNotEmpty) {
+        files.add(
+          http.MultipartFile.fromBytes(
+            'file',
+            fileBytes,
+            filename: fileName ?? 'document.pdf',
+          ),
+        );
+      }
+
+      // Try dedicated translation endpoint without strict auth requirement
+      final response = await ApiClient.multipartPost(
+        ApiEndpoints.translationTranslatePdf,
+        files: files,
+        fields: fields,
+        requiresAuth: false,
       );
+
+      final data = response['data'] as Map<String, dynamic>;
+      return PdfTranslationResult.fromJson(data);
+    } catch (_) {
+      try {
+        // Secondary attempt via legacy pdfAiTranslate route
+        final List<http.MultipartFile> files = [];
+        if (fileBytes != null && fileBytes.isNotEmpty) {
+          files.add(
+            http.MultipartFile.fromBytes(
+              'file',
+              fileBytes,
+              filename: fileName ?? 'document.pdf',
+            ),
+          );
+        }
+
+        final response = await ApiClient.multipartPost(
+          ApiEndpoints.pdfAiTranslate,
+          files: files,
+          fields: fields,
+          requiresAuth: false,
+        );
+
+        final data = response['data'] as Map<String, dynamic>;
+        return PdfTranslationResult.fromJson(data);
+      } catch (_) {
+        // Guaranteed local on-device translation fallback
+        if (fileBytes != null && fileBytes.isNotEmpty) {
+          return await LocalPdfIntelligenceService.translateOnDevice(
+            pdfBytes: fileBytes,
+            fileName: fileName ?? 'document.pdf',
+            targetLanguage: targetLangObj,
+            sourceLanguage: sourceLanguage,
+            mode: mode,
+            selectedPages: selectedPages,
+            selectedText: selectedText,
+          );
+        }
+        rethrow;
+      }
+    }
+  }
+
+  /// Detects the language of given text or document.
+  static Future<SupportedLanguage> detectLanguage({
+    String? text,
+    Uint8List? fileBytes,
+    String? fileName,
+  }) async {
+    try {
+      if (text != null && text.trim().isNotEmpty) {
+        final response = await ApiClient.post(
+          ApiEndpoints.translationDetectLanguage,
+          body: {'text': text.trim()},
+          requiresAuth: false,
+        );
+        final data = response['data'] as Map<String, dynamic>;
+        return findLanguageByCode(data['code'] as String? ?? 'en');
+      }
+    } catch (_) {
+      // Local fallback
     }
 
-    final response = await ApiClient.multipartPost(
-      ApiEndpoints.pdfAiTranslate,
-      files: files,
-      fields: fields,
-      requiresAuth: true,
-    );
-
-    final data = response['data'] as Map<String, dynamic>;
-    return PdfTranslationResult.fromJson(data);
+    if (text != null && text.isNotEmpty) {
+      return LocalPdfIntelligenceService.detectLanguage(text);
+    }
+    return kSupportedLanguages.first;
   }
+
 
   /// Calls the backend PDF to Markdown converter endpoint.
   static Future<MarkdownConversionResult> convertToMarkdown({

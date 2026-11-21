@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/network/api_client.dart';
 import '../../documents/models/document_model.dart';
+import '../../editor/services/docx_import_service.dart';
 import 'local_pdf_service.dart';
 
 enum ConversionMode {
@@ -68,10 +69,12 @@ class PdfConversionApiService {
         final bytes = await ApiClient.downloadBytes('/documents/$docId/download');
         await localFile.writeAsBytes(bytes, flush: true);
 
+        final extractedContent = await DocxImportService.extractPlainText(localFile);
         final docModel = DocumentModel(
           id: docId,
           title: title,
           fileName: '$title.docx',
+          content: extractedContent.isNotEmpty ? extractedContent : null,
           mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           fileSizeBytes: bytes.length,
           storagePath: localFile.path,
