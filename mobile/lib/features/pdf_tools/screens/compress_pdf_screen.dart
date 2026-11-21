@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/file_utils.dart';
+import '../../../core/widgets/universal_operation_success_screen.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../documents/widgets/storage_limit_dialog.dart';
@@ -287,16 +288,24 @@ class _CompressPdfScreenState extends State<CompressPdfScreen> {
   }
 
   void _showResultModal(CompressPdfExecutionResult res) {
-    showModalBottomSheet(
-      context: context,
-      isDismissible: true,
-      enableDrag: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _buildResultBottomSheet(ctx, res),
+    UniversalOperationSuccessScreen.show(
+      context,
+      document: res.document,
+      operationName: 'Compress PDF',
+      successTitle: res.isReduced ? 'Compression Successful!' : 'File Maximally Optimized',
+      successDescription: res.summaryMessage,
+      originalFileName: _selectedFile?.path.split(RegExp(r'[\\/]')).last,
+      originalFileSizeBytes: res.originalSizeBytes,
+      pageCount: res.pageCount,
+      customMetrics: {
+        'Optimized Ratio': '${res.reductionPercentage.toStringAsFixed(1)}%',
+        if (res.imagesOptimizedCount > 0) 'Images Compressed': '${res.imagesOptimizedCount}',
+        'Processing Time': '${res.duration.inMilliseconds} ms',
+      },
     );
   }
 
+  // ignore: unused_element
   Widget _buildResultBottomSheet(BuildContext ctx, CompressPdfExecutionResult res) {
     final bool isSuccess = res.isReduced;
     final String title = isSuccess ? 'Compression Successful!' : 'File Maximally Optimized';

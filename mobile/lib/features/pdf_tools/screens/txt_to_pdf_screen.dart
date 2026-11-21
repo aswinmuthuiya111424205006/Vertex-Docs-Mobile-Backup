@@ -6,6 +6,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/universal_operation_success_screen.dart';
 import '../services/document_conversion_engine.dart';
 import '../services/local_pdf_service.dart';
 import '../widgets/document_picker_hero_card.dart';
@@ -114,6 +115,16 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
           _result = result;
           _isProcessing = false;
         });
+
+        UniversalOperationSuccessScreen.show(
+          context,
+          document: result.document,
+          operationName: 'TXT to PDF',
+          successTitle: 'TXT Converted to PDF!',
+          successDescription: 'Text document formatted and saved to your Local Vault.',
+          originalFileName: _fileName,
+          pageCount: result.pageCount,
+        );
       }
     } catch (e) {
       if (mounted) {

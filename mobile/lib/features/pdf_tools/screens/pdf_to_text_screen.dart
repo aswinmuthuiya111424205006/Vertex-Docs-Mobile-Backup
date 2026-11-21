@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/universal_operation_success_screen.dart';
 import '../services/extraction_format_engine.dart';
 import '../widgets/document_picker_hero_card.dart';
 import '../widgets/fixed_bottom_action_bar.dart';
@@ -154,6 +155,22 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
           _result = res;
           _activePageTab = 0;
         });
+
+        if (res.document != null) {
+          UniversalOperationSuccessScreen.show(
+            context,
+            document: res.document!,
+            operationName: 'PDF to Text',
+            successTitle: 'Text Extraction Complete!',
+            successDescription: 'Extracted ${res.totalWords} words into text document.',
+            originalFileName: _fileName,
+            customMetrics: {
+              'Total Words': '${res.totalWords}',
+              'Total Characters': '${res.totalCharacters}',
+              'Pages Processed': '${res.pages.length}',
+            },
+          );
+        }
       }
     } catch (e) {
       if (mounted) {

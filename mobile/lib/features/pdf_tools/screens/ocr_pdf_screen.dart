@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
+import '../../../core/widgets/universal_operation_success_screen.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../pdf_intelligence/models/ocr_models.dart';
 import '../../pdf_intelligence/screens/ai_pdf_summarizer_screen.dart';
@@ -312,14 +313,19 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
           _selectedResultPage = 0;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.primary,
-            content: Text(
-              'OCR Complete! ${result.totalWords} words recognized across ${result.pages.length} pages.',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
+        UniversalOperationSuccessScreen.show(
+          context,
+          document: result.document,
+          operationName: 'OCR PDF',
+          successTitle: 'OCR Complete!',
+          successDescription: '${result.totalWords} words recognized across ${result.pages.length} pages.',
+          originalFileName: _selectedFile?.path.split(RegExp(r'[\\/]')).last,
+          pageCount: result.pages.length,
+          customMetrics: {
+            'Recognized Words': '${result.totalWords}',
+            'OCR Mode': _selectedMode == OcrMode.advanced ? 'Advanced (Pro)' : 'Standard',
+            'Recognized Pages': '${result.pages.length}',
+          },
         );
       }
     } catch (e) {

@@ -2,12 +2,11 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
+import '../../../core/widgets/universal_operation_success_screen.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../preview/screens/pdf_preview_screen.dart';
@@ -626,222 +625,19 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
   }
 
   void _showSuccessSheet(MergePdfEngineResult result) {
-    showModalBottomSheet(
-      context: context,
-      isDismissible: false,
-      enableDrag: false,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Success Header Icon
-              Center(
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.success,
-                    size: 38,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'PDFs Merged Successfully!',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Saved privately to your Local Vault. No cloud quota was used.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 20),
-
-              // File Details Card with verified telemetry
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.pdfRedLight,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.picture_as_pdf_rounded,
-                            color: AppColors.pdfRed,
-                            size: 28,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                result.document.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${result.telemetry.formattedOutputSize}  •  ${result.telemetry.outputPageCount} pages',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Divider(height: 1),
-                    const SizedBox(height: 10),
-                    // Telemetry row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${result.telemetry.inputFilesCount} files merged (${result.telemetry.inputPagesCount} pages)',
-                          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                        ),
-                        Text(
-                          'Rendered in ${result.telemetry.formattedDuration}',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.success),
-                        ),
-                      ],
-                    ),
-                    if (result.telemetry.duplicatesOmitted > 0) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(Icons.content_cut_rounded, size: 12, color: AppColors.accentViolet),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${result.telemetry.duplicatesOmitted} duplicate page(s) omitted per selection',
-                            style: const TextStyle(fontSize: 11, color: AppColors.accentViolet),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Action Buttons Row
-              Row(
-                children: [
-                  // Share Button
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        if (result.outputFile.existsSync()) {
-                          SharePlus.instance.share(
-                            ShareParams(
-                              files: [XFile(result.outputFile.path)],
-                              text: result.document.title,
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.share_outlined, size: 18),
-                      label: const Text('Share'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        side: const BorderSide(color: AppColors.border),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Open PDF Button
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        if (result.outputFile.existsSync()) {
-                          OpenFilex.open(result.outputFile.path);
-                        } else {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (c) =>
-                                  PdfPreviewScreen(document: result.document),
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.visibility_outlined, size: 18),
-                      label: const Text('Open PDF'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              TextButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  Navigator.of(context).pop();
-                },
-                child: const Text(
-                  'Back to PDF Tools',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    UniversalOperationSuccessScreen.show(
+      context,
+      document: result.document,
+      operationName: 'Merge PDF',
+      successTitle: 'PDFs Merged Successfully!',
+      successDescription: 'Saved privately to your Local Vault. No cloud quota was used.',
+      pageCount: result.telemetry.outputPageCount,
+      customMetrics: {
+        'Merged Files': '${result.telemetry.inputFilesCount} PDFs',
+        'Processing Time': result.telemetry.formattedDuration,
+        if (result.telemetry.duplicatesOmitted > 0)
+          'Duplicates Omitted': '${result.telemetry.duplicatesOmitted}',
+      },
     );
   }
 
