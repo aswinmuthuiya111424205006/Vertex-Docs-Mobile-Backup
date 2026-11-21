@@ -78,15 +78,19 @@ class _PageRangeSelectorWidgetState extends State<PageRangeSelectorWidget> {
                 color: AppColors.accentViolet,
               ),
               const SizedBox(width: 8),
-              const Text(
-                'Page Selection & Ranges',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+              const Expanded(
+                child: Text(
+                  'Page Selection & Ranges',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Text(
                 '${widget.totalPages} pages available',
                 style: const TextStyle(

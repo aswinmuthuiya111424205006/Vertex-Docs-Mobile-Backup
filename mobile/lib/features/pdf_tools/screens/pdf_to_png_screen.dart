@@ -157,10 +157,12 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
       );
 
       if (mounted) {
-        setState(() {
-          _result = res;
-        });
-        await _ensureFilesRegistered();
+        await _registerFiles(res);
+        if (mounted) {
+          setState(() {
+            _result = res;
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -180,15 +182,15 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
 
   /// Registers converted PNG page files and ZIP archive in persistent local DocumentProvider
   /// ensuring they persist across logout, app restart, and login without duplicating records.
-  Future<void> _ensureFilesRegistered() async {
-    if (_result == null || !mounted) return;
+  Future<void> _registerFiles(PdfToPngResult result) async {
+    if (!mounted) return;
     try {
       final docProvider = context.read<DocumentProvider>();
       final baseTitle = _outputTitleController.text.trim().isNotEmpty
           ? _outputTitleController.text.trim()
           : (_fileName?.replaceAll('.pdf', '') ?? 'Rendered_Pages');
 
-      for (final info in _result!.imageInfos) {
+      for (final info in result.imageInfos) {
         if (!_registeredFilePaths.contains(info.file.path)) {
           final fileName = info.file.path.split(RegExp(r'[\\/]')).last;
           final doc = DocumentModel(
@@ -207,10 +209,10 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
         }
       }
 
-      if (_result!.zipFile != null &&
-          _result!.zipFile!.existsSync() &&
-          !_registeredFilePaths.contains(_result!.zipFile!.path)) {
-        final zipFile = _result!.zipFile!;
+      if (result.zipFile != null &&
+          result.zipFile!.existsSync() &&
+          !_registeredFilePaths.contains(result.zipFile!.path)) {
+        final zipFile = result.zipFile!;
         final zipName = zipFile.path.split(RegExp(r'[\\/]')).last;
         final zipDoc = DocumentModel(
           id: 'vault-zip-${zipFile.path.hashCode.abs()}',
@@ -228,6 +230,12 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
       }
     } catch (e) {
       debugPrint('[PdfToPngScreen] Failed to register files in DocumentProvider: $e');
+    }
+  }
+
+  Future<void> _ensureFilesRegistered() async {
+    if (_result != null) {
+      await _registerFiles(_result!);
     }
   }
 
@@ -735,6 +743,9 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.primary,
                           side: const BorderSide(color: AppColors.primary),
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                       ),
                     ],

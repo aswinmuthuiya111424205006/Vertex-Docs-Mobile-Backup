@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -78,11 +76,15 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
 
   void _goToPage(int index) {
     if (index >= 0 && index < widget.imageInfos.length) {
-      _pageController.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
+      setState(() => _currentIndex = index);
+      if (_pageController.hasClients) {
+        _pageController.animateToPage(
+          index,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        );
+      }
+      _scrollToThumbnail(index);
     }
   }
 
@@ -97,7 +99,8 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
       final current = _transformationControllers[_currentIndex].value;
       final scale = current.getMaxScaleOnAxis();
       if (scale < 4.5) {
-        _transformationControllers[_currentIndex].value = current.scaled(1.3, 1.3);
+        _transformationControllers[_currentIndex].value =
+            Matrix4.copy(current)..multiply(Matrix4.diagonal3Values(1.3, 1.3, 1.0));
       }
     }
   }
@@ -107,7 +110,8 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
       final current = _transformationControllers[_currentIndex].value;
       final scale = current.getMaxScaleOnAxis();
       if (scale > 0.8) {
-        _transformationControllers[_currentIndex].value = current.scaled(0.75, 0.75);
+        _transformationControllers[_currentIndex].value =
+            Matrix4.copy(current)..multiply(Matrix4.diagonal3Values(0.75, 0.75, 1.0));
       } else {
         _resetZoom();
       }
@@ -122,9 +126,7 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
     if (currentScale > 1.2) {
       controller.value = Matrix4.identity();
     } else {
-      final zoomed = Matrix4.identity()
-        ..scale(2.5, 2.5);
-      controller.value = zoomed;
+      controller.value = Matrix4.diagonal3Values(2.5, 2.5, 1.0);
     }
   }
 
@@ -288,8 +290,6 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
       );
     }
 
-    final currentInfo = widget.imageInfos[_currentIndex];
-
     return Scaffold(
       backgroundColor: const Color(0xFF030E09),
       extendBodyBehindAppBar: true,
@@ -333,26 +333,55 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
                   onPressed: _resetZoom,
                 ),
                 IconButton(
-                  tooltip: 'Image Details',
-                  icon: const Icon(Icons.info_outline_rounded, color: Colors.white),
-                  onPressed: _showImageDetailsSheet,
-                ),
-                IconButton(
                   tooltip: 'Share Page',
                   icon: const Icon(Icons.share_rounded, color: Colors.white),
                   onPressed: _shareCurrentPage,
                 ),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+                  tooltip: 'More Options',
+                  onSelected: (val) {
+                    if (val == 'share_all') {
+                      _shareAllPages();
+                    } else if (val == 'details') {
+                      _showImageDetailsSheet();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'share_all',
+                      child: Row(
+                        children: [
+                          Icon(Icons.share_outlined, size: 18),
+                          SizedBox(width: 8),
+                          Text('Share All PNG Pages'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'details',
+                      child: Row(
+                        children: [
+                          Icon(Icons.info_outline_rounded, size: 18),
+                          SizedBox(width: 8),
+                          Text('Page Details'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ],
             )
           : null,
-      body: GestureDetector(
-        onTap: () => setState(() => _showControls = !_showControls),
-        onDoubleTap: _handleDoubleTap,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // PageView for swiping between converted PNG images
-            PageView.builder(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // PageView for swiping between converted PNG images
+          GestureDetector(
+            onTap: () => setState(() => _showControls = !_showControls),
+            onDoubleTap: _handleDoubleTap,
+            behavior: HitTestBehavior.opaque,
+            child: PageView.builder(
               controller: _pageController,
               itemCount: widget.imageInfos.length,
               onPageChanged: _onPageChanged,
@@ -397,6 +426,7 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
                 );
               },
             ),
+          ),
 
             // Top Quick Floating Controls (when app bar is shown)
             if (_showControls)
@@ -454,17 +484,18 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Navigation Bar: Prev, Page Indicator, Next
+                      // Navigation Bar: Prev, Page Indicator, Next (Cleanly Centered)
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.chevron_left_rounded, size: 30),
+                            icon: const Icon(Icons.chevron_left_rounded, size: 28),
                             color: _currentIndex > 0 ? Colors.white : Colors.white24,
                             onPressed: _currentIndex > 0 ? () => _goToPage(_currentIndex - 1) : null,
                           ),
+                          const SizedBox(width: 12),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                             decoration: BoxDecoration(
                               color: AppColors.forestGreen,
                               borderRadius: BorderRadius.circular(16),
@@ -483,16 +514,12 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '• ${currentInfo.width}×${currentInfo.height}',
-                                  style: const TextStyle(color: Colors.white70, fontSize: 11),
-                                ),
                               ],
                             ),
                           ),
+                          const SizedBox(width: 12),
                           IconButton(
-                            icon: const Icon(Icons.chevron_right_rounded, size: 30),
+                            icon: const Icon(Icons.chevron_right_rounded, size: 28),
                             color: _currentIndex < widget.imageInfos.length - 1 ? Colors.white : Colors.white24,
                             onPressed: _currentIndex < widget.imageInfos.length - 1
                                 ? () => _goToPage(_currentIndex + 1)
@@ -509,7 +536,7 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
                           controller: _thumbnailScrollController,
                           scrollDirection: Axis.horizontal,
                           itemCount: widget.imageInfos.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
                           itemBuilder: (context, idx) {
                             final info = widget.imageInfos[idx];
                             final isSelected = idx == _currentIndex;
@@ -582,7 +609,6 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
               ),
           ],
         ),
-      ),
-    );
+      );
   }
 }
