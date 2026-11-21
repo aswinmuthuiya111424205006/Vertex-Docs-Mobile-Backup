@@ -340,17 +340,25 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
                                   Positioned.fill(
                                     child: Padding(
                                       padding: const EdgeInsets.all(2.0),
-                                      child: widget.overlayChild!,
+                                      child: Transform.rotate(
+                                        angle: widget.elementRotation * (pi / 180.0),
+                                        alignment: Alignment.center,
+                                        child: widget.overlayChild!,
+                                      ),
                                     ),
                                   )
                                 else
                                   Center(
-                                    child: Text(
-                                      widget.label,
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.primary,
+                                    child: Transform.rotate(
+                                      angle: widget.elementRotation * (pi / 180.0),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        widget.label,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.primary,
+                                        ),
                                       ),
                                     ),
                                   ),

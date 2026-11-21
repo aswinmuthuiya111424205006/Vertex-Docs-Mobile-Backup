@@ -3004,17 +3004,22 @@ class LocalPdfService {
         if (signature.signatureBytes != null && signature.signatureBytes!.isNotEmpty) {
           final image = sf.PdfBitmap(signature.signatureBytes!);
           target.graphics.save();
-          if (signature.rotation != 0) {
+          final normalizedRotation = (signature.rotation % 360 + 360) % 360;
+          if (normalizedRotation != 0) {
             final cx = signature.x + signature.width / 2;
             final cy = signature.y + signature.height / 2;
             target.graphics.translateTransform(cx, cy);
-            target.graphics.rotateTransform(signature.rotation);
-            target.graphics.translateTransform(-cx, -cy);
+            target.graphics.rotateTransform(normalizedRotation);
+            target.graphics.drawImage(
+              image,
+              Rect.fromLTWH(-signature.width / 2, -signature.height / 2, signature.width, signature.height),
+            );
+          } else {
+            target.graphics.drawImage(
+              image,
+              Rect.fromLTWH(signature.x, signature.y, signature.width, signature.height),
+            );
           }
-          target.graphics.drawImage(
-            image,
-            Rect.fromLTWH(signature.x, signature.y, signature.width, signature.height),
-          );
           target.graphics.restore();
         }
 
@@ -3105,18 +3110,22 @@ class LocalPdfService {
           g.setTransparency(img.opacity.clamp(0.05, 1.0));
         }
 
-        if (img.rotation != 0) {
+        final normalizedRotation = (img.rotation % 360 + 360) % 360;
+        if (normalizedRotation != 0) {
           final cx = img.x + img.width / 2;
           final cy = img.y + img.height / 2;
           g.translateTransform(cx, cy);
-          g.rotateTransform(img.rotation);
-          g.translateTransform(-cx, -cy);
+          g.rotateTransform(normalizedRotation);
+          g.drawImage(
+            bitmap,
+            Rect.fromLTWH(-img.width / 2, -img.height / 2, img.width, img.height),
+          );
+        } else {
+          g.drawImage(
+            bitmap,
+            Rect.fromLTWH(img.x, img.y, img.width, img.height),
+          );
         }
-
-        g.drawImage(
-          bitmap,
-          Rect.fromLTWH(img.x, img.y, img.width, img.height),
-        );
         g.restore();
       }
     }
