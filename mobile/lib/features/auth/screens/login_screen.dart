@@ -149,12 +149,15 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isCompact = screenHeight < 720;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        toolbarHeight: isCompact ? 38 : 46,
         actions: [
           IconButton(
             tooltip: 'Server Connectivity Settings',
@@ -166,7 +169,10 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 12.0),
+            padding: EdgeInsets.symmetric(
+              horizontal: isCompact ? 20.0 : 24.0,
+              vertical: isCompact ? 4.0 : 12.0,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Form(
@@ -176,43 +182,46 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Brand Icon & Badge
-                    const Center(
+                    Center(
                       child: VertexLogo(
-                        size: 68,
+                        size: isCompact ? 46 : 60,
                         showText: false,
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    SizedBox(height: isCompact ? 10 : 16),
 
                     // Header Titles
-                    const Text(
+                    Text(
                       'Welcome to Vertex Docs',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 24,
+                        fontSize: isCompact ? 20 : 23,
                         fontWeight: FontWeight.w800,
                         color: AppColors.text,
                         letterSpacing: -0.5,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
+                    const SizedBox(height: 4),
+                    Text(
                       'Secure on-device & cloud document intelligence',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: isCompact ? 12.5 : 13.5,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    SizedBox(height: isCompact ? 14 : 22),
 
                     // Card Container
                     Container(
-                      padding: const EdgeInsets.all(24.0),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isCompact ? 18.0 : 24.0,
+                        vertical: isCompact ? 16.0 : 22.0,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(isCompact ? 20 : 24),
                         border: Border.all(color: AppColors.border),
                         boxShadow: const [
                           BoxShadow(
@@ -245,7 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 18),
+                          SizedBox(height: isCompact ? 12 : 16),
 
                           // Password Field
                           CustomTextField(
@@ -270,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 12),
+                          SizedBox(height: isCompact ? 8 : 10),
 
                           // Forgot Password Action
                           Align(
@@ -300,15 +309,16 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 24),
+                          SizedBox(height: isCompact ? 14 : 20),
 
                           // Login Button
                           PrimaryButton(
                             label: 'Sign In',
+                            height: isCompact ? 48 : 52,
                             isLoading: authProvider.isLoading && !_isGoogleSigningIn,
                             onPressed: _isGoogleSigningIn ? null : _submitLogin,
                           ),
-                          const SizedBox(height: 18),
+                          SizedBox(height: isCompact ? 12 : 16),
 
                           // OR Divider
                           Row(
@@ -333,78 +343,81 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 18),
+                          SizedBox(height: isCompact ? 12 : 16),
 
-                          // Continue with Google Button
-                          InkWell(
-                            onTap: (authProvider.isLoading || _isGoogleSigningIn)
-                                ? null
-                                : _submitGoogleLogin,
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: const Color(0xFFD3D8E0),
-                                  width: 1.2,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x06000000),
-                                    blurRadius: 8,
-                                    offset: Offset(0, 2),
+                          // Continue with Google Button - Guaranteed visible unconditionally
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: (authProvider.isLoading || _isGoogleSigningIn)
+                                  ? null
+                                  : _submitGoogleLogin,
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                height: isCompact ? 48 : 52,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: const Color(0xFFD3D8E0),
+                                    width: 1.2,
                                   ),
-                                ],
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    if (_isGoogleSigningIn) ...[
-                                      const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.2,
-                                          valueColor: AlwaysStoppedAnimation<Color>(
-                                            AppColors.primary,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      const Flexible(
-                                        child: Text(
-                                          'Connecting to Google...',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.text,
-                                          ),
-                                        ),
-                                      ),
-                                    ] else ...[
-                                      const GoogleLogo(size: 20),
-                                      const SizedBox(width: 10),
-                                      const Flexible(
-                                        child: Text(
-                                          'Continue with Google',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.text,
-                                            letterSpacing: 0.1,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x06000000),
+                                      blurRadius: 8,
+                                      offset: Offset(0, 2),
+                                    ),
                                   ],
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      if (_isGoogleSigningIn) ...[
+                                        const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.2,
+                                            valueColor: AlwaysStoppedAnimation<Color>(
+                                              AppColors.primary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        const Flexible(
+                                          child: Text(
+                                            'Connecting to Google...',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.text,
+                                            ),
+                                          ),
+                                        ),
+                                      ] else ...[
+                                        const GoogleLogo(size: 20),
+                                        const SizedBox(width: 10),
+                                        const Flexible(
+                                          child: Text(
+                                            'Continue with Google',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF1F1F1F),
+                                              letterSpacing: 0.1,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -412,7 +425,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    SizedBox(height: isCompact ? 14 : 22),
 
                     // Sign Up Prompt
                     Wrap(
@@ -446,7 +459,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: isCompact ? 8 : 16),
                   ],
                 ),
               ),

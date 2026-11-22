@@ -76,7 +76,10 @@ class ApiConfig {
   );
 
   /// Returns true if Google OAuth Web Client ID is configured at build time
-  static bool get isGoogleSignInConfigured => googleWebClientId.trim().isNotEmpty;
+  static bool get isGoogleSignInConfigured {
+    final id = googleWebClientId.trim();
+    return id.isNotEmpty && id != 'YOUR_WEB_CLIENT_ID' && !id.startsWith('YOUR_');
+  }
 
   static const String usbDefaultUrl = 'http://127.0.0.1:5000/api';
   static const String wifiDefaultHostIp = '192.168.1.5';
