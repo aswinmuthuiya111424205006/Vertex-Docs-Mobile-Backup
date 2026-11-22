@@ -1,4 +1,4 @@
-import * as xlsx from "xlsx";
+import ExcelJS from "exceljs";
 import { AppError } from "../../errors/app-error";
 import {
   DocumentIR,
@@ -57,7 +57,9 @@ export class PdfToXlsxService {
     // 2. Extract Document IR
     const ir: DocumentIR = await PdfLayoutExtractorService.extractDocumentIR(buffer, title);
 
-    const wb = xlsx.utils.book_new();
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "JM Doxs";
+    wb.created = new Date();
 
     let totalTables = 0;
     let totalTableRows = 0;
@@ -66,8 +68,6 @@ export class PdfToXlsxService {
     let totalHeadings = 0;
 
     // 3. Process Pages & Tables
-    let sheetIndex = 1;
-
     for (const page of ir.pages) {
       const tableBlocks = page.blocks.filter((b) => b.type === "table") as TableBlockNode[];
       const textBlocks = page.blocks.filter(
@@ -99,10 +99,11 @@ export class PdfToXlsxService {
           }
 
           if (aoa.length > 2) {
-            const sheetName = this.sanitizeSheetName(`Page_${page.pageNumber}`, wb.SheetNames);
-            const ws = xlsx.utils.aoa_to_sheet(aoa);
-            ws["!cols"] = [{ wch: 80 }];
-            xlsx.utils.book_append_sheet(wb, ws, sheetName);
+            const existingSheetNames = wb.worksheets.map((s) => s.name);
+            const sheetName = this.sanitizeSheetName(`Page_${page.pageNumber}`, existingSheetNames);
+            const ws = wb.addWorksheet(sheetName);
+            ws.addRows(aoa);
+            ws.getColumn(1).width = 80;
           }
         }
         continue;
@@ -132,30 +133,30 @@ export class PdfToXlsxService {
             ? `Page_${page.pageNumber}`
             : `P${page.pageNumber}_Table_${tIdx + 1}`;
 
-        const sheetName = this.sanitizeSheetName(baseSheetName, wb.SheetNames);
-        const ws = xlsx.utils.aoa_to_sheet(aoa);
+        const existingSheetNames = wb.worksheets.map((s) => s.name);
+        const sheetName = this.sanitizeSheetName(baseSheetName, existingSheetNames);
+        const ws = wb.addWorksheet(sheetName);
+        ws.addRows(aoa);
 
         // Apply column widths
         if (table.columnWidthsPt && table.columnWidthsPt.length > 0) {
-          ws["!cols"] = table.columnWidthsPt.map((wPt) => ({
-            wch: Math.max(12, Math.round(wPt / 6.0)),
-          }));
+          table.columnWidthsPt.forEach((wPt, idx) => {
+            ws.getColumn(idx + 1).width = Math.max(12, Math.round(wPt / 6.0));
+          });
         }
-
-        xlsx.utils.book_append_sheet(wb, ws, sheetName);
       }
     }
 
     // If workbook has no sheets (e.g. pure image PDF), add fallback empty sheet
-    if (wb.SheetNames.length === 0) {
+    if (wb.worksheets.length === 0) {
       const fallbackName = "No_Tables_Found";
-      const ws = xlsx.utils.aoa_to_sheet([
+      const ws = wb.addWorksheet(fallbackName);
+      ws.addRows([
         ["Vertex Docs — Table Extraction"],
         ["Notice: No structured tabular data was found in the provided PDF."],
         [`Processed ${ir.pages.length} page(s).`],
       ]);
-      ws["!cols"] = [{ wch: 60 }];
-      xlsx.utils.book_append_sheet(wb, ws, fallbackName);
+      ws.getColumn(1).width = 60;
       warnings.push({
         code: "DOCUMENT_NO_TABLES",
         pageNumber: 1,
@@ -164,8 +165,8 @@ export class PdfToXlsxService {
       });
     }
 
-    const xlsxRaw = xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
-    const xlsxBuffer = Buffer.isBuffer(xlsxRaw) ? xlsxRaw : Buffer.from(xlsxRaw);
+    const uint8Array = await wb.xlsx.writeBuffer();
+    const xlsxBuffer = Buffer.from(uint8Array);
     const executionTimeMs = Date.now() - startTime;
 
     return {

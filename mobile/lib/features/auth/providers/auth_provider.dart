@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../core/config/api_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../../../core/storage/preference_storage.dart';
@@ -172,10 +174,101 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> signInWithGoogle() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      if (!ApiConfig.isGoogleSignInConfigured) {
+        if (kDebugMode) {
+          debugPrint(
+            '[AuthProvider] Google Sign-In not configured: GOOGLE_WEB_CLIENT_ID is empty.',
+          );
+        }
+        _errorMessage =
+            'Google Sign-In is not configured. Please build the app with --dart-define=GOOGLE_WEB_CLIENT_ID="your_client_id.apps.googleusercontent.com"';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      final googleSignIn = GoogleSignIn(
+        serverClientId: ApiConfig.googleWebClientId,
+        scopes: const ['email', 'profile'],
+      );
+
+      final GoogleSignInAccount? account = await googleSignIn.signIn();
+      if (account == null) {
+        // User cancelled account selection
+        if (kDebugMode) {
+          debugPrint('[AuthProvider] Google Sign-In cancelled by user.');
+        }
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      final GoogleSignInAuthentication auth = await account.authentication;
+      final String? idToken = auth.idToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        _errorMessage =
+            'Google authentication failed: No ID token returned. Ensure serverClientId matches your Web Application Client ID.';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      final res = await AuthApiService.googleAuth(idToken: idToken);
+
+      final userJson = res['user'] as Map<String, dynamic>;
+      _currentUser = UserModel.fromJson(userJson);
+      await PreferenceStorage.saveUserCache(_currentUser!.toJson());
+
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } on ApiException catch (e) {
+      if (kDebugMode) {
+        debugPrint(
+          '[AuthProvider] Google Sign-In API Exception [${e.statusCode}]: ${e.message}',
+        );
+      }
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    } on NetworkException catch (e) {
+      if (kDebugMode) {
+        debugPrint('[AuthProvider] Google Sign-In Network Exception: ${e.message}');
+      }
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    } catch (e, stack) {
+      if (kDebugMode) {
+        debugPrint('[AuthProvider] Google Sign-In Unexpected Exception: $e');
+        debugPrint('[AuthProvider] Stack trace: $stack');
+      }
+      _errorMessage = 'Google Sign-In failed: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<bool> register({
     required String email,
     required String password,
     String? fullName,
+    required bool termsAccepted,
+    required bool privacyNoticeAcknowledged,
+    String? termsVersion,
+    String? privacyPolicyVersion,
+    bool cloudAiConsent = false,
+    bool marketingOptIn = false,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -192,6 +285,12 @@ class AuthProvider extends ChangeNotifier {
         email: email,
         password: password,
         fullName: fullName,
+        termsAccepted: termsAccepted,
+        privacyNoticeAcknowledged: privacyNoticeAcknowledged,
+        termsVersion: termsVersion,
+        privacyPolicyVersion: privacyPolicyVersion,
+        cloudAiConsent: cloudAiConsent,
+        marketingOptIn: marketingOptIn,
       );
 
       final accessToken = res['accessToken']?.toString() ?? '';
@@ -256,6 +355,13 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       await AuthApiService.logout();
+    } catch (_) {}
+
+    try {
+      if (ApiConfig.isGoogleSignInConfigured) {
+        final googleSignIn = GoogleSignIn();
+        await googleSignIn.signOut();
+      }
     } catch (_) {}
 
     await TokenStorage.clearTokens();
@@ -342,6 +448,35 @@ class AuthProvider extends ChangeNotifier {
     );
     await PreferenceStorage.saveUserCache(_currentUser!.toJson());
     notifyListeners();
+  }
+
+  Future<bool> updateCloudAiConsent(bool consent) async {
+    try {
+      final res = await AuthApiService.updateCloudAiConsent(consent);
+      final data = res['data'] as Map<String, dynamic>? ?? res;
+      final bool newConsent = data['cloudAiConsent'] == true;
+      final DateTime? consentAt = data['cloudAiConsentAt'] != null
+          ? DateTime.tryParse(data['cloudAiConsentAt'].toString())
+          : (newConsent ? DateTime.now() : null);
+
+      if (_currentUser != null) {
+        _currentUser = _currentUser!.copyWith(
+          cloudAiConsent: newConsent,
+          cloudAiConsentAt: consentAt,
+        );
+        await PreferenceStorage.saveUserCache(_currentUser!.toJson());
+        notifyListeners();
+      }
+      return true;
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _errorMessage = 'Failed to update Cloud AI consent: $e';
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<void> refreshProfile() async {

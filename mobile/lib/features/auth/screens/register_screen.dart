@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/legal_config.dart';
 import '../../../shared/widgets/custom_text_field.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/vertex_logo.dart';
@@ -24,6 +26,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isPasswordVisible = false;
   bool _isConfirmVisible = false;
 
+  // Privacy & Consent state
+  bool _termsAccepted = false;
+  bool _privacyNoticeAcknowledged = false;
+  bool _cloudAiConsent = false;
+  bool _marketingOptIn = false;
+  bool _showConsentError = false;
+
   @override
   void dispose() {
     _fullNameController.dispose();
@@ -34,7 +43,45 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submitRegister() async {
+    // Production release gate: Block public production registration if legal documents are not approved
+    if (kReleaseMode && !LegalConfig.LEGAL_DOCUMENTS_APPROVED) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Registration Unavailable'),
+          content: const Text(
+            'Production account registration is temporarily paused pending publication '
+            'of final approved legal documents. Please check back soon or contact support.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _showConsentError = !_termsAccepted || !_privacyNoticeAcknowledged;
+    });
+
     if (!_formKey.currentState!.validate()) return;
+
+    if (!_termsAccepted || !_privacyNoticeAcknowledged) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Please accept the Terms of Service and acknowledge the Privacy Notice to continue.',
+          ),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     FocusScope.of(context).unfocus();
     final authProvider = context.read<AuthProvider>();
@@ -46,6 +93,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       email: normalizedEmail,
       password: _passwordController.text,
       fullName: normalizedName.isNotEmpty ? normalizedName : null,
+      termsAccepted: _termsAccepted,
+      privacyNoticeAcknowledged: _privacyNoticeAcknowledged,
+      termsVersion: LegalConfig.termsVersion,
+      privacyPolicyVersion: LegalConfig.privacyPolicyVersion,
+      cloudAiConsent: _cloudAiConsent,
+      marketingOptIn: _marketingOptIn,
     );
 
     if (success && mounted) {
@@ -262,6 +315,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               return null;
                             },
                           ),
+                          const SizedBox(height: 20),
+
+                          // Privacy & Consent Section
+                          _buildConsentSection(),
                           const SizedBox(height: 24),
 
                           // Create Account Button
@@ -308,6 +365,310 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildConsentSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Pre-Release Evaluation Warning Banner (active whenever documents are draft)
+        if (!LegalConfig.LEGAL_DOCUMENTS_APPROVED) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.1),
+              border: Border.all(
+                color: AppColors.warning.withValues(alpha: 0.35),
+                width: 1,
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 18,
+                  color: AppColors.warning,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    LegalConfig.registrationDraftNotice,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.text,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // Mandatory Terms of Service Checkbox
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 24,
+              width: 24,
+              child: Checkbox(
+                key: const Key('register_terms_checkbox'),
+                value: _termsAccepted,
+                activeColor: AppColors.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                onChanged: (val) {
+                  setState(() {
+                    _termsAccepted = val ?? false;
+                    if (_termsAccepted && _privacyNoticeAcknowledged) {
+                      _showConsentError = false;
+                    }
+                  });
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2.0),
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                          ? 'I have read and agree to the '
+                          : 'I have reviewed the ',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.of(context).pushNamed('/legal/terms');
+                      },
+                      child: Text(
+                        LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                            ? 'Terms of Service'
+                            : 'Draft Terms of Service',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                          ? ' *'
+                          : ' (Audit Draft) *',
+                      style: TextStyle(
+                        fontSize: LegalConfig.LEGAL_DOCUMENTS_APPROVED ? 13 : 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Mandatory Privacy Notice Checkbox
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 24,
+              width: 24,
+              child: Checkbox(
+                key: const Key('register_privacy_checkbox'),
+                value: _privacyNoticeAcknowledged,
+                activeColor: AppColors.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                onChanged: (val) {
+                  setState(() {
+                    _privacyNoticeAcknowledged = val ?? false;
+                    if (_termsAccepted && _privacyNoticeAcknowledged) {
+                      _showConsentError = false;
+                    }
+                  });
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2.0),
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                          ? 'I acknowledge that I have read the '
+                          : 'I have read the ',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.of(context).pushNamed('/legal/privacy');
+                      },
+                      child: Text(
+                        LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                            ? 'Privacy Notice'
+                            : 'Draft Privacy Notice',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                          ? ' *'
+                          : ' (Audit Draft) *',
+                      style: TextStyle(
+                        fontSize: LegalConfig.LEGAL_DOCUMENTS_APPROVED ? 13 : 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        // Validation Error Message
+        if (_showConsentError && (!_termsAccepted || !_privacyNoticeAcknowledged)) ...[
+          const SizedBox(height: 8),
+          const Padding(
+            padding: EdgeInsets.only(left: 34.0),
+            child: Text(
+              'Accepting Terms and acknowledging the Privacy Notice is required to register.',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.error,
+              ),
+            ),
+          ),
+        ],
+
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12.0),
+          child: Divider(color: AppColors.border),
+        ),
+
+        // Optional Cloud AI Consent Checkbox
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 24,
+              width: 24,
+              child: Checkbox(
+                key: const Key('register_cloud_ai_checkbox'),
+                value: _cloudAiConsent,
+                activeColor: AppColors.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                onChanged: (val) {
+                  setState(() {
+                    _cloudAiConsent = val ?? false;
+                  });
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text(
+                    'Enable Cloud AI document processing (Optional)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Allows document text transmission to Google Gemini & OpenAI for AI tools. Configurable anytime in Settings.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textSecondary,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Optional Marketing Communications Checkbox
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 24,
+              width: 24,
+              child: Checkbox(
+                key: const Key('register_marketing_checkbox'),
+                value: _marketingOptIn,
+                activeColor: AppColors.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                onChanged: (val) {
+                  setState(() {
+                    _marketingOptIn = val ?? false;
+                  });
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(top: 2.0),
+                child: Text(
+                  'Receive product updates and newsletters via email (Optional)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

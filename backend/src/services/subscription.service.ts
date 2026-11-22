@@ -198,10 +198,9 @@ export class SubscriptionService {
       orderId: string;
       paymentId: string;
       signature: string;
-      sandboxVerification?: boolean;
     }
   ): Promise<SubscriptionInfoResult> {
-    const { orderId, paymentId, signature, sandboxVerification } = payload;
+    const { orderId, paymentId, signature } = payload;
 
     if (!orderId || !paymentId) {
       throw new AppError(400, "BadRequest", "orderId and paymentId are required");
@@ -231,15 +230,39 @@ export class SubscriptionService {
     }
 
     const razorpaySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
+    const isProduction = process.env.NODE_ENV === "production";
 
-    // Verification check:
-    if (razorpaySecret && !sandboxVerification) {
+    if (isProduction && !razorpaySecret) {
+      throw new AppError(
+        500,
+        "PaymentConfigurationError",
+        "Payment gateway secret is not configured on the production server"
+      );
+    }
+
+    if (razorpaySecret) {
+      if (!signature || typeof signature !== "string" || !signature.trim()) {
+        await prisma.subscriptionTransaction.update({
+          where: { orderId },
+          data: { status: "FAILED" },
+        });
+        throw new AppError(400, "BadRequest", "Payment signature is required for verification");
+      }
+
       const generatedSignature = crypto
         .createHmac("sha256", razorpaySecret)
         .update(`${orderId}|${paymentId}`)
         .digest("hex");
 
-      if (generatedSignature !== signature) {
+      const expectedBuffer = Buffer.from(generatedSignature, "utf8");
+      const actualBuffer = Buffer.from(signature.trim(), "utf8");
+
+      let isSignatureValid = false;
+      if (expectedBuffer.length === actualBuffer.length) {
+        isSignatureValid = crypto.timingSafeEqual(expectedBuffer, actualBuffer);
+      }
+
+      if (!isSignatureValid) {
         await prisma.subscriptionTransaction.update({
           where: { orderId },
           data: { status: "FAILED" },
@@ -247,13 +270,11 @@ export class SubscriptionService {
         throw new AppError(400, "BadRequest", "Invalid payment signature verification failed");
       }
     } else {
-      // In development or test sandbox mode
-      const isTestEnv =
-        process.env.NODE_ENV === "test" ||
-        process.env.NODE_ENV === "development" ||
-        sandboxVerification === true;
+      const allowTestBypass =
+        process.env.NODE_ENV === "test" &&
+        process.env.ALLOW_TEST_PAYMENT_BYPASS === "true";
 
-      if (!isTestEnv && !razorpaySecret) {
+      if (!allowTestBypass) {
         throw new AppError(
           500,
           "PaymentConfigurationError",

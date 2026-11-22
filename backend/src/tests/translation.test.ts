@@ -53,11 +53,36 @@ async function runTranslationTests() {
   }
   console.log("  PASSED: Language detection accurately classified all 10 language scripts.");
 
-  // 3. Translation with Guest / Local user (No Cloud subscription required)
-  console.log("Test 3: Guest/local user translation execution...");
+  // 3. Translation Privacy Gate & Execution
+  console.log("Test 3: Verify Cloud AI consent enforcement and offline fallback...");
   const dummyPdf = Buffer.from(
     `%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>\nendobj\n4 0 obj\n<< /Length 0 >>\nstream\nendstream\nendobj\nxref\n0 5\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000187 00000 n \ntrailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n236\n%%EOF`
   );
+
+  // 3a. Guest user without consent must be rejected when Cloud AI is configured
+  let consentBlocked = false;
+  try {
+    await PdfIntelligenceService.translate("guest-local-user", {
+      fileBuffer: dummyPdf,
+      fileName: "invoice.pdf",
+      targetLanguage: "Tamil",
+      sourceLanguage: "en",
+      mode: "SELECTED_TEXT",
+      selectedText: "JM Doxs invoice and receipt summary.",
+    });
+  } catch (err: any) {
+    if (err.code === "CLOUD_AI_CONSENT_REQUIRED" && err.statusCode === 403) {
+      consentBlocked = true;
+    }
+  }
+  assert.strictEqual(consentBlocked, true, "Guest without consent must be blocked from Cloud AI translation");
+  console.log("  PASSED: Unconsented translation correctly rejected with CLOUD_AI_CONSENT_REQUIRED (403).");
+
+  // 3b. Offline translation fallback when provider is not configured
+  const origIsConfigured = (PdfIntelligenceService as any).AiProviderManager?.isConfigured;
+  const { AiProviderManager } = await import("../lib/ai-provider");
+  const origConfig = AiProviderManager.isConfigured;
+  AiProviderManager.isConfigured = () => false;
 
   const res = await PdfIntelligenceService.translate("guest-local-user", {
     fileBuffer: dummyPdf,
@@ -68,11 +93,13 @@ async function runTranslationTests() {
     selectedText: "JM Doxs invoice and receipt summary.",
   });
 
+  AiProviderManager.isConfigured = origConfig;
+
   assert.strictEqual(res.targetLanguage, "Tamil");
   assert.strictEqual(res.mode, "SELECTED_TEXT");
   assert.ok(res.translatedText.length > 0, "Translated text should not be empty");
   assert.strictEqual(res.sideBySideEntries.length > 0, true, "Should produce side-by-side entries");
-  console.log("  PASSED: Guest translation succeeded with side-by-side generation.");
+  console.log("  PASSED: Offline fallback translation succeeded without sending data to Cloud AI.");
 
   console.log("==================================================");
   console.log("ALL TRANSLATION BACKEND TESTS PASSED SUCCESSFULLY");

@@ -25,6 +25,15 @@ export class AuthController {
     }
   }
 
+  public static async googleAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await AuthService.googleAuth(req.body);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   public static async refresh(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await AuthService.refreshToken(req.body.refreshToken);
@@ -108,6 +117,16 @@ export class AuthController {
     try {
       const userId = req.user!.id;
       const result = await AuthService.logoutAll(userId);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async updateCloudAiConsent(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user!.id;
+      const result = await AuthService.updateCloudAiConsent(userId, req.body.consent);
       res.status(200).json(result);
     } catch (err) {
       next(err);

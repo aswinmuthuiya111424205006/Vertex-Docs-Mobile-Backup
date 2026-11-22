@@ -11,7 +11,9 @@ datasource db {
 model User {
   id                    String    @id @default(uuid())
   email                 String    @unique
-  passwordHash          String    @map("password_hash")
+  passwordHash          String?   @map("password_hash")
+  googleId              String?   @unique @map("google_id")
+  authProvider          String    @default("EMAIL") @map("auth_provider")
   fullName              String?   @map("full_name")
   role                  String    @default("USER")
   isActive              Boolean   @default(true) @map("is_active")
@@ -29,6 +31,17 @@ model User {
   createdAt             DateTime  @default(now()) @map("created_at")
   updatedAt             DateTime  @updatedAt @map("updated_at")
 
+  // Consent & Statutory Transparency Tracking
+  termsAcceptedAt         DateTime? @map("terms_accepted_at")
+  termsVersion            String?   @map("terms_version")
+  privacyNoticeAckAt      DateTime? @map("privacy_notice_ack_at")
+  privacyPolicyVersion    String?   @map("privacy_policy_version")
+  cloudAiConsent          Boolean   @default(false) @map("cloud_ai_consent")
+  cloudAiConsentAt        DateTime? @map("cloud_ai_consent_at")
+  marketingOptIn          Boolean   @default(false) @map("marketing_opt_in")
+  marketingOptInAt        DateTime? @map("marketing_opt_in_at")
+
+  consentLogs              ConsentAuditLog[]
   documents                Document[]
   refreshTokens            RefreshToken[]
   passwordResetTokens      PasswordResetToken[]
@@ -580,6 +593,33 @@ model SignatureAuditLog {
   @@index([action])
   @@map("signature_audit_logs")
 }
+
+enum ConsentType {
+  TERMS_OF_SERVICE
+  PRIVACY_NOTICE_ACKNOWLEDGEMENT
+  CLOUD_AI_PROCESSING
+  MARKETING_COMMUNICATIONS
+}
+
+enum ConsentStatus {
+  GRANTED
+  WITHDRAWN
+}
+
+model ConsentAuditLog {
+  id            String        @id @default(uuid())
+  userId        String        @map("user_id")
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentType   ConsentType   @map("consent_type")
+  status        ConsentStatus @map("status")
+  policyVersion String        @map("policy_version")
+  purpose       String        @map("purpose")
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  @@index([userId, consentType])
+  @@map("consent_audit_logs")
+}
+
 
 
 

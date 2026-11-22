@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticateToken } from "../middlewares/auth.middleware";
 import { requireCloudAccess } from "../middlewares/subscription.middleware";
+import { requireCloudAiConsent } from "../middlewares/cloud-ai-consent.middleware";
 import { pdfUpload, documentUpload } from "../middlewares/upload.middleware";
 import { PdfController } from "../controllers/pdf.controller";
 import { PdfAiController } from "../controllers/pdf-ai.controller";
@@ -268,16 +269,18 @@ pdfRouter.post(
 // Phase 6: AI-Powered PDF Intelligence Routes
 // ==========================================
 
-// 32. POST /api/pdf/ai/summarize - Multi-mode AI PDF summarization
+// 32. POST /api/pdf/ai/summarize - Multi-mode AI PDF summarization (requires Cloud AI consent)
 pdfRouter.post(
   "/ai/summarize",
+  requireCloudAiConsent,
   pdfUpload.single("file"),
   PdfAiController.summarize
 );
 
-// 33. POST /api/pdf/ai/translate - Multilingual PDF document translation
+// 33. POST /api/pdf/ai/translate - Multilingual PDF document translation (requires Cloud AI consent)
 pdfRouter.post(
   "/ai/translate",
+  requireCloudAiConsent,
   pdfUpload.single("file"),
   PdfAiController.translate
 );
@@ -307,9 +310,10 @@ pdfRouter.delete(
   PdfAiController.deleteHistory
 );
 
-// 38. POST /api/pdf/ai/questions - AI Grounded Question Generator (Tool 72)
+// 38. POST /api/pdf/ai/questions - AI Grounded Question Generator (Tool 72, requires Cloud AI consent)
 pdfRouter.post(
   "/ai/questions",
+  requireCloudAiConsent,
   pdfUpload.single("file"),
   PdfAiController.generateQuestions
 );

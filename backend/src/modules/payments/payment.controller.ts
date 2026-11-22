@@ -74,7 +74,6 @@ export class PaymentController {
         orderId: validated.orderId,
         paymentId: validated.paymentId,
         signature: validated.signature,
-        sandboxVerification: validated.sandboxVerification,
       });
 
       res.status(200).json({

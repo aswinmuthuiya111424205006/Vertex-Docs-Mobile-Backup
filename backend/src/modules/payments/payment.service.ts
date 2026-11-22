@@ -168,10 +168,9 @@ export class PaymentService {
       orderId: string;
       paymentId: string;
       signature: string;
-      sandboxVerification?: boolean;
     }
   ): Promise<PaymentVerificationResult> {
-    const { orderId, paymentId, signature, sandboxVerification } = params;
+    const { orderId, paymentId, signature } = params;
 
     // 1. Fetch payment record
     const payment = await prisma.payment.findUnique({
@@ -224,19 +223,39 @@ export class PaymentService {
     }
 
     // 4. Verify HMAC SHA-256 signature
-    const isTestOrSandbox =
-      sandboxVerification === true ||
-      process.env.NODE_ENV === "test" ||
-      !razorpayConfig.isConfigured;
+    const isProduction = process.env.NODE_ENV === "production";
+    const razorpaySecret = razorpayConfig.keySecret;
 
-    if (razorpayConfig.keySecret && !sandboxVerification) {
+    // Fail closed in production if credentials are not configured
+    if (isProduction && !razorpayConfig.isConfigured) {
+      throw new AppError(
+        500,
+        "PaymentConfigurationError",
+        "Payment gateway is not configured on the production server"
+      );
+    }
+
+    // Require signature verification whenever secret is configured
+    if (razorpaySecret) {
+      if (!signature || typeof signature !== "string" || !signature.trim()) {
+        await prisma.payment.update({
+          where: { orderId },
+          data: {
+            status: "FAILED",
+            paymentId,
+            errorMessage: "Payment signature missing or invalid",
+          },
+        });
+        throw new AppError(400, "BadRequest", "Payment signature is required for verification");
+      }
+
       const expectedSignature = crypto
-        .createHmac("sha256", razorpayConfig.keySecret)
+        .createHmac("sha256", razorpaySecret)
         .update(`${orderId}|${paymentId}`)
         .digest("hex");
 
       const expectedBuffer = Buffer.from(expectedSignature, "utf8");
-      const actualBuffer = Buffer.from(signature, "utf8");
+      const actualBuffer = Buffer.from(signature.trim(), "utf8");
 
       let isSignatureValid = false;
       if (expectedBuffer.length === actualBuffer.length) {
@@ -257,7 +276,10 @@ export class PaymentService {
 
       // Check payment capture status with Razorpay
       const razorpay = getRazorpayInstance();
-      if (razorpay) {
+      const isTestOrDev = process.env.NODE_ENV === "test" || process.env.NODE_ENV === "development";
+      const isSyntheticTestPayment = isTestOrDev && !isProduction && paymentId.startsWith("pay_test_");
+
+      if (razorpay && !isSyntheticTestPayment) {
         try {
           const rzpPayment: any = await razorpay.payments.fetch(paymentId);
 
@@ -299,12 +321,19 @@ export class PaymentService {
           );
         }
       }
-    } else if (!isTestOrSandbox) {
-      throw new AppError(
-        500,
-        "PaymentConfigurationError",
-        "Razorpay secret is not configured on the server"
-      );
+    } else {
+      // Secret is NOT configured: only strictly allowed in non-production test mode with explicit flag
+      const allowTestBypass =
+        process.env.NODE_ENV === "test" &&
+        process.env.ALLOW_TEST_PAYMENT_BYPASS === "true";
+
+      if (!allowTestBypass) {
+        throw new AppError(
+          500,
+          "PaymentConfigurationError",
+          "Payment gateway secret is not configured on the server"
+        );
+      }
     }
 
     // 5. Update Payment and User atomically
@@ -446,10 +475,18 @@ export class PaymentService {
     const secret = razorpayConfig.webhookSecret;
 
     if (!secret) {
-      if (process.env.NODE_ENV === "production") {
+      const allowTestBypass =
+        process.env.NODE_ENV === "test" &&
+        process.env.ALLOW_TEST_PAYMENT_BYPASS === "true";
+
+      if (!allowTestBypass) {
         throw new AppError(500, "ConfigurationError", "Webhook secret not configured on server");
       }
     } else {
+      if (!signature || typeof signature !== "string" || !signature.trim()) {
+        throw new AppError(400, "BadRequest", "Missing Razorpay webhook signature");
+      }
+
       const bodyBuffer = typeof rawBody === "string" ? Buffer.from(rawBody, "utf8") : rawBody;
       const expectedSignature = crypto
         .createHmac("sha256", secret)
@@ -457,7 +494,7 @@ export class PaymentService {
         .digest("hex");
 
       const expectedBuffer = Buffer.from(expectedSignature, "utf8");
-      const actualBuffer = Buffer.from(signature, "utf8");
+      const actualBuffer = Buffer.from(signature.trim(), "utf8");
 
       let isValid = false;
       if (expectedBuffer.length === actualBuffer.length) {

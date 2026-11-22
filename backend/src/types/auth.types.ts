@@ -24,6 +24,14 @@ export interface SafeUserProfile {
   storageQuotaBytes: number;
   storageUsedBytes: number;
   hasCloudAccess: boolean;
+  termsAcceptedAt?: Date | null;
+  termsVersion?: string | null;
+  privacyNoticeAckAt?: Date | null;
+  privacyPolicyVersion?: string | null;
+  cloudAiConsent?: boolean;
+  cloudAiConsentAt?: Date | null;
+  marketingOptIn?: boolean;
+  marketingOptInAt?: Date | null;
   createdAt: Date;
   updatedAt?: Date;
 }
@@ -43,6 +51,26 @@ export interface LoginResponse extends AuthTokensResponse {
     storagePlan: string;
     subscriptionStatus: string;
     hasCloudAccess: boolean;
+    avatarUrl?: string | null;
+  };
+}
+
+export interface GoogleAuthResponse extends AuthTokensResponse {
+  message: string;
+  user: {
+    id: string;
+    email: string;
+    fullName: string | null;
+    role: string;
+    storagePlan: string;
+    subscriptionStatus: string;
+    hasCloudAccess: boolean;
+    avatarUrl?: string | null;
+    termsAcceptedAt?: Date | null;
+    privacyNoticeAckAt?: Date | null;
+    cloudAiConsent?: boolean;
+    marketingOptIn?: boolean;
+    createdAt: Date;
   };
 }
 
@@ -58,6 +86,10 @@ export interface RegisterResponse {
     storagePlan: string;
     subscriptionStatus: string;
     hasCloudAccess: boolean;
+    termsAcceptedAt?: Date | null;
+    privacyNoticeAckAt?: Date | null;
+    cloudAiConsent?: boolean;
+    marketingOptIn?: boolean;
     createdAt: Date;
   };
 }

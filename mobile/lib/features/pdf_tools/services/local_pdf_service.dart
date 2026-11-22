@@ -195,24 +195,76 @@ class WatermarkConfig {
   final bool isImage;
   final String text;
   final File? imageFile;
+  final Uint8List? imageBytes;
   final double fontSize;
   final Color color;
-  final double opacity; // 0.0 - 1.0
-  final double rotationDegrees; // e.g., 45.0
-  final String position; // 'center', 'top_left', etc.
+  final double opacity; // 0.0 - 1.0 (0% to 100%)
+  final double rotationDegrees; // e.g., 45.0, -180 to +180 or 0 to 360
+  final String position; // 'center', 'top_left', 'top_center', 'top_right', etc.
   final List<int>? pages; // 1-based
+  final double? x; // PDF points X
+  final double? y; // PDF points Y
+  final double? width; // PDF points Width
+  final double? height; // PDF points Height
+  final double scale; // Scale factor (default 1.0)
+  final bool maintainAspectRatio;
 
   const WatermarkConfig({
     this.isImage = false,
     this.text = 'CONFIDENTIAL',
     this.imageFile,
+    this.imageBytes,
     this.fontSize = 36,
-    this.color = const Color(0xFF5425E8),
-    this.opacity = 0.25,
+    this.color = const Color(0xFF003B20),
+    this.opacity = 0.30,
     this.rotationDegrees = 45,
     this.position = 'center',
     this.pages,
+    this.x,
+    this.y,
+    this.width,
+    this.height,
+    this.scale = 1.0,
+    this.maintainAspectRatio = true,
   });
+
+  WatermarkConfig copyWith({
+    bool? isImage,
+    String? text,
+    File? imageFile,
+    Uint8List? imageBytes,
+    double? fontSize,
+    Color? color,
+    double? opacity,
+    double? rotationDegrees,
+    String? position,
+    List<int>? pages,
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    double? scale,
+    bool? maintainAspectRatio,
+  }) {
+    return WatermarkConfig(
+      isImage: isImage ?? this.isImage,
+      text: text ?? this.text,
+      imageFile: imageFile ?? this.imageFile,
+      imageBytes: imageBytes ?? this.imageBytes,
+      fontSize: fontSize ?? this.fontSize,
+      color: color ?? this.color,
+      opacity: opacity ?? this.opacity,
+      rotationDegrees: rotationDegrees ?? this.rotationDegrees,
+      position: position ?? this.position,
+      pages: pages ?? this.pages,
+      x: x ?? this.x,
+      y: y ?? this.y,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      scale: scale ?? this.scale,
+      maintainAspectRatio: maintainAspectRatio ?? this.maintainAspectRatio,
+    );
+  }
 }
 
 /// Crop Box Margins Configuration
@@ -2229,51 +2281,146 @@ class LocalPdfService {
         ? config.pages!
         : List.generate(count, (i) => i + 1);
 
-    final alpha = (config.opacity * 255).round().clamp(10, 255);
+    final effOpacity = config.opacity.clamp(0.0, 1.0);
+    final alpha = (effOpacity * 255).round().clamp(0, 255);
 
-    if (config.isImage && config.imageFile != null && await config.imageFile!.exists()) {
-      final imgBytes = await config.imageFile!.readAsBytes();
-      final sf.PdfBitmap bitmap = sf.PdfBitmap(imgBytes);
-
-      for (final pageNum in targetPages) {
-        if (pageNum < 1 || pageNum > count) continue;
-        final page = doc.pages[pageNum - 1];
-        final g = page.graphics;
-        g.save();
-        g.setTransparency(config.opacity);
-
-        final drawW = page.size.width * 0.45;
-        final drawH = (bitmap.height / bitmap.width) * drawW;
-
-        g.translateTransform(page.size.width / 2, page.size.height / 2);
-        g.rotateTransform(config.rotationDegrees);
-        g.drawImage(bitmap, Rect.fromLTWH(-drawW / 2, -drawH / 2, drawW, drawH));
-        g.restore();
+    // Pre-load image bitmap if image watermark mode is selected
+    sf.PdfBitmap? bitmap;
+    if (config.isImage) {
+      Uint8List? rawBytes = config.imageBytes;
+      if (rawBytes == null && config.imageFile != null && await config.imageFile!.exists()) {
+        rawBytes = await config.imageFile!.readAsBytes();
       }
-    } else {
-      final font = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, config.fontSize, style: sf.PdfFontStyle.bold);
-      final brush = sf.PdfSolidBrush(sf.PdfColor(
-        (config.color.r * 255).round(),
-        (config.color.g * 255).round(),
-        (config.color.b * 255).round(),
-        alpha,
-      ));
+      if (rawBytes != null && rawBytes.isNotEmpty) {
+        bitmap = sf.PdfBitmap(rawBytes);
+      }
+    }
 
+    // Only render overlay if opacity > 0.0 (0% opacity watermark is completely invisible)
+    if (effOpacity > 0.0) {
       for (final pageNum in targetPages) {
         if (pageNum < 1 || pageNum > count) continue;
         final page = doc.pages[pageNum - 1];
         final g = page.graphics;
-        g.save();
+        final pageW = page.size.width;
+        final pageH = page.size.height;
 
-        final textSize = font.measureString(config.text);
-        g.translateTransform(page.size.width / 2, page.size.height / 2);
-        g.rotateTransform(config.rotationDegrees);
-        g.drawString(
-          config.text,
-          font,
-          brush: brush,
-          bounds: Rect.fromLTWH(-textSize.width / 2, -textSize.height / 2, textSize.width, textSize.height),
-        );
+        g.save();
+        g.setTransparency(effOpacity);
+
+        double elemW = 0.0;
+        double elemH = 0.0;
+
+        if (config.isImage && bitmap != null) {
+          final naturalAspect = bitmap.width > 0 ? (bitmap.height / bitmap.width) : 1.0;
+          if (config.width != null && config.width! > 0) {
+            elemW = config.width! * config.scale;
+            elemH = config.maintainAspectRatio
+                ? elemW * naturalAspect
+                : ((config.height ?? (elemW * naturalAspect)) * config.scale);
+          } else {
+            elemW = pageW * 0.45 * config.scale;
+            elemH = elemW * naturalAspect;
+          }
+        } else {
+          final font = sf.PdfStandardFont(
+            sf.PdfFontFamily.helvetica,
+            config.fontSize * config.scale,
+            style: sf.PdfFontStyle.bold,
+          );
+          final textSize = font.measureString(config.text.isNotEmpty ? config.text : 'SAMPLE');
+          elemW = (config.width != null && config.width! > 0) ? config.width! : textSize.width;
+          elemH = (config.height != null && config.height! > 0) ? config.height! : textSize.height;
+        }
+
+        // Calculate Position (custom points or preset alignment)
+        double elemX = 0.0;
+        double elemY = 0.0;
+        if (config.x != null && config.y != null) {
+          elemX = config.x!;
+          elemY = config.y!;
+        } else {
+          const margin = 36.0;
+          final posKey = config.position.toLowerCase().replaceAll(RegExp(r'[\s\-_]'), '');
+          switch (posKey) {
+            case 'topleft':
+              elemX = margin;
+              elemY = margin;
+              break;
+            case 'topcenter':
+              elemX = (pageW - elemW) / 2;
+              elemY = margin;
+              break;
+            case 'topright':
+              elemX = pageW - elemW - margin;
+              elemY = margin;
+              break;
+            case 'centerleft':
+              elemX = margin;
+              elemY = (pageH - elemH) / 2;
+              break;
+            case 'centerright':
+              elemX = pageW - elemW - margin;
+              elemY = (pageH - elemH) / 2;
+              break;
+            case 'bottomleft':
+              elemX = margin;
+              elemY = pageH - elemH - margin;
+              break;
+            case 'bottomcenter':
+              elemX = (pageW - elemW) / 2;
+              elemY = pageH - elemH - margin;
+              break;
+            case 'bottomright':
+              elemX = pageW - elemW - margin;
+              elemY = pageH - elemH - margin;
+              break;
+            case 'center':
+            default:
+              elemX = (pageW - elemW) / 2;
+              elemY = (pageH - elemH) / 2;
+              break;
+          }
+        }
+
+        // Center coordinates for rotation
+        final cx = elemX + elemW / 2;
+        final cy = elemY + elemH / 2;
+        g.translateTransform(cx, cy);
+
+        final normalizedRotation = (config.rotationDegrees % 360 + 360) % 360;
+        if (normalizedRotation != 0) {
+          g.rotateTransform(normalizedRotation);
+        }
+
+        if (config.isImage && bitmap != null) {
+          g.drawImage(
+            bitmap,
+            Rect.fromLTWH(-elemW / 2, -elemH / 2, elemW, elemH),
+          );
+        } else {
+          final font = sf.PdfStandardFont(
+            sf.PdfFontFamily.helvetica,
+            config.fontSize * config.scale,
+            style: sf.PdfFontStyle.bold,
+          );
+          final brush = sf.PdfSolidBrush(sf.PdfColor(
+            (config.color.r * 255).round(),
+            (config.color.g * 255).round(),
+            (config.color.b * 255).round(),
+            alpha,
+          ));
+          g.drawString(
+            config.text,
+            font,
+            brush: brush,
+            bounds: Rect.fromLTWH(-elemW / 2, -elemH / 2, elemW, elemH),
+            format: sf.PdfStringFormat(
+              alignment: sf.PdfTextAlignment.center,
+              lineAlignment: sf.PdfVerticalAlignment.middle,
+            ),
+          );
+        }
         g.restore();
       }
     }

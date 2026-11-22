@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/custom_text_field.dart';
+import '../../../shared/widgets/google_logo.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/vertex_logo.dart';
 import '../../documents/providers/document_provider.dart';
@@ -25,6 +26,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late final TextEditingController _emailController;
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
+  bool _isGoogleSigningIn = false;
 
   @override
   void initState() {
@@ -102,6 +104,43 @@ class _LoginScreenState extends State<LoginScreen> {
                       },
                     )
                   : null,
+        ),
+      );
+    }
+  }
+
+  Future<void> _submitGoogleLogin() async {
+    if (_isGoogleSigningIn) return;
+
+    FocusScope.of(context).unfocus();
+    setState(() => _isGoogleSigningIn = true);
+
+    final authProvider = context.read<AuthProvider>();
+    final success = await authProvider.signInWithGoogle();
+
+    if (!mounted) return;
+    setState(() => _isGoogleSigningIn = false);
+
+    if (success) {
+      final user = authProvider.currentUser;
+      if (user != null) {
+        final docProvider = context.read<DocumentProvider>();
+        docProvider.setUserId(user.id);
+        docProvider.updateSubscriptionStatus(
+          user.hasCloudAccess,
+          user.storagePlan,
+        );
+        docProvider.loadDocuments(user.id);
+      }
+      Navigator.of(context).pushReplacementNamed('/dashboard');
+    } else if (authProvider.errorMessage != null) {
+      final msg = authProvider.errorMessage!;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
         ),
       );
     }
@@ -266,8 +305,109 @@ class _LoginScreenState extends State<LoginScreen> {
                           // Login Button
                           PrimaryButton(
                             label: 'Sign In',
-                            isLoading: authProvider.isLoading,
-                            onPressed: _submitLogin,
+                            isLoading: authProvider.isLoading && !_isGoogleSigningIn,
+                            onPressed: _isGoogleSigningIn ? null : _submitLogin,
+                          ),
+                          const SizedBox(height: 18),
+
+                          // OR Divider
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Divider(color: AppColors.border, thickness: 1),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                child: Text(
+                                  'OR',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textSecondary.withValues(alpha: 0.8),
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                              const Expanded(
+                                child: Divider(color: AppColors.border, thickness: 1),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+
+                          // Continue with Google Button
+                          InkWell(
+                            onTap: (authProvider.isLoading || _isGoogleSigningIn)
+                                ? null
+                                : _submitGoogleLogin,
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFFD3D8E0),
+                                  width: 1.2,
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x06000000),
+                                    blurRadius: 8,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    if (_isGoogleSigningIn) ...[
+                                      const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                          valueColor: AlwaysStoppedAnimation<Color>(
+                                            AppColors.primary,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      const Flexible(
+                                        child: Text(
+                                          'Connecting to Google...',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.text,
+                                          ),
+                                        ),
+                                      ),
+                                    ] else ...[
+                                      const GoogleLogo(size: 20),
+                                      const SizedBox(width: 10),
+                                      const Flexible(
+                                        child: Text(
+                                          'Continue with Google',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.text,
+                                            letterSpacing: 0.1,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -275,8 +415,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 28),
 
                     // Sign Up Prompt
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const Text(
                           "Don't have an account? ",

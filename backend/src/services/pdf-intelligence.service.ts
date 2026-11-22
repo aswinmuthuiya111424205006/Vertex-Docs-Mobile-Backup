@@ -2,6 +2,7 @@ import { PDFParse } from "pdf-parse";
 import { prisma } from "../lib/prisma";
 import { AppError } from "../errors/app-error";
 import { AiProviderManager } from "../lib/ai-provider";
+import { verifyUserCloudAiConsent } from "../middlewares/cloud-ai-consent.middleware";
 
 export type SummaryMode =
   | "QUICK"
@@ -269,6 +270,16 @@ export class PdfIntelligenceService {
       );
     }
 
+    const hasConsent = await verifyUserCloudAiConsent(userId);
+    if (!hasConsent) {
+      throw new AppError(
+        403,
+        "Forbidden",
+        "Cloud AI document processing requires explicit consent. Please grant Cloud AI consent in Account Settings.",
+        "CLOUD_AI_CONSENT_REQUIRED"
+      );
+    }
+
     // Build mode-specific instructions
     let modeInstruction = "";
     switch (options.mode) {
@@ -509,6 +520,16 @@ CRITICAL RULES:
     let translatedText = "";
 
     if (AiProviderManager.isConfigured()) {
+      const hasConsent = await verifyUserCloudAiConsent(userId);
+      if (!hasConsent) {
+        throw new AppError(
+          403,
+          "Forbidden",
+          "Cloud AI document processing requires explicit consent. Please grant Cloud AI consent in Account Settings.",
+          "CLOUD_AI_CONSENT_REQUIRED"
+        );
+      }
+
       const CHUNK_SIZE = 4000;
       if (sourceText.length <= CHUNK_SIZE) {
         const completion = await AiProviderManager.generateCompletion(
@@ -822,6 +843,15 @@ CRITICAL RULES:
 
     // Attempt AI provider completion if configured
     if (AiProviderManager.isConfigured()) {
+      const hasConsent = await verifyUserCloudAiConsent(userId);
+      if (!hasConsent) {
+        throw new AppError(
+          403,
+          "Forbidden",
+          "Cloud AI document processing requires explicit consent. Please grant Cloud AI consent in Account Settings.",
+          "CLOUD_AI_CONSENT_REQUIRED"
+        );
+      }
       try {
         const textPayload = targetPages
           .map((p: PageExtractItem) => `--- [Page ${p.pageNumber}] ---\n${p.text}`)

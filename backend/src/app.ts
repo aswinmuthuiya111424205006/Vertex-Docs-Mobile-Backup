@@ -50,14 +50,32 @@ app.use(
   })
 );
 
+function sanitizeUrlForLogs(rawUrl: string): string {
+  try {
+    const [pathPart, queryPart] = rawUrl.split("?");
+    if (!queryPart) return pathPart;
+    const searchParams = new URLSearchParams(queryPart);
+    const sensitiveKeys = ["token", "secret", "password", "key", "apikey", "access_token", "refreshtoken", "auth"];
+    for (const key of Array.from(searchParams.keys())) {
+      if (sensitiveKeys.some((s) => key.toLowerCase().includes(s))) {
+        searchParams.set(key, "[REDACTED]");
+      }
+    }
+    return `${pathPart}?${searchParams.toString()}`;
+  } catch {
+    return rawUrl.split("?")[0];
+  }
+}
+
 // Structured request logging (suppressing health checks to avoid log pollution)
 app.use((req: Request, res: Response, next: NextFunction) => {
   const start = Date.now();
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (req.path !== "/api/health" && process.env.NODE_ENV !== "test") {
+      const sanitizedUrl = sanitizeUrlForLogs(req.originalUrl || req.path);
       console.log(
-        `[${new Date().toISOString()}] ${req.method} ${req.originalUrl || req.path} -> ${res.statusCode} (${duration}ms)`
+        `[${new Date().toISOString()}] ${req.method} ${sanitizedUrl} -> ${res.statusCode} (${duration}ms)`
       );
     }
   });
@@ -130,6 +148,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       error: err.errorType,
+      code: err.code || err.errorType,
       message: err.message,
     });
     return;

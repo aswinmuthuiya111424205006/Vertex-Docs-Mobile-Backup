@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, degrees, PageSizes, PDFName, PDFDict, PDFArray, PDFString } from "pdf-lib";
 import * as mammoth from "mammoth";
-import * as xlsx from "xlsx";
+import ExcelJS from "exceljs";
 import pptxgen from "pptxgenjs";
 import { Document, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle, Packer } from "docx";
 import JSZip from "jszip";
@@ -705,10 +705,17 @@ export class PdfAdvancedService {
       throw new AppError(400, "BadRequest", "Excel workbook buffer is empty.");
     }
 
-    const workbook = xlsx.read(buffer, { type: "buffer" });
+    const workbook = new ExcelJS.Workbook();
+    try {
+      await workbook.xlsx.load(buffer as any);
+    } catch {
+      throw new AppError(400, "BadRequest", "Failed to parse Excel workbook. File may be corrupted or in an unsupported format.");
+    }
+
+    const allSheetNames = workbook.worksheets.map((ws) => ws.name);
     const targetSheets = options.sheetNames && options.sheetNames.length > 0
-      ? options.sheetNames.filter((s) => workbook.SheetNames.includes(s))
-      : workbook.SheetNames;
+      ? options.sheetNames.filter((s) => allSheetNames.includes(s))
+      : allSheetNames;
 
     if (targetSheets.length === 0) {
       throw new AppError(400, "BadRequest", "No valid worksheets found in workbook.");
@@ -727,8 +734,21 @@ export class PdfAdvancedService {
     let totalRowsCount = 0;
 
     for (const sheetName of targetSheets) {
-      const sheet = workbook.Sheets[sheetName];
-      const data: any[][] = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+      const sheet = workbook.getWorksheet(sheetName);
+      if (!sheet) continue;
+
+      const data: any[][] = [];
+      sheet.eachRow({ includeEmpty: false }, (row) => {
+        const rawVals = Array.isArray(row.values) ? row.values.slice(1) : Object.values(row.values);
+        data.push(
+          rawVals.map((v) => {
+            if (v === null || v === undefined) return "";
+            if (typeof v === "object" && "result" in v) return String((v as any).result ?? "");
+            if (typeof v === "object" && "text" in v) return String((v as any).text ?? "");
+            return String(v);
+          })
+        );
+      });
 
       if (!data || data.length === 0) continue;
 

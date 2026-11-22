@@ -16,6 +16,8 @@ import '../providers/ai_assistant_provider.dart';
 import '../services/text_to_speech_service.dart';
 import '../widgets/attached_document_card.dart';
 import '../widgets/chat_bubble.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../legal/widgets/cloud_ai_consent_dialog.dart';
 
 class AiChatScreen extends StatefulWidget {
   final String? initialDocumentId;
@@ -105,9 +107,21 @@ class _AiChatScreenState extends State<AiChatScreen>
     });
   }
 
-  void _handleSendMessage() {
+  Future<void> _handleSendMessage() async {
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
+
+    final auth = context.read<AuthProvider>();
+    if (auth.currentUser?.cloudAiConsent != true) {
+      final consented = await CloudAiConsentDialog.show(context);
+      if (!mounted) return;
+      if (consented) {
+        await auth.updateCloudAiConsent(true);
+        if (!mounted) return;
+      } else {
+        return;
+      }
+    }
 
     final duration = _lastRecognizedVoiceDuration;
     _lastRecognizedVoiceDuration = 0;
@@ -501,6 +515,20 @@ class _AiChatScreenState extends State<AiChatScreen>
     BuildContext context,
     DocumentModel localDoc,
   ) async {
+    final auth = context.read<AuthProvider>();
+    if (auth.currentUser?.cloudAiConsent != true) {
+      final consented = await CloudAiConsentDialog.show(
+        context,
+        documentTitle: localDoc.title,
+      );
+      if (consented) {
+        await auth.updateCloudAiConsent(true);
+      } else {
+        return;
+      }
+    }
+    if (!context.mounted) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -553,19 +581,19 @@ class _AiChatScreenState extends State<AiChatScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '• Encrypted with TLS 1.3 in transit',
+                    '• Transmitted securely via HTTPS/TLS to Cloud AI providers (Google Gemini / OpenAI API)',
                     style:
                         TextStyle(fontSize: 11, color: AppColors.textSecondary),
                   ),
                   SizedBox(height: 4),
                   Text(
-                    '• Tenant-isolated strictly to your account',
+                    '• Processed according to applicable provider commercial API data usage policies',
                     style:
                         TextStyle(fontSize: 11, color: AppColors.textSecondary),
                   ),
                   SizedBox(height: 4),
                   Text(
-                    '• Never shared with third parties or public models',
+                    '• Self-hosted models (Ollama) run on JM Doxs secure servers without third-party transmission',
                     style:
                         TextStyle(fontSize: 11, color: AppColors.textSecondary),
                   ),

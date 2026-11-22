@@ -45,7 +45,13 @@ async function runPaymentTestSuite() {
     const u1Res = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: user1Email, password, fullName: "User One" }),
+      body: JSON.stringify({
+        email: user1Email,
+        password,
+        fullName: "User One",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
+      }),
     });
     const u1Data = (await u1Res.json()) as any;
     token1 = u1Data.accessToken;
@@ -55,7 +61,13 @@ async function runPaymentTestSuite() {
     const u2Res = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: user2Email, password, fullName: "User Two" }),
+      body: JSON.stringify({
+        email: user2Email,
+        password,
+        fullName: "User Two",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
+      }),
     });
     const u2Data = (await u2Res.json()) as any;
     token2 = u2Data.accessToken;
@@ -156,10 +168,48 @@ async function runPaymentTestSuite() {
     }
 
     // -------------------------------------------------------------
-    // Test 5: Verify payment activates plan and marks status CAPTURED
+    // Test 5: Signature verification enforcement & SEC-01 bypass rejection
     // -------------------------------------------------------------
     try {
       const paymentId = `pay_test_${Date.now()}`;
+
+      // 5a: Invalid signature must be rejected with 400
+      const invalidRes = await fetch(`${baseUrl}/payments/verify`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token1}`,
+        },
+        body: JSON.stringify({
+          orderId: user1OrderId,
+          paymentId,
+          signature: "invalid_tampered_signature_12345",
+        }),
+      });
+      assert(invalidRes.status === 400, `Expected 400 for invalid signature, got ${invalidRes.status}`);
+
+      // 5b: Client-supplied sandboxVerification cannot bypass verification
+      const bypassRes = await fetch(`${baseUrl}/payments/verify`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token1}`,
+        },
+        body: JSON.stringify({
+          orderId: user1OrderId,
+          paymentId,
+          signature: "forged_signature",
+          sandboxVerification: true,
+        }),
+      });
+      assert(bypassRes.status === 400, `Expected 400 when client attempts sandbox bypass, got ${bypassRes.status}`);
+
+      // 5c: Valid HMAC signature activates plan and marks status CAPTURED
+      const validSignature = crypto
+        .createHmac("sha256", razorpayConfig.keySecret)
+        .update(`${user1OrderId}|${paymentId}`)
+        .digest("hex");
+
       const res = await fetch(`${baseUrl}/payments/verify`, {
         method: "POST",
         headers: {
@@ -169,8 +219,7 @@ async function runPaymentTestSuite() {
         body: JSON.stringify({
           orderId: user1OrderId,
           paymentId,
-          signature: "verified_test_sig",
-          sandboxVerification: true,
+          signature: validSignature,
         }),
       });
       const body = (await res.json()) as any;
@@ -189,9 +238,9 @@ async function runPaymentTestSuite() {
       assert(dbPayment?.status === "CAPTURED", "DB payment status must be CAPTURED");
       assert(dbPayment?.paymentId === paymentId, "DB paymentId must match");
 
-      results.push({ name: "5. Verify payment atomically activates PRO plan and updates status to CAPTURED", passed: true });
+      results.push({ name: "5. SEC-01: Rejects fake signatures, ignores client sandbox bypass, and accepts valid HMAC", passed: true });
     } catch (e: any) {
-      results.push({ name: "5. Verify payment atomically activates PRO plan and updates status to CAPTURED", passed: false, error: e.message });
+      results.push({ name: "5. SEC-01: Rejects fake signatures, ignores client sandbox bypass, and accepts valid HMAC", passed: false, error: e.message });
     }
 
     // -------------------------------------------------------------
@@ -208,7 +257,6 @@ async function runPaymentTestSuite() {
           orderId: user1OrderId,
           paymentId: "pay_test_duplicate",
           signature: "duplicate_sig",
-          sandboxVerification: true,
         }),
       });
       const body = (await res.json()) as any;

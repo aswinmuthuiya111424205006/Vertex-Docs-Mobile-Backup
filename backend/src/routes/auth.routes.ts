@@ -12,10 +12,12 @@ import {
 import {
   registerSchema,
   loginSchema,
+  googleAuthSchema,
   refreshTokenSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   changePasswordSchema,
+  updateCloudAiConsentSchema,
 } from "../schemas/auth.schema";
 
 export const authRouter = Router();
@@ -34,6 +36,13 @@ authRouter.post(
   loginAccountLimiter,
   validateBody(loginSchema),
   AuthController.login
+);
+
+authRouter.post(
+  "/google",
+  loginIpLimiter,
+  validateBody(googleAuthSchema),
+  AuthController.googleAuth
 );
 
 // 2. High-frequency non-credential & session endpoints (exempt from login-attempt quotas)
@@ -66,3 +75,11 @@ authRouter.post(
 authRouter.get("/sessions", authenticateToken, AuthController.getSessions);
 authRouter.delete("/sessions/:sessionId", authenticateToken, AuthController.revokeSession);
 authRouter.post("/logout-all", authenticateToken, AuthController.logoutAll);
+
+// Cloud AI Consent Management
+authRouter.patch(
+  "/consent/cloud-ai",
+  authenticateToken,
+  validateBody(updateCloudAiConsentSchema),
+  AuthController.updateCloudAiConsent
+);

@@ -5,12 +5,18 @@ import { z } from "zod";
 // Ensure .env is loaded from the project root
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
+const isProduction = (process.env.NODE_ENV || "development").toLowerCase() === "production";
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().default(5000),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
-  JWT_ACCESS_SECRET: z.string().default("vertex-docs-dev-access-token-secret-key-32bytes-min"),
-  JWT_REFRESH_SECRET: z.string().default("vertex-docs-dev-refresh-token-secret-key-32bytes-min"),
+  JWT_ACCESS_SECRET: z
+    .string()
+    .min(32, "JWT_ACCESS_SECRET is required and must be at least 32 characters long"),
+  JWT_REFRESH_SECRET: z
+    .string()
+    .min(32, "JWT_REFRESH_SECRET is required and must be at least 32 characters long"),
   JWT_ACCESS_EXPIRATION: z.string().default("15m"),
   JWT_REFRESH_EXPIRATION: z.string().default("7d"),
   STORAGE_LOCAL_PATH: z.string().default("./uploads"),
@@ -24,7 +30,9 @@ const envSchema = z.object({
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
   // Internal AI Microservice Integration
   AI_SERVICE_URL: z.string().default("http://127.0.0.1:8000"),
-  INTERNAL_SERVICE_SECRET: z.string().default("vertex-docs-ai-internal-secret-2026"),
+  INTERNAL_SERVICE_SECRET: z
+    .string()
+    .min(32, "INTERNAL_SERVICE_SECRET is required and must be at least 32 characters long"),
   // Configurable AI Provider Credentials
   OPENAI_API_KEY: z.string().optional().default(""),
   GEMINI_API_KEY: z.string().optional().default(""),
@@ -42,13 +50,21 @@ const envSchema = z.object({
   SMTP_SECURE: z.string().optional().default("false"),
   SMTP_FROM: z.string().optional().default("noreply@vertexdocs.com"),
   API_BASE_URL: z.string().optional().default("https://api.vertexdocs.com"),
+  // Legal Document Safety Gate
+  LEGAL_DOCUMENTS_APPROVED: z
+    .preprocess((val) => val === "true" || val === true, z.boolean())
+    .default(false),
+  // Google OAuth 2.0 / OpenID Connect
+  GOOGLE_WEB_CLIENT_ID: z.string().optional().default(""),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
 
 if (!parsedEnv.success) {
   console.error("Invalid environment configuration:");
-  console.error(parsedEnv.error.format());
+  parsedEnv.error.issues.forEach((issue) => {
+    console.error(` - ${issue.path.join(".")}: ${issue.message}`);
+  });
   process.exit(1);
 }
 

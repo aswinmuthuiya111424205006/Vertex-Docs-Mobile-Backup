@@ -7,13 +7,19 @@ export async function authenticateToken(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  if (req.query && req.query.token !== undefined) {
+    res.status(400).json({
+      error: "Bad Request",
+      message: "Tokens in URL query parameters are not permitted. Use the Authorization: Bearer <token> header.",
+    });
+    return;
+  }
+
   const authHeader = req.headers.authorization;
   let token: string | undefined;
 
   if (authHeader && authHeader.startsWith("Bearer ")) {
     token = authHeader.substring(7).trim();
-  } else if (typeof req.query.token === "string" && req.query.token.trim().length > 0) {
-    token = req.query.token.trim();
   }
 
   if (!token) {
@@ -67,13 +73,19 @@ export async function optionalAuth(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  if (req.query && req.query.token !== undefined) {
+    res.status(400).json({
+      error: "Bad Request",
+      message: "Tokens in URL query parameters are not permitted. Use the Authorization: Bearer <token> header.",
+    });
+    return;
+  }
+
   const authHeader = req.headers.authorization;
   let token: string | undefined;
 
   if (authHeader && authHeader.startsWith("Bearer ")) {
     token = authHeader.substring(7).trim();
-  } else if (typeof req.query.token === "string" && req.query.token.trim().length > 0) {
-    token = req.query.token.trim();
   }
 
   if (!token) {

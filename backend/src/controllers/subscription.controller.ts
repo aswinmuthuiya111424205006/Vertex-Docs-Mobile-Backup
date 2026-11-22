@@ -82,7 +82,7 @@ export class SubscriptionController {
         throw new AppError(401, "Unauthorized", "User authentication required");
       }
 
-      const { orderId, paymentId, signature, sandboxVerification } = req.body;
+      const { orderId, paymentId, signature } = req.body;
       if (!orderId || !paymentId) {
         throw new AppError(400, "BadRequest", "orderId and paymentId are required");
       }
@@ -91,7 +91,6 @@ export class SubscriptionController {
         orderId,
         paymentId,
         signature: signature || "",
-        sandboxVerification: Boolean(sandboxVerification),
       });
 
       res.status(200).json({

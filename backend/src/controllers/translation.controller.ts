@@ -29,8 +29,16 @@ export class TranslationController {
 
     const documentId = req.body.documentId;
     if (documentId) {
+      if (!req.user || userId === "guest-local-user" || req.user.id === "guest-local-user") {
+        throw new AppError(
+          401,
+          "Unauthorized",
+          "Authentication required to access saved cloud documents. Please sign in or upload a file directly."
+        );
+      }
+
       const doc = await prisma.document.findFirst({
-        where: { id: documentId, userId: userId !== "guest-local-user" ? userId : undefined },
+        where: { id: documentId, userId: req.user.id },
       });
       if (!doc) {
         throw new AppError(
@@ -42,7 +50,7 @@ export class TranslationController {
 
       const downloadInfo = await DocumentService.getDocumentForDownload(
         documentId,
-        userId
+        req.user.id
       );
       let fileBuffer: Buffer;
 
@@ -264,6 +272,15 @@ export class TranslationController {
 
       if (!job) {
         throw new AppError(404, "JobNotFound", "Translation job was not found.");
+      }
+
+      const effectiveUserId = req.user?.id || "guest-local-user";
+      if (job.userId !== effectiveUserId) {
+        throw new AppError(
+          403,
+          "Forbidden",
+          "You do not have permission to view this translation job."
+        );
       }
 
       res.status(200).json({

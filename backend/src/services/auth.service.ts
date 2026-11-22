@@ -1,5 +1,7 @@
 import crypto from "crypto";
+import { OAuth2Client } from "google-auth-library";
 import { prisma } from "../lib/prisma";
+import { env } from "../config/environment";
 import { AppError } from "../errors/app-error";
 import { hashPassword, verifyPassword } from "../utils/password";
 import {
@@ -11,22 +13,43 @@ import {
 import {
   RegisterInput,
   LoginInput,
+  GoogleAuthInput,
   ForgotPasswordInput,
   ResetPasswordInput,
 } from "../schemas/auth.schema";
 import {
   RegisterResponse,
   LoginResponse,
+  GoogleAuthResponse,
   AuthTokensResponse,
   SafeUserProfile,
 } from "../types/auth.types";
 import { EmailService } from "./email.service";
+
+// Precomputed valid bcrypt hash for constant-time comparison when email is not found
+// Prevents user enumeration via timing attack
+const DUMMY_BCRYPT_HASH = "$2b$10$wT8K8U9RzL4vG/X1.6oKCe.8OaM4B44bWJ5G5h2Y6h4F8s9b5L1re";
+
+export const AUTHORITATIVE_TERMS_VERSION = "1.0.0";
+export const AUTHORITATIVE_PRIVACY_VERSION = "1.0.0";
 
 export class AuthService {
   /**
    * Registers a new user with email and hashed password, and establishes initial session tokens.
    */
   public static async register(input: RegisterInput): Promise<RegisterResponse> {
+    const isProduction = (env.NODE_ENV || "development").toLowerCase() === "production";
+    const isLegalApproved = Boolean(env.LEGAL_DOCUMENTS_APPROVED);
+
+    // Hard gate: Do not permit public production registration with unapproved draft legal documents
+    if (isProduction && !isLegalApproved) {
+      throw new AppError(
+        503,
+        "ServiceUnavailable",
+        "Public account registration is temporarily paused pending formal legal document publication."
+      );
+    }
+
     const existing = await prisma.user.findUnique({
       where: { email: input.email },
       select: { id: true },
@@ -37,12 +60,32 @@ export class AuthService {
     }
 
     const passwordHash = await hashPassword(input.password);
+    const now = new Date();
+
+    // Authoritative policy versions controlled exclusively by the backend
+    const termsVer = isLegalApproved
+      ? AUTHORITATIVE_TERMS_VERSION
+      : `${AUTHORITATIVE_TERMS_VERSION}-draft`;
+    const privacyVer = isLegalApproved
+      ? AUTHORITATIVE_PRIVACY_VERSION
+      : `${AUTHORITATIVE_PRIVACY_VERSION}-draft`;
+
+    const cloudAi = Boolean(input.cloudAiConsent);
+    const marketing = Boolean(input.marketingOptIn);
 
     const user = await prisma.user.create({
       data: {
         email: input.email,
         passwordHash,
         fullName: input.fullName || null,
+        termsAcceptedAt: now,
+        termsVersion: termsVer,
+        privacyNoticeAckAt: now,
+        privacyPolicyVersion: privacyVer,
+        cloudAiConsent: cloudAi,
+        cloudAiConsentAt: cloudAi ? now : null,
+        marketingOptIn: marketing,
+        marketingOptInAt: marketing ? now : null,
       },
       select: {
         id: true,
@@ -52,8 +95,74 @@ export class AuthService {
         storagePlan: true,
         subscriptionStatus: true,
         subscriptionExpiresAt: true,
+        termsAcceptedAt: true,
+        termsVersion: true,
+        privacyNoticeAckAt: true,
+        privacyPolicyVersion: true,
+        cloudAiConsent: true,
+        marketingOptIn: true,
         createdAt: true,
       },
+    });
+
+    const termsPurpose = isLegalApproved
+      ? "Acceptance of platform terms of service and acceptable use agreement."
+      : "Pre-release draft terms of service reviewed during evaluation (approval pending).";
+    const privacyPurpose = isLegalApproved
+      ? "Statutory acknowledgment of privacy notice delivery pursuant to DPDPA 2023 Sec 5 and GDPR Art 13."
+      : "Pre-release draft privacy notice reviewed during evaluation (approval pending).";
+
+    // Record append-only audit entries in consent_audit_logs (no IP address collected by default)
+    const auditEntries: Array<{
+      userId: string;
+      consentType: "TERMS_OF_SERVICE" | "PRIVACY_NOTICE_ACKNOWLEDGEMENT" | "CLOUD_AI_PROCESSING" | "MARKETING_COMMUNICATIONS";
+      status: "GRANTED" | "WITHDRAWN";
+      policyVersion: string;
+      purpose: string;
+      createdAt: Date;
+    }> = [
+      {
+        userId: user.id,
+        consentType: "TERMS_OF_SERVICE",
+        status: "GRANTED",
+        policyVersion: termsVer,
+        purpose: termsPurpose,
+        createdAt: now,
+      },
+      {
+        userId: user.id,
+        consentType: "PRIVACY_NOTICE_ACKNOWLEDGEMENT",
+        status: "GRANTED",
+        policyVersion: privacyVer,
+        purpose: privacyPurpose,
+        createdAt: now,
+      },
+    ];
+
+    if (cloudAi) {
+      auditEntries.push({
+        userId: user.id,
+        consentType: "CLOUD_AI_PROCESSING",
+        status: "GRANTED",
+        policyVersion: privacyVer,
+        purpose: "Voluntary consent to process document text excerpts via Cloud AI providers (Google Gemini / OpenAI).",
+        createdAt: now,
+      });
+    }
+
+    if (marketing) {
+      auditEntries.push({
+        userId: user.id,
+        consentType: "MARKETING_COMMUNICATIONS",
+        status: "GRANTED",
+        policyVersion: privacyVer,
+        purpose: "Voluntary opt-in to receive product updates and newsletters via email.",
+        createdAt: now,
+      });
+    }
+
+    await prisma.consentAuditLog.createMany({
+      data: auditEntries,
     });
 
     const accessToken = signAccessToken({
@@ -92,6 +201,10 @@ export class AuthService {
         storagePlan: user.storagePlan,
         subscriptionStatus: user.subscriptionStatus,
         hasCloudAccess,
+        termsAcceptedAt: user.termsAcceptedAt,
+        privacyNoticeAckAt: user.privacyNoticeAckAt,
+        cloudAiConsent: user.cloudAiConsent,
+        marketingOptIn: user.marketingOptIn,
         createdAt: user.createdAt,
       },
     };
@@ -105,19 +218,12 @@ export class AuthService {
       where: { email: input.email },
     });
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
+      await verifyPassword(input.password, DUMMY_BCRYPT_HASH);
       throw new AppError(
-        404,
-        "NotFound",
-        "No account found with this email. Please register first."
-      );
-    }
-
-    if (!user.isActive) {
-      throw new AppError(
-        403,
-        "Forbidden",
-        "This account has been deactivated. Please contact support."
+        401,
+        "Unauthorized",
+        "Invalid email or password."
       );
     }
 
@@ -126,7 +232,15 @@ export class AuthService {
       throw new AppError(
         401,
         "Unauthorized",
-        "Incorrect password. Please try again or reset your password."
+        "Invalid email or password."
+      );
+    }
+
+    if (!user.isActive) {
+      throw new AppError(
+        403,
+        "Forbidden",
+        "This account has been deactivated. Please contact support."
       );
     }
 
@@ -178,6 +292,217 @@ export class AuthService {
         storagePlan: user.storagePlan,
         subscriptionStatus: user.subscriptionStatus,
         hasCloudAccess,
+      },
+    };
+  }
+
+  /**
+   * Verifies Google OpenID Connect ID token, handles account linking or user provisioning,
+   * and issues standard application JWT and rotating refresh tokens.
+   */
+  public static async googleAuth(input: GoogleAuthInput): Promise<GoogleAuthResponse> {
+    const webClientId = env.GOOGLE_WEB_CLIENT_ID;
+    if (!webClientId || webClientId.trim() === "") {
+      throw new AppError(
+        503,
+        "ServiceUnavailable",
+        "Google Sign-In is not configured on this server. GOOGLE_WEB_CLIENT_ID is missing from server configuration."
+      );
+    }
+
+    const client = new OAuth2Client(webClientId);
+    let payload;
+    try {
+      const ticket = await client.verifyIdToken({
+        idToken: input.idToken,
+        audience: webClientId,
+      });
+      payload = ticket.getPayload();
+    } catch (err: any) {
+      throw new AppError(
+        401,
+        "Unauthorized",
+        `Invalid or expired Google ID token: ${err.message || "Token verification failed"}`
+      );
+    }
+
+    if (!payload || !payload.sub || !payload.email) {
+      throw new AppError(
+        401,
+        "Unauthorized",
+        "Google ID token does not contain required user identity attributes."
+      );
+    }
+
+    // Require verified email address from Google
+    if (payload.email_verified === false) {
+      throw new AppError(
+        403,
+        "Forbidden",
+        "Your Google account email address is not verified. Please verify your email with Google."
+      );
+    }
+
+    const googleId = payload.sub;
+    const email = payload.email.toLowerCase().trim();
+    const fullName = payload.name ? payload.name.trim() : null;
+    const avatarUrl = payload.picture || null;
+
+    // 1. Look up existing Google-linked user
+    let user = await prisma.user.findUnique({
+      where: { googleId },
+    });
+
+    if (!user) {
+      // 2. Check if a user with this email already exists
+      const existingByEmail = await prisma.user.findUnique({
+        where: { email },
+      });
+
+      if (existingByEmail) {
+        // SECURITY GATE: Prevent account hijacking.
+        // If the account was registered with Email + Password, reject automatic merging.
+        if (existingByEmail.passwordHash !== null && existingByEmail.passwordHash.length > 0) {
+          throw new AppError(
+            409,
+            "Conflict",
+            "An account with this email already exists using password authentication. To protect your account security, automatic account merging is prohibited. Please sign in with your email and password."
+          );
+        }
+
+        // Existing account without password (e.g. prior OAuth registration): Link Google ID safely
+        user = await prisma.user.update({
+          where: { id: existingByEmail.id },
+          data: {
+            googleId,
+            authProvider: "GOOGLE",
+            avatarUrl: existingByEmail.avatarUrl || avatarUrl,
+            fullName: existingByEmail.fullName || fullName,
+          },
+        });
+      } else {
+        // 3. Create a brand-new user record for this Google identity
+        const now = new Date();
+        const isLegalApproved = Boolean(env.LEGAL_DOCUMENTS_APPROVED);
+        const termsVer = isLegalApproved
+          ? AUTHORITATIVE_TERMS_VERSION
+          : `${AUTHORITATIVE_TERMS_VERSION}-draft`;
+        const privacyVer = isLegalApproved
+          ? AUTHORITATIVE_PRIVACY_VERSION
+          : `${AUTHORITATIVE_PRIVACY_VERSION}-draft`;
+
+        user = await prisma.user.create({
+          data: {
+            email,
+            googleId,
+            authProvider: "GOOGLE",
+            passwordHash: null, // Google-only account receives NO fake password
+            fullName,
+            avatarUrl,
+            termsAcceptedAt: now,
+            termsVersion: termsVer,
+            privacyNoticeAckAt: now,
+            privacyPolicyVersion: privacyVer,
+            cloudAiConsent: false,
+            marketingOptIn: false,
+          },
+        });
+
+        // Record compliance audit log
+        await prisma.consentAuditLog.createMany({
+          data: [
+            {
+              userId: user.id,
+              consentType: "TERMS_OF_SERVICE",
+              status: "GRANTED",
+              policyVersion: termsVer,
+              purpose: "Acceptance of platform terms via Google Sign-In registration.",
+              createdAt: now,
+            },
+            {
+              userId: user.id,
+              consentType: "PRIVACY_NOTICE_ACKNOWLEDGEMENT",
+              status: "GRANTED",
+              policyVersion: privacyVer,
+              purpose: "Statutory acknowledgment of privacy notice via Google Sign-In registration.",
+              createdAt: now,
+            },
+          ],
+        });
+      }
+    } else {
+      // User exists with googleId - update avatar or full name if missing
+      if (!user.avatarUrl && avatarUrl) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { avatarUrl },
+        });
+      }
+    }
+
+    if (!user.isActive) {
+      throw new AppError(
+        403,
+        "Forbidden",
+        "This account has been deactivated. Please contact support."
+      );
+    }
+
+    // 4. Issue standard JWT Access Token (15m) and rotating Refresh Token (7d)
+    const accessToken = signAccessToken({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    });
+
+    const rawRefreshToken = generateRefreshTokenString();
+    const tokenHash = hashToken(rawRefreshToken);
+    const expiresAt = getRefreshTokenExpiresAt();
+
+    await prisma.refreshToken.create({
+      data: {
+        tokenHash,
+        userId: user.id,
+        expiresAt,
+        deviceInfo: input.deviceInfo || "Mobile App (Google)",
+        ipAddress: input.ipAddress || null,
+        lastActiveAt: new Date(),
+      },
+    });
+
+    const plan = (user.storagePlan || "FREE").toUpperCase();
+    const status = (user.subscriptionStatus || "FREE").toUpperCase();
+    const isPaidPlan =
+      plan === "SUBSCRIPTION" ||
+      plan === "PRO_MONTHLY" ||
+      plan === "PRO_YEARLY" ||
+      status === "ACTIVE";
+    const now = new Date();
+    const hasPastExpiry = user.subscriptionExpiresAt !== null && user.subscriptionExpiresAt < now;
+    const isExpired =
+      status === "EXPIRED" ||
+      hasPastExpiry ||
+      (status === "CANCELLED" && (user.subscriptionExpiresAt === null || hasPastExpiry));
+    const hasCloudAccess = isPaidPlan && !isExpired && status !== "FREE";
+
+    return {
+      message: "Google authentication successful",
+      accessToken,
+      refreshToken: rawRefreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        storagePlan: user.storagePlan,
+        subscriptionStatus: user.subscriptionStatus,
+        hasCloudAccess,
+        avatarUrl: user.avatarUrl,
+        termsAcceptedAt: user.termsAcceptedAt,
+        privacyNoticeAckAt: user.privacyNoticeAckAt,
+        cloudAiConsent: user.cloudAiConsent,
+        marketingOptIn: user.marketingOptIn,
+        createdAt: user.createdAt,
       },
     };
   }
@@ -284,6 +609,14 @@ export class AuthService {
         subscriptionExpiresAt: true,
         storageQuotaBytes: true,
         storageUsedBytes: true,
+        termsAcceptedAt: true,
+        termsVersion: true,
+        privacyNoticeAckAt: true,
+        privacyPolicyVersion: true,
+        cloudAiConsent: true,
+        cloudAiConsentAt: true,
+        marketingOptIn: true,
+        marketingOptInAt: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -322,6 +655,14 @@ export class AuthService {
       storageQuotaBytes: Number(user.storageQuotaBytes),
       storageUsedBytes: Number(user.storageUsedBytes),
       hasCloudAccess,
+      termsAcceptedAt: user.termsAcceptedAt,
+      termsVersion: user.termsVersion,
+      privacyNoticeAckAt: user.privacyNoticeAckAt,
+      privacyPolicyVersion: user.privacyPolicyVersion,
+      cloudAiConsent: user.cloudAiConsent,
+      cloudAiConsentAt: user.cloudAiConsentAt,
+      marketingOptIn: user.marketingOptIn,
+      marketingOptInAt: user.marketingOptInAt,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -340,6 +681,14 @@ export class AuthService {
 
     if (!user) {
       throw new AppError(404, "NotFound", "User not found");
+    }
+
+    if (!user.passwordHash) {
+      throw new AppError(
+        400,
+        "BadRequest",
+        "This account was registered with Google Sign-In and does not have a password set. Please use password reset to set a password."
+      );
     }
 
     const isMatch = await verifyPassword(input.oldPassword, user.passwordHash);
@@ -536,6 +885,56 @@ export class AuthService {
 
     return {
       message: "Password has been reset successfully. Please log in with your new password.",
+    };
+  }
+
+  /**
+   * Updates or withdraws Cloud AI processing consent for the authenticated user,
+   * recording an immutable audit entry in ConsentAuditLog.
+   */
+  public static async updateCloudAiConsent(userId: string, consent: boolean) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, isActive: true },
+    });
+
+    if (!user || !user.isActive) {
+      throw new AppError(404, "UserNotFound", "User account does not exist or is inactive");
+    }
+
+    const [updatedUser] = await prisma.$transaction([
+      prisma.user.update({
+        where: { id: user.id },
+        data: {
+          cloudAiConsent: consent,
+          cloudAiConsentAt: consent ? new Date() : null,
+        },
+        select: {
+          id: true,
+          email: true,
+          cloudAiConsent: true,
+          cloudAiConsentAt: true,
+        },
+      }),
+      prisma.consentAuditLog.create({
+        data: {
+          userId: user.id,
+          consentType: "CLOUD_AI_PROCESSING",
+          status: consent ? "GRANTED" : "WITHDRAWN",
+          policyVersion: "1.0.0",
+          purpose: consent
+            ? "User granted Cloud AI processing consent via Account Settings"
+            : "User revoked Cloud AI processing consent via Account Settings",
+        },
+      }),
+    ]);
+
+    return {
+      cloudAiConsent: updatedUser.cloudAiConsent,
+      cloudAiConsentAt: updatedUser.cloudAiConsentAt,
+      message: consent
+        ? "Cloud AI processing consent granted."
+        : "Cloud AI processing consent withdrawn successfully.",
     };
   }
 }

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authenticateToken } from "../middlewares/auth.middleware";
+import { requireCloudAiConsent } from "../middlewares/cloud-ai-consent.middleware";
 import { validateBody, validateParams } from "../middlewares/validate.middleware";
 import {
   createConversationSchema,
@@ -36,9 +37,10 @@ aiRouter.delete(
   AiController.deleteConversation
 );
 
-// Messaging & Q&A
+// Messaging & Q&A (requires Cloud AI processing consent)
 aiRouter.post(
   "/conversations/:id/messages",
+  requireCloudAiConsent,
   validateParams(conversationIdParamSchema),
   validateBody(sendMessageSchema),
   AiController.sendMessage
@@ -51,9 +53,10 @@ aiRouter.get(
   AiController.getJobStatus
 );
 
-// Document ingestion for AI indexing
+// Document ingestion for AI indexing (requires Cloud AI processing consent)
 aiRouter.post(
   "/documents/:id/ingest",
+  requireCloudAiConsent,
   validateParams(documentIdParamSchema),
   AiController.ingestDocument
 );

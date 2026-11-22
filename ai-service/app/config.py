@@ -1,6 +1,6 @@
 import os
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 
 def _load_env_file():
@@ -27,9 +27,7 @@ class Settings(BaseModel):
     HOST: str = os.getenv("HOST", "127.0.0.1")
     PORT: int = int(os.getenv("PORT", "8000"))
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", os.getenv("NODE_ENV", "development"))
-    INTERNAL_SERVICE_SECRET: str = os.getenv(
-        "INTERNAL_SERVICE_SECRET", "vertex-docs-ai-internal-secret-2026"
-    )
+    INTERNAL_SERVICE_SECRET: str = os.getenv("INTERNAL_SERVICE_SECRET", "")
     OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
     AI_PROVIDER: str = os.getenv("AI_PROVIDER", "ollama").lower()  # "openai" | "ollama" | "local"
     EMBEDDING_PROVIDER: str = os.getenv("EMBEDDING_PROVIDER", "ollama").lower()  # "openai" | "ollama" | "local" | "minilm"
@@ -94,6 +92,16 @@ class Settings(BaseModel):
     @property
     def IS_PRODUCTION(self) -> bool:
         return self.ENVIRONMENT.lower() == "production"
+
+    @model_validator(mode="after")
+    def validate_secrets(self) -> "Settings":
+        secret = (self.INTERNAL_SERVICE_SECRET or "").strip()
+        if not secret or len(secret) < 32:
+            if self.IS_PRODUCTION or self.ENVIRONMENT != "test":
+                raise ValueError(
+                    "INTERNAL_SERVICE_SECRET is required and must be at least 32 characters long."
+                )
+        return self
 
 
 settings = Settings()

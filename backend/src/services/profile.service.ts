@@ -1,4 +1,8 @@
+import fs from "fs";
+import path from "path";
 import { prisma } from "../lib/prisma";
+import { env } from "../config/environment";
+import { S3Service } from "./s3.service";
 import { AppError } from "../errors/app-error";
 import { UpdateProfileInput } from "../schemas/profile.schema";
 
@@ -141,7 +145,7 @@ export class ProfileService {
   }
 
   /**
-   * Permanently deletes user account and cascaded data.
+   * Permanently deletes user account, unlinks storage files from disk and S3, and deletes database records.
    */
   public static async deleteAccount(userId: string) {
     const user = await prisma.user.findUnique({
@@ -152,6 +156,49 @@ export class ProfileService {
       throw new AppError(404, "NotFound", "User not found");
     }
 
+    // 1. Query all documents owned by user to clean up physical storage files
+    const documents = await prisma.document.findMany({
+      where: { userId },
+      select: { id: true, storagePath: true, storageKey: true },
+    });
+
+    const userStorageDir = path.resolve(env.STORAGE_LOCAL_PATH, "documents", userId);
+    const baseStoragePath = path.resolve(env.STORAGE_LOCAL_PATH);
+
+    for (const doc of documents) {
+      try {
+        if (doc.storagePath && doc.storagePath.startsWith("s3://")) {
+          const parts = doc.storagePath.replace(/^s3:\/\//, "").split("/");
+          parts.shift(); // remove bucket
+          const s3Key = parts.join("/");
+          // Validate that the key strictly belongs to this user before deletion
+          if (s3Key.startsWith(`users/${userId}/`) && S3Service.isConfigured()) {
+            await S3Service.deleteObject(s3Key);
+          }
+        } else if (doc.storagePath && fs.existsSync(doc.storagePath)) {
+          // Verify that file is strictly within this user's storage directory to prevent deleting other users' files
+          const resolvedPath = path.resolve(doc.storagePath);
+          if (resolvedPath.startsWith(userStorageDir)) {
+            await fs.promises.unlink(resolvedPath);
+          } else {
+            console.warn(`[ProfileService] Refusing to delete file outside user directory: ${resolvedPath}`);
+          }
+        }
+      } catch (fileErr) {
+        console.warn(`[ProfileService] Could not remove storage file for document ${doc.id}:`, fileErr);
+      }
+    }
+
+    // 2. Clean up user's entire local document directory if it exists
+    try {
+      if (userStorageDir.startsWith(baseStoragePath) && fs.existsSync(userStorageDir)) {
+        await fs.promises.rm(userStorageDir, { recursive: true, force: true });
+      }
+    } catch (dirErr) {
+      console.warn(`[ProfileService] Could not remove user directory for ${userId}:`, dirErr);
+    }
+
+    // 3. Delete database user record (Prisma onDelete: Cascade removes linked tokens, documents, etc.)
     await prisma.user.delete({
       where: { id: userId },
     });

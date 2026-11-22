@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import * as mammoth from "mammoth";
-import * as xlsx from "xlsx";
+import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
 import { DocumentConverterService } from "../services/conversion/document-converter.service";
@@ -141,20 +141,25 @@ async function runPhaseD1QualityAudit() {
 
         findings = `Valid OpenXML DOCX. Extracted ${words} words, ${res.elementCounts.paragraphs} paras, ${res.elementCounts.headings} headings.`;
       } else if (target === "xlsx") {
-        // Reopen with xlsx
-        const wb = xlsx.read(res.buffer, { type: "buffer" });
-        assert(wb.SheetNames.length >= 1, "XLSX must have at least 1 sheet");
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const aoa = xlsx.utils.sheet_to_json(ws, { header: 1 }) as any[][];
+        // Reopen with ExcelJS
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(res.buffer);
+        assert(wb.worksheets.length >= 1, "XLSX must have at least 1 sheet");
+        const ws = wb.worksheets[0];
+        const aoa: any[][] = [];
+        ws.eachRow((row) => {
+          const vals = Array.isArray(row.values) ? row.values.slice(1) : Object.values(row.values);
+          aoa.push(vals);
+        });
 
         metrics = {
-          sheets: wb.SheetNames.length,
+          sheets: wb.worksheets.length,
           sheet1Rows: aoa.length,
           sheet1Cols: aoa[0]?.length || 0,
           tablesReconstructed: res.elementCounts.tables,
         };
 
-        findings = `Workbook with ${wb.SheetNames.length} sheet(s). Sheet 1: ${aoa.length} rows x ${aoa[0]?.length || 0} columns.`;
+        findings = `Workbook with ${wb.worksheets.length} sheet(s). Sheet 1: ${aoa.length} rows x ${aoa[0]?.length || 0} columns.`;
       } else if (target === "pptx") {
         // Reopen with JSZip to inspect slides and layout XML
         const zip = await JSZip.loadAsync(res.buffer);

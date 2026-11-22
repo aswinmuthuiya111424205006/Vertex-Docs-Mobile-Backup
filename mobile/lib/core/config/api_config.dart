@@ -69,6 +69,15 @@ class ApiConfig {
     defaultValue: '',
   );
 
+  /// Compile-time Google Web OAuth Client ID override (passed via --dart-define=GOOGLE_WEB_CLIENT_ID=...)
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue: '',
+  );
+
+  /// Returns true if Google OAuth Web Client ID is configured at build time
+  static bool get isGoogleSignInConfigured => googleWebClientId.trim().isNotEmpty;
+
   static const String usbDefaultUrl = 'http://127.0.0.1:5000/api';
   static const String wifiDefaultHostIp = '192.168.1.5';
   static const String wifiDefaultUrl = 'http://192.168.1.5:5000/api';

@@ -62,6 +62,12 @@ class AuthApiService {
     required String email,
     required String password,
     String? fullName,
+    required bool termsAccepted,
+    required bool privacyNoticeAcknowledged,
+    String? termsVersion,
+    String? privacyPolicyVersion,
+    bool cloudAiConsent = false,
+    bool marketingOptIn = false,
   }) async {
     final response = await ApiClient.post(
       ApiEndpoints.register,
@@ -71,6 +77,14 @@ class AuthApiService {
         'password': password,
         if (fullName != null && fullName.trim().isNotEmpty)
           'fullName': fullName.trim(),
+        'termsAccepted': termsAccepted,
+        'privacyNoticeAcknowledged': privacyNoticeAcknowledged,
+        if (termsVersion != null && termsVersion.isNotEmpty)
+          'termsVersion': termsVersion,
+        if (privacyPolicyVersion != null && privacyPolicyVersion.isNotEmpty)
+          'privacyPolicyVersion': privacyPolicyVersion,
+        'cloudAiConsent': cloudAiConsent,
+        'marketingOptIn': marketingOptIn,
       },
     );
     return response as Map<String, dynamic>;
@@ -84,6 +98,33 @@ class AuthApiService {
       ApiEndpoints.login,
       requiresAuth: false,
       body: {'email': email.trim().toLowerCase(), 'password': password},
+    );
+
+    final data = response as Map<String, dynamic>;
+    final accessToken = data['accessToken']?.toString() ?? '';
+    final refreshToken = data['refreshToken']?.toString() ?? '';
+
+    if (accessToken.isNotEmpty && refreshToken.isNotEmpty) {
+      await TokenStorage.saveTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+      );
+    }
+
+    return data;
+  }
+
+  static Future<Map<String, dynamic>> googleAuth({
+    required String idToken,
+    String? deviceInfo,
+  }) async {
+    final response = await ApiClient.post(
+      ApiEndpoints.googleAuth,
+      requiresAuth: false,
+      body: {
+        'idToken': idToken.trim(),
+        'deviceInfo': ?deviceInfo,
+      },
     );
 
     final data = response as Map<String, dynamic>;
@@ -151,6 +192,15 @@ class AuthApiService {
     } finally {
       await TokenStorage.clearTokens();
     }
+  }
+
+  static Future<Map<String, dynamic>> updateCloudAiConsent(bool consent) async {
+    final response = await ApiClient.patch(
+      ApiEndpoints.cloudAiConsent,
+      requiresAuth: true,
+      body: {'consent': consent},
+    );
+    return response as Map<String, dynamic>;
   }
 
   static Future<ServerHealthResult> testServerHealthDetailed({

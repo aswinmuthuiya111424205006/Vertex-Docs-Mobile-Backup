@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import * as mammoth from "mammoth";
-import * as xlsx from "xlsx";
+import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { DocumentConverterService } from "../services/conversion/document-converter.service";
 import { ConversionResult } from "../../types/conversion.types";
@@ -237,11 +237,16 @@ async function runComprehensiveConversionTestSuite() {
     assert(res.buffer.length > 1000, "XLSX buffer must be generated");
     assert(res.elementCounts.tables >= 1, "Must reconstruct at least 1 table");
 
-    // Reopen with xlsx library
-    const wb = xlsx.read(res.buffer, { type: "buffer" });
-    assert(wb.SheetNames.length >= 1, "Workbook must contain at least 1 worksheet");
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const aoa = xlsx.utils.sheet_to_json(ws, { header: 1 }) as any[][];
+    // Reopen with ExcelJS library
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(res.buffer);
+    assert(wb.worksheets.length >= 1, "Workbook must contain at least 1 worksheet");
+    const ws = wb.worksheets[0];
+    const aoa: any[][] = [];
+    ws.eachRow((row) => {
+      const vals = Array.isArray(row.values) ? row.values.slice(1) : Object.values(row.values);
+      aoa.push(vals);
+    });
 
     assert(aoa.length >= 5, "Worksheet must contain at least 5 rows");
     const firstRow = aoa[0];
@@ -253,15 +258,15 @@ async function runComprehensiveConversionTestSuite() {
       mode: "editable-content",
       outputSizeBytes: res.buffer.length,
       extractedMetrics: {
-        sheetCount: wb.SheetNames.length,
+        sheetCount: wb.worksheets.length,
         rowsExtracted: aoa.length,
         colsExtracted: firstRow.length,
       },
       warningsLogged: res.warnings.length,
       status: "PASS",
-      notes: `Reconstructed Excel worksheet '${wb.SheetNames[0]}' with ${aoa.length} rows x ${firstRow.length} columns.`,
+      notes: `Reconstructed Excel worksheet '${ws.name}' with ${aoa.length} rows x ${firstRow.length} columns.`,
     });
-    console.log(`[PASS] XLSX 2.1: Table-Heavy -> Sheet '${wb.SheetNames[0]}' (${aoa.length} rows x ${firstRow.length} cols).`);
+    console.log(`[PASS] XLSX 2.1: Table-Heavy -> Sheet '${ws.name}' (${aoa.length} rows x ${firstRow.length} cols).`);
   }
 
   // 2.2 Text-Only PDF (Graceful Non-Table Handling)
@@ -273,8 +278,9 @@ async function runComprehensiveConversionTestSuite() {
       title: "Text_Only_Sheet",
     });
 
-    const wb = xlsx.read(res.buffer, { type: "buffer" });
-    assert(wb.SheetNames.length >= 1, "Must create worksheet");
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(res.buffer);
+    assert(wb.worksheets.length >= 1, "Must create worksheet");
 
     auditRows.push({
       target: "XLSX",
@@ -282,7 +288,7 @@ async function runComprehensiveConversionTestSuite() {
       mode: "editable-content",
       outputSizeBytes: res.buffer.length,
       extractedMetrics: {
-        sheetCount: wb.SheetNames.length,
+        sheetCount: wb.worksheets.length,
       },
       warningsLogged: res.warnings.length,
       status: "PASS",

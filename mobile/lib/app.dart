@@ -26,6 +26,8 @@ import 'features/ai_assistant/screens/ai_chat_screen.dart';
 import 'features/ai_assistant/screens/vertex_ai_dashboard_screen.dart';
 import 'features/payments/providers/payment_provider.dart';
 import 'features/payments/presentation/screens/payment_history_screen.dart';
+import 'features/legal/screens/terms_of_service_screen.dart';
+import 'features/legal/screens/privacy_policy_screen.dart';
 
 class VertexDocsApp extends StatelessWidget {
   final ThemeMode? initialThemeMode;
@@ -90,6 +92,8 @@ class VertexDocsApp extends StatelessWidget {
                   '/subscription/manage': (context) => const ManageSubscriptionScreen(),
                   '/subscription/expired': (context) => const SubscriptionExpiredScreen(),
                   '/payments/history': (context) => const PaymentHistoryScreen(),
+                  '/legal/terms': (context) => const TermsOfServiceScreen(),
+                  '/legal/privacy': (context) => const PrivacyPolicyScreen(),
                 },
               );
             },

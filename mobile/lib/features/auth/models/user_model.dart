@@ -11,6 +11,14 @@ class UserModel {
   final int storageUsedBytes;
   final bool hasCloudAccess;
   final DateTime? createdAt;
+  final DateTime? termsAcceptedAt;
+  final String? termsVersion;
+  final DateTime? privacyNoticeAckAt;
+  final String? privacyPolicyVersion;
+  final bool cloudAiConsent;
+  final DateTime? cloudAiConsentAt;
+  final bool marketingOptIn;
+  final DateTime? marketingOptInAt;
 
   UserModel({
     required this.id,
@@ -25,6 +33,14 @@ class UserModel {
     this.storageUsedBytes = 0,
     this.hasCloudAccess = false,
     this.createdAt,
+    this.termsAcceptedAt,
+    this.termsVersion,
+    this.privacyNoticeAckAt,
+    this.privacyPolicyVersion,
+    this.cloudAiConsent = false,
+    this.cloudAiConsentAt,
+    this.marketingOptIn = false,
+    this.marketingOptInAt,
   });
 
   bool get isSubscriptionActive =>
@@ -92,6 +108,22 @@ class UserModel {
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,
+      termsAcceptedAt: json['termsAcceptedAt'] != null
+          ? DateTime.tryParse(json['termsAcceptedAt'].toString())
+          : null,
+      termsVersion: json['termsVersion']?.toString(),
+      privacyNoticeAckAt: json['privacyNoticeAckAt'] != null
+          ? DateTime.tryParse(json['privacyNoticeAckAt'].toString())
+          : null,
+      privacyPolicyVersion: json['privacyPolicyVersion']?.toString(),
+      cloudAiConsent: json['cloudAiConsent'] == true,
+      cloudAiConsentAt: json['cloudAiConsentAt'] != null
+          ? DateTime.tryParse(json['cloudAiConsentAt'].toString())
+          : null,
+      marketingOptIn: json['marketingOptIn'] == true,
+      marketingOptInAt: json['marketingOptInAt'] != null
+          ? DateTime.tryParse(json['marketingOptInAt'].toString())
+          : null,
     );
   }
 
@@ -107,10 +139,60 @@ class UserModel {
       'subscriptionExpiresAt': subscriptionExpiresAt?.toIso8601String(),
       'hasCloudAccess': hasCloudAccess,
       'createdAt': createdAt?.toIso8601String(),
+      'termsAcceptedAt': termsAcceptedAt?.toIso8601String(),
+      'termsVersion': termsVersion,
+      'privacyNoticeAckAt': privacyNoticeAckAt?.toIso8601String(),
+      'privacyPolicyVersion': privacyPolicyVersion,
+      'cloudAiConsent': cloudAiConsent,
+      'cloudAiConsentAt': cloudAiConsentAt?.toIso8601String(),
+      'marketingOptIn': marketingOptIn,
+      'marketingOptInAt': marketingOptInAt?.toIso8601String(),
     };
   }
 
   String get displayName => (fullName != null && fullName!.trim().isNotEmpty)
       ? fullName!.trim()
       : email.split('@').first;
+
+  UserModel copyWith({
+    String? id,
+    String? email,
+    String? fullName,
+    String? role,
+    bool? isActive,
+    String? storagePlan,
+    String? subscriptionStatus,
+    DateTime? subscriptionExpiresAt,
+    bool? hasCloudAccess,
+    DateTime? createdAt,
+    DateTime? termsAcceptedAt,
+    String? termsVersion,
+    DateTime? privacyNoticeAckAt,
+    String? privacyPolicyVersion,
+    bool? cloudAiConsent,
+    DateTime? cloudAiConsentAt,
+    bool? marketingOptIn,
+    DateTime? marketingOptInAt,
+  }) {
+    return UserModel(
+      id: id ?? this.id,
+      email: email ?? this.email,
+      fullName: fullName ?? this.fullName,
+      role: role ?? this.role,
+      isActive: isActive ?? this.isActive,
+      storagePlan: storagePlan ?? this.storagePlan,
+      subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,
+      subscriptionExpiresAt: subscriptionExpiresAt ?? this.subscriptionExpiresAt,
+      hasCloudAccess: hasCloudAccess ?? this.hasCloudAccess,
+      createdAt: createdAt ?? this.createdAt,
+      termsAcceptedAt: termsAcceptedAt ?? this.termsAcceptedAt,
+      termsVersion: termsVersion ?? this.termsVersion,
+      privacyNoticeAckAt: privacyNoticeAckAt ?? this.privacyNoticeAckAt,
+      privacyPolicyVersion: privacyPolicyVersion ?? this.privacyPolicyVersion,
+      cloudAiConsent: cloudAiConsent ?? this.cloudAiConsent,
+      cloudAiConsentAt: cloudAiConsentAt ?? this.cloudAiConsentAt,
+      marketingOptIn: marketingOptIn ?? this.marketingOptIn,
+      marketingOptInAt: marketingOptInAt ?? this.marketingOptInAt,
+    );
+  }
 }
