@@ -7,11 +7,7 @@ class CitationChip extends StatelessWidget {
   final PageCitationModel citation;
   final VoidCallback? onTap;
 
-  const CitationChip({
-    super.key,
-    required this.citation,
-    this.onTap,
-  });
+  const CitationChip({super.key, required this.citation, this.onTap});
 
   void _showCitationDetail(BuildContext context) {
     showModalBottomSheet(
@@ -43,16 +39,25 @@ class CitationChip extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.royalBlueSoft,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.accentViolet.withValues(alpha: 0.2)),
+                      border: Border.all(
+                        color: AppColors.accentViolet.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.bookmark_rounded, size: 14, color: AppColors.accentViolet),
+                        const Icon(
+                          Icons.bookmark_rounded,
+                          size: 14,
+                          color: AppColors.accentViolet,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           'Page ${citation.page}',
@@ -124,12 +129,18 @@ class CitationChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.royalBlueSoft,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.accentViolet.withValues(alpha: 0.3)),
+          border: Border.all(
+            color: AppColors.accentViolet.withValues(alpha: 0.3),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.menu_book_rounded, size: 12, color: AppColors.accentViolet),
+            const Icon(
+              Icons.menu_book_rounded,
+              size: 12,
+              color: AppColors.accentViolet,
+            ),
             const SizedBox(width: 4),
             Text(
               'Page ${citation.page}',

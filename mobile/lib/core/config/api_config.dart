@@ -82,13 +82,13 @@ class ApiConfig {
   }
 
   static const String usbDefaultUrl = 'http://127.0.0.1:5000/api';
-  static const String wifiDefaultHostIp = '192.168.1.5';
-  static const String wifiDefaultUrl = 'http://192.168.1.5:5000/api';
+  static const String wifiDefaultHostIp = '192.168.1.6';
+  static const String wifiDefaultUrl = 'http://192.168.1.6:5000/api';
   static const String emulatorDefaultUrl = 'http://10.0.2.2:5000/api';
   static const String productionDefaultUrl =
       'https://vertex-docs-mobile-app-development.onrender.com/api';
 
-  static const String defaultDevelopmentUrl = productionDefaultUrl;
+  static const String defaultDevelopmentUrl = usbDefaultUrl;
   static const String defaultProductionUrl = productionDefaultUrl;
 
   /// Returns true if app is running in release mode
@@ -108,9 +108,8 @@ class ApiConfig {
       return 'http://localhost:5000/api';
     }
 
-    // Default to the deployed Render production cloud backend across all platforms
-    // so physical mobile devices (e.g. OnePlus) and cloud workflows connect out of the box.
-    return defaultProductionUrl;
+    // Default to host PC via USB reverse port forwarding (127.0.0.1:5000/api) during local development
+    return defaultDevelopmentUrl;
   }
 
   /// Normalizes any input URL to have http/https, no trailing slashes, and /api suffix if omitted.

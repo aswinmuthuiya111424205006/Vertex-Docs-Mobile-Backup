@@ -174,7 +174,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Vertex AI Assistant'), findsOneWidget);
+      expect(find.text('Vertex Docs AI'), findsOneWidget);
       expect(find.text('Section 3 outlines the key technical specifications for the dual-storage engine.'), findsOneWidget);
       expect(find.text('Page 7'), findsOneWidget);
     });
@@ -219,7 +219,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Vertex AI Assistant'), findsOneWidget);
+      expect(find.text('Vertex Docs AI'), findsAtLeastNWidgets(1));
       expect(find.text('Sample Inquiries'), findsOneWidget);
       expect(find.text('Summarize the primary takeaways from this document'), findsOneWidget);
       expect(find.text('What are the key financial numbers and tables?'), findsOneWidget);

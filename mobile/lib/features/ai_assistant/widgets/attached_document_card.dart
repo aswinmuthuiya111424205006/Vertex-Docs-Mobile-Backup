@@ -24,7 +24,9 @@ class AttachedDocumentCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.royalBlueSoft,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.accentViolet.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: AppColors.accentViolet.withValues(alpha: 0.25),
+        ),
       ),
       child: Row(
         children: [
@@ -65,9 +67,14 @@ class AttachedDocumentCard extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
                       decoration: BoxDecoration(
-                        color: isLocal ? const Color(0xFFE2E8F0) : const Color(0xFFFEF3C7),
+                        color: isLocal
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFFFEF3C7),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -75,7 +82,9 @@ class AttachedDocumentCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: isLocal ? AppColors.primary : const Color(0xFFB45309),
+                          color: isLocal
+                              ? AppColors.primary
+                              : const Color(0xFFB45309),
                         ),
                       ),
                     ),
@@ -93,7 +102,11 @@ class AttachedDocumentCard extends StatelessWidget {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textSecondary),
+            icon: const Icon(
+              Icons.close_rounded,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
             onPressed: onDetach,
             tooltip: 'Detach document',
             splashRadius: 18,

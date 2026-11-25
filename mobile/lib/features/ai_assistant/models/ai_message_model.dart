@@ -14,6 +14,13 @@ class AiMessageModel {
   final String? navigationRoute;
   final List<Map<String, dynamic>>? workflowSteps;
   final List<String>? clarificationQuestions;
+  final String? thinking;
+  final Map<String, dynamic>? toolCall;
+  final String? convertedFilePath;
+  final String? executionStage;
+  final int? fileSizeBytes;
+  final String? fileMimeType;
+  final bool isStreaming;
 
   const AiMessageModel({
     required this.id,
@@ -29,7 +36,60 @@ class AiMessageModel {
     this.navigationRoute,
     this.workflowSteps,
     this.clarificationQuestions,
+    this.thinking,
+    this.toolCall,
+    this.convertedFilePath,
+    this.executionStage,
+    this.fileSizeBytes,
+    this.fileMimeType,
+    this.isStreaming = false,
   });
+
+  AiMessageModel copyWith({
+    String? id,
+    String? conversationId,
+    String? sender,
+    String? content,
+    List<PageCitationModel>? citations,
+    int? tokensUsed,
+    String? modelName,
+    String? status,
+    DateTime? createdAt,
+    Map<String, dynamic>? recommendation,
+    String? navigationRoute,
+    List<Map<String, dynamic>>? workflowSteps,
+    List<String>? clarificationQuestions,
+    String? thinking,
+    Map<String, dynamic>? toolCall,
+    String? convertedFilePath,
+    String? executionStage,
+    int? fileSizeBytes,
+    String? fileMimeType,
+    bool? isStreaming,
+  }) {
+    return AiMessageModel(
+      id: id ?? this.id,
+      conversationId: conversationId ?? this.conversationId,
+      sender: sender ?? this.sender,
+      content: content ?? this.content,
+      citations: citations ?? this.citations,
+      tokensUsed: tokensUsed ?? this.tokensUsed,
+      modelName: modelName ?? this.modelName,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      recommendation: recommendation ?? this.recommendation,
+      navigationRoute: navigationRoute ?? this.navigationRoute,
+      workflowSteps: workflowSteps ?? this.workflowSteps,
+      clarificationQuestions: clarificationQuestions ?? this.clarificationQuestions,
+      thinking: thinking ?? this.thinking,
+      toolCall: toolCall ?? this.toolCall,
+      convertedFilePath: convertedFilePath ?? this.convertedFilePath,
+      executionStage: executionStage ?? this.executionStage,
+      fileSizeBytes: fileSizeBytes ?? this.fileSizeBytes,
+      fileMimeType: fileMimeType ?? this.fileMimeType,
+      isStreaming: isStreaming ?? this.isStreaming,
+    );
+  }
 
   bool get isUser => sender.toUpperCase() == 'USER';
   bool get isAssistant => sender.toUpperCase() == 'ASSISTANT';
@@ -77,6 +137,8 @@ class AiMessageModel {
       navigationRoute: json['navigationRoute'] as String?,
       workflowSteps: steps,
       clarificationQuestions: clarifications,
+      thinking: json['thinking'] as String?,
+      toolCall: json['toolCall'] as Map<String, dynamic>?,
     );
   }
 }

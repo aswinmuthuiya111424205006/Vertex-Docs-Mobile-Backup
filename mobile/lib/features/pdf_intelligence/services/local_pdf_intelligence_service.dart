@@ -524,20 +524,27 @@ class LocalPdfIntelligenceService {
       final para = paragraphs[pIdx].trim();
       if (para.isEmpty) continue;
 
-      if (para.startsWith('<!-- Page')) {
-        translatedParagraphs.add(para);
-        continue;
+      String pageHeader = '';
+      String contentPara = para;
+      final headerMatch = RegExp(r'^(<!--\s*Page\s+\d+\s*-->\s*)').firstMatch(para);
+      if (headerMatch != null) {
+        pageHeader = headerMatch.group(1)!;
+        contentPara = para.substring(headerMatch.end).trim();
+        if (contentPara.isEmpty) {
+          translatedParagraphs.add(para);
+          continue;
+        }
       }
 
-      final cleanLower = para.toLowerCase();
+      final cleanLower = contentPara.toLowerCase();
       String translatedPara = '';
 
       // 1. Check canonical sentence cache
       if (_kCanonicalSentences.containsKey(cleanLower)) {
-        translatedPara = _kCanonicalSentences[cleanLower]![targetCode] ?? para;
+        translatedPara = _kCanonicalSentences[cleanLower]![targetCode] ?? contentPara;
       } else {
         // 2. Translate sentence-by-sentence using vocabulary dictionary and patterns
-        final sentences = para.split(RegExp(r'(?<=[.!?])\s+'));
+        final sentences = contentPara.split(RegExp(r'(?<=[.!?])\s+'));
         final transSentences = <String>[];
 
         for (final sent in sentences) {
@@ -565,7 +572,11 @@ class LocalPdfIntelligenceService {
       }
 
       if (translatedPara.isEmpty) {
-        translatedPara = para;
+        translatedPara = contentPara;
+      }
+
+      if (pageHeader.isNotEmpty) {
+        translatedPara = '$pageHeader$translatedPara';
       }
 
       // Add mode-specific enhancements

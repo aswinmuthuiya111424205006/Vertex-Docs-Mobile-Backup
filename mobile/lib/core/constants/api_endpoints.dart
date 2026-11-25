@@ -107,6 +107,13 @@ class ApiEndpoints {
   static String assistantConversation(String id) => '/assistant/conversations/$id';
   static const String assistantFeedback = '/assistant/feedback';
 
+  // Ollama Local & Edge AI Endpoints (Phase 4 & Phase 5)
+  static const String ollamaStatus = '/ollama/status';
+  static const String ollamaChat = '/ollama/chat';
+  static const String ollamaChatStream = '/ollama/chat/stream';
+  static const String ollamaToolsCatalog = '/ollama/tools/catalog';
+  static const String ollamaToolsValidate = '/ollama/tools/validate';
+
   // Admin Panel & Management (RBAC: MAIN_ADMIN, TEAM_ADMIN)
   static const String adminDashboard = '/admin/dashboard';
   static const String adminUsers = '/admin/users';

@@ -408,7 +408,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                           fontWeight: FontWeight.w600,
                         ),
                         decoration: InputDecoration(
-                          hintText: '192.168.1.5',
+                          hintText: '192.168.1.6',
                           hintStyle: TextStyle(
                             color: secondaryTextColor.withValues(alpha: 0.6),
                             fontSize: 14,
@@ -492,7 +492,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                         fontWeight: FontWeight.w600,
                       ),
                       decoration: InputDecoration(
-                        hintText: 'http://192.168.1.5:5000/api',
+                        hintText: 'http://192.168.1.6:5000/api',
                         hintStyle: TextStyle(
                           color: secondaryTextColor.withValues(alpha: 0.6),
                           fontSize: 13,

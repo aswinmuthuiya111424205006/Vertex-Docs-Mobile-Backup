@@ -217,20 +217,30 @@ class StorageSummaryCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                context.l10n.remainingQuotaText(FileUtils.formatBytes(remainingBytes)),
-                style: const TextStyle(
-                  color: Color(0xFFE2E8F0),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+              Flexible(
+                child: Text(
+                  context.l10n.remainingQuotaText(FileUtils.formatBytes(remainingBytes)),
+                  style: const TextStyle(
+                    color: Color(0xFFE2E8F0),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text(
-                context.l10n.localVaultQuotaLabel(FileUtils.formatBytes(quotaBytes, 0)),
-                style: const TextStyle(
-                  color: Color(0xFFC7CDDE),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  context.l10n.localVaultQuotaLabel(FileUtils.formatBytes(quotaBytes, 0)),
+                  style: const TextStyle(
+                    color: Color(0xFFC7CDDE),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
                 ),
               ),
             ],

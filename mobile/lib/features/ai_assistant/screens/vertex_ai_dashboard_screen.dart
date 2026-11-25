@@ -4,25 +4,37 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/constants/app_colors.dart';
-import '../../../core/theme/app_radius.dart';
-import '../../../core/utils/file_utils.dart';
-import '../../../shared/widgets/app_skeleton.dart';
+import '../../../core/theme/ai_agent_theme.dart';
 import '../../documents/models/document_model.dart';
-import '../../documents/providers/document_provider.dart';
-import '../../pdf_intelligence/screens/ai_document_history_screen.dart';
 import '../../pdf_intelligence/screens/ai_pdf_summarizer_screen.dart';
-import '../../pdf_intelligence/screens/pdf_to_markdown_screen.dart';
 import '../../pdf_intelligence/screens/pdf_translator_screen.dart';
+import '../../pdf_tools/screens/pdf_tools_screen.dart';
 import '../../pdf_tools/widgets/local_vault_pdf_picker_modal.dart';
+import '../providers/ai_assistant_provider.dart';
+import '../widgets/ai_agent_header.dart';
+import '../widgets/ai_chat_input_card.dart';
+import '../widgets/ai_hero_card.dart';
+import '../widgets/ai_quick_suggestions.dart';
+import '../widgets/ai_tool_grid_card.dart';
+import '../widgets/all_tools_banner_card.dart';
 import 'ai_chat_screen.dart';
 
+/// Vertex Docs AI Agent Home Screen.
+///
+/// Production-grade AI Assistant screen adhering to the official
+/// Vertex Docs green-and-white brand identity (#008F45 / #00552F / #00B956).
 class VertexAiDashboardScreen extends StatefulWidget {
   final DocumentModel? initialDocument;
+  final VoidCallback? onNavigateToTools;
+  final VoidCallback? onBackToHome;
+  final bool animateHero;
 
   const VertexAiDashboardScreen({
     super.key,
     this.initialDocument,
+    this.onNavigateToTools,
+    this.onBackToHome,
+    this.animateHero = true,
   });
 
   @override
@@ -31,20 +43,30 @@ class VertexAiDashboardScreen extends StatefulWidget {
 }
 
 class _VertexAiDashboardScreenState extends State<VertexAiDashboardScreen> {
+  final TextEditingController _chatInputController = TextEditingController();
+
   DocumentModel? _selectedDocument;
   String? _pickedLocalPath;
   String? _pickedFileName;
   int _pickedFileSize = 0;
-  int _pickedPageCount = 1;
-
-  final AiAvailabilityStatus _aiStatus = AiAvailabilityStatus.ready;
+  bool _isProcessingChat = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.initialDocument != null) {
-      _selectDocument(widget.initialDocument!);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _selectDocument(widget.initialDocument!);
+        }
+      });
     }
+  }
+
+  @override
+  void dispose() {
+    _chatInputController.dispose();
+    super.dispose();
   }
 
   void _selectDocument(DocumentModel doc) {
@@ -53,39 +75,27 @@ class _VertexAiDashboardScreenState extends State<VertexAiDashboardScreen> {
       _pickedLocalPath = doc.storagePath;
       _pickedFileName = doc.fileName.isNotEmpty ? doc.fileName : doc.title;
       _pickedFileSize = doc.fileSizeBytes;
-      _pickedPageCount = 1;
     });
+
+    // Sync with AiAssistantProvider
+    context.read<AiAssistantProvider>().attachDocument(
+      title: _pickedFileName ?? doc.title,
+      id: doc.id,
+      isLocal: doc.isLocallyAvailable,
+      localPath: doc.storagePath,
+      sizeBytes: doc.fileSizeBytes,
+      mimeType: doc.mimeType,
+    );
   }
 
-  Future<void> _pickFromDevice() async {
-    try {
-      final files = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-      );
-      if (files.isNotEmpty && files.first.path != null) {
-        final path = files.first.path!;
-        final name = files.first.name;
-        final file = File(path);
-        final size = await file.length();
-        setState(() {
-          _pickedLocalPath = path;
-          _pickedFileName = name;
-          _pickedFileSize = size;
-          _pickedPageCount = 1;
-          _selectedDocument = DocumentModel(
-            id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
-            title: name.replaceAll('.pdf', ''),
-            fileName: name,
-            mimeType: 'application/pdf',
-            fileSizeBytes: size,
-            storagePath: path,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-          );
-        });
-      }
-    } catch (_) {}
+  void _detachDocument() {
+    setState(() {
+      _selectedDocument = null;
+      _pickedLocalPath = null;
+      _pickedFileName = null;
+      _pickedFileSize = 0;
+    });
+    context.read<AiAssistantProvider>().detachDocument();
   }
 
   Future<void> _pickFromLocalVault() async {
@@ -95,46 +105,279 @@ class _VertexAiDashboardScreenState extends State<VertexAiDashboardScreen> {
     }
   }
 
+  Future<void> _pickFromDevice() async {
+    try {
+      final pickedFiles = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+      if (pickedFiles.isNotEmpty) {
+        final platformFile = pickedFiles.first;
+        if (platformFile.path == null) return;
+
+        final path = platformFile.path!;
+        final name = platformFile.name;
+        final file = File(path);
+        final size = await file.length();
+
+        final doc = DocumentModel(
+          id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
+          title: name.replaceAll('.pdf', ''),
+          fileName: name,
+          mimeType: 'application/pdf',
+          fileSizeBytes: size,
+          storagePath: path,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+
+        _selectDocument(doc);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to pick document: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  void _showDocumentSourceSheet({Function(DocumentModel)? onDocSelected}) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AiAgentTheme.cardSurface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AiAgentTheme.border(context),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Select PDF Document',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AiAgentTheme.primaryText(context),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Choose a PDF to analyze with Vertex AI',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AiAgentTheme.secondaryText(context),
+                ),
+              ),
+              const SizedBox(height: 18),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AiAgentTheme.lightGreen,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.inventory_2_outlined,
+                    color: AiAgentTheme.primaryGreen,
+                    size: 22,
+                  ),
+                ),
+                title: Text(
+                  'Local Vault',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AiAgentTheme.primaryText(context),
+                  ),
+                ),
+                subtitle: Text(
+                  'Select from saved local documents',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AiAgentTheme.secondaryText(context),
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 15,
+                  color: AiAgentTheme.primaryGreen,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await _pickFromLocalVault();
+                  if (_selectedDocument != null) {
+                    onDocSelected?.call(_selectedDocument!);
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AiAgentTheme.lightGreen,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.upload_file_rounded,
+                    color: AiAgentTheme.primaryGreen,
+                    size: 22,
+                  ),
+                ),
+                title: Text(
+                  'Browse Device Storage',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AiAgentTheme.primaryText(context),
+                  ),
+                ),
+                subtitle: Text(
+                  'Pick a file from downloads or phone memory',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AiAgentTheme.secondaryText(context),
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 15,
+                  color: AiAgentTheme.primaryGreen,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await _pickFromDevice();
+                  if (_selectedDocument != null) {
+                    onDocSelected?.call(_selectedDocument!);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showHelpDialog() {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: AiAgentTheme.cardSurface(context),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: AiAgentTheme.border(context)),
         ),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.auto_awesome, color: AppColors.primary),
-            SizedBox(width: 10),
-            Text('About Vertex AI'),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                gradient: AiAgentTheme.glowGradient,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.auto_awesome,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              'About Vertex AI',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AiAgentTheme.primaryText(context),
+              ),
+            ),
           ],
         ),
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Vertex AI is your intelligent document assistant. Powered by enterprise-grade document intelligence, it can:',
-              style: TextStyle(fontSize: 14, height: 1.4),
+              'Vertex Docs AI is your intelligent document assistant powered by enterprise-grade document intelligence:',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AiAgentTheme.primaryText(context),
+              ),
             ),
-            SizedBox(height: 12),
-            Text('• Summarize large PDF files into actionable key points'),
-            SizedBox(height: 6),
-            Text('• Translate documents to Tamil, English, Hindi and more'),
-            SizedBox(height: 6),
-            Text('• Answer specific questions about your document'),
-            SizedBox(height: 6),
-            Text('• Convert structured documents into clean Markdown'),
-            SizedBox(height: 12),
-            Text(
-              'Your documents remain secure within your private vault.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            const SizedBox(height: 14),
+            _buildHelpBullet('Summarize large PDFs into executive key points.'),
+            _buildHelpBullet(
+              'Translate documents to Tamil, English, and Hindi.',
+            ),
+            _buildHelpBullet('Conversational Q&A with page-level citations.'),
+            _buildHelpBullet('Simplifies complex legal and technical topics.'),
+            _buildHelpBullet('Converts PDFs into clean, structured Markdown.'),
+            _buildHelpBullet(
+              'Extracts critical dates, obligations, and figures.',
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AiAgentTheme.lightGreen,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.shield_rounded,
+                    color: AiAgentTheme.primaryGreen,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Your documents remain private, secure, and encrypted.',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AiAgentTheme.deepEmerald,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
         actions: [
-          TextButton(
+          ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AiAgentTheme.primaryGreen,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
             child: const Text('Got it'),
           ),
         ],
@@ -142,34 +385,138 @@ class _VertexAiDashboardScreenState extends State<VertexAiDashboardScreen> {
     );
   }
 
-  void _navigateToSummarize() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AiPdfSummarizerScreen(
-          initialDocument: _selectedDocument,
-        ),
+  Widget _buildHelpBullet(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '• ',
+            style: TextStyle(
+              color: AiAgentTheme.primaryGreen,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AiAgentTheme.secondaryText(context),
+                height: 1.3,
+              ),
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  // ==================== WORKFLOW NAVIGATION ====================
+
+  void _navigateToSummarize() {
+    if (_selectedDocument != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              AiPdfSummarizerScreen(initialDocument: _selectedDocument),
+        ),
+      );
+    } else {
+      _showDocumentSourceSheet(
+        onDocSelected: (doc) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AiPdfSummarizerScreen(initialDocument: doc),
+            ),
+          );
+        },
+      );
+    }
   }
 
   void _navigateToTranslate() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PdfTranslatorScreen(
-          initialDocument: _selectedDocument,
+    if (_selectedDocument != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              PdfTranslatorScreen(initialDocument: _selectedDocument),
         ),
-      ),
-    );
+      );
+    } else {
+      _showDocumentSourceSheet(
+        onDocSelected: (doc) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => PdfTranslatorScreen(initialDocument: doc),
+            ),
+          );
+        },
+      );
+    }
   }
 
-  void _navigateToMarkdown() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PdfToMarkdownScreen(
-          initialDocument: _selectedDocument,
-        ),
-      ),
-    );
+
+
+  void _navigateToConvertPdf() {
+    if (_selectedDocument != null) {
+      _navigateToChat('Convert this PDF into Word.');
+    } else {
+      _showDocumentSourceSheet(
+        onDocSelected: (_) {
+          _navigateToChat('Convert this PDF into Word.');
+        },
+      );
+    }
+  }
+
+  void _navigateToMergePdfs() {
+    if (_selectedDocument != null) {
+      _navigateToChat('I want to merge this PDF with another file.');
+    } else {
+      _showDocumentSourceSheet(
+        onDocSelected: (_) {
+          _navigateToChat('I want to merge this PDF with another file.');
+        },
+      );
+    }
+  }
+
+  void _navigateToCompressPdf() {
+    if (_selectedDocument != null) {
+      _navigateToChat('Compress this PDF to reduce its file size.');
+    } else {
+      _showDocumentSourceSheet(
+        onDocSelected: (_) {
+          _navigateToChat('Compress this PDF to reduce its file size.');
+        },
+      );
+    }
+  }
+
+  void _navigateToOcrExtract() {
+    if (_selectedDocument != null) {
+      _navigateToChat('Extract text and data from this scanned PDF using OCR.');
+    } else {
+      _showDocumentSourceSheet(
+        onDocSelected: (_) {
+          _navigateToChat('Extract text and data from this scanned PDF using OCR.');
+        },
+      );
+    }
+  }
+
+  void _navigateToPdfSecurity() {
+    if (_selectedDocument != null) {
+      _navigateToChat('Protect this PDF with a password and encryption.');
+    } else {
+      _showDocumentSourceSheet(
+        onDocSelected: (_) {
+          _navigateToChat('Protect this PDF with a password and encryption.');
+        },
+      );
+    }
   }
 
   void _navigateToChat([String? prompt]) {
@@ -180,454 +527,185 @@ class _VertexAiDashboardScreenState extends State<VertexAiDashboardScreen> {
           initialDocumentTitle: _selectedDocument?.title ?? _pickedFileName,
           initialIsLocal: _selectedDocument?.isLocallyAvailable ?? true,
           initialLocalPath: _pickedLocalPath,
+          initialPrompt: prompt,
         ),
       ),
     );
+  }
+
+
+
+  void _handleChatSubmit(String prompt) {
+    final cleanPrompt = prompt.trim();
+    if (cleanPrompt.isEmpty) return;
+
+    setState(() {
+      _isProcessingChat = true;
+    });
+
+    _chatInputController.clear();
+    _navigateToChat(cleanPrompt);
+
+    if (mounted) {
+      setState(() {
+        _isProcessingChat = false;
+      });
+    }
+  }
+
+  void _navigateToAllTools() {
+    if (widget.onNavigateToTools != null) {
+      widget.onNavigateToTools!();
+    } else {
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const PdfToolsScreen()));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final recentDocs = context.watch<DocumentProvider>().recentDocuments;
-    final pdfRecent = recentDocs.where((d) => d.isPdf).toList();
-
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Vertex AI'),
-        actions: [
-          IconButton(
-            tooltip: 'AI Document History',
-            icon: const Icon(Icons.history_rounded),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const AiDocumentHistoryScreen(),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Help',
-            icon: const Icon(Icons.help_outline_rounded),
-            onPressed: _showHelpDialog,
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      backgroundColor: AiAgentTheme.background(context),
+      body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Friendly AI Greeting Banner
-            _buildGreetingBanner(),
-            const SizedBox(height: 20),
+            // Clean Header
+            AiAgentHeader(onBack: widget.onBackToHome, onHelp: _showHelpDialog),
 
-            // Document Selection Card
-            _buildDocumentSelectionSection(pdfRecent),
-            const SizedBox(height: 24),
-
-            // AI Action Cards Section Title
-            const Text(
-              'What would you like to do?',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.text,
-                letterSpacing: -0.3,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // 6 AI Action Cards
-            _buildActionCard(
-              title: 'Summarize My PDF',
-              subtitle: 'Extract key points, executive overview & chapter breakdown',
-              icon: Icons.summarize_rounded,
-              gradientColors: [AppColors.primary, AppColors.deepPurple],
-              tag: 'QUICK & DETAILED',
-              onTap: _navigateToSummarize,
-            ),
-            const SizedBox(height: 12),
-
-            _buildActionCard(
-              title: 'Translate My Document',
-              subtitle: 'Translate to Tamil, English, Hindi with Unicode accuracy',
-              icon: Icons.translate_rounded,
-              gradientColors: [const Color(0xFF0284C7), const Color(0xFF0369A1)],
-              tag: 'TAMIL & MULTILINGUAL',
-              onTap: _navigateToTranslate,
-            ),
-            const SizedBox(height: 12),
-
-            _buildActionCard(
-              title: 'Ask Questions About My PDF',
-              subtitle: 'Interactive Q&A with citations pointing to exact pages',
-              icon: Icons.question_answer_rounded,
-              gradientColors: const [AppColors.forestGreen, AppColors.emeraldGreen],
-              tag: 'CONVERSATIONAL',
-              onTap: () => _navigateToChat(),
-            ),
-            const SizedBox(height: 12),
-
-            _buildActionCard(
-              title: 'Explain This PDF',
-              subtitle: 'Get a clear, beginner-friendly explanation of complex topics',
-              icon: Icons.lightbulb_outline_rounded,
-              gradientColors: [const Color(0xFFD97706), const Color(0xFFB45309)],
-              tag: 'SIMPLIFIED',
-              onTap: () => _navigateToChat('Please explain this document in simple words.'),
-            ),
-            const SizedBox(height: 12),
-
-            _buildActionCard(
-              title: 'Convert PDF to Markdown',
-              subtitle: 'Transform tables, headings, and text into clean .md format',
-              icon: Icons.code_rounded,
-              gradientColors: [const Color(0xFF0D9488), const Color(0xFF0F766E)],
-              tag: 'STRUCTURED EXPORT',
-              onTap: _navigateToMarkdown,
-            ),
-            const SizedBox(height: 12),
-
-            _buildActionCard(
-              title: 'Extract Important Information',
-              subtitle: 'Find key dates, figures, parties, obligations, and facts',
-              icon: Icons.fact_check_rounded,
-              gradientColors: [const Color(0xFFE11D48), const Color(0xFFBE123C)],
-              tag: 'KEY FINDINGS',
-              onTap: () => _navigateToChat('Please extract all key dates, names, obligations, and figures from this document.'),
-            ),
-            const SizedBox(height: 28),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGreetingBanner() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: AppColors.heroGradient,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1817152D),
-            blurRadius: 18,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+            // Scrollable Content
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 8.0,
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.auto_awesome, color: Colors.white, size: 14),
-                    SizedBox(width: 5),
-                    Text(
-                      'Vertex AI Assistant',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                    // Premium Green Hero Section
+                    AiHeroCard(animate: widget.animateHero),
+                    const SizedBox(height: 10),
+
+                    // AI Chat Input Card
+                    AiChatInputCard(
+                      controller: _chatInputController,
+                      attachedDocument: _selectedDocument,
+                      attachedFileName: _pickedFileName,
+                      attachedFileSize: _pickedFileSize,
+                      isSending: _isProcessingChat,
+                      onAttachTap: _showDocumentSourceSheet,
+                      onDetachTap: _detachDocument,
+                      onMicTap: () => _navigateToChat(),
+                      onSend: _handleChatSubmit,
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Quick Prompt Suggestions
+                    AiQuickSuggestions(
+                      onSummarize: _navigateToSummarize,
+                      onTranslateTamil: _navigateToTranslate,
+                      onExplainTopic: () => _navigateToChat(
+                        'Please explain the core concepts of this document clearly.',
                       ),
                     ),
-                  ],
-                ),
-              ),
-              AppAiAvailabilityIndicator(
-                status: _aiStatus,
-                providerName: 'Active',
-                isDark: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            "Hello! I'm Vertex AI.",
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "What would you like to do with your document today?",
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.white.withValues(alpha: 0.9),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+                    const SizedBox(height: 14),
 
-  Widget _buildDocumentSelectionSection(List<DocumentModel> recentDocs) {
-    final hasDoc = _selectedDocument != null || _pickedFileName != null;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Selected Document',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text,
-                ),
-              ),
-              if (hasDoc)
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _selectedDocument = null;
-                      _pickedLocalPath = null;
-                      _pickedFileName = null;
-                      _pickedFileSize = 0;
-                    });
-                  },
-                  child: const Text('Clear', style: TextStyle(fontSize: 12)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          if (hasDoc) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.lightPurple.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.picture_as_pdf_rounded, color: Colors.white, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    // Section Title: Quick-access Tools
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          _pickedFileName ?? _selectedDocument?.title ?? 'Document.pdf',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.text,
+                          'Quick-Access Tools',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AiAgentTheme.primaryText(context),
+                            letterSpacing: -0.3,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${FileUtils.formatBytes(_pickedFileSize)} • $_pickedPageCount page',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AiAgentTheme.lightGreen,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            '6 TOOLS',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: AiAgentTheme.primaryGreen,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 20),
-                ],
-              ),
-            ),
-          ] else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _pickFromLocalVault,
-                    icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                    label: const Text('Local Vault'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _pickFromDevice,
-                    icon: const Icon(Icons.upload_file_rounded, size: 16),
-                    label: const Text('Browse Files'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+                    const SizedBox(height: 8),
 
-          // Quick Recent Documents Chips
-          if (!hasDoc && recentDocs.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            const Text(
-              'Or choose from recent:',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: recentDocs.take(3).map((doc) {
-                return ActionChip(
-                  avatar: const Icon(Icons.picture_as_pdf_rounded, size: 14, color: AppColors.primary),
-                  label: Text(
-                    doc.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.text,
-                      fontWeight: FontWeight.w600,
+                    // 3-Column Tool Grid
+                    GridView.count(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 1.05,
+                      children: [
+                        AiToolGridCard(
+                          title: 'Convert PDF',
+                          icon: Icons.transform_rounded,
+                          accentColor: AiAgentTheme.primaryGreenColor(context),
+                          onTap: _navigateToConvertPdf,
+                        ),
+                        AiToolGridCard(
+                          title: 'Merge PDFs',
+                          icon: Icons.call_merge_rounded,
+                          accentColor: AiAgentTheme.primaryGreenColor(context),
+                          onTap: _navigateToMergePdfs,
+                        ),
+                        AiToolGridCard(
+                          title: 'Compress PDF',
+                          icon: Icons.compress_rounded,
+                          accentColor: AiAgentTheme.primaryGreenColor(context),
+                          onTap: _navigateToCompressPdf,
+                        ),
+                        AiToolGridCard(
+                          title: 'OCR & Extract',
+                          icon: Icons.document_scanner_rounded,
+                          accentColor: AiAgentTheme.primaryGreenColor(context),
+                          onTap: _navigateToOcrExtract,
+                        ),
+                        AiToolGridCard(
+                          title: 'Translate',
+                          icon: Icons.translate_rounded,
+                          accentColor: AiAgentTheme.primaryGreenColor(context),
+                          onTap: _navigateToTranslate,
+                        ),
+                        AiToolGridCard(
+                          title: 'PDF Security',
+                          icon: Icons.security_rounded,
+                          accentColor: AiAgentTheme.primaryGreenColor(context),
+                          onTap: _navigateToPdfSecurity,
+                        ),
+                      ],
                     ),
-                  ),
-                  onPressed: () => _selectDocument(doc),
-                  backgroundColor: AppColors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                );
-              }).toList(),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 
-  Widget _buildActionCard({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required List<Color> gradientColors,
-    required String tag,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-          boxShadow: AppColors.subtleShadow,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: gradientColors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: gradientColors[0].withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Icon(icon, color: Colors.white, size: 24),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: gradientColors[0].withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          tag,
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: gradientColors[0],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                      height: 1.3,
+                    const SizedBox(height: 12),
+
+                    // All 74 Tools Integration Banner Shortcut
+                    AllToolsBannerCard(
+                      toolCount: 74,
+                      onTap: _navigateToAllTools,
                     ),
-                  ),
-                ],
+
+                    const SizedBox(height: 16),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.textSecondary,
-              size: 20,
             ),
           ],
         ),

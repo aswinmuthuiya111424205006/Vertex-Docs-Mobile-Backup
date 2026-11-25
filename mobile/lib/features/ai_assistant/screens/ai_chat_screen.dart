@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/ai_agent_theme.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
@@ -24,6 +25,7 @@ class AiChatScreen extends StatefulWidget {
   final String? initialDocumentTitle;
   final bool initialIsLocal;
   final String? initialLocalPath;
+  final String? initialPrompt;
 
   const AiChatScreen({
     super.key,
@@ -31,6 +33,7 @@ class AiChatScreen extends StatefulWidget {
     this.initialDocumentTitle,
     this.initialIsLocal = false,
     this.initialLocalPath,
+    this.initialPrompt,
   });
 
   @override
@@ -93,6 +96,16 @@ class _AiChatScreenState extends State<AiChatScreen>
         localPath: widget.initialLocalPath,
       );
     }
+
+    if (widget.initialPrompt != null &&
+        widget.initialPrompt!.trim().isNotEmpty) {
+      _inputController.text = widget.initialPrompt!.trim();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _handleSendMessage();
+        }
+      });
+    }
   }
 
   void _scrollToBottom() {
@@ -111,15 +124,20 @@ class _AiChatScreenState extends State<AiChatScreen>
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
 
-    final auth = context.read<AuthProvider>();
-    if (auth.currentUser?.cloudAiConsent != true) {
-      final consented = await CloudAiConsentDialog.show(context);
-      if (!mounted) return;
-      if (consented) {
-        await auth.updateCloudAiConsent(true);
+    final provider = context.read<AiAssistantProvider>();
+
+    // Zero cloud consent required for local Ollama; only require Cloud AI consent for cloud providers
+    if (!provider.isLocalAi) {
+      final auth = context.read<AuthProvider>();
+      if (auth.currentUser?.cloudAiConsent != true) {
+        final consented = await CloudAiConsentDialog.show(context);
         if (!mounted) return;
-      } else {
-        return;
+        if (consented) {
+          await auth.updateCloudAiConsent(true);
+          if (!mounted) return;
+        } else {
+          return;
+        }
       }
     }
 
@@ -127,7 +145,6 @@ class _AiChatScreenState extends State<AiChatScreen>
     _lastRecognizedVoiceDuration = 0;
     _inputController.clear();
 
-    final provider = context.read<AiAssistantProvider>();
     provider
         .sendMessage(
           text,
@@ -135,8 +152,8 @@ class _AiChatScreenState extends State<AiChatScreen>
           inputType: duration > 0 ? 'voice' : 'text',
         )
         .then((_) {
-      _scrollToBottom();
-    });
+          _scrollToBottom();
+        });
   }
 
   // ==================== VOICE RECOGNITION ====================
@@ -246,7 +263,10 @@ class _AiChatScreenState extends State<AiChatScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
@@ -255,10 +275,17 @@ class _AiChatScreenState extends State<AiChatScreen>
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
-            child: const Text('Upgrade to Pro (₹49/mo)',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Upgrade to Pro (₹49/mo)',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -281,10 +308,11 @@ class _AiChatScreenState extends State<AiChatScreen>
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
+        final provider = context.read<AiAssistantProvider>();
         final isPro = usage?.isPro ?? false;
-        final msgsUsed = usage?.messagesUsed ?? 0;
-        final msgsLimit = usage?.dailyMessageLimit ?? 20;
-        final msgsRemaining = usage?.messagesRemaining ?? 20;
+        final msgsLimit = provider.dailyMessageLimit;
+        final msgsRemaining = provider.remainingQuota;
+        final msgsUsed = (msgsLimit - msgsRemaining).clamp(0, msgsLimit);
         final voiceUsed = usage?.voiceMinutesUsed ?? 0.0;
         final voiceLimit = usage?.dailyVoiceMinutes ?? 5.0;
         final voiceRemaining = usage?.voiceMinutesRemaining ?? 5.0;
@@ -309,17 +337,31 @@ class _AiChatScreenState extends State<AiChatScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'AI Assistant Entitlements',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'AI Assistant Entitlements',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      Text(
+                        'Active: ${provider.activeModelName} (${provider.isLocalAi ? "Local AI" : "Cloud"})',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: isPro
                           ? const Color(0xFFFEF3C7)
@@ -350,21 +392,29 @@ class _AiChatScreenState extends State<AiChatScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('AI Messages (Daily)',
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary)),
-                  Text('$msgsUsed / $msgsLimit ($msgsRemaining left)',
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary)),
+                  Text(
+                    provider.isLocalAi ? 'Ollama Requests (Daily)' : 'Cloud AI Messages (Daily)',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    '$msgsUsed / $msgsLimit ($msgsRemaining left)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
               LinearProgressIndicator(
-                value: msgsLimit > 0 ? (msgsUsed / msgsLimit).clamp(0.0, 1.0) : 0,
+                value: msgsLimit > 0
+                    ? (msgsUsed / msgsLimit).clamp(0.0, 1.0)
+                    : 0,
                 backgroundColor: AppColors.surfaceMuted,
                 color: msgsRemaining <= 2 ? AppColors.error : AppColors.primary,
                 minHeight: 6,
@@ -376,24 +426,33 @@ class _AiChatScreenState extends State<AiChatScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Voice Recognition (Daily)',
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary)),
+                  const Text(
+                    'Voice Recognition (Daily)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   Text(
-                      '${voiceUsed.toStringAsFixed(1)} / ${voiceLimit.toInt()} min (${voiceRemaining.toStringAsFixed(1)} min left)',
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary)),
+                    '${voiceUsed.toStringAsFixed(1)} / ${voiceLimit.toInt()} min (${voiceRemaining.toStringAsFixed(1)} min left)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
               LinearProgressIndicator(
-                value: voiceLimit > 0 ? (voiceUsed / voiceLimit).clamp(0.0, 1.0) : 0,
+                value: voiceLimit > 0
+                    ? (voiceUsed / voiceLimit).clamp(0.0, 1.0)
+                    : 0,
                 backgroundColor: AppColors.surfaceMuted,
-                color: voiceRemaining <= 1.0 ? AppColors.error : const Color(0xFF10B981),
+                color: voiceRemaining <= 1.0
+                    ? AppColors.error
+                    : const Color(0xFF10B981),
                 minHeight: 6,
                 borderRadius: BorderRadius.circular(3),
               ),
@@ -409,14 +468,19 @@ class _AiChatScreenState extends State<AiChatScreen>
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.schedule_rounded,
-                        size: 16, color: AppColors.textSecondary),
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 16,
+                      color: AppColors.textSecondary,
+                    ),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Daily limits reset automatically at midnight UTC (5:30 AM IST).',
                         style: TextStyle(
-                            fontSize: 11.5, color: AppColors.textSecondary),
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                   ],
@@ -433,19 +497,24 @@ class _AiChatScreenState extends State<AiChatScreen>
                       Navigator.of(ctx).pop();
                       _navigateToUpgrade();
                     },
-                    icon: const Icon(Icons.workspace_premium_rounded,
-                        color: Colors.white, size: 18),
+                    icon: const Icon(
+                      Icons.workspace_premium_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
                     label: const Text(
                       'Upgrade to Vertex Pro (₹49/month)',
                       style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white),
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -453,6 +522,250 @@ class _AiChatScreenState extends State<AiChatScreen>
           ),
         );
       },
+    );
+  }
+
+  void _showModelSelector(BuildContext context) {
+    final provider = context.read<AiAssistantProvider>();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Select AI Engine',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: provider.isOllamaOnline
+                                ? const Color(0xFFDCFCE7)
+                                : const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: provider.isOllamaOnline
+                                  ? const Color(0xFF86EFAC)
+                                  : const Color(0xFFFCD34D),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: provider.isOllamaOnline
+                                      ? const Color(0xFF16A34A)
+                                      : const Color(0xFFD97706),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                provider.isOllamaOnline ? 'Ollama Online' : 'Ollama Offline',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: provider.isOllamaOnline
+                                      ? const Color(0xFF15803D)
+                                      : const Color(0xFFB45309),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Option 1: Qwen3 1.7B (Local AI)
+                    _buildModelOptionTile(
+                      ctx,
+                      provider: provider,
+                      type: AiProviderType.ollama,
+                      title: 'Qwen3 1.7B (Local AI)',
+                      subtitle: 'Fast, secure on-device processing via Ollama (Zero cloud egress)',
+                      icon: Icons.offline_bolt_rounded,
+                      iconColor: const Color(0xFF16A34A),
+                      isOnline: provider.isOllamaOnline,
+                    ),
+
+                    const Divider(height: 16),
+
+                    // Option 2: Gemini 1.5 Flash
+                    _buildModelOptionTile(
+                      ctx,
+                      provider: provider,
+                      type: AiProviderType.gemini,
+                      title: 'Gemini 1.5 Flash (Cloud)',
+                      subtitle: 'Multimodal document comprehension and feature recommendations',
+                      icon: Icons.auto_awesome,
+                      iconColor: AppColors.primary,
+                    ),
+
+                    const Divider(height: 16),
+
+                    // Option 3: OpenAI GPT-4o Mini
+                    _buildModelOptionTile(
+                      ctx,
+                      provider: provider,
+                      type: AiProviderType.openai,
+                      title: 'GPT-4o Mini (Cloud)',
+                      subtitle: 'Lightweight OpenAI intelligence for structured reasoning',
+                      icon: Icons.psychology_rounded,
+                      iconColor: const Color(0xFF0D9488),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Streaming Toggle
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.borderSubtle),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.stream_rounded, size: 18, color: AppColors.primary),
+                              SizedBox(width: 8),
+                              Text(
+                                'Token Streaming (SSE)',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                          Switch.adaptive(
+                            value: provider.useStreaming,
+                            activeTrackColor: AppColors.primary,
+                            onChanged: (val) {
+                              provider.setUseStreaming(val);
+                              setModalState(() {});
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildModelOptionTile(
+    BuildContext ctx, {
+    required AiAssistantProvider provider,
+    required AiProviderType type,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color iconColor,
+    bool? isOnline,
+  }) {
+    final isSelected = provider.selectedProvider == type;
+    return InkWell(
+      onTap: () {
+        provider.setSelectedProvider(type);
+        Navigator.of(ctx).pop();
+      },
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.royalBlueSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: isSelected ? Border.all(color: AppColors.border) : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 20, color: iconColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      if (isOnline != null) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: isOnline ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            if (isSelected)
+              const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20),
+          ],
+        ),
+      ),
     );
   }
 
@@ -489,7 +802,10 @@ class _AiChatScreenState extends State<AiChatScreen>
   }
 
   Widget _buildLocaleOption(
-      String localeId, String label, AiAssistantProvider provider) {
+    String localeId,
+    String label,
+    AiAssistantProvider provider,
+  ) {
     final isSelected = provider.selectedLocale == localeId;
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -541,8 +857,11 @@ class _AiChatScreenState extends State<AiChatScreen>
                 color: AppColors.royalBlueSoft,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.security_rounded,
-                  color: AppColors.accentViolet, size: 20),
+              child: const Icon(
+                Icons.security_rounded,
+                color: AppColors.accentViolet,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 10),
             const Expanded(
@@ -582,20 +901,26 @@ class _AiChatScreenState extends State<AiChatScreen>
                 children: [
                   Text(
                     '• Transmitted securely via HTTPS/TLS to Cloud AI providers (Google Gemini / OpenAI API)',
-                    style:
-                        TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   SizedBox(height: 4),
                   Text(
                     '• Processed according to applicable provider commercial API data usage policies',
-                    style:
-                        TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   SizedBox(height: 4),
                   Text(
                     '• Self-hosted models (Ollama) run on JM Doxs secure servers without third-party transmission',
-                    style:
-                        TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -605,19 +930,26 @@ class _AiChatScreenState extends State<AiChatScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel',
-                style: TextStyle(color: AppColors.textMuted)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
-            child: const Text('Proceed & Index',
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Proceed & Index',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -635,7 +967,9 @@ class _AiChatScreenState extends State<AiChatScreen>
               width: 16,
               height: 16,
               child: CircularProgressIndicator(
-                  strokeWidth: 2, color: Colors.white),
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
             ),
             SizedBox(width: 12),
             Expanded(
@@ -743,14 +1077,19 @@ class _AiChatScreenState extends State<AiChatScreen>
                     color: AppColors.royalBlueSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.cloud_outlined,
-                      color: AppColors.accentViolet),
+                  child: const Icon(
+                    Icons.cloud_outlined,
+                    color: AppColors.accentViolet,
+                  ),
                 ),
-                title: const Text('From Cloud Vault',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                title: const Text(
+                  'From Cloud Vault',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
                 subtitle: const Text(
-                    'Select existing indexed document in Cloud Vault',
-                    style: TextStyle(fontSize: 12)),
+                  'Select existing indexed document in Cloud Vault',
+                  style: TextStyle(fontSize: 12),
+                ),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   _pickFromCloudVault(context);
@@ -764,14 +1103,19 @@ class _AiChatScreenState extends State<AiChatScreen>
                     color: const Color(0xFFF3E8FF),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.shield_outlined,
-                      color: Color(0xFF9333EA)),
+                  child: const Icon(
+                    Icons.shield_outlined,
+                    color: Color(0xFF9333EA),
+                  ),
                 ),
-                title: const Text('From Local Vault',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                title: const Text(
+                  'From Local Vault',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
                 subtitle: const Text(
-                    'Select device-only encrypted document (Index on demand)',
-                    style: TextStyle(fontSize: 12)),
+                  'Select device-only encrypted document (Index on demand)',
+                  style: TextStyle(fontSize: 12),
+                ),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   _pickFromLocalVault(context);
@@ -785,13 +1129,19 @@ class _AiChatScreenState extends State<AiChatScreen>
                     color: const Color(0xFFECFDF5),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.upload_file_rounded,
-                      color: Color(0xFF10B981)),
+                  child: const Icon(
+                    Icons.upload_file_rounded,
+                    color: Color(0xFF10B981),
+                  ),
                 ),
-                title: const Text('Pick from Device Storage',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('Browse device files and attach',
-                    style: TextStyle(fontSize: 12)),
+                title: const Text(
+                  'Pick from Device Storage',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Browse device files and attach',
+                  style: TextStyle(fontSize: 12),
+                ),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   _pickFromDeviceStorage(context);
@@ -830,13 +1180,17 @@ class _AiChatScreenState extends State<AiChatScreen>
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     children: [
-                      const Icon(Icons.cloud_done_rounded,
-                          color: AppColors.accentViolet),
+                      const Icon(
+                        Icons.cloud_done_rounded,
+                        color: AppColors.accentViolet,
+                      ),
                       const SizedBox(width: 8),
                       const Text(
                         'Select Cloud Document',
                         style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w800),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                       const Spacer(),
                       IconButton(
@@ -849,20 +1203,23 @@ class _AiChatScreenState extends State<AiChatScreen>
                 const Divider(height: 1),
                 Expanded(
                   child: docs.isEmpty
-                      ? const Center(
-                          child: Text('No cloud documents found.'),
-                        )
+                      ? const Center(child: Text('No cloud documents found.'))
                       : ListView.builder(
                           controller: scrollController,
                           itemCount: docs.length,
                           itemBuilder: (c, i) {
                             final doc = docs[i];
                             return ListTile(
-                              leading: const Icon(Icons.picture_as_pdf_rounded,
-                                  color: AppColors.primary),
-                              title: Text(doc.title,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600)),
+                              leading: const Icon(
+                                Icons.picture_as_pdf_rounded,
+                                color: AppColors.primary,
+                              ),
+                              title: Text(
+                                doc.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               subtitle: Text(
                                 '${doc.formattedSize} • Uploaded ${doc.formattedDate}',
                                 style: const TextStyle(fontSize: 11),
@@ -894,7 +1251,32 @@ class _AiChatScreenState extends State<AiChatScreen>
   Future<void> _pickFromLocalVault(BuildContext context) async {
     final selectedDocs = await LocalVaultPdfPickerModal.show(context);
     if (selectedDocs != null && selectedDocs.isNotEmpty && context.mounted) {
-      _confirmAndIndexLocalDocument(context, selectedDocs.first);
+      final doc = selectedDocs.first;
+      final provider = context.read<AiAssistantProvider>();
+      if (provider.isLocalAi) {
+        // Local Ollama: attach directly from local storage with ZERO cloud transmission
+        provider.attachDocument(
+          title: doc.fileName.isNotEmpty ? doc.fileName : doc.title,
+          id: doc.id.isNotEmpty ? doc.id : null,
+          isLocal: true,
+          localPath: doc.storagePath,
+          sizeBytes: doc.fileSizeBytes,
+          mimeType: doc.mimeType,
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Attached "${doc.title}" for Local Ollama processing (100% on-device).',
+              style: const TextStyle(fontSize: 13),
+            ),
+            backgroundColor: const Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        // Cloud AI: index document securely
+        _confirmAndIndexLocalDocument(context, doc);
+      }
     }
   }
 
@@ -914,11 +1296,11 @@ class _AiChatScreenState extends State<AiChatScreen>
         if (!context.mounted) return;
 
         context.read<AiAssistantProvider>().attachDocument(
-              title: fileName,
-              isLocal: true,
-              localPath: filePath,
-              sizeBytes: sizeBytes,
-            );
+          title: fileName,
+          isLocal: true,
+          localPath: filePath,
+          sizeBytes: sizeBytes,
+        );
       }
     } catch (e) {
       if (context.mounted) {
@@ -954,15 +1336,18 @@ class _AiChatScreenState extends State<AiChatScreen>
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     children: [
-                      const Icon(Icons.history_rounded,
-                          color: AppColors.primary),
+                      const Icon(
+                        Icons.history_rounded,
+                        color: AppColors.primary,
+                      ),
                       const SizedBox(width: 8),
                       const Text(
                         'Past Conversations',
                         style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
                       ),
                       const Spacer(),
                       IconButton(
@@ -1014,8 +1399,11 @@ class _AiChatScreenState extends State<AiChatScreen>
                                 style: const TextStyle(fontSize: 11),
                               ),
                               trailing: IconButton(
-                                icon: const Icon(Icons.delete_outline_rounded,
-                                    size: 18, color: AppColors.textMuted),
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                  color: AppColors.textMuted,
+                                ),
                                 onPressed: () {
                                   provider.deleteConversation(conv.id);
                                 },
@@ -1043,72 +1431,110 @@ class _AiChatScreenState extends State<AiChatScreen>
     final provider = context.watch<AiAssistantProvider>();
     final usage = provider.usage;
     final isPro = usage?.isPro ?? false;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: isDark ? AiAgentTheme.black : AiAgentTheme.lightBackground,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
+        backgroundColor: isDark ? AiAgentTheme.darkSurface : Colors.white,
+        elevation: 0.5,
         centerTitle: false,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppColors.primary, AppColors.accentViolet],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.auto_awesome, size: 16, color: Colors.white),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Vertex AI Assistant',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                      letterSpacing: -0.3,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back_rounded,
+            color: isDark ? Colors.white : const Color(0xFF14231A),
+          ),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: InkWell(
+          onTap: () => _showModelSelector(context),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // JM Vertex Docs Emblem
+                Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AiAgentTheme.primaryGreen, Color(0xFF00963E)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
+                    borderRadius: BorderRadius.circular(7),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AiAgentTheme.primaryGreen.withValues(alpha: 0.35),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
-                  Text(
-                    provider.hasAttachedDocument
-                        ? provider.attachedDocumentTitle!
-                        : 'Document Intelligence & Recommendations',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary),
+                  child: const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 15,
+                    color: Colors.white,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Vertex Docs AI',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? Colors.white : const Color(0xFF14231A),
+                                letterSpacing: -0.2,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.arrow_drop_down_rounded,
+                            size: 16,
+                            color: isDark ? AiAgentTheme.neonGreen : const Color(0xFF5B6B60),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 1),
+                      _buildConnectionStatus(provider),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         actions: [
           // Entitlement Badge
           InkWell(
             onTap: () => _showUsageBottomSheet(context, usage),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              margin: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: isPro
                     ? const Color(0xFFFEF3C7)
-                    : AppColors.royalBlueSoft,
-                borderRadius: BorderRadius.circular(12),
+                    : (isDark ? const Color(0xFF14231A) : const Color(0xFFE9F8EE)),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isPro
                       ? const Color(0xFFF59E0B)
-                      : AppColors.border,
+                      : AiAgentTheme.primaryGreen.withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
@@ -1116,22 +1542,18 @@ class _AiChatScreenState extends State<AiChatScreen>
                 children: [
                   Icon(
                     isPro ? Icons.star_rounded : Icons.bolt_rounded,
-                    size: 13,
-                    color: isPro
-                        ? const Color(0xFFB45309)
-                        : AppColors.primary,
+                    size: 11,
+                    color: isPro ? const Color(0xFFB45309) : AiAgentTheme.primaryGreen,
                   ),
-                  const SizedBox(width: 3),
+                  const SizedBox(width: 2),
                   Text(
-                    isPro
-                        ? 'PRO'
-                        : '${usage?.messagesRemaining ?? 20} left',
+                    '${provider.remainingQuota} / ${provider.dailyMessageLimit} left',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
                       color: isPro
                           ? const Color(0xFFB45309)
-                          : AppColors.primary,
+                          : (isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen),
                     ),
                   ),
                 ],
@@ -1139,15 +1561,98 @@ class _AiChatScreenState extends State<AiChatScreen>
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.history_rounded, color: AppColors.primary),
+            icon: Icon(
+              Icons.history_rounded,
+              color: isDark ? Colors.white : AiAgentTheme.primaryGreen,
+              size: 20,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            constraints: const BoxConstraints(),
             tooltip: 'Conversation History',
             onPressed: () => _showConversationHistory(context),
           ),
-          IconButton(
-            icon: const Icon(Icons.edit_note_rounded,
-                color: AppColors.accentViolet),
-            tooltip: 'New Conversation',
-            onPressed: () => provider.startNewConversation(),
+          PopupMenuButton<String>(
+            icon: Icon(
+              Icons.more_vert_rounded,
+              color: isDark ? Colors.white : const Color(0xFF14231A),
+              size: 20,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            constraints: const BoxConstraints(),
+            tooltip: 'More options',
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            color: isDark ? AiAgentTheme.darkSurface : Colors.white,
+            onSelected: (value) {
+              switch (value) {
+                case 'new_chat':
+                  provider.startNewConversation();
+                  break;
+                case 'model_select':
+                  _showModelSelector(context);
+                  break;
+                case 'speech_lang':
+                  _showLanguageSelector(context);
+                  break;
+                case 'clear_chat':
+                  if (provider.currentConversation != null) {
+                    provider.deleteConversation(provider.currentConversation!.id);
+                  } else {
+                    provider.startNewConversation();
+                  }
+                  break;
+              }
+            },
+            itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: 'new_chat',
+                child: Row(
+                  children: [
+                    Icon(Icons.add_comment_outlined, size: 18, color: isDark ? Colors.white : AiAgentTheme.black),
+                    const SizedBox(width: 10),
+                    Text(
+                      'New Conversation',
+                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : AiAgentTheme.black),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'model_select',
+                child: Row(
+                  children: [
+                    Icon(Icons.tune_rounded, size: 18, color: isDark ? Colors.white : AiAgentTheme.black),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Select AI Model',
+                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : AiAgentTheme.black),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'speech_lang',
+                child: Row(
+                  children: [
+                    Icon(Icons.language_rounded, size: 18, color: isDark ? Colors.white : AiAgentTheme.black),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Speech Language',
+                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : AiAgentTheme.black),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'clear_chat',
+                child: const Row(
+                  children: [
+                    Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                    SizedBox(width: 10),
+                    Text('Clear Chat', style: TextStyle(fontSize: 13, color: Colors.redAccent)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1160,9 +1665,7 @@ class _AiChatScreenState extends State<AiChatScreen>
                 title: provider.attachedDocumentTitle!,
                 isLocal: provider.attachedDocumentIsLocal,
                 onDetach: () => provider.detachDocument(),
-              )
-            else
-              _buildAttachmentBanner(context),
+              ),
 
             // Quota Limit Warning Banner
             if (provider.isLimitReached)
@@ -1180,10 +1683,13 @@ class _AiChatScreenState extends State<AiChatScreen>
             Expanded(
               child: provider.isLoading
                   ? const Center(
-                      child: CircularProgressIndicator(color: AppColors.primary))
+                      child: CircularProgressIndicator(
+                        color: AiAgentTheme.primaryGreen,
+                      ),
+                    )
                   : provider.messages.isEmpty
-                      ? _buildEmptyState(context)
-                      : _buildMessageList(context, provider),
+                  ? _buildEmptyState(context)
+                  : _buildMessageList(context, provider),
             ),
 
             // Sending Indicator
@@ -1198,7 +1704,9 @@ class _AiChatScreenState extends State<AiChatScreen>
   }
 
   Widget _buildQuotaExceededBanner(
-      BuildContext context, AiAssistantProvider provider) {
+    BuildContext context,
+    AiAssistantProvider provider,
+  ) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1209,8 +1717,11 @@ class _AiChatScreenState extends State<AiChatScreen>
       ),
       child: Row(
         children: [
-          const Icon(Icons.warning_amber_rounded,
-              size: 20, color: Color(0xFFD97706)),
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 20,
+            color: Color(0xFFD97706),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1226,8 +1737,10 @@ class _AiChatScreenState extends State<AiChatScreen>
                 ),
                 Text(
                   'You used all ${provider.usage?.dailyMessageLimit ?? 20} messages today. Upgrade to Vertex Pro for 200/day.',
-                  style:
-                      const TextStyle(fontSize: 11, color: Color(0xFF78350F)),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF78350F),
+                  ),
                 ),
               ],
             ),
@@ -1240,54 +1753,16 @@ class _AiChatScreenState extends State<AiChatScreen>
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             child: const Text(
               'Upgrade',
               style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAttachmentBanner(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.attachment_rounded,
-              size: 18, color: AppColors.accentViolet),
-          const SizedBox(width: 8),
-          const Expanded(
-            child: Text(
-              'No document attached. Attach for grounded citations.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-          ),
-          TextButton(
-            onPressed: () => _showAttachmentPicker(context),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text(
-              'Attach',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.accentViolet),
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
           ),
         ],
@@ -1306,21 +1781,28 @@ class _AiChatScreenState extends State<AiChatScreen>
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded,
-              size: 18, color: AppColors.error),
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 18,
+            color: AppColors.error,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
               style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.error,
-                  fontWeight: FontWeight.w600),
+                fontSize: 12,
+                color: AppColors.error,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close_rounded,
-                size: 16, color: AppColors.error),
+            icon: const Icon(
+              Icons.close_rounded,
+              size: 16,
+              color: AppColors.error,
+            ),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
             onPressed: () => context.read<AiAssistantProvider>().clearError(),
@@ -1337,13 +1819,18 @@ class _AiChatScreenState extends State<AiChatScreen>
       decoration: BoxDecoration(
         color: const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.accentViolet.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: AppColors.accentViolet.withValues(alpha: 0.3),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline_rounded,
-              size: 18, color: AppColors.accentViolet),
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 18,
+            color: AppColors.accentViolet,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -1361,16 +1848,20 @@ class _AiChatScreenState extends State<AiChatScreen>
                 Text(
                   notice,
                   style: const TextStyle(
-                      fontSize: 11.5,
-                      color: AppColors.textPrimary,
-                      height: 1.3),
+                    fontSize: 11.5,
+                    color: AppColors.textPrimary,
+                    height: 1.3,
+                  ),
                 ),
               ],
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close_rounded,
-                size: 16, color: AppColors.accentViolet),
+            icon: const Icon(
+              Icons.close_rounded,
+              size: 16,
+              color: AppColors.accentViolet,
+            ),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
             onPressed: () =>
@@ -1382,77 +1873,107 @@ class _AiChatScreenState extends State<AiChatScreen>
   }
 
   Widget _buildEmptyState(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.primary, AppColors.accentViolet],
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AiAgentTheme.primaryGreen, Color(0xFF00963E)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x332563EB),
+                  color: AiAgentTheme.primaryGreen.withValues(alpha: 0.35),
                   blurRadius: 16,
-                  offset: Offset(0, 4),
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
-            child: const Icon(Icons.auto_awesome, size: 36, color: Colors.white),
+            child: const Icon(
+              Icons.auto_awesome_rounded,
+              size: 32,
+              color: Colors.white,
+            ),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Vertex AI Document Assistant',
+          const SizedBox(height: 14),
+          Text(
+            'Vertex Docs AI',
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w800,
-              color: AppColors.primary,
+              color: isDark ? Colors.white : const Color(0xFF14231A),
               letterSpacing: -0.4,
             ),
           ),
-          const SizedBox(height: 6),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              'Speak or type naturally. Get smart tool recommendations, automated workflows, document summaries, or translations.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+          const SizedBox(height: 4),
+          Text(
+            'Intelligent document assistant',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'Speak or type naturally. Ask anything about your PDFs, execute conversions, or run multi-step automations.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: isDark ? const Color(0xFF9EABA2) : AppColors.textSecondary,
+                height: 1.4,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
 
           // Starter Prompts
-          const Align(
+          Align(
             alignment: Alignment.centerLeft,
             child: Text(
               'Sample Inquiries',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+                color: isDark ? Colors.white : const Color(0xFF14231A),
               ),
             ),
           ),
           const SizedBox(height: 10),
-          _buildPromptChip('Summarize the primary takeaways from this document'),
-          _buildPromptChip('What are the key financial numbers and tables?'),
-          _buildPromptChip('Translate this document into Tamil (தமிழ் மொழியாக்கம்)'),
-          _buildPromptChip('Identify all deadlines, dates, and action items'),
+          _buildPromptChip(
+            'Summarize the primary takeaways from this document',
+            isDark: isDark,
+          ),
+          _buildPromptChip(
+            'What are the key financial numbers and tables?',
+            isDark: isDark,
+          ),
+          _buildPromptChip(
+            'Translate this document into Tamil (தமிழ் மொழியாக்கம்)',
+            isDark: isDark,
+          ),
+          _buildPromptChip(
+            'Identify all deadlines, dates, and action items',
+            isDark: isDark,
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildPromptChip(String text) {
+  Widget _buildPromptChip(String text, {bool isDark = false}) {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 8),
@@ -1460,10 +1981,15 @@ class _AiChatScreenState extends State<AiChatScreen>
         style: OutlinedButton.styleFrom(
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: AppColors.border),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          backgroundColor: isDark ? AiAgentTheme.darkSurface : Colors.white,
+          side: BorderSide(
+            color: isDark
+                ? AiAgentTheme.deepGreen
+                : AiAgentTheme.primaryGreen.withValues(alpha: 0.25),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
         onPressed: () {
           _inputController.text = text;
@@ -1471,16 +1997,19 @@ class _AiChatScreenState extends State<AiChatScreen>
         },
         child: Row(
           children: [
-            const Icon(Icons.chat_bubble_outline_rounded,
-                size: 16, color: AppColors.accentViolet),
+            Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 16,
+              color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 text,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark ? Colors.white : AppColors.textPrimary,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -1490,19 +2019,102 @@ class _AiChatScreenState extends State<AiChatScreen>
     );
   }
 
-  Widget _buildMessageList(
-      BuildContext context, AiAssistantProvider provider) {
+  Widget _buildConnectionStatus(AiAssistantProvider provider) {
+    Color dotColor;
+    String statusText;
+
+    if (provider.isLoading) {
+      dotColor = const Color(0xFFF59E0B); // Amber
+      statusText = 'Connecting...';
+    } else if (provider.isLocalAi) {
+      if (provider.isOllamaOnline) {
+        dotColor = AiAgentTheme.primaryGreen; // Confirmed by backend
+        statusText = 'Qwen3 • Local';
+      } else if (provider.errorMessage != null) {
+        dotColor = const Color(0xFFEF4444); // Error
+        statusText = 'Error';
+      } else {
+        dotColor = const Color(0xFF9CA3AF); // Offline
+        statusText = 'Qwen3 • Offline';
+      }
+    } else {
+      dotColor = AiAgentTheme.primaryGreen;
+      statusText = '${provider.activeModelName} • Cloud';
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          margin: const EdgeInsets.only(right: 5),
+          decoration: BoxDecoration(
+            color: dotColor,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: dotColor.withValues(alpha: 0.6),
+                blurRadius: 4,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+        ),
+        Text(
+          statusText,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: dotColor == AiAgentTheme.primaryGreen
+                ? AiAgentTheme.primaryGreen
+                : const Color(0xFFD97706),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMessageList(BuildContext context, AiAssistantProvider provider) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(vertical: 12),
-      itemCount: provider.messages.length,
+      itemCount: provider.messages.length + 1,
       itemBuilder: (ctx, idx) {
-        final message = provider.messages[idx];
+        if (idx == 0) {
+          return Center(
+            child: Container(
+              margin: const EdgeInsets.only(top: 4, bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF101A14) : const Color(0xFFE9F8EE),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AiAgentTheme.primaryGreen.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Text(
+                'Today',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
+                ),
+              ),
+            ),
+          );
+        }
+        final message = provider.messages[idx - 1];
         return ChatBubble(
           message: message,
           onSuggestionTap: (query) {
             _inputController.text = query;
             _handleSendMessage();
+          },
+          onRegenerate: (_) {
+            provider.regenerateLastResponse();
           },
         );
       },
@@ -1517,7 +2129,7 @@ class _AiChatScreenState extends State<AiChatScreen>
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppColors.royalBlueSoft,
+              color: const Color(0xFFE9F8EE),
               borderRadius: BorderRadius.circular(10),
             ),
             child: const SizedBox(
@@ -1525,13 +2137,13 @@ class _AiChatScreenState extends State<AiChatScreen>
               height: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: AppColors.accentViolet,
+                color: AiAgentTheme.primaryGreen,
               ),
             ),
           ),
           const SizedBox(width: 10),
           const Text(
-            'Vertex AI is analyzing your request...',
+            'Vertex Docs AI is analyzing your request...',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -1547,12 +2159,18 @@ class _AiChatScreenState extends State<AiChatScreen>
 
   Widget _buildInputRow(BuildContext context, AiAssistantProvider provider) {
     final isLimitBlocked = provider.isLimitReached;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 12, 10),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+      decoration: BoxDecoration(
+        color: isDark ? AiAgentTheme.darkSurface : Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: isDark ? AiAgentTheme.deepGreen : const Color(0xFFE2ECE5),
+            width: 1,
+          ),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1595,7 +2213,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                     onTap: () => _showLanguageSelector(context),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(8),
@@ -1614,8 +2234,11 @@ class _AiChatScreenState extends State<AiChatScreen>
                   const SizedBox(width: 8),
                   // Cancel button
                   IconButton(
-                    icon: const Icon(Icons.close_rounded,
-                        color: Color(0xFFDC2626), size: 18),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Color(0xFFDC2626),
+                      size: 18,
+                    ),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     tooltip: 'Cancel Recording',
@@ -1624,8 +2247,11 @@ class _AiChatScreenState extends State<AiChatScreen>
                   const SizedBox(width: 12),
                   // Done button
                   IconButton(
-                    icon: const Icon(Icons.check_circle_rounded,
-                        color: Color(0xFF10B981), size: 22),
+                    icon: const Icon(
+                      Icons.check_circle_rounded,
+                      color: Color(0xFF10B981),
+                      size: 22,
+                    ),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     tooltip: 'Done (Review transcript)',
@@ -1638,8 +2264,10 @@ class _AiChatScreenState extends State<AiChatScreen>
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.attach_file_rounded,
-                    color: AppColors.primary),
+                icon: const Icon(
+                  Icons.attach_file_rounded,
+                  color: AiAgentTheme.primaryGreen,
+                ),
                 tooltip: 'Attach Document',
                 onPressed: () => _showAttachmentPicker(context),
               ),
@@ -1648,13 +2276,13 @@ class _AiChatScreenState extends State<AiChatScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: isLimitBlocked
-                        ? const Color(0xFFF3F4F6)
-                        : AppColors.surfaceMuted,
+                        ? (isDark ? const Color(0xFF1E2822) : const Color(0xFFF3F4F6))
+                        : (isDark ? const Color(0xFF09120D) : const Color(0xFFF7FAF8)),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                       color: isLimitBlocked
-                          ? const Color(0xFFE5E7EB)
-                          : AppColors.border,
+                          ? (isDark ? const Color(0xFF28362D) : const Color(0xFFE5E7EB))
+                          : (isDark ? AiAgentTheme.deepGreen : const Color(0xFFDFE9E1)),
                     ),
                   ),
                   child: TextField(
@@ -1664,20 +2292,23 @@ class _AiChatScreenState extends State<AiChatScreen>
                     onSubmitted: (_) => _handleSendMessage(),
                     maxLines: 4,
                     minLines: 1,
-                    style: const TextStyle(
-                        fontSize: 14, color: AppColors.textPrimary),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: isDark ? Colors.white : AiAgentTheme.black,
+                    ),
                     decoration: InputDecoration(
                       hintText: isLimitBlocked
                           ? 'Daily limit reached. Upgrade to Pro.'
                           : (_isRecording
-                              ? 'Listening... speak now'
-                              : 'Ask anything or tap mic to speak...'),
-                      hintStyle: const TextStyle(
-                          fontSize: 13, color: AppColors.textMuted),
+                                ? 'Listening... speak now'
+                                : 'Ask anything or give a task...'),
+                      hintStyle: TextStyle(
+                        fontSize: 13,
+                        color: isDark ? const Color(0xFF718078) : AppColors.textMuted,
+                      ),
                       border: InputBorder.none,
                       isDense: true,
-                      contentPadding:
-                          const EdgeInsets.symmetric(vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                   ),
                 ),
@@ -1692,13 +2323,13 @@ class _AiChatScreenState extends State<AiChatScreen>
                   color: _isRecording
                       ? const Color(0xFFFEE2E2)
                       : (isLimitBlocked
-                          ? const Color(0xFFF3F4F6)
-                          : AppColors.surfaceMuted),
+                            ? (isDark ? const Color(0xFF1E2822) : const Color(0xFFF3F4F6))
+                            : (isDark ? const Color(0xFF09120D) : const Color(0xFFE9F8EE))),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: _isRecording
                         ? const Color(0xFFEF4444)
-                        : AppColors.border,
+                        : (isDark ? AiAgentTheme.deepGreen : const Color(0xFFDFE9E1)),
                   ),
                 ),
                 child: IconButton(
@@ -1707,8 +2338,8 @@ class _AiChatScreenState extends State<AiChatScreen>
                     color: _isRecording
                         ? const Color(0xFFEF4444)
                         : (isLimitBlocked
-                            ? AppColors.textMuted
-                            : AppColors.primary),
+                              ? AppColors.textMuted
+                              : AiAgentTheme.primaryGreen),
                     size: 20,
                   ),
                   tooltip: _isRecording ? 'Stop Recording' : 'Voice Input',
@@ -1728,16 +2359,28 @@ class _AiChatScreenState extends State<AiChatScreen>
                   gradient: isLimitBlocked
                       ? null
                       : const LinearGradient(
-                          colors: [AppColors.primary, AppColors.accentViolet],
+                          colors: [AiAgentTheme.primaryGreen, Color(0xFF00963E)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                   color: isLimitBlocked ? const Color(0xFFE5E7EB) : null,
                   shape: BoxShape.circle,
+                  boxShadow: isLimitBlocked
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: AiAgentTheme.primaryGreen.withValues(alpha: 0.35),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                 ),
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_upward_rounded,
-                      color: Colors.white, size: 20),
+                  icon: const Icon(
+                    Icons.arrow_upward_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                   tooltip: 'Send Message',
                   onPressed: (provider.isSending || isLimitBlocked)
                       ? null

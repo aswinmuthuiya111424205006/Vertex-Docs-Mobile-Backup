@@ -43,6 +43,50 @@ class AssistantUsageModel {
     required this.upgradeAvailable,
   });
 
+  AssistantUsageModel copyWith({
+    String? plan,
+    String? tierName,
+    String? date,
+    int? messagesUsed,
+    int? messagesRemaining,
+    int? dailyMessageLimit,
+    bool? messageLimitReached,
+    double? voiceMinutesUsed,
+    double? voiceMinutesRemaining,
+    double? dailyVoiceMinutes,
+    bool? voiceLimitReached,
+    int? recommendationsUsed,
+    int? dailyRecommendations,
+    int? summariesUsed,
+    int? dailySummaries,
+    int? workflowsUsed,
+    int? dailyWorkflows,
+    DateTime? resetAt,
+    bool? upgradeAvailable,
+  }) {
+    return AssistantUsageModel(
+      plan: plan ?? this.plan,
+      tierName: tierName ?? this.tierName,
+      date: date ?? this.date,
+      messagesUsed: messagesUsed ?? this.messagesUsed,
+      messagesRemaining: messagesRemaining ?? this.messagesRemaining,
+      dailyMessageLimit: dailyMessageLimit ?? this.dailyMessageLimit,
+      messageLimitReached: messageLimitReached ?? this.messageLimitReached,
+      voiceMinutesUsed: voiceMinutesUsed ?? this.voiceMinutesUsed,
+      voiceMinutesRemaining: voiceMinutesRemaining ?? this.voiceMinutesRemaining,
+      dailyVoiceMinutes: dailyVoiceMinutes ?? this.dailyVoiceMinutes,
+      voiceLimitReached: voiceLimitReached ?? this.voiceLimitReached,
+      recommendationsUsed: recommendationsUsed ?? this.recommendationsUsed,
+      dailyRecommendations: dailyRecommendations ?? this.dailyRecommendations,
+      summariesUsed: summariesUsed ?? this.summariesUsed,
+      dailySummaries: dailySummaries ?? this.dailySummaries,
+      workflowsUsed: workflowsUsed ?? this.workflowsUsed,
+      dailyWorkflows: dailyWorkflows ?? this.dailyWorkflows,
+      resetAt: resetAt ?? this.resetAt,
+      upgradeAvailable: upgradeAvailable ?? this.upgradeAvailable,
+    );
+  }
+
   bool get isPro => plan.startsWith('PRO');
 
   double get messageProgress => dailyMessageLimit > 0

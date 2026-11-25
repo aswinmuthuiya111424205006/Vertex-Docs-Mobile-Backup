@@ -28,30 +28,63 @@ class PreferenceStorage {
     final saved = prefs.getString(AppConstants.keyCustomBaseUrl);
     final savedMode = prefs.getString(AppConstants.keyConnectionMode);
 
+    // In release mode, strictly enforce production HTTPS URL and forbid loopback/local URLs
+    if (kReleaseMode) {
+      if (saved != null && saved.trim().isNotEmpty) {
+        final normalized = ApiConfig.normalizeUrl(saved);
+        if (_isLocalUrl(normalized) || normalized.contains('api.vertexdocs.com')) {
+          return ApiConfig.productionDefaultUrl;
+        }
+        return normalized;
+      }
+      return ApiConfig.productionDefaultUrl;
+    }
+
+    // In debug mode:
     if (saved != null && saved.trim().isNotEmpty) {
       final normalized = ApiConfig.normalizeUrl(saved);
 
-      // In release mode, never use a stale local/loopback URL (127.0.0.1, localhost, 10.0.2.2)
-      if (kReleaseMode && _isLocalUrl(normalized)) {
+      // If savedMode is explicitly 'custom', respect the user's custom URL
+      if (savedMode == ConnectionMode.custom.name) {
+        return normalized;
+      }
+
+      // If savedMode is explicitly 'wifi', respect Wi-Fi URL
+      if (savedMode == ConnectionMode.wifi.name) {
+        return normalized.contains('192.168.') ||
+                normalized.contains('10.') ||
+                normalized.contains('172.')
+            ? normalized
+            : ApiConfig.wifiDefaultUrl;
+      }
+
+      // If savedMode is explicitly 'emulator', respect emulator gateway
+      if (savedMode == ConnectionMode.emulator.name) {
+        return ApiConfig.emulatorDefaultUrl;
+      }
+
+      // If savedMode is explicitly 'production', respect Render in debug
+      if (savedMode == ConnectionMode.production.name) {
         return ApiConfig.productionDefaultUrl;
       }
 
-      // If the saved URL is the legacy default localhost/127.0.0.1 AND
-      // the mode was not explicitly set to 'usb', default to Render
-      if ((saved == 'http://127.0.0.1:5000/api' || saved == 'http://localhost:5000/api') &&
-          savedMode != ConnectionMode.usb.name) {
-        return ApiConfig.productionDefaultUrl;
+      // If saved URL is a local loopback (127.0.0.1 or localhost), keep it as USB port forwarding URL
+      if (_isLocalUrl(normalized)) {
+        return ApiConfig.usbDefaultUrl;
       }
 
-      // If the saved URL contains the old placeholder domain 'api.vertexdocs.com',
-      // migrate to the live Render URL
-      if (normalized.contains('api.vertexdocs.com')) {
-        return ApiConfig.productionDefaultUrl;
+      // If saved URL is the stale Render URL or older LAN IP without explicit non-USB mode, default to USB port forwarding
+      if (normalized.contains('onrender.com') ||
+          normalized.contains('192.168.1.5') ||
+          normalized.contains('192.168.1.6')) {
+        return ApiConfig.usbDefaultUrl;
       }
 
       return normalized;
     }
-    return ApiEndpoints.getDefaultBaseUrl();
+
+    // Default for debug builds: USB ADB port forwarding (http://127.0.0.1:5000/api)
+    return ApiConfig.usbDefaultUrl;
   }
 
   static bool _isLocalUrl(String url) {

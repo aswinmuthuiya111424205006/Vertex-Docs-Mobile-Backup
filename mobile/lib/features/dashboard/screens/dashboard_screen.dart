@@ -6,9 +6,9 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../shared/widgets/app_search_bar.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../ai_assistant/screens/vertex_ai_dashboard_screen.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../documents/providers/document_provider.dart';
-import '../../documents/screens/documents_screen.dart';
 import '../../pdf_tools/screens/pdf_tools_screen.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../widgets/create_options_modal.dart';
@@ -155,10 +155,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             child: const Text(
               'Exit',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -221,8 +218,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // Tab 0: Home Dashboard
               _buildHomeTab(),
 
-              // Tab 1: Documents Library
-              const DocumentsScreen(),
+              // Tab 1: Vertex AI Agent Home Screen
+              VertexAiDashboardScreen(
+                onNavigateToTools: () => _onTabSelected(3),
+                onBackToHome: () => _onTabSelected(0),
+              ),
 
               // Placeholder for index 2 (modal trigger)
               const SizedBox(),
@@ -243,7 +243,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Container(
             decoration: BoxDecoration(
               color: AppColors.surfaceCardColor(context),
-              border: Border(top: BorderSide(color: AppColors.borderColor(context), width: 1.0)),
+              border: Border(
+                top: BorderSide(
+                  color: AppColors.borderColor(context),
+                  width: 1.0,
+                ),
+              ),
               boxShadow: AppColors.subtleShadow,
             ),
             child: BottomNavigationBar(
@@ -272,9 +277,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   label: context.l10n.tabHome,
                 ),
                 BottomNavigationBarItem(
-                  icon: const Icon(Icons.folder_outlined),
-                  activeIcon: const Icon(Icons.folder_rounded),
-                  label: context.l10n.tabDocuments,
+                  icon: const Icon(Icons.smart_toy_outlined),
+                  activeIcon: const Icon(Icons.smart_toy_rounded),
+                  label: context.l10n.tabAiAgent,
                 ),
                 BottomNavigationBarItem(
                   icon: Container(
@@ -284,10 +289,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       gradient: AppColors.primaryGradient,
                       shape: BoxShape.circle,
                       boxShadow: AppColors.primaryGlow,
-                      border: Border.all(
-                        color: Colors.white,
-                        width: 2.2,
-                      ),
+                      border: Border.all(color: Colors.white, width: 2.2),
                     ),
                     child: const Icon(
                       Icons.add_rounded,
@@ -351,7 +353,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               },
               showFilterButton: true,
               onFilterTap: () {
-                _onTabSelected(1); // Jump to documents library with filter
+                Navigator.of(context).pushNamed('/documents');
               },
               onClear: () {
                 docProvider.setSearchQuery('');
@@ -370,7 +372,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 22),
 
             // Recent Documents Section
-            RecentDocumentsSection(onViewAll: () => _onTabSelected(1)),
+            RecentDocumentsSection(
+              onViewAll: () => Navigator.of(context).pushNamed('/documents'),
+            ),
             const SizedBox(height: 24),
           ],
         ),

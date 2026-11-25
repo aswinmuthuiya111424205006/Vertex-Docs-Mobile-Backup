@@ -184,9 +184,12 @@ class ApiClient {
         requiresAuth: requiresAuth,
         extraHeaders: headers,
       );
+      final timeoutDuration = path.contains('/ollama/') || path.contains('/assistant/')
+          ? const Duration(seconds: 45)
+          : const Duration(seconds: 15);
       final response = await _client
           .get(Uri.parse(resolvedUrl), headers: finalHeaders)
-          .timeout(const Duration(seconds: 15));
+          .timeout(timeoutDuration);
 
       if (response.statusCode == 401 && requiresAuth) {
         final refreshed = await _attemptTokenRefresh();
@@ -223,9 +226,12 @@ class ApiClient {
         extraHeaders: headers,
       );
       final encodedBody = body != null ? (body is String ? body : jsonEncode(body)) : null;
+      final timeoutDuration = path.contains('/ollama/') || path.contains('/assistant/')
+          ? const Duration(seconds: 60)
+          : const Duration(seconds: 15);
       final response = await _client
           .post(Uri.parse(resolvedUrl), headers: finalHeaders, body: encodedBody)
-          .timeout(const Duration(seconds: 15));
+          .timeout(timeoutDuration);
 
       if (response.statusCode == 401 &&
           requiresAuth &&
@@ -239,7 +245,7 @@ class ApiClient {
           );
           final retryResponse = await _client
               .post(Uri.parse(resolvedUrl), headers: retriedHeaders, body: encodedBody)
-              .timeout(const Duration(seconds: 15));
+              .timeout(timeoutDuration);
           return _handleResponse(retryResponse);
         }
       }

@@ -12,7 +12,8 @@ import '../../pdf_tools/screens/pdf_tools_screen.dart';
 import '../../upload/screens/upload_document_screen.dart';
 
 class QuickActionsRow extends StatelessWidget {
-  final void Function(int tabIndex, [PdfToolCategory? category]) onNavigateToTab;
+  final void Function(int tabIndex, [PdfToolCategory? category])
+  onNavigateToTab;
 
   const QuickActionsRow({super.key, required this.onNavigateToTab});
 
@@ -26,7 +27,7 @@ class QuickActionsRow extends StatelessWidget {
         // AI Assistant Hero Feature Card
         InkWell(
           onTap: () {
-            Navigator.of(context).pushNamed('/ai_chat');
+            onNavigateToTab(1);
           },
           borderRadius: BorderRadius.circular(AppRadius.card),
           child: Container(
@@ -173,9 +174,7 @@ class QuickActionsRow extends StatelessWidget {
                 bgColor: AppColors.lightPurple,
                 onTap: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (ctx) => const MergePdfScreen(),
-                    ),
+                    MaterialPageRoute(builder: (ctx) => const MergePdfScreen()),
                   );
                 },
               ),
@@ -188,13 +187,17 @@ class QuickActionsRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              context.l10n.pdfToolCategories,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textColor(context),
-                letterSpacing: -0.4,
+            Expanded(
+              child: Text(
+                context.l10n.pdfToolCategories,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textColor(context),
+                  letterSpacing: -0.4,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
             TextButton(
@@ -290,8 +293,8 @@ class QuickActionsRow extends StatelessWidget {
                 lightColor: AppColors.pdfRedLight,
                 onTap: () {
                   context.read<DocumentProvider>().setFilter(
-                        DocumentFilter.pdf,
-                      );
+                    DocumentFilter.pdf,
+                  );
                   onNavigateToTab(1); // Go to Documents tab
                 },
               ),
@@ -307,8 +310,8 @@ class QuickActionsRow extends StatelessWidget {
                 lightColor: const Color(0xFFEFF6FF),
                 onTap: () {
                   context.read<DocumentProvider>().setFilter(
-                        DocumentFilter.word,
-                      );
+                    DocumentFilter.word,
+                  );
                   onNavigateToTab(1); // Go to Documents tab
                 },
               ),
