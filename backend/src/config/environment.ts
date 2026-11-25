@@ -20,7 +20,15 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRATION: z.string().default("15m"),
   JWT_REFRESH_EXPIRATION: z.string().default("7d"),
   STORAGE_LOCAL_PATH: z.string().default("./uploads"),
-  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  STORAGE_DRIVER: z
+    .enum(["local", "s3"])
+    .default(
+      process.env.STORAGE_DRIVER === "local" || process.env.STORAGE_DRIVER === "s3"
+        ? (process.env.STORAGE_DRIVER as "local" | "s3")
+        : process.env.AWS_S3_BUCKET && process.env.AWS_ACCESS_KEY_ID
+        ? "s3"
+        : "local"
+    ),
   MAX_FILE_SIZE_BYTES: z.coerce.number().default(26214400),
   CORS_ORIGIN: z.string().default("*"),
   // AWS S3 ap-south-1 (Mumbai) Configuration
@@ -38,6 +46,8 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional().default(""),
   AI_PROVIDER: z.string().optional().default("auto"), // "openai" | "gemini" | "ollama" | "microservice" | "auto"
   OLLAMA_BASE_URL: z.string().optional().default("http://127.0.0.1:11434"),
+  OLLAMA_MODEL: z.string().optional().default("qwen3:1.7b"),
+  OLLAMA_TIMEOUT_MS: z.coerce.number().optional().default(60000),
   // Razorpay Payment Gateway Configuration
   RAZORPAY_KEY_ID: z.string().optional().default(""),
   RAZORPAY_KEY_SECRET: z.string().optional().default(""),

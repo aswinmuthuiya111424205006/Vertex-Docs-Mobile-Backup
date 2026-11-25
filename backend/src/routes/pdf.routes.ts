@@ -1,23 +1,15 @@
 import { Router } from "express";
 import { authenticateToken } from "../middlewares/auth.middleware";
 import { requireCloudAccess } from "../middlewares/subscription.middleware";
-import { requireCloudAiConsent } from "../middlewares/cloud-ai-consent.middleware";
 import { pdfUpload, documentUpload } from "../middlewares/upload.middleware";
 import { PdfController } from "../controllers/pdf.controller";
 import { PdfAiController } from "../controllers/pdf-ai.controller";
 
 export const pdfRouter = Router();
 
-// All PDF processing routes require authentication
+// All PDF processing routes require authentication and active cloud subscription access
 pdfRouter.use(authenticateToken);
-
-// Exempt /ai/translate from mandatory Cloud Vault subscription check
-pdfRouter.use((req, res, next) => {
-  if (req.path === "/ai/translate" || req.path.startsWith("/ai/translate")) {
-    return next();
-  }
-  return requireCloudAccess(req, res, next);
-});
+pdfRouter.use(requireCloudAccess);
 
 // 1. POST /api/pdf/merge - Merge multiple uploaded PDFs or cloud document IDs
 pdfRouter.post(
@@ -145,31 +137,6 @@ pdfRouter.post(
   PdfController.pdfToExcel
 );
 
-// 18b. POST /api/pdf/conversion-jobs - Enqueue asynchronous background conversion job
-pdfRouter.post(
-  "/conversion-jobs",
-  pdfUpload.single("file"),
-  PdfController.createConversionJob
-);
-
-// 18c. GET /api/pdf/conversion-jobs/:jobId - Poll job status, stage, progress & result
-pdfRouter.get(
-  "/conversion-jobs/:jobId",
-  PdfController.getConversionJob
-);
-
-// 18d. POST /api/pdf/conversion-jobs/:jobId/cancel - Cancel active conversion job
-pdfRouter.post(
-  "/conversion-jobs/:jobId/cancel",
-  PdfController.cancelConversionJob
-);
-
-// 18e. POST /api/pdf/conversion-jobs/:jobId/retry - Retry failed conversion job
-pdfRouter.post(
-  "/conversion-jobs/:jobId/retry",
-  PdfController.retryConversionJob
-);
-
 // 19. POST /api/pdf/pdf-to-pdfa - Convert PDF to ISO archival PDF/A standard
 pdfRouter.post(
   "/pdf-to-pdfa",
@@ -269,18 +236,16 @@ pdfRouter.post(
 // Phase 6: AI-Powered PDF Intelligence Routes
 // ==========================================
 
-// 32. POST /api/pdf/ai/summarize - Multi-mode AI PDF summarization (requires Cloud AI consent)
+// 32. POST /api/pdf/ai/summarize - Multi-mode AI PDF summarization
 pdfRouter.post(
   "/ai/summarize",
-  requireCloudAiConsent,
   pdfUpload.single("file"),
   PdfAiController.summarize
 );
 
-// 33. POST /api/pdf/ai/translate - Multilingual PDF document translation (requires Cloud AI consent)
+// 33. POST /api/pdf/ai/translate - Multilingual PDF document translation
 pdfRouter.post(
   "/ai/translate",
-  requireCloudAiConsent,
   pdfUpload.single("file"),
   PdfAiController.translate
 );
@@ -310,10 +275,9 @@ pdfRouter.delete(
   PdfAiController.deleteHistory
 );
 
-// 38. POST /api/pdf/ai/questions - AI Grounded Question Generator (Tool 72, requires Cloud AI consent)
+// 38. POST /api/pdf/ai/questions - AI Grounded Question Generator (Tool 72)
 pdfRouter.post(
   "/ai/questions",
-  requireCloudAiConsent,
   pdfUpload.single("file"),
   PdfAiController.generateQuestions
 );

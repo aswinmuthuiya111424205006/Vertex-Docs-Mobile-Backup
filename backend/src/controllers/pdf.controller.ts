@@ -785,28 +785,20 @@ export class PdfController {
       const { buffer, originalName } = await PdfController.getSourceBuffer(req);
 
       const baseName = originalName.replace(/\.pdf$/i, "");
-      const mode = (req.body?.mode || "editable-content") as "editable-content" | "layout-preserving";
-      const result = await PdfAdvancedService.pdfToWord(buffer, baseName, { mode });
+      const result = await PdfAdvancedService.pdfToWord(buffer, baseName);
 
       const savedDoc = await DocumentService.saveBufferAsDocument(req.user.id, result.docxBuffer, {
         title: baseName,
         originalName: `${baseName}.docx`,
         mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        description: `Editable DOCX converted from ${originalName} (${mode} mode)`,
+        description: `Editable DOCX converted from ${originalName}`,
       });
 
       res.status(201).json({
         message: "PDF converted to editable Word document successfully",
-        document: {
-          ...savedDoc,
-          downloadUrl: `/api/documents/${savedDoc.id}/download`,
-        },
+        document: savedDoc,
         title: result.title,
         totalParagraphs: result.totalParagraphs,
-        mode,
-        warnings: result.warnings || [],
-        unsupportedElements: result.unsupportedElements || [],
-        downloadUrl: `/api/documents/${savedDoc.id}/download`,
       });
     } catch (err) {
       next(err);
@@ -824,28 +816,20 @@ export class PdfController {
       const { buffer, originalName } = await PdfController.getSourceBuffer(req);
 
       const baseName = originalName.replace(/\.pdf$/i, "");
-      const mode = (req.body?.mode || "layout-preserving") as "editable-content" | "layout-preserving";
-      const result = await PdfAdvancedService.pdfToPowerpoint(buffer, baseName, { mode });
+      const result = await PdfAdvancedService.pdfToPowerpoint(buffer, baseName);
 
       const savedDoc = await DocumentService.saveBufferAsDocument(req.user.id, result.pptxBuffer, {
         title: baseName,
         originalName: `${baseName}.pptx`,
         mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        description: `PowerPoint presentation converted from ${originalName} (${result.totalSlides} slides, ${mode} mode)`,
+        description: `PowerPoint presentation converted from ${originalName} (${result.totalSlides} slides)`,
       });
 
       res.status(201).json({
         message: "PDF converted to PowerPoint presentation successfully",
-        document: {
-          ...savedDoc,
-          downloadUrl: `/api/documents/${savedDoc.id}/download`,
-        },
+        document: savedDoc,
         title: result.title,
         totalSlides: result.totalSlides,
-        mode,
-        warnings: result.warnings || [],
-        unsupportedElements: result.unsupportedElements || [],
-        downloadUrl: `/api/documents/${savedDoc.id}/download`,
       });
     } catch (err) {
       next(err);
@@ -863,8 +847,7 @@ export class PdfController {
       const { buffer, originalName } = await PdfController.getSourceBuffer(req);
 
       const baseName = originalName.replace(/\.pdf$/i, "");
-      const mode = (req.body?.mode || "editable-content") as "editable-content" | "layout-preserving";
-      const result = await PdfAdvancedService.pdfToExcel(buffer, baseName, { mode });
+      const result = await PdfAdvancedService.pdfToExcel(buffer, baseName);
 
       const savedDoc = await DocumentService.saveBufferAsDocument(req.user.id, result.xlsxBuffer, {
         title: baseName,
@@ -875,141 +858,15 @@ export class PdfController {
 
       res.status(201).json({
         message: "PDF converted to Excel spreadsheet successfully",
-        document: {
-          ...savedDoc,
-          downloadUrl: `/api/documents/${savedDoc.id}/download`,
-        },
+        document: savedDoc,
         rowCount: result.rowCount,
         columnCount: result.columnCount,
         previewRows: result.previewRows,
-        mode,
-        warnings: result.warnings || [],
-        unsupportedElements: result.unsupportedElements || [],
-        downloadUrl: `/api/documents/${savedDoc.id}/download`,
       });
     } catch (err) {
       next(err);
     } finally {
       await PdfController.cleanupFiles(req.file);
-    }
-  }
-
-  /**
-   * 18b. POST /api/pdf/conversion-jobs
-   * Enqueues a background conversion job for large or asynchronous processing.
-   */
-  public static async createConversionJob(req: Request, res: Response, next: NextFunction): Promise<void> {
-    try {
-      if (!req.user) throw new AppError(401, "Unauthorized", "User is not authenticated");
-      const { buffer, originalName } = await PdfController.getSourceBuffer(req);
-
-      const target = (req.body?.target || "docx") as any;
-      const mode = (req.body?.mode || "editable-content") as any;
-
-      const { ConversionJobService } = require("../services/conversion/conversion-job.service");
-      const job = await ConversionJobService.createJob({
-        userId: req.user.id,
-        buffer,
-        originalName,
-        target,
-        mode,
-      });
-
-      res.status(202).json({
-        message: "Conversion job accepted and queued for processing",
-        job: {
-          id: job.id,
-          target: job.target,
-          mode: job.mode,
-          originalName: job.originalName,
-          status: job.status,
-          stage: job.stage,
-          progress: job.progress,
-          createdAt: job.createdAt,
-        },
-      });
-    } catch (err) {
-      next(err);
-    } finally {
-      await PdfController.cleanupFiles(req.file);
-    }
-  }
-
-  /**
-   * 18c. GET /api/pdf/conversion-jobs/:jobId
-   * Fetches the current lifecycle state, empirical progress, and download info for a job.
-   */
-  public static async getConversionJob(req: Request, res: Response, next: NextFunction): Promise<void> {
-    try {
-      if (!req.user) throw new AppError(401, "Unauthorized", "User is not authenticated");
-      const jobId = Array.isArray(req.params.jobId) ? req.params.jobId[0] : req.params.jobId;
-
-      const { ConversionJobService } = require("../services/conversion/conversion-job.service");
-      const job = ConversionJobService.getJob(jobId, req.user.id);
-
-      res.status(200).json({
-        job: {
-          id: job.id,
-          target: job.target,
-          mode: job.mode,
-          originalName: job.originalName,
-          status: job.status,
-          stage: job.stage,
-          progress: job.progress,
-          totalPages: job.totalPages,
-          resultDocumentId: job.resultDocumentId,
-          resultFileName: job.resultFileName,
-          resultFileSizeBytes: job.resultFileSizeBytes,
-          downloadUrl: job.downloadUrl,
-          warnings: job.warnings,
-          unsupportedElements: job.unsupportedElements,
-          error: job.error,
-          createdAt: job.createdAt,
-          updatedAt: job.updatedAt,
-        },
-      });
-    } catch (err) {
-      next(err);
-    }
-  }
-
-  /**
-   * 18d. POST /api/pdf/conversion-jobs/:jobId/cancel
-   */
-  public static async cancelConversionJob(req: Request, res: Response, next: NextFunction): Promise<void> {
-    try {
-      if (!req.user) throw new AppError(401, "Unauthorized", "User is not authenticated");
-      const jobId = Array.isArray(req.params.jobId) ? req.params.jobId[0] : req.params.jobId;
-
-      const { ConversionJobService } = require("../services/conversion/conversion-job.service");
-      const job = ConversionJobService.cancelJob(jobId, req.user.id);
-
-      res.status(200).json({
-        message: "Conversion job cancelled successfully",
-        job: { id: job.id, status: job.status, stage: job.stage },
-      });
-    } catch (err) {
-      next(err);
-    }
-  }
-
-  /**
-   * 18e. POST /api/pdf/conversion-jobs/:jobId/retry
-   */
-  public static async retryConversionJob(req: Request, res: Response, next: NextFunction): Promise<void> {
-    try {
-      if (!req.user) throw new AppError(401, "Unauthorized", "User is not authenticated");
-      const jobId = Array.isArray(req.params.jobId) ? req.params.jobId[0] : req.params.jobId;
-
-      const { ConversionJobService } = require("../services/conversion/conversion-job.service");
-      const job = await ConversionJobService.retryJob(jobId, req.user.id);
-
-      res.status(200).json({
-        message: "Conversion job re-queued for processing",
-        job: { id: job.id, status: job.status, stage: job.stage, progress: job.progress },
-      });
-    } catch (err) {
-      next(err);
     }
   }
 

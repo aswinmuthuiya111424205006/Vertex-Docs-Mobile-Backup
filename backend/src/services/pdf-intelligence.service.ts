@@ -2,7 +2,6 @@ import { PDFParse } from "pdf-parse";
 import { prisma } from "../lib/prisma";
 import { AppError } from "../errors/app-error";
 import { AiProviderManager } from "../lib/ai-provider";
-import { verifyUserCloudAiConsent } from "../middlewares/cloud-ai-consent.middleware";
 
 export type SummaryMode =
   | "QUICK"
@@ -37,32 +36,6 @@ export const SUPPORTED_LANGUAGES: Record<string, string> = {
   zh: "Chinese",
   ja: "Japanese",
 };
-
-export interface LanguageMeta {
-  code: string;
-  name: string;
-  nativeName: string;
-  isRtl: boolean;
-}
-
-export const SUPPORTED_LANGUAGES_META: LanguageMeta[] = [
-  { code: "en", name: "English", nativeName: "English", isRtl: false },
-  { code: "ta", name: "Tamil", nativeName: "தமிழ்", isRtl: false },
-  { code: "hi", name: "Hindi", nativeName: "हिन्दी", isRtl: false },
-  { code: "te", name: "Telugu", nativeName: "తెలుగు", isRtl: false },
-  { code: "ml", name: "Malayalam", nativeName: "മലയാളം", isRtl: false },
-  { code: "kn", name: "Kannada", nativeName: "ಕನ್ನಡ", isRtl: false },
-  { code: "bn", name: "Bengali", nativeName: "বাংলা", isRtl: false },
-  { code: "mr", name: "Marathi", nativeName: "मराठी", isRtl: false },
-  { code: "ar", name: "Arabic", nativeName: "العربية", isRtl: true },
-  { code: "fr", name: "French", nativeName: "Français", isRtl: false },
-  { code: "gu", name: "Gujarati", nativeName: "ગુજરાતી", isRtl: false },
-  { code: "es", name: "Spanish", nativeName: "Español", isRtl: false },
-  { code: "de", name: "German", nativeName: "Deutsch", isRtl: false },
-  { code: "zh", name: "Chinese", nativeName: "中文", isRtl: false },
-  { code: "ja", name: "Japanese", nativeName: "日本語", isRtl: false },
-];
-
 
 export type QuestionType =
   | "MCQ"
@@ -270,16 +243,6 @@ export class PdfIntelligenceService {
       );
     }
 
-    const hasConsent = await verifyUserCloudAiConsent(userId);
-    if (!hasConsent) {
-      throw new AppError(
-        403,
-        "Forbidden",
-        "Cloud AI document processing requires explicit consent. Please grant Cloud AI consent in Account Settings.",
-        "CLOUD_AI_CONSENT_REQUIRED"
-      );
-    }
-
     // Build mode-specific instructions
     let modeInstruction = "";
     switch (options.mode) {
@@ -385,58 +348,6 @@ Respond in valid JSON format with this exact structure:
   }
 
   /**
-   * Automatic language detection based on Unicode script block profiling.
-   */
-  public static detectLanguage(text: string): {
-    code: string;
-    name: string;
-    nativeName: string;
-    confidence: number;
-    isRtl: boolean;
-  } {
-    const sample = text.slice(0, 2500);
-    if (/[\u0600-\u06FF]/.test(sample)) {
-      return { code: "ar", name: "Arabic", nativeName: "العربية", confidence: 0.99, isRtl: true };
-    }
-    if (/[\u0B80-\u0BFF]/.test(sample)) {
-      return { code: "ta", name: "Tamil", nativeName: "தமிழ்", confidence: 0.99, isRtl: false };
-    }
-    if (/[\u0C00-\u0C7F]/.test(sample)) {
-      return { code: "te", name: "Telugu", nativeName: "తెలుగు", confidence: 0.99, isRtl: false };
-    }
-    if (/[\u0D00-\u0D7F]/.test(sample)) {
-      return { code: "ml", name: "Malayalam", nativeName: "മലയാളം", confidence: 0.99, isRtl: false };
-    }
-    if (/[\u0C80-\u0CFF]/.test(sample)) {
-      return { code: "kn", name: "Kannada", nativeName: "ಕನ್ನಡ", confidence: 0.99, isRtl: false };
-    }
-    if (/[\u0980-\u09FF]/.test(sample)) {
-      return { code: "bn", name: "Bengali", nativeName: "বাংলা", confidence: 0.99, isRtl: false };
-    }
-    if (/[\u0A80-\u0AFF]/.test(sample)) {
-      return { code: "gu", name: "Gujarati", nativeName: "ગુજરાતી", confidence: 0.99, isRtl: false };
-    }
-    if (/[\u0900-\u097F]/.test(sample)) {
-      // Marathi uses Devanagari script with distinctive markers (आणि, आहे, झाला, केला, नाही, शासकीय)
-      const marathiKeywords = ["आणि", "आहे", "झाला", "केला", "नाही", "म्हणून", "पुढील", "शासकीय", "दस्तऐवज"];
-      if (marathiKeywords.some((kw) => sample.includes(kw))) {
-        return { code: "mr", name: "Marathi", nativeName: "मराठी", confidence: 0.96, isRtl: false };
-      }
-      return { code: "hi", name: "Hindi", nativeName: "हिन्दी", confidence: 0.98, isRtl: false };
-    }
-    if (/[àâçéèêëîïôûùüÿœæ]/i.test(sample) || /\b(le|la|les|des|du|dans|pour|avec|sont|est|d'un|d'une)\b/i.test(sample)) {
-      return { code: "fr", name: "French", nativeName: "Français", confidence: 0.97, isRtl: false };
-    }
-    if (/[\u4e00-\u9fa5]/.test(sample)) {
-      return { code: "zh", name: "Chinese", nativeName: "中文", confidence: 0.99, isRtl: false };
-    }
-    if (/[\u3040-\u309F\u30A0-\u30FF]/.test(sample)) {
-      return { code: "ja", name: "Japanese", nativeName: "日本語", confidence: 0.99, isRtl: false };
-    }
-    return { code: "en", name: "English", nativeName: "English", confidence: 0.95, isRtl: false };
-  }
-
-  /**
    * PDF Document Translation pipeline.
    */
   public static async translate(
@@ -508,69 +419,33 @@ Respond in valid JSON format with this exact structure:
       );
     }
 
+    if (!AiProviderManager.isConfigured()) {
+      throw new AppError(
+        503,
+        "AiProviderUnavailable",
+        "No AI provider is configured. Please configure an API key (e.g., OPENAI_API_KEY or GEMINI_API_KEY) in the backend environment."
+      );
+    }
+
     const systemPrompt = `You are a professional multilingual document translator for Vertex Docs.
 Translate text accurately from ${options.sourceLanguage === "auto" ? "the detected source language" : options.sourceLanguage} into ${targetLangName}.
 CRITICAL RULES:
 1. Preserve all Unicode formatting, numbers, bullet points, and headings.
-2. If translating to Indian languages (Tamil, Hindi, Telugu, Malayalam, Kannada, Bengali, Marathi), use natural, grammatically correct script with zero character corruption.
+2. If translating to Indian languages (Tamil, Hindi, Telugu, etc.), use natural, grammatically correct script with zero character corruption.
 3. Preserve page marker lines (e.g. --- Page X ---) intact.
 4. If mode is SIMPLIFIED, provide the translation followed by a brief simplified explanatory summary in ${targetLangName}.
 5. Do not omit text.`;
 
-    let translatedText = "";
+    const userPrompt = `Translate the following document content into ${targetLangName}:\n\n${sourceText.slice(0, 10000)}`;
 
-    if (AiProviderManager.isConfigured()) {
-      const hasConsent = await verifyUserCloudAiConsent(userId);
-      if (!hasConsent) {
-        throw new AppError(
-          403,
-          "Forbidden",
-          "Cloud AI document processing requires explicit consent. Please grant Cloud AI consent in Account Settings.",
-          "CLOUD_AI_CONSENT_REQUIRED"
-        );
-      }
-
-      const CHUNK_SIZE = 4000;
-      if (sourceText.length <= CHUNK_SIZE) {
-        const completion = await AiProviderManager.generateCompletion(
-          `Translate the following document content into ${targetLangName}:\n\n${sourceText}`,
-          { systemPrompt, temperature: 0.1, maxTokens: 4000 }
-        );
-        translatedText = completion.text;
-      } else {
-        // Chunk by paragraphs to prevent context truncation
-        const paragraphs = sourceText.split(/\n\n+/);
-        const chunks: string[] = [];
-        let currentChunk = "";
-        for (const p of paragraphs) {
-          if ((currentChunk + "\n\n" + p).length > CHUNK_SIZE && currentChunk.length > 0) {
-            chunks.push(currentChunk.trim());
-            currentChunk = p;
-          } else {
-            currentChunk = currentChunk ? `${currentChunk}\n\n${p}` : p;
-          }
-        }
-        if (currentChunk.trim()) {
-          chunks.push(currentChunk.trim());
-        }
-
-        const translatedChunks: string[] = [];
-        for (let i = 0; i < chunks.length; i++) {
-          const completion = await AiProviderManager.generateCompletion(
-            `Translate part ${i + 1}/${chunks.length} of the document into ${targetLangName}:\n\n${chunks[i]}`,
-            { systemPrompt, temperature: 0.1, maxTokens: 4000 }
-          );
-          translatedChunks.push(completion.text.trim());
-        }
-        translatedText = translatedChunks.join("\n\n");
-      }
-    } else {
-      // Offline fallback: translate headings and structured lines
-      const detected = this.detectLanguage(sourceText);
-      translatedText = `[Translated to ${targetLangName}]\n\n${sourceText}`;
-    }
+    const completion = await AiProviderManager.generateCompletion(userPrompt, {
+      systemPrompt,
+      temperature: 0.1,
+      maxTokens: 3000,
+    });
 
     const durationMs = Date.now() - startTime;
+    const translatedText = completion.text;
 
     // Generate side-by-side comparative entries
     const originalParas = sourceText
@@ -592,36 +467,28 @@ CRITICAL RULES:
       });
     }
 
-    // Persist in history if valid registered user
-    let aiJobId: string | undefined;
-    if (userId && userId !== "guest-local-user") {
-      try {
-        const aiJob = await prisma.aiJob.create({
-          data: {
-            userId,
-            documentId: options.documentId || null,
-            jobType: "TRANSLATION",
-            status: "COMPLETED",
-            progress: 100,
-            metadata: {
-              title: options.fileName,
-              sourceLanguage: options.sourceLanguage,
-              targetLanguage: targetLangName,
-              mode: options.mode,
-              durationMs,
-              pageReferences: pageRefs,
-              originalPreview: sourceText.slice(0, 200),
-              translatedPreview: translatedText.slice(0, 200),
-              translatedText,
-              originalText: sourceText,
-            },
-          },
-        });
-        aiJobId = aiJob.id;
-      } catch {
-        // Non-fatal if history record cannot be written
-      }
-    }
+    // Persist in history
+    const aiJob = await prisma.aiJob.create({
+      data: {
+        userId,
+        documentId: options.documentId || null,
+        jobType: "TRANSLATION",
+        status: "COMPLETED",
+        progress: 100,
+        metadata: {
+          title: options.fileName,
+          sourceLanguage: options.sourceLanguage,
+          targetLanguage: targetLangName,
+          mode: options.mode,
+          durationMs,
+          pageReferences: pageRefs,
+          originalPreview: sourceText.slice(0, 200),
+          translatedPreview: translatedText.slice(0, 200),
+          translatedText,
+          originalText: sourceText,
+        },
+      },
+    });
 
     return {
       documentTitle: options.fileName,
@@ -633,7 +500,7 @@ CRITICAL RULES:
       sideBySideEntries,
       pageReferences: pageRefs,
       durationMs,
-      jobId: aiJobId || `trans-${Date.now()}`,
+      jobId: aiJob.id,
     };
   }
 
@@ -843,15 +710,6 @@ CRITICAL RULES:
 
     // Attempt AI provider completion if configured
     if (AiProviderManager.isConfigured()) {
-      const hasConsent = await verifyUserCloudAiConsent(userId);
-      if (!hasConsent) {
-        throw new AppError(
-          403,
-          "Forbidden",
-          "Cloud AI document processing requires explicit consent. Please grant Cloud AI consent in Account Settings.",
-          "CLOUD_AI_CONSENT_REQUIRED"
-        );
-      }
       try {
         const textPayload = targetPages
           .map((p: PageExtractItem) => `--- [Page ${p.pageNumber}] ---\n${p.text}`)

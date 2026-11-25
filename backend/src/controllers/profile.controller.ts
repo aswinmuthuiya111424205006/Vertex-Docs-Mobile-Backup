@@ -2,7 +2,6 @@ import { Request, Response, NextFunction } from "express";
 import fs from "fs";
 import path from "path";
 import { ProfileService } from "../services/profile.service";
-import { AuthService } from "../services/auth.service";
 import { AppError } from "../errors/app-error";
 import { env } from "../config/environment";
 
@@ -60,16 +59,6 @@ export class ProfileController {
       const userId = req.user!.id;
       const result = await ProfileService.deleteAccount(userId);
       res.status(200).json({ success: true, ...result });
-    } catch (err) {
-      next(err);
-    }
-  }
-
-  public static async updateCloudAiConsent(req: Request, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const userId = req.user!.id;
-      const result = await AuthService.updateCloudAiConsent(userId, req.body.consent);
-      res.status(200).json({ success: true, data: result });
     } catch (err) {
       next(err);
     }

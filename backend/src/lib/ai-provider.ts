@@ -200,7 +200,7 @@ export class AiProviderManager {
     options: AiCompletionOptions
   ): Promise<AiCompletionResult> {
     const model = "gemini-1.5-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
 
     const contents = [
       {
@@ -230,20 +230,14 @@ export class AiProviderManager {
     try {
       const response = await fetch(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": env.GEMINI_API_KEY,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
         signal: controller.signal,
       });
 
       if (!response.ok) {
         const errText = await response.text();
-        const sanitizedErr = env.GEMINI_API_KEY
-          ? errText.replace(new RegExp(env.GEMINI_API_KEY.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), "[REDACTED]")
-          : errText;
-        throw new Error(`Gemini HTTP ${response.status}: ${sanitizedErr}`);
+        throw new Error(`Gemini HTTP ${response.status}: ${errText}`);
       }
 
       const json: any = await response.json();

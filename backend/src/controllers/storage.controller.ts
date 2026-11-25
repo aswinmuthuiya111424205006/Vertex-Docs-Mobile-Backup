@@ -13,6 +13,19 @@ export class StorageController {
   }
 
   /**
+   * POST /api/storage/test-connection
+   * Runs an active end-to-end S3 connectivity test (upload, head, download, presign, delete).
+   */
+  public static async testConnection(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await S3Service.testS3ConnectionAndOperations();
+      res.status(result.success ? 200 : (result.operations.upload ? 502 : 503)).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
    * GET /api/storage/usage
    * Returns current cloud storage consumption, 100 MiB quota, remaining space and percentage.
    */

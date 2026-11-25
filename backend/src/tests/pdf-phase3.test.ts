@@ -1,6 +1,6 @@
 import http from "http";
 import { PDFDocument, rgb } from "pdf-lib";
-import ExcelJS from "exceljs";
+import * as xlsx from "xlsx";
 import JSZip from "jszip";
 import { app } from "../app";
 import { prisma } from "../lib/prisma";
@@ -95,17 +95,17 @@ async function createSamplePptx(title: string): Promise<Buffer> {
   return await zip.generateAsync({ type: "nodebuffer" });
 }
 
-async function createSampleXlsx(): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("Financial_Summary");
-  ws.addRows([
+function createSampleXlsx(): Buffer {
+  const wb = xlsx.utils.book_new();
+  const data = [
     ["Department", "Q1 Revenue", "Q2 Revenue", "Status"],
     ["Engineering", 125000, 145000, "Active"],
     ["Marketing", 85000, 92000, "Active"],
     ["Operations", 45000, 48000, "Completed"],
-  ]);
-  const uint8 = await wb.xlsx.writeBuffer();
-  return Buffer.from(uint8);
+  ];
+  const ws = xlsx.utils.aoa_to_sheet(data);
+  xlsx.utils.book_append_sheet(wb, ws, "Financial_Summary");
+  return xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
 }
 
 function toBlob(buffer: Buffer | string, type = "application/pdf"): Blob {
@@ -135,8 +135,6 @@ async function runPhase3PdfTestSuite() {
         email: testUserEmail,
         password: testPassword,
         fullName: "Phase 3 Tester",
-        termsAccepted: true,
-        privacyNoticeAcknowledged: true,
       }),
     });
     const regData = (await regRes.json()) as any;
@@ -311,7 +309,7 @@ async function runPhase3PdfTestSuite() {
 
     // 7. MODULE 7: EXCEL TO PDF
     try {
-      const xlsxBuffer = await createSampleXlsx();
+      const xlsxBuffer = createSampleXlsx();
       const formData = new FormData();
       formData.append("file", toBlob(xlsxBuffer, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), "finance.xlsx");
       formData.append("orientation", "landscape");

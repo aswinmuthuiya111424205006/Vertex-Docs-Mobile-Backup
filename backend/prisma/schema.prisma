@@ -32,14 +32,14 @@ model User {
   updatedAt             DateTime  @updatedAt @map("updated_at")
 
   // Consent & Statutory Transparency Tracking
-  termsAcceptedAt         DateTime? @map("terms_accepted_at")
-  termsVersion            String?   @map("terms_version")
-  privacyNoticeAckAt      DateTime? @map("privacy_notice_ack_at")
-  privacyPolicyVersion    String?   @map("privacy_policy_version")
-  cloudAiConsent          Boolean   @default(false) @map("cloud_ai_consent")
-  cloudAiConsentAt        DateTime? @map("cloud_ai_consent_at")
-  marketingOptIn          Boolean   @default(false) @map("marketing_opt_in")
-  marketingOptInAt        DateTime? @map("marketing_opt_in_at")
+  termsAcceptedAt      DateTime? @map("terms_accepted_at")
+  termsVersion         String?   @map("terms_version")
+  privacyNoticeAckAt   DateTime? @map("privacy_notice_ack_at")
+  privacyPolicyVersion String?   @map("privacy_policy_version")
+  cloudAiConsent       Boolean   @default(false) @map("cloud_ai_consent")
+  cloudAiConsentAt     DateTime? @map("cloud_ai_consent_at")
+  marketingOptIn       Boolean   @default(false) @map("marketing_opt_in")
+  marketingOptInAt     DateTime? @map("marketing_opt_in_at")
 
   consentLogs              ConsentAuditLog[]
   documents                Document[]
@@ -123,53 +123,60 @@ model PasswordResetToken {
 }
 
 model SubscriptionTransaction {
-  id               String   @id @default(uuid())
-  userId           String   @map("user_id")
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  planId           String   @map("plan_id")
-  planName         String   @map("plan_name")
-  billingCycle     String   @map("billing_cycle")
-  amount           Int      @map("amount")
-  currency         String   @default("INR") @map("currency")
-  status           String   @default("PENDING") @map("status")
-  orderId          String   @unique @map("order_id")
-  paymentId        String?  @map("payment_id")
-  paymentSignature String?  @map("payment_signature")
-  paymentProvider  String   @default("RAZORPAY") @map("payment_provider")
-  notes            String?  @map("notes")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  id               String    @id @default(uuid())
+  userId           String?   @map("user_id")
+  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  planId           String    @map("plan_id")
+  planName         String    @map("plan_name")
+  billingCycle     String    @map("billing_cycle")
+  amount           Int       @map("amount")
+  currency         String    @default("INR") @map("currency")
+  status           String    @default("PENDING") @map("status")
+  orderId          String    @unique @map("order_id")
+  paymentId        String?   @map("payment_id")
+  paymentSignature String?   @map("payment_signature")
+  paymentProvider  String    @default("RAZORPAY") @map("payment_provider")
+  notes            String?   @map("notes")
+  isAnonymized     Boolean   @default(false) @map("is_anonymized")
+  anonymizedAt     DateTime? @map("anonymized_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([orderId])
   @@index([paymentId])
+  @@index([isAnonymized])
   @@map("subscription_transactions")
 }
 
 model Payment {
-  id            String   @id @default(uuid())
-  userId        String   @map("user_id")
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  orderId       String   @unique @map("order_id")
-  paymentId     String?  @unique @map("payment_id")
-  signature     String?  @map("signature")
-  amount        Int      @map("amount") // Amount in paise
-  currency      String   @default("INR") @map("currency")
-  status        String   @default("PENDING") @map("status") // PENDING, CAPTURED, FAILED, REFUNDED
-  planId        String?  @map("plan_id")
-  planName      String?  @map("plan_name")
-  billingCycle  String?  @map("billing_cycle")
-  paymentMethod String?  @map("payment_method")
-  receipt       String?  @map("receipt")
-  errorMessage  String?  @map("error_message")
-  notes         Json?    @map("notes")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  id             String    @id @default(uuid())
+  userId         String?   @map("user_id")
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orderId        String    @unique @map("order_id")
+  paymentId      String?   @unique @map("payment_id")
+  signature      String?   @map("signature")
+  amount         Int       @map("amount") // Amount in paise
+  currency       String    @default("INR") @map("currency")
+  status         String    @default("PENDING") @map("status") // PENDING, CAPTURED, FAILED, REFUNDED
+  planId         String?   @map("plan_id")
+  planName       String?   @map("plan_name")
+  billingCycle   String?   @map("billing_cycle")
+  paymentMethod  String?   @map("payment_method")
+  receipt        String?   @map("receipt")
+  errorMessage   String?   @map("error_message")
+  notes          Json?     @map("notes")
+  isAnonymized   Boolean   @default(false) @map("is_anonymized")
+  anonymizedAt   DateTime? @map("anonymized_at")
+  disputePending Boolean   @default(false) @map("dispute_pending")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([orderId])
   @@index([paymentId])
   @@index([status])
+  @@index([isAnonymized])
   @@map("payments")
 }
 
@@ -262,7 +269,6 @@ model AiJob {
   @@map("ai_jobs")
 }
 
-
 // ==============================================================================
 // PHASE 7: ACCOUNT, TEAM, SIGNATURES, AND WORKFLOWS
 // ==============================================================================
@@ -302,20 +308,20 @@ model TeamMember {
 }
 
 model TeamInvitation {
-  id         String   @id @default(uuid())
-  teamId     String   @map("team_id")
-  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  email      String
-  role       String   @default("MEMBER")
-  inviterId  String   @map("inviter_id")
-  inviter    User     @relation("InviterUser", fields: [inviterId], references: [id], onDelete: Cascade)
-  invitedId  String?  @map("invited_id")
-  invited    User?    @relation("InvitedUser", fields: [invitedId], references: [id], onDelete: SetNull)
-  tokenHash  String   @unique @map("token_hash")
-  status     String   @default("PENDING") // "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED"
-  expiresAt  DateTime @map("expires_at")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  id        String   @id @default(uuid())
+  teamId    String   @map("team_id")
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  email     String
+  role      String   @default("MEMBER")
+  inviterId String   @map("inviter_id")
+  inviter   User     @relation("InviterUser", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitedId String?  @map("invited_id")
+  invited   User?    @relation("InvitedUser", fields: [invitedId], references: [id], onDelete: SetNull)
+  tokenHash String   @unique @map("token_hash")
+  status    String   @default("PENDING") // "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED"
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([teamId])
   @@index([email])
@@ -350,11 +356,11 @@ model Workflow {
   name        String
   description String?
   status      String   @default("ACTIVE") // "DRAFT" | "ACTIVE" | "PAUSED"
-  steps       Json     // Array of step definitions: { id, type, config, order }
+  steps       Json // Array of step definitions: { id, type, config, order }
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  executions  WorkflowExecution[]
+  executions WorkflowExecution[]
 
   @@index([userId])
   @@index([teamId])
@@ -370,7 +376,7 @@ model WorkflowExecution {
   documentId       String?   @map("document_id")
   status           String    @default("PENDING") // "PENDING" | "RUNNING" | "COMPLETED" | "FAILED"
   currentStepIndex Int       @default(0) @map("current_step_index")
-  logs             Json?     // Array of { timestamp, stepIndex, stepType, status, message }
+  logs             Json? // Array of { timestamp, stepIndex, stepType, status, message }
   errorMessage     String?   @map("error_message")
   startedAt        DateTime  @default(now()) @map("started_at")
   completedAt      DateTime? @map("completed_at")
@@ -403,14 +409,14 @@ model AssistantConversation {
 model AssistantMessage {
   id                   String   @id @default(uuid())
   conversationId       String   @map("conversation_id")
-  sender               String   // "USER" | "ASSISTANT"
+  sender               String // "USER" | "ASSISTANT"
   content              String   @db.Text
   detectedIntent       String?  @map("detected_intent")
   confidence           Float?
   recommendedFeatureId String?  @map("recommended_feature_id")
   navigationRoute      String?  @map("navigation_route")
   needsClarification   Boolean  @default(false) @map("needs_clarification")
-  metadata             Json?    // stores alternativeFeatures, requiredInputs, workflowSteps, clarificationQuestions
+  metadata             Json? // stores alternativeFeatures, requiredInputs, workflowSteps, clarificationQuestions
   createdAt            DateTime @default(now()) @map("created_at")
 
   conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -504,25 +510,25 @@ model SubscriptionPlan {
 // ==============================================================================
 
 model SignatureRequest {
-  id                  String               @id @default(uuid())
-  senderId            String               @map("sender_id")
-  sender              User                 @relation(fields: [senderId], references: [id], onDelete: Cascade)
-  documentId          String?              @map("document_id")
+  id                  String    @id @default(uuid())
+  senderId            String    @map("sender_id")
+  sender              User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  documentId          String?   @map("document_id")
   title               String
-  message             String?              @db.Text
-  originalFileName    String               @map("original_file_name")
-  originalStoragePath String               @map("original_storage_path")
-  signedStoragePath   String?              @map("signed_storage_path")
-  signingOrder        String               @default("PARALLEL") @map("signing_order") // "PARALLEL" | "SEQUENTIAL"
-  status              String               @default("DRAFT") // "DRAFT" | "SENT" | "VIEWED" | "PARTIALLY_SIGNED" | "COMPLETED" | "DECLINED" | "EXPIRED" | "CANCELLED"
-  expiresAt           DateTime?            @map("expires_at")
-  completedAt         DateTime?            @map("completed_at")
-  createdAt           DateTime             @default(now()) @map("created_at")
-  updatedAt           DateTime             @updatedAt @map("updated_at")
+  message             String?   @db.Text
+  originalFileName    String    @map("original_file_name")
+  originalStoragePath String    @map("original_storage_path")
+  signedStoragePath   String?   @map("signed_storage_path")
+  signingOrder        String    @default("PARALLEL") @map("signing_order") // "PARALLEL" | "SEQUENTIAL"
+  status              String    @default("DRAFT") // "DRAFT" | "SENT" | "VIEWED" | "PARTIALLY_SIGNED" | "COMPLETED" | "DECLINED" | "EXPIRED" | "CANCELLED"
+  expiresAt           DateTime? @map("expires_at")
+  completedAt         DateTime? @map("completed_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
 
-  recipients          SignatureRecipient[]
-  fields              SignatureField[]
-  auditLogs           SignatureAuditLog[]
+  recipients SignatureRecipient[]
+  fields     SignatureField[]
+  auditLogs  SignatureAuditLog[]
 
   @@index([senderId])
   @@index([status])
@@ -530,24 +536,24 @@ model SignatureRequest {
 }
 
 model SignatureRecipient {
-  id            String             @id @default(uuid())
-  requestId     String             @map("request_id")
-  request       SignatureRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  id            String           @id @default(uuid())
+  requestId     String           @map("request_id")
+  request       SignatureRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   name          String
   email         String
-  orderIndex    Int                @default(0) @map("order_index")
-  tokenHash     String             @unique @map("token_hash")
-  status        String             @default("PENDING") // "PENDING" | "SENT" | "VIEWED" | "SIGNED" | "DECLINED"
-  viewedAt      DateTime?          @map("viewed_at")
-  signedAt      DateTime?          @map("signed_at")
-  declineReason String?            @map("decline_reason")
-  signatureData String?            @map("signature_data") @db.Text
-  ipAddress     String?            @map("ip_address")
-  userAgent     String?            @map("user_agent")
-  createdAt     DateTime           @default(now()) @map("created_at")
-  updatedAt     DateTime           @updatedAt @map("updated_at")
+  orderIndex    Int              @default(0) @map("order_index")
+  tokenHash     String           @unique @map("token_hash")
+  status        String           @default("PENDING") // "PENDING" | "SENT" | "VIEWED" | "SIGNED" | "DECLINED"
+  viewedAt      DateTime?        @map("viewed_at")
+  signedAt      DateTime?        @map("signed_at")
+  declineReason String?          @map("decline_reason")
+  signatureData String?          @map("signature_data") @db.Text
+  ipAddress     String?          @map("ip_address")
+  userAgent     String?          @map("user_agent")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
 
-  fields        SignatureField[]
+  fields SignatureField[]
 
   @@index([requestId])
   @@index([email])
@@ -582,7 +588,7 @@ model SignatureAuditLog {
   id         String           @id @default(uuid())
   requestId  String           @map("request_id")
   request    SignatureRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  action     String           // "CREATED" | "SENT" | "VIEWED" | "FIELD_SIGNED" | "COMPLETED" | "DECLINED" | "REMINDER_SENT" | "CANCELLED"
+  action     String // "CREATED" | "SENT" | "VIEWED" | "FIELD_SIGNED" | "COMPLETED" | "DECLINED" | "REMINDER_SENT" | "CANCELLED"
   actorEmail String           @map("actor_email")
   actorName  String?          @map("actor_name")
   details    String?          @db.Text
@@ -608,8 +614,9 @@ enum ConsentStatus {
 
 model ConsentAuditLog {
   id            String        @id @default(uuid())
-  userId        String        @map("user_id")
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        String?       @map("user_id")
+  user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userHash      String?       @map("user_hash")
   consentType   ConsentType   @map("consent_type")
   status        ConsentStatus @map("status")
   policyVersion String        @map("policy_version")
@@ -617,9 +624,6 @@ model ConsentAuditLog {
   createdAt     DateTime      @default(now()) @map("created_at")
 
   @@index([userId, consentType])
+  @@index([userHash])
   @@map("consent_audit_logs")
 }
-
-
-
-

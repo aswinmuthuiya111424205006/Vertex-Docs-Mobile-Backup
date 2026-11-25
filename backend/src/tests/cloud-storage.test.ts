@@ -54,7 +54,13 @@ async function runCloudStorageTestSuite() {
     const regFree = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: freeUserEmail, password: testPassword, fullName: "Free Tier User" }),
+      body: JSON.stringify({
+        email: freeUserEmail,
+        password: testPassword,
+        fullName: "Free Tier User",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
+      }),
     });
     const dataFree = (await regFree.json()) as any;
     tokenFreeUser = dataFree.accessToken;
@@ -66,7 +72,13 @@ async function runCloudStorageTestSuite() {
     const regSubA = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: subUserAEmail, password: testPassword, fullName: "Subscribed User Alpha" }),
+      body: JSON.stringify({
+        email: subUserAEmail,
+        password: testPassword,
+        fullName: "Subscribed User Alpha",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
+      }),
     });
     const dataSubA = (await regSubA.json()) as any;
     tokenSubUserA = dataSubA.accessToken;
@@ -85,7 +97,13 @@ async function runCloudStorageTestSuite() {
     const regSubB = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: subUserBEmail, password: testPassword, fullName: "Subscribed User Beta" }),
+      body: JSON.stringify({
+        email: subUserBEmail,
+        password: testPassword,
+        fullName: "Subscribed User Beta",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
+      }),
     });
     const dataSubB = (await regSubB.json()) as any;
     tokenSubUserB = dataSubB.accessToken;
@@ -103,7 +121,13 @@ async function runCloudStorageTestSuite() {
     const regExp = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: expiredUserEmail, password: testPassword, fullName: "Expired User" }),
+      body: JSON.stringify({
+        email: expiredUserEmail,
+        password: testPassword,
+        fullName: "Expired User",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
+      }),
     });
     const dataExp = (await regExp.json()) as any;
     tokenExpiredUser = dataExp.accessToken;

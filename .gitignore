@@ -26,6 +26,9 @@ backend/storage/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.dump
+*.db
+
 
 # --- Prisma & Database Backups ---
 *.db

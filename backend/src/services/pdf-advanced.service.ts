@@ -1,12 +1,11 @@
 import { PDFDocument, StandardFonts, rgb, degrees, PageSizes, PDFName, PDFDict, PDFArray, PDFString } from "pdf-lib";
 import * as mammoth from "mammoth";
-import ExcelJS from "exceljs";
+import * as xlsx from "xlsx";
 import pptxgen from "pptxgenjs";
 import { Document, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle, Packer } from "docx";
 import JSZip from "jszip";
 import { createWorker } from "tesseract.js";
 import { AppError } from "../errors/app-error";
-import { PdfCompressionService, CompressionLevel } from "./pdf-compression.service";
 
 export class PdfAdvancedService {
   /**
@@ -41,12 +40,12 @@ export class PdfAdvancedService {
   }
   /**
    * 1. COMPRESS PDF
-   * Content-aware adaptive compression: optimizes raster images, deflates streams,
-   * compacts object streams, and validates non-expansion and reloadability.
+   * Applies object stream compression, unused resource stripping, and stream deflating.
+   * Reports original size, compressed size, and exact reduction percentage.
    */
   public static async compressPdf(
     buffer: Buffer,
-    level: "low" | "medium" | "high" | "balanced" | "lossless" | "extreme" = "medium"
+    level: "low" | "medium" | "high" = "medium"
   ): Promise<{
     compressedBuffer: Buffer;
     originalSizeBytes: number;
@@ -54,24 +53,52 @@ export class PdfAdvancedService {
     reductionPercentage: number;
     level: string;
     isReduced: boolean;
-    documentType?: string;
-    imagesOptimizedCount?: number;
-    totalImagesCount?: number;
-    diagnostics?: string[];
   }> {
-    const normLevel = (level === "medium" ? "balanced" : level) as CompressionLevel;
-    const res = await PdfCompressionService.compressPdf(buffer, normLevel);
+    if (!buffer || buffer.length === 0) {
+      throw new AppError(400, "BadRequest", "PDF buffer is empty or missing.");
+    }
+
+    const originalSizeBytes = buffer.length;
+    let pdfDoc: PDFDocument;
+    try {
+      pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: false });
+    } catch (err: any) {
+      throw new AppError(400, "BadRequest", `Cannot compress PDF: ${err.message}`);
+    }
+
+    // PDF-Lib object stream packing and stream compression
+    const savedBytes = await pdfDoc.save({
+      useObjectStreams: true,
+      addDefaultPage: false,
+    });
+
+    let compressedBuffer: Buffer = Buffer.from(savedBytes.buffer, savedBytes.byteOffset, savedBytes.byteLength);
+    let compressedSizeBytes = compressedBuffer.length;
+
+    // Check reduction
+    let reductionPercentage = 0;
+    let isReduced = false;
+    if (compressedSizeBytes < originalSizeBytes) {
+      reductionPercentage = parseFloat(
+        (((originalSizeBytes - compressedSizeBytes) / originalSizeBytes) * 100).toFixed(2)
+      );
+      isReduced = true;
+    } else {
+      // "Do not claim a compression improvement if the resulting file is not smaller."
+      // In cases where the file was already maximally compressed, return original buffer
+      compressedBuffer = Buffer.from(buffer);
+      compressedSizeBytes = originalSizeBytes;
+      reductionPercentage = 0;
+      isReduced = false;
+    }
+
     return {
-      compressedBuffer: res.compressedBuffer,
-      originalSizeBytes: res.originalSizeBytes,
-      compressedSizeBytes: res.compressedSizeBytes,
-      reductionPercentage: res.reductionPercentage,
-      level: res.level,
-      isReduced: res.isReduced,
-      documentType: res.documentType,
-      imagesOptimizedCount: res.imagesOptimizedCount,
-      totalImagesCount: res.totalImagesCount,
-      diagnostics: res.diagnostics,
+      compressedBuffer,
+      originalSizeBytes,
+      compressedSizeBytes,
+      reductionPercentage,
+      level,
+      isReduced,
     };
   }
 
@@ -705,17 +732,10 @@ export class PdfAdvancedService {
       throw new AppError(400, "BadRequest", "Excel workbook buffer is empty.");
     }
 
-    const workbook = new ExcelJS.Workbook();
-    try {
-      await workbook.xlsx.load(buffer as any);
-    } catch {
-      throw new AppError(400, "BadRequest", "Failed to parse Excel workbook. File may be corrupted or in an unsupported format.");
-    }
-
-    const allSheetNames = workbook.worksheets.map((ws) => ws.name);
+    const workbook = xlsx.read(buffer, { type: "buffer" });
     const targetSheets = options.sheetNames && options.sheetNames.length > 0
-      ? options.sheetNames.filter((s) => allSheetNames.includes(s))
-      : allSheetNames;
+      ? options.sheetNames.filter((s) => workbook.SheetNames.includes(s))
+      : workbook.SheetNames;
 
     if (targetSheets.length === 0) {
       throw new AppError(400, "BadRequest", "No valid worksheets found in workbook.");
@@ -734,21 +754,8 @@ export class PdfAdvancedService {
     let totalRowsCount = 0;
 
     for (const sheetName of targetSheets) {
-      const sheet = workbook.getWorksheet(sheetName);
-      if (!sheet) continue;
-
-      const data: any[][] = [];
-      sheet.eachRow({ includeEmpty: false }, (row) => {
-        const rawVals = Array.isArray(row.values) ? row.values.slice(1) : Object.values(row.values);
-        data.push(
-          rawVals.map((v) => {
-            if (v === null || v === undefined) return "";
-            if (typeof v === "object" && "result" in v) return String((v as any).result ?? "");
-            if (typeof v === "object" && "text" in v) return String((v as any).text ?? "");
-            return String(v);
-          })
-        );
-      });
+      const sheet = workbook.Sheets[sheetName];
+      const data: any[][] = xlsx.utils.sheet_to_json(sheet, { header: 1 });
 
       if (!data || data.length === 0) continue;
 
@@ -1074,35 +1081,65 @@ export class PdfAdvancedService {
 
   /**
    * 10. PDF TO WORD (DOCX)
-   * High-fidelity conversion from Document IR to editable Microsoft Word DOCX file.
+   * Extracts text, paragraphs, headings, and structure from PDF and generates
+   * an editable Microsoft Word DOCX file.
    */
   public static async pdfToWord(
     buffer: Buffer,
-    title: string = "converted-document",
-    options?: { mode?: "layout-preserving" | "editable-content" }
+    title: string = "converted-document"
   ): Promise<{
     docxBuffer: Buffer;
     title: string;
     totalParagraphs: number;
-    warnings?: any[];
-    unsupportedElements?: string[];
   }> {
     if (!buffer || buffer.length === 0) {
       throw new AppError(400, "BadRequest", "PDF buffer is empty.");
     }
 
-    const { PdfToDocxService } = require("./conversion/pdf-to-docx.service");
-    const result = await PdfToDocxService.convert(buffer, {
-      title,
-      mode: options?.mode || "editable-content",
+    const extracted = await this.extractPdfText(buffer);
+    const text = (extracted.text || "").trim();
+    const lines = text.split("\n").map((l: string) => l.trim()).filter((l: string) => l.length > 0);
+
+    const paragraphs: Paragraph[] = [
+      new Paragraph({
+        text: title,
+        heading: HeadingLevel.TITLE,
+      }),
+    ];
+
+    for (const line of lines) {
+      const isHeading = line.length < 50 && (line.endsWith(":") || /^[A-Z0-9\s.-]+$/.test(line));
+      if (isHeading) {
+        paragraphs.push(
+          new Paragraph({
+            text: line,
+            heading: HeadingLevel.HEADING_2,
+          })
+        );
+      } else {
+        paragraphs.push(
+          new Paragraph({
+            children: [new TextRun(line)],
+          })
+        );
+      }
+    }
+
+    const doc = new Document({
+      sections: [
+        {
+          properties: {},
+          children: paragraphs,
+        },
+      ],
     });
 
+    const docxBuffer = await Packer.toBuffer(doc);
+
     return {
-      docxBuffer: result.buffer,
-      title: result.title,
-      totalParagraphs: Math.max(1, result.elementCounts.paragraphs + result.elementCounts.headings),
-      warnings: result.warnings,
-      unsupportedElements: result.unsupportedElements,
+      docxBuffer: Buffer.from(docxBuffer),
+      title: `${title}.docx`,
+      totalParagraphs: paragraphs.length,
     };
   }
 
@@ -1112,67 +1149,146 @@ export class PdfAdvancedService {
    */
   public static async pdfToPowerpoint(
     buffer: Buffer,
-    title: string = "presentation",
-    options?: { mode?: "layout-preserving" | "editable-content" }
+    title: string = "presentation"
   ): Promise<{
     pptxBuffer: Buffer;
     totalSlides: number;
     title: string;
-    warnings?: any[];
-    unsupportedElements?: string[];
   }> {
     if (!buffer || buffer.length === 0) {
       throw new AppError(400, "BadRequest", "PDF buffer is empty.");
     }
 
-    const { PdfToPptxService } = require("./conversion/pdf-to-pptx.service");
-    const result = await PdfToPptxService.convert(buffer, {
-      title,
-      mode: options?.mode || "layout-preserving",
-    });
+    const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+    const pageCount = pdfDoc.getPageCount();
+
+    const extracted = await this.extractPdfText(buffer);
+    const pageTexts = (extracted.text || "")
+      .split(/\f|\n{4,}/)
+      .map((t: string) => t.trim());
+
+    const pptx = new pptxgen();
+    pptx.layout = "LAYOUT_16x9";
+    pptx.title = title;
+
+    for (let i = 0; i < pageCount; i++) {
+      const slide = pptx.addSlide();
+      const pageNum = i + 1;
+      const text = pageTexts[i] || `Page ${pageNum}`;
+      const lines = text.split("\n").map((l: string) => l.trim()).filter(Boolean);
+
+      const slideTitle = lines[0] || `Slide ${pageNum}`;
+      const bullets = lines.slice(1, 8);
+
+      // Slide Title
+      slide.addText(slideTitle.substring(0, 70), {
+        x: 0.5,
+        y: 0.5,
+        w: 9.0,
+        h: 0.8,
+        fontSize: 22,
+        bold: true,
+        color: "5425E8", // Vertex Primary Purple
+      });
+
+      // Bullets
+      if (bullets.length > 0) {
+        const bulletObjects = bullets.map((b: string) => ({
+          text: b,
+          options: { fontSize: 14, bullet: true, color: "17172B" },
+        }));
+        slide.addText(bulletObjects, {
+          x: 0.8,
+          y: 1.5,
+          w: 8.5,
+          h: 3.5,
+        });
+      } else {
+        slide.addText(`Extracted content from PDF Page ${pageNum}`, {
+          x: 0.8,
+          y: 1.8,
+          w: 8.5,
+          h: 2.0,
+          fontSize: 14,
+          color: "666677",
+        });
+      }
+    }
+
+    const pptxRaw = await pptx.write({ outputType: "nodebuffer" });
+    const pptxBuffer = Buffer.isBuffer(pptxRaw) ? pptxRaw : Buffer.from(pptxRaw as any);
 
     return {
-      pptxBuffer: result.buffer,
-      totalSlides: result.pageCount,
-      title: result.title,
-      warnings: result.warnings,
-      unsupportedElements: result.unsupportedElements,
+      pptxBuffer,
+      totalSlides: pageCount,
+      title: `${title}.pptx`,
     };
   }
 
   /**
    * 12. PDF TO EXCEL (XLSX)
-   * Reconstructs structured tabular data grids from Document IR into XLSX worksheets.
+   * Detects structured tabular data, aligned columns, and generates XLSX worksheets.
    */
   public static async pdfToExcel(
     buffer: Buffer,
-    sheetName: string = "Extracted_Data",
-    options?: { mode?: "layout-preserving" | "editable-content" }
+    sheetName: string = "Extracted_Data"
   ): Promise<{
     xlsxBuffer: Buffer;
     rowCount: number;
     columnCount: number;
     previewRows: string[][];
-    warnings?: any[];
-    unsupportedElements?: string[];
   }> {
     if (!buffer || buffer.length === 0) {
       throw new AppError(400, "BadRequest", "PDF buffer is empty.");
     }
 
-    const { PdfToXlsxService } = require("./conversion/pdf-to-xlsx.service");
-    const result = await PdfToXlsxService.convert(buffer, {
-      title: sheetName,
-      mode: options?.mode || "editable-content",
+    const extracted = await this.extractPdfText(buffer);
+    const rawText = (extracted.text || "").trim();
+    const lines = rawText.split("\n").map((l: string) => l.trim()).filter(Boolean);
+
+    const rows: string[][] = [];
+
+    for (const line of lines) {
+      // Split by tab, comma, semicolon, or multi-space (>= 2 spaces)
+      let cols = line.split(/\t|,|;|\s{2,}/).map((c: string) => c.trim()).filter(Boolean);
+      if (cols.length === 1) {
+        // Fallback: split by single space if reasonable
+        const words = line.split(" ");
+        if (words.length > 2 && words.length <= 6) {
+          cols = words;
+        }
+      }
+      if (cols.length > 0) {
+        rows.push(cols);
+      }
+    }
+
+    if (rows.length === 0) {
+      rows.push(["Column 1", "Column 2"], ["No structured data detected", "-"]);
+    }
+
+    // Determine max column count
+    const columnCount = Math.max(...rows.map((r) => r.length));
+
+    // Pad rows so table is rectangular
+    const normalizedRows = rows.map((r) => {
+      while (r.length < columnCount) {
+        r.push("");
+      }
+      return r;
     });
 
+    const wb = xlsx.utils.book_new();
+    const ws = xlsx.utils.aoa_to_sheet(normalizedRows);
+    xlsx.utils.book_append_sheet(wb, ws, sheetName);
+
+    const xlsxBuffer = xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
+
     return {
-      xlsxBuffer: result.buffer,
-      rowCount: Math.max(1, result.elementCounts.tableRows),
-      columnCount: Math.max(1, Math.round(result.elementCounts.tableCells / (result.elementCounts.tableRows || 1))),
-      previewRows: [["Extracted Data Preview"]],
-      warnings: result.warnings,
-      unsupportedElements: result.unsupportedElements,
+      xlsxBuffer,
+      rowCount: normalizedRows.length,
+      columnCount,
+      previewRows: normalizedRows.slice(0, 10),
     };
   }
 

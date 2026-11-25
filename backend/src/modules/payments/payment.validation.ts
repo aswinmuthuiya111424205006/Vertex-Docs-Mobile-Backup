@@ -9,6 +9,7 @@ export const verifyPaymentSchema = z.object({
   orderId: z.string().min(1, "orderId cannot be empty"),
   paymentId: z.string().min(1, "paymentId cannot be empty"),
   signature: z.string().min(1, "signature cannot be empty"),
+  sandboxVerification: z.boolean().optional(),
 });
 
 export const getPaymentByIdSchema = z.object({

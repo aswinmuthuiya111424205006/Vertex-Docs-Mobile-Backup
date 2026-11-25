@@ -1,7 +1,6 @@
 import { prisma } from "../../../lib/prisma";
 import { AppError } from "../../../errors/app-error";
 import { AiProviderManager } from "../../../lib/ai-provider";
-import { verifyUserCloudAiConsent } from "../../../middlewares/cloud-ai-consent.middleware";
 import { FeatureRegistry } from "../feature-registry";
 import { IntentMatcherService } from "./intent-matcher.service";
 import { AssistantUsageService } from "./assistant-usage.service";
@@ -88,22 +87,19 @@ export class AssistantService {
       request.documentContext
     );
 
-    // If an AI provider is configured and user granted Cloud AI consent, attempt light refinement
+    // If an AI provider is configured and reachable, attempt light refinement
     if (AiProviderManager.isConfigured() && recommendation.confidence >= 0.35) {
-      const hasConsent = await verifyUserCloudAiConsent(userId);
-      if (hasConsent) {
-        try {
-          const isLive = await this.checkAiAvailability();
-          if (isLive) {
-            recommendation = await this.enhanceWithAi(messageText, recommendation);
-          }
-        } catch (err: any) {
-          // Log & gracefully continue with deterministic heuristic recommendation
-          console.warn(
-            "[AssistantService] AI enhancement skipped/failed, using heuristic recommendation:",
-            err?.message || err
-          );
+      try {
+        const isLive = await this.checkAiAvailability();
+        if (isLive) {
+          recommendation = await this.enhanceWithAi(messageText, recommendation);
         }
+      } catch (err: any) {
+        // Log & gracefully continue with deterministic heuristic recommendation
+        console.warn(
+          "[AssistantService] AI enhancement skipped/failed, using heuristic recommendation:",
+          err?.message || err
+        );
       }
     }
 

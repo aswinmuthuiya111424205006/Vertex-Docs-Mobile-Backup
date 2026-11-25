@@ -1,5 +1,4 @@
 import nodemailer from "nodemailer";
-import { env } from "../config/environment";
 
 export interface EmailSendResult {
   delivered: boolean;
@@ -12,25 +11,25 @@ export class EmailService {
    * Checks whether SMTP transport is configured via environment variables.
    */
   public static isConfigured(): boolean {
-    const host = process.env.SMTP_HOST || env.SMTP_HOST;
-    const user = process.env.SMTP_USER || env.SMTP_USER;
-    const pass = process.env.SMTP_PASS || env.SMTP_PASS;
+    const host = process.env.SMTP_HOST;
+    const user = process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
 
-    return Boolean(host && user && pass && host !== "smtp.example.com" && host.trim().length > 0);
+    return Boolean(host && user && pass && host !== "smtp.example.com");
   }
 
   /**
    * Sends a password reset notification containing the single-use reset code.
-   * If SMTP is not configured, logs an audit notice safely to the development console without exposing private tokens.
+   * If SMTP is not configured, logs the code safely to the development console.
    */
   public static async sendPasswordResetEmail(
     toEmail: string,
     resetCode: string
   ): Promise<EmailSendResult> {
     if (!this.isConfigured()) {
-      if (process.env.NODE_ENV !== "test" && process.env.NODE_ENV !== "production") {
+      if (process.env.NODE_ENV !== "test") {
         console.warn(
-          `[EmailService] SMTP is not configured in .env. Password reset requested for <${toEmail}>.`
+          `[EmailService] SMTP is not configured in .env. Password reset code for <${toEmail}> is: [ ${resetCode} ] (Expires in 15 minutes).`
         );
       }
       return {
@@ -40,21 +39,21 @@ export class EmailService {
     }
 
     try {
-      const port = parseInt(process.env.SMTP_PORT || String(env.SMTP_PORT) || "587", 10);
-      const secure = process.env.SMTP_SECURE === "true" || env.SMTP_SECURE === "true" || port === 465;
+      const port = parseInt(process.env.SMTP_PORT || "587", 10);
+      const secure = process.env.SMTP_SECURE === "true" || port === 465;
 
       const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST || env.SMTP_HOST,
+        host: process.env.SMTP_HOST,
         port,
         secure,
         auth: {
-          user: process.env.SMTP_USER || env.SMTP_USER,
-          pass: process.env.SMTP_PASS || env.SMTP_PASS,
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS,
         },
       });
 
       const fromAddress =
-        process.env.SMTP_FROM || env.SMTP_FROM || process.env.EMAIL_FROM || "Vertex Docs <no-reply@vertexdocs.com>";
+        process.env.EMAIL_FROM || "Vertex Docs <no-reply@vertexdocs.com>";
 
       const info = await transporter.sendMail({
         from: fromAddress,
@@ -107,9 +106,9 @@ export class EmailService {
     expiresAt?: Date
   ): Promise<EmailSendResult & { signingUrl: string }> {
     if (!this.isConfigured()) {
-      if (process.env.NODE_ENV !== "test" && process.env.NODE_ENV !== "production") {
+      if (process.env.NODE_ENV !== "test") {
         console.warn(
-          `[EmailService] SMTP is not configured. Signature invitation prepared for <${toEmail}> (${recipientName}) to sign "${documentTitle}" from ${senderName}.`
+          `[EmailService] SMTP is not configured. Signature invitation for <${toEmail}> (${recipientName}) to sign "${documentTitle}" from ${senderName}: ${signingUrl}`
         );
       }
       return {
@@ -120,21 +119,21 @@ export class EmailService {
     }
 
     try {
-      const port = parseInt(process.env.SMTP_PORT || String(env.SMTP_PORT) || "587", 10);
-      const secure = process.env.SMTP_SECURE === "true" || env.SMTP_SECURE === "true" || port === 465;
+      const port = parseInt(process.env.SMTP_PORT || "587", 10);
+      const secure = process.env.SMTP_SECURE === "true" || port === 465;
 
       const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST || env.SMTP_HOST,
+        host: process.env.SMTP_HOST,
         port,
         secure,
         auth: {
-          user: process.env.SMTP_USER || env.SMTP_USER,
-          pass: process.env.SMTP_PASS || env.SMTP_PASS,
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS,
         },
       });
 
       const fromAddress =
-        process.env.SMTP_FROM || env.SMTP_FROM || process.env.EMAIL_FROM || "Vertex Docs Signatures <signatures@vertexdocs.com>";
+        process.env.EMAIL_FROM || "Vertex Docs Signatures <signatures@vertexdocs.com>";
 
       const expirationText = expiresAt
         ? `This signing link will expire on ${expiresAt.toLocaleDateString()} at ${expiresAt.toLocaleTimeString()}.`

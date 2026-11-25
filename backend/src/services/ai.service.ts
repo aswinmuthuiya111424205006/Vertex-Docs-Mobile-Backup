@@ -5,7 +5,6 @@ import { CreateConversationInput, SendMessageInput } from "../schemas/ai.schema"
 import { AiClient, ChunkCandidate } from "../lib/ai-client";
 import { DocumentService } from "./document.service";
 import { S3Service } from "./s3.service";
-import { verifyUserCloudAiConsent } from "../middlewares/cloud-ai-consent.middleware";
 
 export class AiService {
   /**
@@ -177,16 +176,6 @@ export class AiService {
    * for grounded RAG response generation when a document is attached.
    */
   public static async postMessage(userId: string, conversationId: string, input: SendMessageInput) {
-    const hasConsent = await verifyUserCloudAiConsent(userId);
-    if (!hasConsent) {
-      throw new AppError(
-        403,
-        "Forbidden",
-        "Cloud AI document processing requires explicit consent. Please grant Cloud AI consent in Account Settings.",
-        "CLOUD_AI_CONSENT_REQUIRED"
-      );
-    }
-
     const conversation = await prisma.aiConversation.findFirst({
       where: { id: conversationId, userId },
       select: { id: true, documentId: true },
@@ -300,16 +289,6 @@ export class AiService {
    * chunking it into semantic segments, generating embeddings, and storing chunks.
    */
   public static async ingestDocument(userId: string, documentId: string) {
-    const hasConsent = await verifyUserCloudAiConsent(userId);
-    if (!hasConsent) {
-      throw new AppError(
-        403,
-        "Forbidden",
-        "Cloud AI document processing requires explicit consent. Please grant Cloud AI consent in Account Settings.",
-        "CLOUD_AI_CONSENT_REQUIRED"
-      );
-    }
-
     // 1. Verify document ownership
     const document = await prisma.document.findFirst({
       where: { id: documentId, userId },

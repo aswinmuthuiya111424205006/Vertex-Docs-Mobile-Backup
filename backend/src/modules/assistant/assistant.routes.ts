@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { authenticateToken } from "../../middlewares/auth.middleware";
-import { requireCloudAiConsent } from "../../middlewares/cloud-ai-consent.middleware";
 import {
   validateBody,
   validateParams,
@@ -17,10 +16,9 @@ export const assistantRouter = Router();
 // All assistant recommendation endpoints require user authentication
 assistantRouter.use(authenticateToken);
 
-// 1. Natural Language Feature Recommendation Chat (requires Cloud AI processing consent)
+// 1. Natural Language Feature Recommendation Chat
 assistantRouter.post(
   "/chat",
-  requireCloudAiConsent,
   validateBody(chatRequestSchema),
   AssistantController.chat
 );

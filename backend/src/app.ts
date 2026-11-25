@@ -17,8 +17,7 @@ import { signatureRequestRouter } from "./routes/signature-request.routes";
 import { workflowRouter } from "./routes/workflow.routes";
 import { assistantRouter } from "./modules/assistant/assistant.routes";
 import { ocrRouter } from "./routes/ocr.routes";
-import { adminRouter } from "./routes/admin.routes";
-import { translationRouter } from "./routes/translation.routes";
+import { ollamaRouter } from "./routes/ollama.routes";
 import { env } from "./config/environment";
 import { AppError } from "./errors/app-error";
 import { UsageLimitError } from "./errors/usage-limit-error";
@@ -50,32 +49,14 @@ app.use(
   })
 );
 
-function sanitizeUrlForLogs(rawUrl: string): string {
-  try {
-    const [pathPart, queryPart] = rawUrl.split("?");
-    if (!queryPart) return pathPart;
-    const searchParams = new URLSearchParams(queryPart);
-    const sensitiveKeys = ["token", "secret", "password", "key", "apikey", "access_token", "refreshtoken", "auth"];
-    for (const key of Array.from(searchParams.keys())) {
-      if (sensitiveKeys.some((s) => key.toLowerCase().includes(s))) {
-        searchParams.set(key, "[REDACTED]");
-      }
-    }
-    return `${pathPart}?${searchParams.toString()}`;
-  } catch {
-    return rawUrl.split("?")[0];
-  }
-}
-
 // Structured request logging (suppressing health checks to avoid log pollution)
 app.use((req: Request, res: Response, next: NextFunction) => {
   const start = Date.now();
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (req.path !== "/api/health" && process.env.NODE_ENV !== "test") {
-      const sanitizedUrl = sanitizeUrlForLogs(req.originalUrl || req.path);
       console.log(
-        `[${new Date().toISOString()}] ${req.method} ${sanitizedUrl} -> ${res.statusCode} (${duration}ms)`
+        `[${new Date().toISOString()}] ${req.method} ${req.originalUrl || req.path} -> ${res.statusCode} (${duration}ms)`
       );
     }
   });
@@ -118,8 +99,7 @@ app.use("/api/signature-requests", signatureRequestRouter);
 app.use("/api/workflows", workflowRouter);
 app.use("/api/assistant", assistantRouter);
 app.use("/api/ocr", ocrRouter);
-app.use("/api/admin", adminRouter);
-app.use("/api/translation", translationRouter);
+app.use("/api/ollama", ollamaRouter);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {
@@ -148,7 +128,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       error: err.errorType,
-      code: err.code || err.errorType,
+      code: (err as any).code || err.errorType,
       message: err.message,
     });
     return;

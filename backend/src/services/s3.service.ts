@@ -7,6 +7,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Readable } from "stream";
+import crypto from "crypto";
 import { env } from "../config/environment";
 import { AppError } from "../errors/app-error";
 
@@ -45,22 +46,36 @@ export class S3Service {
   }
 
   /**
+   * Determines whether S3 cloud storage should be active for document operations.
+   */
+  public static shouldUseS3(): boolean {
+    if (env.STORAGE_DRIVER === "local" && !env.AWS_S3_BUCKET) {
+      return false;
+    }
+    if (env.STORAGE_DRIVER === "s3") {
+      return true;
+    }
+    return this.isConfigured();
+  }
+
+  /**
    * Returns current S3 integration status for health checks and diagnostics.
    * Never exposes raw access keys or full secrets.
    */
   public static getStatus(): S3Status {
     const configured = this.isConfigured();
+    const usingS3 = this.shouldUseS3();
     const bucket = env.AWS_S3_BUCKET;
     const maskedBucket = bucket && bucket.length > 4 ? `${bucket.substring(0, 3)}***` : null;
 
     return {
-      driver: env.STORAGE_DRIVER,
+      driver: usingS3 ? "s3" : "local",
       configured,
       region: env.AWS_REGION || "ap-south-1",
       bucket: maskedBucket,
       status: configured ? "ready" : "pending",
       message: configured
-        ? "Amazon S3 cloud storage is configured and active in ap-south-1 (Mumbai)."
+        ? `Amazon S3 cloud storage is configured and active in ${env.AWS_REGION || "ap-south-1"}.`
         : "Amazon S3 integration remains pending. AWS S3 bucket and IAM credentials not configured in environment variables.",
     };
   }
@@ -218,5 +233,113 @@ export class S3Service {
       sizeBytes: response.ContentLength || 0,
       contentType: response.ContentType || "application/octet-stream",
     };
+  }
+
+  /**
+   * Performs an active end-to-end connectivity and operations test:
+   * 1. Validates AWS S3 configuration
+   * 2. Uploads a small private encrypted test object
+   * 3. Verifies existence and metadata (headObject)
+   * 4. Downloads and validates content (getObjectBuffer)
+   * 5. Generates a secure presigned download URL
+   * 6. Deletes the test object
+   * 7. Verifies deletion
+   */
+  public static async testS3ConnectionAndOperations(): Promise<{
+    success: boolean;
+    region: string;
+    bucket: string | null;
+    operations: {
+      upload: boolean;
+      head: boolean;
+      download: boolean;
+      presignedUrl: boolean;
+      delete: boolean;
+    };
+    message: string;
+    error?: string;
+  }> {
+    if (!this.isConfigured()) {
+      return {
+        success: false,
+        region: env.AWS_REGION || "ap-south-1",
+        bucket: env.AWS_S3_BUCKET || null,
+        operations: {
+          upload: false,
+          head: false,
+          download: false,
+          presignedUrl: false,
+          delete: false,
+        },
+        message: "Amazon S3 integration remains pending. AWS S3 bucket and IAM credentials not configured in environment variables.",
+      };
+    }
+
+    const testKey = `_system_health/s3-connectivity-test-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.txt`;
+    const testContent = Buffer.from(`Vertex Docs S3 Connectivity Verification @ ${new Date().toISOString()}`);
+    const operations = {
+      upload: false,
+      head: false,
+      download: false,
+      presignedUrl: false,
+      delete: false,
+    };
+
+    try {
+      // 1. Upload test object
+      await this.uploadObject({
+        key: testKey,
+        buffer: testContent,
+        contentType: "text/plain",
+        originalFileName: "s3-test.txt",
+        metadata: { "test-purpose": "system-connectivity-check" },
+      });
+      operations.upload = true;
+
+      // 2. Head check
+      const head = await this.headObject(testKey);
+      if (head.sizeBytes !== testContent.length) {
+        throw new Error(`Size mismatch: expected ${testContent.length}, got ${head.sizeBytes}`);
+      }
+      operations.head = true;
+
+      // 3. Download & Content Verification
+      const downloaded = await this.getObjectBuffer(testKey);
+      if (!downloaded.equals(testContent)) {
+        throw new Error("Downloaded content does not match uploaded test content");
+      }
+      operations.download = true;
+
+      // 4. Presigned Download URL
+      const presignedUrl = await this.generatePresignedDownloadUrl(testKey, "s3-test.txt", 300);
+      if (!presignedUrl || !presignedUrl.startsWith("https://")) {
+        throw new Error("Failed to generate valid HTTPS presigned URL");
+      }
+      operations.presignedUrl = true;
+
+      // 5. Delete test object
+      await this.deleteObject(testKey);
+      operations.delete = true;
+
+      return {
+        success: true,
+        region: env.AWS_REGION || "ap-south-1",
+        bucket: env.AWS_S3_BUCKET!,
+        operations,
+        message: "All AWS S3 operations (upload, head, download, presignedUrl, delete) verified successfully in ap-south-1 (Mumbai).",
+      };
+    } catch (err: any) {
+      if (operations.upload && !operations.delete) {
+        await this.deleteObject(testKey).catch(() => {});
+      }
+      return {
+        success: false,
+        region: env.AWS_REGION || "ap-south-1",
+        bucket: env.AWS_S3_BUCKET || null,
+        operations,
+        message: `S3 operation failed: ${err.message}`,
+        error: err.message,
+      };
+    }
   }
 }

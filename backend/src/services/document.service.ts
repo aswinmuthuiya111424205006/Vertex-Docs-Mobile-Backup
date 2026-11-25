@@ -131,7 +131,7 @@ export class DocumentService {
       let storagePath: string;
       let s3Key: string | null = null;
 
-      if (env.STORAGE_DRIVER === "s3") {
+      if (S3Service.shouldUseS3()) {
         if (!S3Service.isConfigured()) {
           throw new AppError(
             503,
@@ -194,7 +194,7 @@ export class DocumentService {
         return this.formatDocument(newDoc);
       } catch (dbErr) {
         // Rollback: delete storage object on database failure
-        if (s3Key && env.STORAGE_DRIVER === "s3") {
+        if (s3Key && S3Service.shouldUseS3()) {
           await S3Service.deleteObject(s3Key).catch(() => {});
         } else if (targetPath && fs.existsSync(targetPath)) {
           await fs.promises.unlink(targetPath).catch(() => {});
@@ -286,7 +286,7 @@ export class DocumentService {
       let s3Key: string | null = null;
       const mergedBuffer = Buffer.from(mergedBytes);
 
-      if (env.STORAGE_DRIVER === "s3") {
+      if (S3Service.shouldUseS3()) {
         if (!S3Service.isConfigured()) {
           throw new AppError(
             503,
@@ -352,7 +352,7 @@ export class DocumentService {
           totalPages,
         };
       } catch (dbErr) {
-        if (s3Key && env.STORAGE_DRIVER === "s3") {
+        if (s3Key && S3Service.shouldUseS3()) {
           await S3Service.deleteObject(s3Key).catch(() => {});
         } else if (targetPath && fs.existsSync(targetPath)) {
           await fs.promises.unlink(targetPath).catch(() => {});
@@ -621,7 +621,7 @@ export class DocumentService {
     let s3Key: string | null = null;
     let targetPath: string | null = null;
 
-    if (env.STORAGE_DRIVER === "s3") {
+    if (S3Service.shouldUseS3()) {
       if (!S3Service.isConfigured()) {
         throw new AppError(
           503,
@@ -680,7 +680,7 @@ export class DocumentService {
 
       return this.formatDocument(newDoc);
     } catch (dbErr) {
-      if (s3Key && env.STORAGE_DRIVER === "s3") {
+      if (s3Key && S3Service.shouldUseS3()) {
         await S3Service.deleteObject(s3Key).catch(() => {});
       } else if (targetPath && fs.existsSync(targetPath)) {
         await fs.promises.unlink(targetPath).catch(() => {});

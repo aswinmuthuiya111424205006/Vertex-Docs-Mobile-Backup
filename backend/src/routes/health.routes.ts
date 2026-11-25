@@ -1,7 +1,6 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { S3Service } from "../services/s3.service";
-import { ConversionJobService } from "../services/conversion/conversion-job.service";
 
 export const healthRouter = Router();
 
@@ -26,8 +25,8 @@ healthRouter.get("/", async (_req: Request, res: Response) => {
 
     // Inspect existing public tables
     const tableRows = await prisma.$queryRaw<Array<{ table_name: string }>>`
-      SELECT table_name
-      FROM information_schema.tables
+      SELECT table_name 
+      FROM information_schema.tables 
       WHERE table_schema = 'public'
     `;
     totalPublicTables = tableRows.length;
@@ -39,8 +38,8 @@ healthRouter.get("/", async (_req: Request, res: Response) => {
     // Inspect applied migrations count
     if (foundSet.has("_prisma_migrations")) {
       const migrationRows = await prisma.$queryRaw<Array<{ migration_name: string }>>`
-        SELECT migration_name
-        FROM "_prisma_migrations"
+        SELECT migration_name 
+        FROM "_prisma_migrations" 
         WHERE finished_at IS NOT NULL
       `;
       migrationsApplied = migrationRows.length;
@@ -57,7 +56,6 @@ healthRouter.get("/", async (_req: Request, res: Response) => {
     );
   }
 
-  const queueStats = ConversionJobService.getStats();
   const isHealthy = dbStatus === "connected" && hasCoreTables;
 
   res.status(isHealthy ? 200 : 503).json({
@@ -70,7 +68,6 @@ healthRouter.get("/", async (_req: Request, res: Response) => {
     databaseReady: hasCoreTables,
     migrationsApplied,
     cloudStorage: S3Service.getStatus(),
-    conversionQueue: queueStats,
   });
 });
 
@@ -94,9 +91,9 @@ healthRouter.get("/ready", async (_req: Request, res: Response) => {
 
     const requiredTables = ["users", "documents", "refresh_tokens"];
     const foundRows = await prisma.$queryRaw<Array<{ table_name: string }>>`
-      SELECT table_name
-      FROM information_schema.tables
-      WHERE table_schema = 'public'
+      SELECT table_name 
+      FROM information_schema.tables 
+      WHERE table_schema = 'public' 
       AND table_name IN ('users', 'documents', 'refresh_tokens')
     `;
 

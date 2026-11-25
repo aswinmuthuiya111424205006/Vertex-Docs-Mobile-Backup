@@ -542,7 +542,7 @@ export class PaymentService {
               },
             }),
             prisma.user.update({
-              where: { id: existingPayment.userId },
+              where: { id: existingPayment.userId || "" },
               data: {
                 storagePlan: plan?.id || existingPayment.planId || "PRO_MONTHLY",
                 subscriptionStatus: "ACTIVE",

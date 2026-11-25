@@ -1,12 +1,31 @@
+import { execSync } from "child_process";
 import { app } from "./app";
 import { env } from "./config/environment";
 import { prisma } from "./lib/prisma";
-import { ConversionJobService } from "./services/conversion/conversion-job.service";
 
-// Recover any interrupted jobs from previous sessions on server startup
-ConversionJobService.recoverStaleJobs().catch((err) => {
-  console.warn("[Vertex Docs Backend] Stale job recovery warning:", err);
-});
+/**
+ * Executes pending database migrations before the server accepts traffic.
+ * This ensures all relational tables (users, documents, refresh_tokens, etc.)
+ * are in place across cold starts, automated deployments, and restarts.
+ */
+function runDatabaseMigrations(): void {
+  try {
+    console.log("[Vertex Docs Backend] Running database migrations (npx prisma migrate deploy)...");
+    const output = execSync("npx prisma migrate deploy", {
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "pipe"],
+      timeout: 120000,
+    });
+    console.log("[Vertex Docs Backend] Database migrations result:\n" + output.trim());
+  } catch (error: any) {
+    console.error("[Vertex Docs Backend] Migration execution note:", error.message);
+    if (error.stdout) console.log("[Vertex Docs Backend] Migration stdout:", error.stdout.toString().trim());
+    if (error.stderr) console.error("[Vertex Docs Backend] Migration stderr:", error.stderr.toString().trim());
+  }
+}
+
+// Ensure database schema is migrated before binding HTTP listeners
+runDatabaseMigrations();
 
 const server = app.listen(env.PORT, "0.0.0.0", () => {
   console.log(`[Vertex Docs Backend] Server listening on http://0.0.0.0:${env.PORT}`);

@@ -85,6 +85,8 @@ async function runS3TestSuite() {
           email: testUserEmail,
           password: "SecurePassword123!",
           fullName: "S3 Test User",
+          termsAccepted: true,
+          privacyNoticeAcknowledged: true,
         }),
       });
       const regBody = (await regRes.json()) as any;
@@ -105,6 +107,48 @@ async function runS3TestSuite() {
       results.push({ name: "4. Storage status endpoint returns driver details without leaking credentials", passed: true });
     } catch (e: any) {
       results.push({ name: "4. Storage status endpoint returns driver details without leaking credentials", passed: false, error: e.message });
+    }
+
+    // 5. Test POST /api/storage/test-connection endpoint
+    try {
+      const testConnRes = await fetch(`${baseUrl}/storage/test-connection`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      // 200 if configured & healthy, 503 if pending configuration
+      assert(
+        testConnRes.status === 200 || testConnRes.status === 503,
+        `/api/storage/test-connection returned unexpected status ${testConnRes.status}`
+      );
+      const testConnBody = (await testConnRes.json()) as any;
+      assert(testConnBody.region === "ap-south-1", "Region must be ap-south-1");
+      assert(testConnBody.operations !== undefined, "Operations report must be present");
+      assert(typeof testConnBody.operations.upload === "boolean", "operations.upload must be boolean");
+      assert(typeof testConnBody.operations.download === "boolean", "operations.download must be boolean");
+      assert(typeof testConnBody.operations.delete === "boolean", "operations.delete must be boolean");
+
+      results.push({ name: "5. S3 connectivity test endpoint validates operations report", passed: true });
+    } catch (e: any) {
+      results.push({ name: "5. S3 connectivity test endpoint validates operations report", passed: false, error: e.message });
+    }
+
+    // 6. Test S3Service.testS3ConnectionAndOperations() method directly
+    try {
+      const liveCheck = await S3Service.testS3ConnectionAndOperations();
+      assert(typeof liveCheck.success === "boolean", "liveCheck.success must be a boolean");
+      assert(liveCheck.region === "ap-south-1", "liveCheck region must be ap-south-1");
+      if (S3Service.isConfigured()) {
+        assert(liveCheck.success === true, `S3 live operations check failed: ${liveCheck.message}`);
+        assert(liveCheck.operations.upload === true, "Upload operation failed");
+        assert(liveCheck.operations.download === true, "Download operation failed");
+        assert(liveCheck.operations.delete === true, "Delete operation failed");
+      } else {
+        assert(liveCheck.success === false, "Unconfigured S3 should report pending");
+        assert(liveCheck.message.includes("pending"), "Pending message expected");
+      }
+      results.push({ name: "6. S3Service active operations lifecycle (upload, head, download, presign, delete)", passed: true });
+    } catch (e: any) {
+      results.push({ name: "6. S3Service active operations lifecycle (upload, head, download, presign, delete)", passed: false, error: e.message });
     }
   } finally {
     // Cleanup test user
