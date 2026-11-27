@@ -154,6 +154,41 @@ class AppTheme {
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
+        prefixStyle: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        suffixStyle: const TextStyle(
+          color: AppColors.primary,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: AppColors.primary,
+        selectionColor: Color(0x4000A844),
+        selectionHandleColor: AppColors.primary,
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return AppColors.primary;
+          return AppColors.borderStrong;
+        }),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return AppColors.primary;
+          return Colors.transparent;
+        }),
+        checkColor: const WidgetStatePropertyAll(Colors.white),
+        side: const BorderSide(color: AppColors.borderStrong, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: AppColors.surface,
+        textStyle: TextStyle(color: AppColors.text, fontSize: 14),
+        surfaceTintColor: Colors.transparent,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
@@ -202,6 +237,37 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: AppColors.primary,
+        inactiveTrackColor: AppColors.border,
+        thumbColor: AppColors.primary,
+        overlayColor: AppColors.primary.withValues(alpha: 0.16),
+        valueIndicatorColor: AppColors.primary,
+        valueIndicatorTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.surfaceMuted,
+        selectedColor: AppColors.primary.withValues(alpha: 0.14),
+        disabledColor: AppColors.disabledBackground,
+        secondarySelectedColor: AppColors.primary.withValues(alpha: 0.14),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        labelStyle: const TextStyle(
+          color: AppColors.text,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: AppColors.primary,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+        side: const BorderSide(color: AppColors.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
@@ -312,7 +378,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.darkSurfaceCard,
+        fillColor: AppColors.darkElevatedSurface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
@@ -342,7 +408,7 @@ class AppTheme {
           borderSide: const BorderSide(color: AppColors.error, width: 1.8),
         ),
         hintStyle: const TextStyle(
-          color: AppColors.darkTextMuted,
+          color: AppColors.darkTextSecondary,
           fontSize: 14,
           fontWeight: FontWeight.w400,
         ),
@@ -352,10 +418,45 @@ class AppTheme {
           fontWeight: FontWeight.w600,
         ),
         floatingLabelStyle: const TextStyle(
-          color: AppColors.darkAccent,
+          color: AppColors.neonGreen,
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
+        prefixStyle: const TextStyle(
+          color: AppColors.darkTextSecondary,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        suffixStyle: const TextStyle(
+          color: AppColors.neonGreen,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: AppColors.neonGreen,
+        selectionColor: Color(0x4D39FF14),
+        selectionHandleColor: AppColors.neonGreen,
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return AppColors.neonGreen;
+          return AppColors.darkBorderStrong;
+        }),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return AppColors.neonGreen;
+          return Colors.transparent;
+        }),
+        checkColor: const WidgetStatePropertyAll(AppColors.deepBlack),
+        side: const BorderSide(color: AppColors.darkBorderStrong, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: AppColors.darkSurfaceCard,
+        textStyle: TextStyle(color: AppColors.darkTextPrimary, fontSize: 14),
+        surfaceTintColor: Colors.transparent,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
@@ -394,7 +495,7 @@ class AppTheme {
         shape: CircleBorder(),
       ),
       snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.darkSurfaceCard,
+        backgroundColor: AppColors.darkElevatedSurface,
         contentTextStyle: TextStyle(
           color: Colors.white,
           fontSize: 14,
@@ -403,7 +504,39 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),
+          side: BorderSide(color: AppColors.darkBorder),
         ),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: AppColors.darkPrimary,
+        inactiveTrackColor: AppColors.darkBorder,
+        thumbColor: AppColors.darkPrimary,
+        overlayColor: AppColors.darkPrimary.withValues(alpha: 0.22),
+        valueIndicatorColor: AppColors.darkPrimary,
+        valueIndicatorTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.darkElevatedSurface,
+        selectedColor: AppColors.darkPrimary.withValues(alpha: 0.22),
+        disabledColor: AppColors.darkDisabledBackground,
+        secondarySelectedColor: AppColors.darkPrimary.withValues(alpha: 0.22),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        labelStyle: const TextStyle(
+          color: AppColors.darkTextSecondary,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: AppColors.darkPrimary,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+        side: const BorderSide(color: AppColors.darkBorder),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }

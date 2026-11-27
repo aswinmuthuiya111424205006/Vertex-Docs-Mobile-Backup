@@ -3,11 +3,17 @@ import 'package:flutter/services.dart';
 
 import 'app.dart';
 import 'core/constants/app_colors.dart';
+import 'core/services/external_pdf_intent_service.dart';
 import 'core/storage/preference_storage.dart';
 import 'features/notifications/services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize external PDF intent bridge (Open With / Share Sheet)
+  try {
+    await ExternalPdfIntentService.instance.initialize();
+  } catch (_) {}
 
   // Initialize background notification handling
   try {

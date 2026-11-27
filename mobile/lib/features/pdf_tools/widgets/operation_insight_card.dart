@@ -34,13 +34,15 @@ class OperationInsightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDarkMode(context);
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
+        border: Border.all(color: AppColors.borderColor(context)),
+        boxShadow: isDark ? null : AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,13 +56,13 @@ class OperationInsightCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: AppColors.lightPurple,
+                        color: isDark ? AppColors.darkElevatedSurface : AppColors.lightPurple,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.analytics_outlined,
                         size: 16,
-                        color: AppColors.primary,
+                        color: AppColors.primaryColor(context),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -69,10 +71,10 @@ class OperationInsightCard extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.text,
+                          color: AppColors.textColor(context),
                         ),
                       ),
                     ),
@@ -97,10 +99,10 @@ class OperationInsightCard extends StatelessWidget {
                   ),
                   constraints: const BoxConstraints(minHeight: 74),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceMuted,
+                    color: AppColors.surfaceMutedColor(context),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: AppColors.border.withValues(alpha: 0.7),
+                      color: AppColors.borderColor(context).withValues(alpha: 0.7),
                     ),
                   ),
                   child: Column(

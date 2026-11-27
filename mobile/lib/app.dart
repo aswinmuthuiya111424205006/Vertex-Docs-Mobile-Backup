@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'core/localization/app_localizations.dart';
 import 'core/localization/locale_provider.dart';
+import 'core/services/external_pdf_intent_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
@@ -33,11 +34,7 @@ class VertexDocsApp extends StatelessWidget {
   final ThemeMode? initialThemeMode;
   final Locale? initialLocale;
 
-  const VertexDocsApp({
-    super.key,
-    this.initialThemeMode,
-    this.initialLocale,
-  });
+  const VertexDocsApp({super.key, this.initialThemeMode, this.initialLocale});
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +63,7 @@ class VertexDocsApp extends StatelessWidget {
           return Consumer2<ThemeProvider, LocaleProvider>(
             builder: (context, themeProvider, localeProvider, child) {
               return MaterialApp(
+                navigatorKey: ExternalPdfIntentService.navigatorKey,
                 title: 'Vertex Docs',
                 debugShowCheckedModeBanner: false,
                 theme: AppTheme.lightTheme,
@@ -87,11 +85,16 @@ class VertexDocsApp extends StatelessWidget {
                   '/pdf_tools': (context) => const PdfToolsScreen(),
                   '/vertex_ai': (context) => const VertexAiDashboardScreen(),
                   '/ai_chat': (context) => const AiChatScreen(),
-                  '/subscription/upgrade': (context) => const UpgradeToProScreen(),
-                  '/subscription/compare': (context) => const ComparePlansScreen(),
-                  '/subscription/manage': (context) => const ManageSubscriptionScreen(),
-                  '/subscription/expired': (context) => const SubscriptionExpiredScreen(),
-                  '/payments/history': (context) => const PaymentHistoryScreen(),
+                  '/subscription/upgrade': (context) =>
+                      const UpgradeToProScreen(),
+                  '/subscription/compare': (context) =>
+                      const ComparePlansScreen(),
+                  '/subscription/manage': (context) =>
+                      const ManageSubscriptionScreen(),
+                  '/subscription/expired': (context) =>
+                      const SubscriptionExpiredScreen(),
+                  '/payments/history': (context) =>
+                      const PaymentHistoryScreen(),
                   '/legal/terms': (context) => const TermsOfServiceScreen(),
                   '/legal/privacy': (context) => const PrivacyPolicyScreen(),
                 },

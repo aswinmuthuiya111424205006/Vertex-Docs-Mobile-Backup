@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/external_pdf_intent_service.dart';
 import '../../../shared/widgets/custom_text_field.dart';
 import '../../../shared/widgets/google_logo.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/vertex_logo.dart';
 import '../../documents/providers/document_provider.dart';
+import '../../pdf_tools/screens/edit_pdf_screen.dart';
 import '../../profile/screens/server_config_dialog.dart';
 import '../providers/auth_provider.dart';
 import 'forgot_password_screen.dart';
@@ -59,15 +61,30 @@ class _LoginScreenState extends State<LoginScreen> {
         final docProvider = context.read<DocumentProvider>();
         docProvider.setUserId(user.id);
         docProvider.updateSubscriptionStatus(
-              user.hasCloudAccess,
-              user.storagePlan,
-            );
+          user.hasCloudAccess,
+          user.storagePlan,
+        );
         docProvider.loadDocuments(user.id);
       }
       Navigator.of(context).pushReplacementNamed('/dashboard');
+      final pendingExternal = ExternalPdfIntentService.instance
+          .consumePendingSaveAfterLogin();
+      if (pendingExternal != null) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => EditPdfScreen(
+              initialFile: pendingExternal.file,
+              initialFileName: pendingExternal.fileName,
+              externalPdfFile: pendingExternal,
+              autoSaveExternal: true,
+            ),
+          ),
+        );
+      }
     } else if (mounted && authProvider.errorMessage != null) {
       final msg = authProvider.errorMessage!;
-      final isUnknownUser = msg.toLowerCase().contains('register') ||
+      final isUnknownUser =
+          msg.toLowerCase().contains('register') ||
           msg.toLowerCase().contains('no account');
       final isWrongPassword = msg.toLowerCase().contains('incorrect password');
 
@@ -90,20 +107,19 @@ class _LoginScreenState extends State<LoginScreen> {
                   },
                 )
               : isWrongPassword
-                  ? SnackBarAction(
-                      label: 'Reset',
-                      textColor: Colors.white,
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (ctx) => ForgotPasswordScreen(
-                              initialEmail: normalizedEmail,
-                            ),
-                          ),
-                        );
-                      },
-                    )
-                  : null,
+              ? SnackBarAction(
+                  label: 'Reset',
+                  textColor: Colors.white,
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (ctx) =>
+                            ForgotPasswordScreen(initialEmail: normalizedEmail),
+                      ),
+                    );
+                  },
+                )
+              : null,
         ),
       );
     }
@@ -133,6 +149,20 @@ class _LoginScreenState extends State<LoginScreen> {
         docProvider.loadDocuments(user.id);
       }
       Navigator.of(context).pushReplacementNamed('/dashboard');
+      final pendingExternal = ExternalPdfIntentService.instance
+          .consumePendingSaveAfterLogin();
+      if (pendingExternal != null) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => EditPdfScreen(
+              initialFile: pendingExternal.file,
+              initialFileName: pendingExternal.fileName,
+              externalPdfFile: pendingExternal,
+              autoSaveExternal: true,
+            ),
+          ),
+        );
+      }
     } else if (authProvider.errorMessage != null) {
       final msg = authProvider.errorMessage!;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -161,7 +191,11 @@ class _LoginScreenState extends State<LoginScreen> {
         actions: [
           IconButton(
             tooltip: 'Server Connectivity Settings',
-            icon: const Icon(Icons.dns_rounded, color: AppColors.textSecondary, size: 20),
+            icon: const Icon(
+              Icons.dns_rounded,
+              color: AppColors.textSecondary,
+              size: 20,
+            ),
             onPressed: () => ServerConfigDialog.show(context),
           ),
         ],
@@ -221,7 +255,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(isCompact ? 20 : 24),
+                        borderRadius: BorderRadius.circular(
+                          isCompact ? 20 : 24,
+                        ),
                         border: Border.all(color: AppColors.border),
                         boxShadow: const [
                           BoxShadow(
@@ -289,7 +325,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (context) => ForgotPasswordScreen(
-                                      initialEmail: _emailController.text.trim(),
+                                      initialEmail: _emailController.text
+                                          .trim(),
                                     ),
                                   ),
                                 );
@@ -315,7 +352,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           PrimaryButton(
                             label: 'Sign In',
                             height: isCompact ? 48 : 52,
-                            isLoading: authProvider.isLoading && !_isGoogleSigningIn,
+                            isLoading:
+                                authProvider.isLoading && !_isGoogleSigningIn,
                             onPressed: _isGoogleSigningIn ? null : _submitLogin,
                           ),
                           SizedBox(height: isCompact ? 12 : 16),
@@ -324,22 +362,32 @@ class _LoginScreenState extends State<LoginScreen> {
                           Row(
                             children: [
                               const Expanded(
-                                child: Divider(color: AppColors.border, thickness: 1),
+                                child: Divider(
+                                  color: AppColors.border,
+                                  thickness: 1,
+                                ),
                               ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
                                 child: Text(
                                   'OR',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textSecondary.withValues(alpha: 0.8),
+                                    color: AppColors.textSecondary.withValues(
+                                      alpha: 0.8,
+                                    ),
                                     letterSpacing: 0.8,
                                   ),
                                 ),
                               ),
                               const Expanded(
-                                child: Divider(color: AppColors.border, thickness: 1),
+                                child: Divider(
+                                  color: AppColors.border,
+                                  thickness: 1,
+                                ),
                               ),
                             ],
                           ),
@@ -349,7 +397,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           Material(
                             color: Colors.transparent,
                             child: InkWell(
-                              onTap: (authProvider.isLoading || _isGoogleSigningIn)
+                              onTap:
+                                  (authProvider.isLoading || _isGoogleSigningIn)
                                   ? null
                                   : _submitGoogleLogin,
                               borderRadius: BorderRadius.circular(16),
@@ -371,7 +420,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ],
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
@@ -381,9 +432,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                           height: 18,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2.2,
-                                            valueColor: AlwaysStoppedAnimation<Color>(
-                                              AppColors.primary,
-                                            ),
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                                  AppColors.primary,
+                                                ),
                                           ),
                                         ),
                                         const SizedBox(width: 10),

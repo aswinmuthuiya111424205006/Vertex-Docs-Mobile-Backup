@@ -25,26 +25,30 @@ class AppSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       height: 50,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(AppRadius.input),
-        border: Border.all(color: AppColors.border, width: 1.0),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0617152D),
-            blurRadius: 10,
-            offset: Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: AppColors.borderColor(context), width: 1.0),
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0617152D),
+                  blurRadius: 10,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.search_rounded,
-            color: AppColors.textSecondary,
+            color: AppColors.textSecondaryColor(context),
             size: 22,
           ),
           const SizedBox(width: 10),
@@ -53,17 +57,17 @@ class AppSearchBar extends StatelessWidget {
               controller: controller,
               onChanged: onChanged,
               autofocus: autoFocus,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
               ),
               decoration: InputDecoration(
                 hintText: hintText,
-                hintStyle: const TextStyle(
+                hintStyle: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w400,
-                  color: AppColors.textMuted,
+                  color: AppColors.textSecondaryColor(context),
                 ),
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
@@ -84,12 +88,12 @@ class AppSearchBar extends StatelessWidget {
                   onChanged!('');
                 }
               },
-              child: const Padding(
-                padding: EdgeInsets.all(4.0),
+              child: Padding(
+                padding: const EdgeInsets.all(4.0),
                 child: Icon(
                   Icons.close_rounded,
                   size: 18,
-                  color: AppColors.textMuted,
+                  color: AppColors.textSecondaryColor(context),
                 ),
               ),
             ),

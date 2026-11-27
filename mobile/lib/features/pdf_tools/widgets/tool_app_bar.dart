@@ -24,8 +24,9 @@ class ToolAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDarkMode(context);
     return AppBar(
-      backgroundColor: AppColors.darkNavy,
+      backgroundColor: isDark ? AppColors.darkSurface : AppColors.forestGreen,
       elevation: 0,
       iconTheme: const IconThemeData(color: Colors.white),
       leading: leading ??

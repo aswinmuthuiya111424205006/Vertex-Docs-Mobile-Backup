@@ -19,31 +19,33 @@ class OutputFilenameField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
+        border: Border.all(color: AppColors.borderColor(context)),
+        boxShadow: isDark ? null : AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.edit_note_rounded,
                 size: 18,
-                color: AppColors.primary,
+                color: isDark ? AppColors.neonGreen : AppColors.primary,
               ),
               const SizedBox(width: 8),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+                  color: AppColors.textColor(context),
                 ),
               ),
             ],
@@ -51,9 +53,9 @@ class OutputFilenameField extends StatelessWidget {
           const SizedBox(height: 10),
           Container(
             decoration: BoxDecoration(
-              color: AppColors.surfaceMuted,
+              color: AppColors.surfaceMutedColor(context),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
@@ -62,19 +64,22 @@ class OutputFilenameField extends StatelessWidget {
                   child: TextField(
                     controller: controller,
                     onChanged: onChanged,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.text,
+                      color: AppColors.textColor(context),
                     ),
                     decoration: InputDecoration(
                       hintText: hintText,
-                      hintStyle: const TextStyle(
+                      hintStyle: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                         fontWeight: FontWeight.w400,
                       ),
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     ),
@@ -86,15 +91,22 @@ class OutputFilenameField extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.lightPurple,
+                    color: isDark
+                        ? AppColors.darkSurfaceMuted
+                        : AppColors.lightPurple,
                     borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: isDark
+                          ? AppColors.neonGreen.withValues(alpha: 0.3)
+                          : AppColors.primary.withValues(alpha: 0.15),
+                    ),
                   ),
-                  child: const Text(
+                  child: Text(
                     '.pdf',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.deepPurple,
+                      color: isDark ? AppColors.neonGreen : AppColors.deepPurple,
                     ),
                   ),
                 ),

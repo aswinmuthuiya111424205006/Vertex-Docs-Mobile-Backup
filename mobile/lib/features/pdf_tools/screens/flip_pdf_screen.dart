@@ -597,41 +597,55 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
   }
 
   Widget _buildOutputTitleCard() {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
-      color: AppColors.surface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Output File Name',
-              style: TextStyle(
-                fontSize: 15,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Output File Name',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textColor(context),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _outputTitleController,
+            style: TextStyle(
+              color: AppColors.textColor(context),
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+            decoration: InputDecoration(
+              suffixText: '.pdf',
+              suffixStyle: const TextStyle(
                 fontWeight: FontWeight.w700,
-                color: AppColors.text,
+                color: AppColors.neonGreen,
+              ),
+              filled: true,
+              fillColor: AppColors.surfaceMutedColor(context),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.borderColor(context)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.borderColor(context)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.6),
               ),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _outputTitleController,
-              decoration: InputDecoration(
-                suffixText: '.pdf',
-                filled: true,
-                fillColor: AppColors.surfaceMuted,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

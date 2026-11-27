@@ -30,8 +30,9 @@ class ProcessingProgressOverlay extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 32),
           padding: const EdgeInsets.all(28),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.borderColor(context)),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x33000000),
@@ -43,31 +44,31 @@ class ProcessingProgressOverlay extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(
+              SizedBox(
                 width: 44,
                 height: 44,
                 child: CircularProgressIndicator(
                   strokeWidth: 3.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryColor(context)),
                 ),
               ),
               const SizedBox(height: 20),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.text,
+                  color: AppColors.textColor(context),
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 currentStep.isNotEmpty ? currentStep : 'Processing document...',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryColor(context),
                   height: 1.35,
                 ),
               ),
@@ -77,9 +78,9 @@ class ProcessingProgressOverlay extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: clampedProgress,
                   minHeight: 6,
-                  backgroundColor: AppColors.surfaceMuted,
-                  valueColor: const AlwaysStoppedAnimation<Color>(
-                    AppColors.primary,
+                  backgroundColor: AppColors.surfaceMutedColor(context),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    AppColors.primaryColor(context),
                   ),
                 ),
               ),
@@ -88,10 +89,10 @@ class ProcessingProgressOverlay extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: Text(
                   '${(clampedProgress * 100).toInt()}%',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
+                    color: AppColors.primaryColor(context),
                   ),
                 ),
               ),

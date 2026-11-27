@@ -66,7 +66,10 @@ class DashboardHeader extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.success,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2.2),
+                      border: Border.all(
+                        color: AppColors.backgroundColor(context),
+                        width: 2.2,
+                      ),
                     ),
                   ),
                 ),

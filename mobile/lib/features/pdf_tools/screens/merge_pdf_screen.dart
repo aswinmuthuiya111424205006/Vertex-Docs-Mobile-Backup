@@ -329,6 +329,24 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
     _refreshDocumentAnalysis();
   }
 
+  void _moveFileUp(int index) {
+    if (index <= 0) return;
+    setState(() {
+      final item = _selectedFiles.removeAt(index);
+      _selectedFiles.insert(index - 1, item);
+    });
+    _refreshDocumentAnalysis();
+  }
+
+  void _moveFileDown(int index) {
+    if (index >= _selectedFiles.length - 1) return;
+    setState(() {
+      final item = _selectedFiles.removeAt(index);
+      _selectedFiles.insert(index + 1, item);
+    });
+    _refreshDocumentAnalysis();
+  }
+
   void _clearAllFiles() {
     setState(() {
       _selectedFiles.clear();
@@ -545,6 +563,8 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
 
   /// Executes on-device local PDF merge via dedicated [MergePdfEngine]
   Future<void> _executeMerge() async {
+    if (_isProcessing) return;
+
     if (_selectedFiles.length < 2) {
       setState(() {
         _errorMessage = 'Please select at least 2 PDF files to merge.';
@@ -804,21 +824,21 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 90,
-              height: 90,
+              width: 96,
+              height: 96,
               decoration: BoxDecoration(
                 color: AppColors.primary.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.call_merge_rounded,
-                size: 46,
+                Icons.picture_as_pdf_rounded,
+                size: 48,
                 color: AppColors.primary,
               ),
             ),
             const SizedBox(height: 24),
             const Text(
-              'Select PDF Files to Combine',
+              'No PDF files selected',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
@@ -827,7 +847,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Combine 2 or more PDFs from your Local Vault or device storage.\nFast, 100% private, and processed on your phone.',
+              'Select at least 2 PDF documents to merge them into a single consolidated file.\nFast, 100% private, and processed locally on your phone.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
@@ -853,13 +873,13 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
             const SizedBox(height: 32),
             ElevatedButton.icon(
               onPressed: _showFileSourceChooser,
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-              label: const Text('Choose PDF Documents'),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add PDF Files'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 26,
+                  horizontal: 28,
                   vertical: 16,
                 ),
                 shape: RoundedRectangleBorder(
@@ -929,338 +949,445 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
   }
 
   Widget _buildFileListAndConfig() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        // Title Configuration Card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Output Document Title',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _titleController,
-                decoration: InputDecoration(
-                  hintText: 'Enter merged document title',
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.surfaceMuted,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
-                  ),
-                  suffixText: '.pdf',
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Intelligent Analysis Card (When available)
-        if (_analysis != null) _buildIntelligentAnalysisCard(),
-
-        const SizedBox(height: 16),
-
-        // Files Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Files to Merge (${_selectedFiles.length})',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primary,
+                // Title Configuration Card
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
                   ),
-                ),
-                Text(
-                  '${FileUtils.formatBytes(_totalSizeBytes)}  •  ~$_totalEstimatedPages total pages',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-            ElevatedButton.icon(
-              onPressed: _showFileSourceChooser,
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add More'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.surfaceMuted,
-                foregroundColor: AppColors.primary,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: AppColors.border),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-
-        // Drag to reorder hint
-        const Row(
-          children: [
-            Icon(Icons.touch_app_outlined, size: 14, color: AppColors.accentViolet),
-            SizedBox(width: 6),
-            Text(
-              'Long press and drag items to reorder merge sequence',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // Reorderable List of Files
-        ReorderableListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _selectedFiles.length,
-          onReorderItem: (oldIndex, newIndex) {
-            setState(() {
-              final item = _selectedFiles.removeAt(oldIndex);
-              _selectedFiles.insert(newIndex, item);
-            });
-            _refreshDocumentAnalysis();
-          },
-          itemBuilder: (context, index) {
-            final item = _selectedFiles[index];
-            return Container(
-              key: ValueKey(item.file.path),
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x05000000),
-                    blurRadius: 4,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                leading: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Order sequence badge
-                    Container(
-                      width: 24,
-                      height: 24,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.08),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        '${index + 1}',
-                        style: const TextStyle(
-                          fontSize: 12,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Output Document Title',
+                        style: TextStyle(
+                          fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _titleController,
+                        decoration: InputDecoration(
+                          hintText: 'Enter merged document title',
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          filled: true,
+                          fillColor: AppColors.surfaceMuted,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide.none,
+                          ),
+                          suffixText: '.pdf',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Intelligent Analysis Card (When available)
+                if (_analysis != null) ...[
+                  _buildIntelligentAnalysisCard(),
+                  const SizedBox(height: 16),
+                ],
+
+                // Files Header
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Files to Merge (${_selectedFiles.length})',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          Text(
+                            '${FileUtils.formatBytes(_totalSizeBytes)}  •  ~$_totalEstimatedPages total pages',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.pdfRedLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.picture_as_pdf_rounded,
-                        color: AppColors.pdfRed,
-                        size: 20,
+                    ElevatedButton.icon(
+                      onPressed: _showFileSourceChooser,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Add More'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.surfaceMuted,
+                        foregroundColor: AppColors.primary,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: const BorderSide(color: AppColors.border),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                title: Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                ),
-                subtitle: Row(
+                const SizedBox(height: 8),
+
+                // Drag to reorder hint
+                const Row(
                   children: [
-                    Text(
-                      '${FileUtils.formatBytes(item.sizeBytes)} • ${item.pageCount} ${item.pageCount == 1 ? "page" : "pages"}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+                    Icon(Icons.touch_app_outlined, size: 14, color: AppColors.accentViolet),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Drag items or use arrows to reorder merge sequence',
+                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: item.sourceLabel == 'Local Vault'
-                            ? const Color(0xFFEFF6FF)
-                            : AppColors.surfaceMuted,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+
+        // Reorderable List of Files rendered via first-class SliverReorderableList
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverReorderableList(
+            itemCount: _selectedFiles.length,
+            onReorderItem: (oldIndex, newIndex) {
+              setState(() {
+                final item = _selectedFiles.removeAt(oldIndex);
+                _selectedFiles.insert(newIndex, item);
+              });
+              _refreshDocumentAnalysis();
+            },
+            itemBuilder: (context, index) {
+              final item = _selectedFiles[index];
+              return _buildFileCard(item, index);
+            },
+          ),
+        ),
+
+        if (_selectedFiles.length < 2)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            sliver: SliverToBoxAdapter(
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      color: Color(0xFFD97706),
+                      size: 20,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
                       child: Text(
-                        item.sourceLabel,
+                        'Select at least 1 more PDF file to enable merging.',
                         style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          color: item.sourceLabel == 'Local Vault'
-                              ? AppColors.accentViolet
-                              : AppColors.textSecondary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF92400E),
                         ),
                       ),
                     ),
-                    if (item.isEncrypted) ...[
-                      const SizedBox(width: 6),
-                      GestureDetector(
-                        onTap: () => _promptPasswordForFile(index),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: item.password != null && item.password!.isNotEmpty
-                                ? const Color(0xFFDEF7EC)
-                                : const Color(0xFFFDF6B2),
-                            borderRadius: BorderRadius.circular(4),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+        const SliverPadding(
+          padding: EdgeInsets.only(bottom: 24),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFileCard(_SelectedPdfItem item, int index) {
+    final isFirst = index == 0;
+    final isLast = index == _selectedFiles.length - 1;
+
+    return Container(
+      key: ValueKey(item.file.path),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Sequence Number Badge & PDF Icon
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '${index + 1}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: AppColors.pdfRedLight,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.picture_as_pdf_rounded,
+                    color: AppColors.pdfRed,
+                    size: 20,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+
+            // Middle: File name, file size, page count, source pill, encrypted badge
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        FileUtils.formatBytes(item.sizeBytes),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const Text(
+                        '•',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      Text(
+                        '${item.pageCount} ${item.pageCount == 1 ? "page" : "pages"}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: item.sourceLabel == 'Local Vault'
+                              ? const Color(0xFFEFF6FF)
+                              : AppColors.surfaceMuted,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: item.sourceLabel == 'Local Vault'
+                                ? const Color(0xFFBFDBFE)
+                                : AppColors.border,
+                            width: 0.5,
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                item.password != null && item.password!.isNotEmpty
-                                    ? Icons.lock_open_rounded
-                                    : Icons.lock_rounded,
-                                size: 10,
-                                color: item.password != null && item.password!.isNotEmpty
-                                    ? AppColors.success
-                                    : const Color(0xFF9F580A),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                item.password != null && item.password!.isNotEmpty
-                                    ? 'Unlocked'
-                                    : 'Password Required',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  color: item.password != null && item.password!.isNotEmpty
-                                      ? AppColors.success
-                                      : const Color(0xFF9F580A),
-                                ),
-                              ),
-                            ],
+                        ),
+                        child: Text(
+                          item.sourceLabel,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: item.sourceLabel == 'Local Vault'
+                                ? AppColors.accentViolet
+                                : AppColors.textSecondary,
                           ),
                         ),
                       ),
                     ],
+                  ),
+                  if (item.isEncrypted) ...[
+                    const SizedBox(height: 6),
+                    GestureDetector(
+                      onTap: () => _promptPasswordForFile(index),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: item.password != null && item.password!.isNotEmpty
+                              ? const Color(0xFFDEF7EC)
+                              : const Color(0xFFFDF6B2),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              item.password != null && item.password!.isNotEmpty
+                                  ? Icons.lock_open_rounded
+                                  : Icons.lock_rounded,
+                              size: 11,
+                              color: item.password != null && item.password!.isNotEmpty
+                                  ? AppColors.success
+                                  : const Color(0xFF9F580A),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              item.password != null && item.password!.isNotEmpty
+                                  ? 'Unlocked'
+                                  : 'Password Required (Tap to unlock)',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: item.password != null && item.password!.isNotEmpty
+                                    ? AppColors.success
+                                    : const Color(0xFF9F580A),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
-                ),
-                trailing: Row(
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+
+            // Right: Actions (Preview, Up/Down, Remove, Drag handle)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
                       icon: const Icon(
                         Icons.visibility_outlined,
-                        size: 19,
+                        size: 20,
                         color: AppColors.accentViolet,
                       ),
                       tooltip: 'Preview PDF',
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      padding: EdgeInsets.zero,
                       onPressed: () => _previewItem(item),
                     ),
                     IconButton(
                       icon: const Icon(
                         Icons.close_rounded,
                         size: 20,
-                        color: AppColors.textSecondary,
+                        color: AppColors.error,
                       ),
                       tooltip: 'Remove',
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      padding: EdgeInsets.zero,
                       onPressed: () => _removeFile(index),
                     ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_selectedFiles.length > 1) ...[
+                      IconButton(
+                        icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                        tooltip: 'Move Up',
+                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                        padding: EdgeInsets.zero,
+                        color: !isFirst ? AppColors.primary : AppColors.disabledForeground,
+                        onPressed: !isFirst ? () => _moveFileUp(index) : null,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                        tooltip: 'Move Down',
+                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                        padding: EdgeInsets.zero,
+                        color: !isLast ? AppColors.primary : AppColors.disabledForeground,
+                        onPressed: !isLast ? () => _moveFileDown(index) : null,
+                      ),
+                    ],
                     ReorderableDragStartListener(
                       index: index,
-                      child: const Icon(
-                        Icons.drag_indicator_rounded,
-                        color: AppColors.textMuted,
+                      child: const Padding(
+                        padding: EdgeInsets.all(4.0),
+                        child: Icon(
+                          Icons.drag_indicator_rounded,
+                          color: AppColors.textMuted,
+                          size: 22,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            );
-          },
-        ),
-
-        if (_selectedFiles.length < 2) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFFDE68A)),
-            ),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  color: Color(0xFFD97706),
-                  size: 20,
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Select at least 1 more PDF file to enable merging.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF92400E),
-                    ),
-                  ),
-                ),
               ],
             ),
-          ),
-        ],
-      ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -1466,7 +1593,8 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
   }
 
   Widget _buildBottomBar() {
-    final canMerge = _selectedFiles.length >= 2 && !_isProcessing;
+    final hasEnoughFiles = _selectedFiles.length >= 2;
+    final canMerge = hasEnoughFiles && !_isProcessing;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1491,21 +1619,41 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.call_merge_rounded,
-                color: canMerge ? Colors.white : AppColors.disabledForeground,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                canMerge
-                    ? 'Merge ${_selectedFiles.length} PDF Files'
-                    : 'Select at least 2 files',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+              if (_isProcessing) ...[
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Text(
+                  'Merging PDFs...',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ] else ...[
+                Icon(
+                  Icons.call_merge_rounded,
                   color: canMerge ? Colors.white : AppColors.disabledForeground,
                 ),
-              ),
+                const SizedBox(width: 8),
+                Text(
+                  hasEnoughFiles
+                      ? 'Merge ${_selectedFiles.length} PDF Files'
+                      : 'Select at least 2 files',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: canMerge ? Colors.white : AppColors.disabledForeground,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

@@ -169,6 +169,7 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final filePath = document.storagePath ?? '';
     final file = File(filePath);
     final exists = file.existsSync();
@@ -230,10 +231,10 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
             Text(
               successTitle ?? '$operationName Complete!',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: JmEditorTheme.forestGreen,
+                color: isDark ? AppColors.darkTextPrimary : JmEditorTheme.forestGreen,
                 letterSpacing: -0.2,
               ),
             ),
@@ -241,9 +242,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
             Text(
               successDescription ?? 'Document generated & verified in your private JM Doxs Vault.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: JmEditorTheme.textMuted,
+                color: isDark ? AppColors.darkTextSecondary : JmEditorTheme.textMuted,
                 height: 1.3,
               ),
             ),
@@ -253,9 +254,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: JmEditorTheme.surfaceMuted,
+                color: isDark ? AppColors.darkSurfaceMuted : JmEditorTheme.surfaceMuted,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: JmEditorTheme.border),
+                border: Border.all(color: AppColors.borderColor(context)),
               ),
               child: Column(
                 children: [
@@ -287,18 +288,18 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                               document.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: JmEditorTheme.black,
+                                color: AppColors.textColor(context),
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               _buildSubtitleSummary(typeInfo),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: JmEditorTheme.textMuted,
+                                color: AppColors.textSecondaryColor(context),
                               ),
                             ),
                           ],
@@ -688,9 +689,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
 
     if (isFullScreen) {
       return Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.backgroundColor(context),
         appBar: AppBar(
-          backgroundColor: JmEditorTheme.forestGreen,
+          backgroundColor: isDark ? AppColors.darkSurface : JmEditorTheme.forestGreen,
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.close_rounded, color: Colors.white),
@@ -709,9 +710,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceColor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: content,
     );

@@ -1112,30 +1112,45 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Organized Document Title',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textColor(context)),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _titleController,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
             decoration: InputDecoration(
               hintText: 'Enter title for organized PDF',
+              hintStyle: TextStyle(color: AppColors.textSecondaryColor(context)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               filled: true,
-              fillColor: AppColors.surfaceMuted,
+              fillColor: AppColors.surfaceMutedColor(context),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide.none,
+                borderSide: BorderSide(color: AppColors.borderColor(context)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: AppColors.borderColor(context)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.5),
               ),
               suffixText: '.pdf',
+              suffixStyle: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.neonGreen),
             ),
           ),
         ],

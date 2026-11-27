@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../../core/services/external_pdf_intent_service.dart';
 import '../../../shared/widgets/vertex_logo.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../documents/providers/document_provider.dart';
@@ -58,7 +59,9 @@ class _SplashScreenState extends State<SplashScreen>
     // Natural frame timing without artificial delays
     final elapsed = DateTime.now().difference(startTime);
     if (elapsed.inMilliseconds < 350) {
-      await Future.delayed(Duration(milliseconds: 350 - elapsed.inMilliseconds));
+      await Future.delayed(
+        Duration(milliseconds: 350 - elapsed.inMilliseconds),
+      );
     }
 
     if (!mounted) return;
@@ -81,14 +84,16 @@ class _SplashScreenState extends State<SplashScreen>
         final docProvider = context.read<DocumentProvider>();
         docProvider.setUserId(user.id);
         docProvider.updateSubscriptionStatus(
-              user.hasCloudAccess,
-              user.storagePlan,
-            );
+          user.hasCloudAccess,
+          user.storagePlan,
+        );
         unawaited(docProvider.loadDocuments(user.id));
       }
       Navigator.of(context).pushReplacementNamed('/dashboard');
+      ExternalPdfIntentService.instance.markNavigationReady();
     } else {
       Navigator.of(context).pushReplacementNamed('/login');
+      ExternalPdfIntentService.instance.markNavigationReady();
     }
   }
 

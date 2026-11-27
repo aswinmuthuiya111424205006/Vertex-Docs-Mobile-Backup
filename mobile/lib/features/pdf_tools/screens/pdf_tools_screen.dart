@@ -1514,18 +1514,18 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         .toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'PDF & Document Tools',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: AppColors.text,
+            color: AppColors.textColor(context),
           ),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.text,
+        backgroundColor: AppColors.surfaceColor(context),
+        foregroundColor: AppColors.textColor(context),
         elevation: 0.5,
       ),
       body: LayoutBuilder(
@@ -1535,104 +1535,52 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
           final crossAxisCount = isNarrow ? 1 : (isTablet ? 3 : 2);
 
           return ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+            padding: const EdgeInsets.symmetric(vertical: 12.0),
             children: [
-              // Responsive Top Hero Banner
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: AppColors.heroGradient,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x18101638),
-                      blurRadius: 16,
-                      offset: Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.auto_fix_high_rounded,
-                        color: Colors.white,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '33 PDF Tools & AI Engine',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Merge, compress, edit, convert, and query documents with private Local Vault security.',
-                            style: TextStyle(
-                              color: Color(0xFFE2DCF7),
-                              fontSize: 12,
-                              height: 1.3,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
               // Search PDF Tools Input Bar
-              AppSearchBar(
-                controller: _searchController,
-                hintText: 'Search 33 tools (e.g. merge, compress, protect)...',
-                onChanged: (val) {
-                  setState(() {
-                    _searchQuery = val;
-                  });
-                },
-                onClear: () {
-                  setState(() {
-                    _searchController.clear();
-                    _searchQuery = '';
-                  });
-                },
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: AppSearchBar(
+                  controller: _searchController,
+                  hintText: 'Search all ${allTools.length} tools (e.g. merge, compress, protect)...',
+                  onChanged: (val) {
+                    setState(() {
+                      _searchQuery = val;
+                    });
+                  },
+                  onClear: () {
+                    setState(() {
+                      _searchController.clear();
+                      _searchQuery = '';
+                    });
+                  },
+                ),
               ),
               const SizedBox(height: 14),
 
               // Recently Used Tools Carousel (if any exist)
               if (recentTools.isNotEmpty && _searchQuery.isEmpty) ...[
-                Row(
-                  children: [
-                    const Icon(Icons.history_rounded, size: 16, color: AppColors.textSecondary),
-                    const SizedBox(width: 6),
-                    const Text(
-                      'Recently Used Tools',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Row(
+                    children: [
+                      Icon(Icons.history_rounded, size: 16, color: AppColors.textSecondaryColor(context)),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Recently Used Tools',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textColor(context),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
                   child: Row(
                     children: recentTools.map((t) {
                       return Padding(
@@ -1643,10 +1591,10 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.surfaceCardColor(context),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.border),
-                              boxShadow: AppColors.subtleShadow,
+                              border: Border.all(color: AppColors.borderColor(context)),
+                              boxShadow: AppColors.isDarkMode(context) ? null : AppColors.subtleShadow,
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -1655,10 +1603,10 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                                 const SizedBox(width: 6),
                                 Text(
                                   t.title,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.text,
+                                    color: AppColors.textColor(context),
                                   ),
                                 ),
                               ],
@@ -1675,6 +1623,7 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
               // Category Selector Filter Chips (6 Official Categories + Favorites)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
                 child: Row(
                   children: [
                     _buildCategoryChip(
@@ -1690,37 +1639,37 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'Organize PDF',
+                      label: 'Organize (${_categoryCount(allTools, PdfToolCategory.organize)})',
                       category: PdfToolCategory.organize,
                       icon: Icons.folder_open_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'Optimize PDF',
+                      label: 'Optimize (${_categoryCount(allTools, PdfToolCategory.optimize)})',
                       category: PdfToolCategory.optimize,
                       icon: Icons.speed_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'Convert PDF',
+                      label: 'Convert (${_categoryCount(allTools, PdfToolCategory.convert)})',
                       category: PdfToolCategory.convert,
                       icon: Icons.transform_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'Edit PDF',
+                      label: 'Edit (${_categoryCount(allTools, PdfToolCategory.edit)})',
                       category: PdfToolCategory.edit,
                       icon: Icons.edit_note_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'PDF Security',
+                      label: 'PDF Security (${_categoryCount(allTools, PdfToolCategory.security)})',
                       category: PdfToolCategory.security,
                       icon: Icons.security_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'AI Tools',
+                      label: 'AI Tools (${_categoryCount(allTools, PdfToolCategory.aiTools)})',
                       category: PdfToolCategory.aiTools,
                       icon: Icons.auto_awesome,
                     ),
@@ -1740,24 +1689,24 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                         Icon(
                           Icons.search_off_rounded,
                           size: 52,
-                          color: AppColors.textMuted.withValues(alpha: 0.6),
+                          color: AppColors.textMutedColor(context).withValues(alpha: 0.7),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
+                        Text(
                           'No PDF Tools Match Your Search',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.text,
+                            color: AppColors.textColor(context),
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'Try searching for "merge", "compress", "rotate" or clear search filter.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -1772,7 +1721,7 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                           icon: const Icon(Icons.refresh_rounded, size: 16),
                           label: const Text('Clear Filter & Search'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: AppColors.primaryColor(context),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -1785,20 +1734,23 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                 )
               else
                 // Responsive Tool Cards Grid
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    mainAxisExtent: 220,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      mainAxisExtent: 220,
+                    ),
+                    itemCount: filteredTools.length,
+                    itemBuilder: (ctx, idx) {
+                      final tool = filteredTools[idx];
+                      return _buildToolCard(tool);
+                    },
                   ),
-                  itemCount: filteredTools.length,
-                  itemBuilder: (ctx, idx) {
-                    final tool = filteredTools[idx];
-                    return _buildToolCard(tool);
-                  },
                 ),
               const SizedBox(height: 24),
             ],
@@ -1808,12 +1760,21 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
     );
   }
 
+  int _categoryCount(List<PdfToolModel> all, PdfToolCategory cat) {
+    if (cat == PdfToolCategory.all) return all.length;
+    if (cat == PdfToolCategory.favorites) return _favoriteToolTitles.length;
+    return all.where((t) => t.category == cat).length;
+  }
+
   Widget _buildCategoryChip({
     required String label,
     required PdfToolCategory category,
     required IconData icon,
   }) {
     final isSelected = _selectedCategory == category;
+    final activePrimary = AppColors.primaryColor(context);
+    final isDark = AppColors.isDarkMode(context);
+
     return InkWell(
       onTap: () {
         setState(() {
@@ -1824,12 +1785,14 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.surface,
+          color: isSelected ? activePrimary : AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
+            color: isSelected ? activePrimary : AppColors.borderColor(context),
           ),
-          boxShadow: isSelected ? AppColors.primaryGlow : AppColors.subtleShadow,
+          boxShadow: isDark
+              ? null
+              : (isSelected ? AppColors.primaryGlow : AppColors.subtleShadow),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1837,7 +1800,7 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
             Icon(
               icon,
               size: 15,
-              color: isSelected ? Colors.white : AppColors.textSecondary,
+              color: isSelected ? Colors.white : AppColors.textSecondaryColor(context),
             ),
             const SizedBox(width: 6),
             Text(
@@ -1845,7 +1808,7 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? Colors.white : AppColors.text,
+                color: isSelected ? Colors.white : AppColors.textColor(context),
               ),
             ),
           ],
@@ -1856,13 +1819,14 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
 
   Widget _buildToolCard(PdfToolModel tool) {
     final isFav = _favoriteToolTitles.contains(tool.title);
+    final isDark = AppColors.isDarkMode(context);
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
+        border: Border.all(color: AppColors.borderColor(context)),
+        boxShadow: isDark ? null : AppColors.subtleShadow,
       ),
       child: Material(
         color: Colors.transparent,
@@ -1880,7 +1844,7 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: tool.color.withValues(alpha: 0.12),
+                        color: tool.color.withValues(alpha: isDark ? 0.18 : 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(tool.icon, color: tool.color, size: 22),
@@ -1893,7 +1857,7 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                         child: Icon(
                           isFav ? Icons.star_rounded : Icons.star_border_rounded,
                           size: 20,
-                          color: isFav ? AppColors.warning : AppColors.textMuted,
+                          color: isFav ? AppColors.warning : AppColors.textMutedColor(context),
                         ),
                       ),
                     ),
@@ -1902,10 +1866,10 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                 const SizedBox(height: 10),
                 Text(
                   tool.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                     letterSpacing: -0.2,
                   ),
                   maxLines: 1,
@@ -1917,10 +1881,10 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                     Expanded(
                       child: Text(
                         tool.categoryName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.accentViolet,
+                          color: AppColors.primaryColor(context),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1951,9 +1915,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                 Expanded(
                   child: Text(
                     tool.subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryColor(context),
                       height: 1.3,
                     ),
                     maxLines: 2,
@@ -1967,14 +1931,14 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: tool.isActive ? tool.color : AppColors.textSecondary,
+                        color: tool.isActive ? tool.color : AppColors.textSecondaryColor(context),
                       ),
                     ),
                     const SizedBox(width: 4),
                     Icon(
                       Icons.arrow_forward_rounded,
                       size: 12,
-                      color: tool.isActive ? tool.color : AppColors.textSecondary,
+                      color: tool.isActive ? tool.color : AppColors.textSecondaryColor(context),
                     ),
                   ],
                 ),

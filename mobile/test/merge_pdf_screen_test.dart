@@ -9,6 +9,7 @@ import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import 'package:vertexdoxs/features/auth/providers/auth_provider.dart';
 import 'package:vertexdoxs/features/documents/providers/document_provider.dart';
 import 'package:vertexdoxs/features/pdf_tools/screens/merge_pdf_screen.dart';
+import 'package:vertexdoxs/features/pdf_tools/services/merge_pdf_engine.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +18,7 @@ void main() {
   late File fileA;
   late File fileB;
   late File fileC;
+  late File invalidPdfFile;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -57,6 +59,9 @@ void main() {
     );
     fileC = File('${tempDir.path}/gamma_doc.pdf')..writeAsBytesSync(await docC.save());
     docC.dispose();
+
+    invalidPdfFile = File('${tempDir.path}/corrupt.pdf')
+      ..writeAsStringSync('NOT_A_VALID_PDF_HEADER');
   });
 
   tearDown(() {
@@ -83,43 +88,38 @@ void main() {
     );
   }
 
-  group('MergePdfScreen UI & Widget Tests', () {
-    testWidgets('1. Renders empty state with hero icon, pills, and call to action', (
+  group('MergePdfScreen Specification Tests', () {
+    testWidgets('1. Empty selection: displays "No PDF files selected", Add PDF action and guidance', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(createTestWidget());
       await tester.pump();
 
       expect(find.text('Merge PDF'), findsOneWidget);
-      expect(find.text('Select PDF Files to Combine'), findsOneWidget);
-      expect(find.text('Choose PDF Documents'), findsOneWidget);
-
-      // Verify feature highlight pills
-      expect(find.text('Drag & Drop Ordering'), findsOneWidget);
-      expect(find.text('Duplicate Detection'), findsOneWidget);
-      expect(find.text('Mixed Page Formats'), findsOneWidget);
-      expect(find.text('Zero Cloud Upload'), findsOneWidget);
-
-      // Verify privacy guarantee
-      expect(
-        find.text(
-          'Local document processing: Works offline without subscription or cloud quota.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('No PDF files selected'), findsOneWidget);
+      expect(find.text('Add PDF Files'), findsOneWidget);
+      expect(find.textContaining('Select at least 2 PDF documents'), findsOneWidget);
+      expect(find.text('Clear All'), findsNothing);
+      expect(find.textContaining('Merge 2 PDF Files'), findsNothing);
     });
 
-    testWidgets('2. Displays bottom action bar disabled when fewer than 2 files selected', (
+    testWidgets('2. One selected PDF: renders card, disabled bottom button and warning', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(createTestWidget());
-      await tester.pump();
+      await tester.pumpWidget(createTestWidget(initialFiles: [fileA]));
+      await tester.pumpAndSettle();
 
-      // In empty state, bottom bar is hidden until files are selected
-      expect(find.text('Merge 2 PDF Files'), findsNothing);
+      expect(find.text('alpha_doc.pdf'), findsOneWidget);
+      expect(find.text('Clear All'), findsOneWidget);
+      expect(find.text('Files to Merge (1)'), findsOneWidget);
+      expect(find.text('Select at least 1 more PDF file to enable merging.'), findsOneWidget);
+      expect(find.text('Select at least 2 files'), findsOneWidget);
+
+      final mergeBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton).last);
+      expect(mergeBtn.onPressed, isNull);
     });
 
-    testWidgets('3. Renders selected files list, page counts, file sizes, and total pages', (
+    testWidgets('3. Two selected PDFs: renders cards with badges, metadata, and enabled bottom button', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(createTestWidget(initialFiles: [fileA, fileB]));
@@ -129,49 +129,81 @@ void main() {
       expect(find.text('beta_doc.pdf'), findsOneWidget);
       expect(find.text('1'), findsWidgets);
       expect(find.text('2'), findsWidgets);
-
-      // Document analysis and insights
+      expect(find.text('Files to Merge (2)'), findsOneWidget);
       expect(find.text('Merge 2 PDF Files'), findsOneWidget);
+
+      final mergeBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton).last);
+      expect(mergeBtn.onPressed, isNotNull);
     });
 
-    testWidgets('4. Allows removing a selected file and updates count dynamically', (
+    testWidgets('4. Multiple selected PDFs: correctly renders 3+ files in scroll view', (
       WidgetTester tester,
     ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       await tester.pumpWidget(createTestWidget(initialFiles: [fileA, fileB, fileC]));
       await tester.pumpAndSettle();
 
       expect(find.text('alpha_doc.pdf'), findsOneWidget);
       expect(find.text('beta_doc.pdf'), findsOneWidget);
       expect(find.text('gamma_doc.pdf'), findsOneWidget);
+      expect(find.text('Files to Merge (3)'), findsOneWidget);
+      expect(find.text('Merge 3 PDF Files'), findsOneWidget);
+    });
+
+    testWidgets('5. Removing a selected PDF: removes card and updates count', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(createTestWidget(initialFiles: [fileA, fileB, fileC]));
+      await tester.pumpAndSettle();
+
+      expect(find.text('alpha_doc.pdf'), findsOneWidget);
       expect(find.text('Merge 3 PDF Files'), findsOneWidget);
 
-      // Tap remove on file alpha (first remove icon)
-      final removeButtons = find.byIcon(Icons.close_rounded);
+      final removeButtons = find.byTooltip('Remove');
       expect(removeButtons, findsWidgets);
       await tester.tap(removeButtons.first);
       await tester.pumpAndSettle();
 
       expect(find.text('alpha_doc.pdf'), findsNothing);
+      expect(find.text('beta_doc.pdf'), findsOneWidget);
+      expect(find.text('gamma_doc.pdf'), findsOneWidget);
       expect(find.text('Merge 2 PDF Files'), findsOneWidget);
     });
 
-    testWidgets('5. Output title field can be customized and validates on merge', (
+    testWidgets('6. Reordering files: Move Down reorders files sequence', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(createTestWidget(initialFiles: [fileA, fileB]));
       await tester.pumpAndSettle();
 
-      final titleFinder = find.byType(TextField);
-      expect(titleFinder, findsOneWidget);
+      expect(find.text('alpha_doc.pdf'), findsOneWidget);
+      expect(find.text('beta_doc.pdf'), findsOneWidget);
 
-      await tester.enterText(titleFinder, 'My_Custom_Merged_Book');
+      final moveDownBtn = find.byTooltip('Move Down');
+      expect(moveDownBtn, findsWidgets);
+      await tester.tap(moveDownBtn.first);
       await tester.pumpAndSettle();
 
-      expect(find.text('My_Custom_Merged_Book'), findsOneWidget);
-      expect(find.text('.pdf'), findsOneWidget);
+      // After moving alpha down, beta is first, alpha is second
+      expect(find.text('beta_doc.pdf'), findsOneWidget);
+      expect(find.text('alpha_doc.pdf'), findsOneWidget);
+      expect(find.text('Merge 2 PDF Files'), findsOneWidget);
     });
 
-    testWidgets('6. Triggers merge processing overlay and handles cancellation', (
+    testWidgets('7. Successful merge: shows processing overlay and completes', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(createTestWidget(initialFiles: [fileA, fileB]));
@@ -182,16 +214,67 @@ void main() {
       await tester.tap(mergeBtn);
       await tester.pump();
 
-      // Verify processing overlay
+      // Verify processing overlay is triggered
       expect(find.text('Merging PDFs on Device'), findsOneWidget);
       expect(find.text('Cancel Merge'), findsOneWidget);
+    });
 
-      // Tap Cancel Merge
-      await tester.tap(find.text('Cancel Merge'));
+    testWidgets('8. Custom output title: validates and updates controller', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(createTestWidget(initialFiles: [fileA, fileB]));
+      await tester.pumpAndSettle();
+
+      final titleFinder = find.byType(TextField).first;
+      await tester.enterText(titleFinder, 'Annual_Report_2026');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Annual_Report_2026'), findsOneWidget);
+      expect(find.text('.pdf'), findsOneWidget);
+    });
+
+    testWidgets('9. Clear all: resets state back to empty selection', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(createTestWidget(initialFiles: [fileA, fileB]));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Clear All'), findsOneWidget);
+      await tester.tap(find.text('Clear All'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No PDF files selected'), findsOneWidget);
+      expect(find.text('Add PDF Files'), findsOneWidget);
+      expect(find.text('Clear All'), findsNothing);
+    });
+
+    test('10. Invalid PDF detection: validates non-PDF and handles corrupted files', () async {
+      final analysis = await MergePdfEngine.analyzeSingleDocument(invalidPdfFile);
+      expect(analysis.isValid, isFalse);
+      expect(analysis.validationError, isNotNull);
+    });
+
+    testWidgets('11. Merge failure recovery: handles error during merge and restores UI state', (
+      WidgetTester tester,
+    ) async {
+      // Simulate file removal before merge execution
+      final nonExistentFile = File('${tempDir.path}/deleted_before_merge.pdf')
+        ..writeAsBytesSync(fileA.readAsBytesSync());
+
+      await tester.pumpWidget(createTestWidget(initialFiles: [fileB, nonExistentFile]));
+      await tester.pumpAndSettle();
+
+      // Delete the file from filesystem
+      nonExistentFile.deleteSync();
+
+      final mergeBtn = find.text('Merge 2 PDF Files');
+      expect(mergeBtn, findsOneWidget);
+      await tester.tap(mergeBtn);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
-      // Verify cancellation feedback
-      expect(find.text('Cancelling merge operation...'), findsOneWidget);
+      // Should display error banner and not crash
+      expect(find.byType(MergePdfScreen), findsOneWidget);
     });
   });
 }

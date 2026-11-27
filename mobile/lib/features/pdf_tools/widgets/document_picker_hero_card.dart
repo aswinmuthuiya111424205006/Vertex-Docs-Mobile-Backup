@@ -12,6 +12,7 @@ class DocumentPickerHeroCard extends StatelessWidget {
   final VoidCallback onSelectPressed;
   final VoidCallback? onVaultPressed;
   final List<String> highlightPills;
+  final EdgeInsetsGeometry? padding;
 
   const DocumentPickerHeroCard({
     super.key,
@@ -21,6 +22,7 @@ class DocumentPickerHeroCard extends StatelessWidget {
     this.primaryButtonLabel = 'Select PDF Document',
     required this.onSelectPressed,
     this.onVaultPressed,
+    this.padding,
     this.highlightPills = const [
       '100% On-Device',
       'Zero Cloud Quota',
@@ -31,9 +33,11 @@ class DocumentPickerHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding: padding ?? const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -69,10 +73,10 @@ class DocumentPickerHeroCard extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
                 letterSpacing: -0.3,
               ),
             ),
@@ -84,9 +88,9 @@ class DocumentPickerHeroCard extends StatelessWidget {
               child: Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryColor(context),
                   height: 1.45,
                 ),
               ),
@@ -105,27 +109,31 @@ class DocumentPickerHeroCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.lightPurple,
+                    color: isDark
+                        ? AppColors.darkElevatedSurface
+                        : AppColors.lightPurple,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.15),
+                      color: isDark
+                          ? AppColors.darkBorder
+                          : AppColors.primary.withValues(alpha: 0.15),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.check_circle_rounded,
                         size: 13,
-                        color: AppColors.primary,
+                        color: isDark ? const Color(0xFF4ADE80) : AppColors.primary,
                       ),
                       const SizedBox(width: 5),
                       Text(
                         pill,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.deepPurple,
+                          color: isDark ? const Color(0xFFD1FAE5) : AppColors.deepPurple,
                         ),
                       ),
                     ],
@@ -152,7 +160,7 @@ class DocumentPickerHeroCard extends StatelessWidget {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
                     foregroundColor: Colors.white,
                     elevation: 2,
                     shadowColor: AppColors.primary.withValues(alpha: 0.35),
@@ -168,17 +176,17 @@ class DocumentPickerHeroCard extends StatelessWidget {
               const SizedBox(height: 12),
               TextButton.icon(
                 onPressed: onVaultPressed,
-                icon: const Icon(
+                icon: Icon(
                   Icons.folder_special_rounded,
                   size: 16,
-                  color: AppColors.accentViolet,
+                  color: isDark ? AppColors.neonGreen : AppColors.accentViolet,
                 ),
-                label: const Text(
+                label: Text(
                   'Browse Local Vault',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.deepPurple,
+                    color: isDark ? AppColors.neonGreen : AppColors.deepPurple,
                   ),
                 ),
               ),

@@ -179,16 +179,18 @@ void main() {
     });
 
     test('Dark theme tokens adhere strictly to specifications', () {
-      expect(AppColors.darkBackground, const Color(0xFF020B07));
-      expect(AppColors.darkSurface, const Color(0xFF071B11));
-      expect(AppColors.darkSurfaceCard, const Color(0xFF071B11));
-      expect(AppColors.darkSecondaryCard, const Color(0xFF003B20));
-      expect(AppColors.darkPrimary, const Color(0xFF00A844));
+      expect(AppColors.darkBackground, const Color(0xFF071B14));
+      expect(AppColors.darkSurface, const Color(0xFF0D281D));
+      expect(AppColors.darkSurfaceCard, const Color(0xFF0D281D));
+      expect(AppColors.darkElevatedSurface, const Color(0xFF123A29));
+      expect(AppColors.darkSecondaryCard, const Color(0xFF123A29));
+      expect(AppColors.darkPrimary, const Color(0xFF00B85A));
       expect(AppColors.darkAccent, const Color(0xFF39FF14));
       expect(AppColors.darkTextPrimary, const Color(0xFFFFFFFF));
-      expect(AppColors.darkTextSecondary, const Color(0xFFB8C8BE));
-      expect(AppColors.darkBorder, const Color(0xFF145C38));
-      expect(AppColors.darkSelectedNavigation, const Color(0xFF39FF14));
+      expect(AppColors.darkTextSecondary, const Color(0xFFB8C9BF));
+      expect(AppColors.darkTextMuted, const Color(0xFF82998B));
+      expect(AppColors.darkBorder, const Color(0xFF28523D));
+      expect(AppColors.darkSelectedNavigation, const Color(0xFF00B85A));
     });
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/jm_editor_theme.dart';
 
 class PdfSearchBar extends StatelessWidget {
@@ -23,26 +24,38 @@ class PdfSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: JmEditorTheme.border)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceColor(context),
+        border: Border(bottom: BorderSide(color: AppColors.borderColor(context))),
       ),
       child: Row(
         children: [
-          const Icon(Icons.search_rounded, size: 20, color: JmEditorTheme.forestGreen),
+          Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: isDark ? AppColors.neonGreen : JmEditorTheme.forestGreen,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: controller,
               autofocus: true,
-              style: const TextStyle(fontSize: 13),
-              decoration: const InputDecoration(
+              style: TextStyle(fontSize: 13, color: AppColors.textColor(context)),
+              decoration: InputDecoration(
                 hintText: 'Search text in document...',
-                hintStyle: TextStyle(fontSize: 13, color: JmEditorTheme.textMuted),
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondaryColor(context),
+                ),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
               ),

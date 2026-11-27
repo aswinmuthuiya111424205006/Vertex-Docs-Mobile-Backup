@@ -59,52 +59,74 @@ class AppColors {
   static const Color surfaceHighlight = Color(0xFFF5FAF7);
 
   // Dark Theme Palette (Official Specification)
-  static const Color darkPrimary = emeraldGreen; // Dark Theme Primary (#00A844)
-  static const Color darkBackground = deepBlack; // Dark Canvas Background (#020B07)
-  static const Color darkSurface = Color(0xFF071B11); // Dark Surface Card (#071B11)
-  static const Color darkSurfaceCard = Color(0xFF071B11); // Dark Card Container (#071B11)
-  static const Color darkSecondaryCard = forestGreen; // Dark Secondary Card (#003B20)
-  static const Color darkSurfaceMuted = Color(0xFF0E2E1E); // Dark Muted Surface
+  static const Color darkPrimary = Color(0xFF00B85A); // Dark Theme Primary (#00B85A)
+  static const Color darkBackground = Color(0xFF071B14); // Dark Canvas Background (#071B14)
+  static const Color darkSurface = Color(0xFF0D281D); // Dark Surface Card (#0D281D)
+  static const Color darkSurfaceCard = Color(0xFF0D281D); // Dark Card Container (#0D281D)
+  static const Color darkElevatedSurface = Color(0xFF123A29); // Dark Elevated Surface (#123A29)
+  static const Color darkSecondaryCard = Color(0xFF123A29); // Dark Secondary Card (#123A29)
+  static const Color darkSurfaceMuted = Color(0xFF123A29); // Dark Muted / Elevated Surface (#123A29)
   static const Color darkAccent = neonGreen; // Dark Accent Neon Green (#39FF14)
-  static const Color darkBorder = Color(0xFF145C38); // Dark Border (#145C38)
-  static const Color darkBorderStrong = Color(0xFF1E754A); // Dark Strong Border
+  static const Color darkBorder = Color(0xFF28523D); // Dark Border (#28523D)
+  static const Color darkBorderStrong = Color(0xFF346B50); // Dark Strong Border
   static const Color darkTextPrimary = white; // Dark Primary Main Text (#FFFFFF)
-  static const Color darkTextSecondary = Color(0xFFB8C8BE); // Dark Secondary Text (#B8C8BE)
-  static const Color darkTextMuted = Color(0xFF7E9486); // Dark Muted Text
-  static const Color darkDisabledBackground = Color(0xFF0D291B); // Accessible dark disabled background
-  static const Color darkDisabledForeground = Color(0xFF5A7565); // Accessible dark disabled text
-  static const Color darkSelectedNavigation = neonGreen; // Selected Navigation in Dark Mode (#39FF14)
+  static const Color darkTextSecondary = Color(0xFFB8C9BF); // Dark Secondary Text (#B8C9BF)
+  static const Color darkTextMuted = Color(0xFF82998B); // Dark Muted Text (#82998B)
+  static const Color darkDisabledBackground = Color(0xFF0F2D21); // Accessible dark disabled background
+  static const Color darkDisabledForeground = Color(0xFF6B8576); // Accessible dark disabled text
+  static const Color darkSelectedNavigation = Color(0xFF00B85A); // Selected Navigation in Dark Mode (#00B85A)
 
   // Theme-Aware Helpers
+  static bool isDarkMode(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
   static Color surfaceColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkSurface : surface;
+      isDarkMode(context) ? darkSurface : surface;
 
   static Color surfaceCardColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkSurfaceCard : surfaceCard;
+      isDarkMode(context) ? darkSurfaceCard : surfaceCard;
+
+  static Color elevatedSurfaceColor(BuildContext context) =>
+      isDarkMode(context) ? darkElevatedSurface : surfaceMuted;
 
   static Color secondaryCardColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkSecondaryCard : surfaceCard;
+      isDarkMode(context) ? darkSecondaryCard : surfaceCard;
 
   static Color backgroundColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkBackground : background;
+      isDarkMode(context) ? darkBackground : background;
 
   static Color textColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkTextPrimary : text;
+      isDarkMode(context) ? darkTextPrimary : text;
 
   static Color textSecondaryColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkTextSecondary : textSecondary;
+      isDarkMode(context) ? darkTextSecondary : textSecondary;
+
+  static Color textMutedColor(BuildContext context) =>
+      isDarkMode(context) ? darkTextMuted : textMuted;
 
   static Color borderColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkBorder : border;
+      isDarkMode(context) ? darkBorder : border;
 
   static Color primaryColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkPrimary : primary;
+      isDarkMode(context) ? darkPrimary : primary;
 
   static Color accentColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkAccent : accent;
+      isDarkMode(context) ? darkAccent : accent;
 
   static Color selectedNavigationColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkSelectedNavigation : selectedNavigation;
+      isDarkMode(context) ? darkSelectedNavigation : selectedNavigation;
+
+  static Color surfaceMutedColor(BuildContext context) =>
+      isDarkMode(context) ? darkSurfaceMuted : surfaceMuted;
+
+  static Color inputFillColor(BuildContext context) =>
+      isDarkMode(context) ? darkSurfaceMuted : surfaceMuted;
+
+  static Color disabledBackgroundColor(BuildContext context) =>
+      isDarkMode(context) ? darkDisabledBackground : disabledBackground;
+
+  static Color disabledForegroundColor(BuildContext context) =>
+      isDarkMode(context) ? darkDisabledForeground : disabledForeground;
 
   // Borders & Dividers
   static const Color borderSubtle = Color(0xFFE8F2EC);
@@ -166,7 +188,7 @@ class AppColors {
   );
 
   static const LinearGradient darkCardGradient = LinearGradient(
-    colors: [Color(0xFF071B11), forestGreen],
+    colors: [Color(0xFF0D281D), Color(0xFF123A29)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

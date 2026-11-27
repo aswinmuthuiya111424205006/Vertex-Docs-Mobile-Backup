@@ -25,21 +25,27 @@ class FixedBottomActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isEnabled = onPressed != null && !isLoading;
+
+    final disabledBg = isDark ? AppColors.darkDisabledBackground : AppColors.disabledBackground;
+    final disabledFg = isDark ? AppColors.darkDisabledForeground : AppColors.disabledForeground;
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: AppColors.border, width: 1),
+        color: AppColors.surfaceColor(context),
+        border: Border(
+          top: BorderSide(color: AppColors.borderColor(context), width: 1),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            offset: const Offset(0, -4),
-            blurRadius: 16,
-          ),
-        ],
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  offset: const Offset(0, -4),
+                  blurRadius: 16,
+                ),
+              ],
       ),
       child: SafeArea(
         top: false,
@@ -56,10 +62,10 @@ class FixedBottomActionBar extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryColor(context),
                     ),
                   ),
                 ),
@@ -77,13 +83,13 @@ class FixedBottomActionBar extends StatelessWidget {
                         onPressed: isEnabled ? onPressed : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: isEnabled
-                              ? (buttonColor ?? AppColors.primary)
-                              : AppColors.disabledBackground,
+                              ? (buttonColor ?? (isDark ? AppColors.darkPrimary : AppColors.primary))
+                              : disabledBg,
                           foregroundColor: isEnabled
                               ? Colors.white
-                              : AppColors.disabledForeground,
-                          disabledBackgroundColor: AppColors.disabledBackground,
-                          disabledForegroundColor: AppColors.disabledForeground,
+                              : disabledFg,
+                          disabledBackgroundColor: disabledBg,
+                          disabledForegroundColor: disabledFg,
                           elevation: isEnabled ? 2 : 0,
                           shadowColor: (buttonColor ?? AppColors.primary).withValues(alpha: 0.35),
                           shape: RoundedRectangleBorder(

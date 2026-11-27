@@ -57,13 +57,15 @@ class RecentDocumentsSection extends StatelessWidget {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(14),
-                    decoration: const BoxDecoration(
-                      color: AppColors.lightPurple,
+                    decoration: BoxDecoration(
+                      color: AppColors.isDarkMode(context)
+                          ? AppColors.darkElevatedSurface
+                          : AppColors.lightPurple,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.folder_open_rounded,
-                      color: AppColors.primary,
+                      color: AppColors.primaryColor(context),
                       size: 28,
                     ),
                   ),

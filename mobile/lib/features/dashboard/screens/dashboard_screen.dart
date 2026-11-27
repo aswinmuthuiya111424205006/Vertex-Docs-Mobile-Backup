@@ -289,7 +289,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       gradient: AppColors.primaryGradient,
                       shape: BoxShape.circle,
                       boxShadow: AppColors.primaryGlow,
-                      border: Border.all(color: Colors.white, width: 2.2),
+                      border: Border.all(
+                        color: AppColors.surfaceCardColor(context),
+                        width: 2.2,
+                      ),
                     ),
                     child: const Icon(
                       Icons.add_rounded,

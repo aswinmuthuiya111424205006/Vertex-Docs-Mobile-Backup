@@ -45,9 +45,9 @@ class PdfSourceSelectionSheet extends StatelessWidget {
         .length;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
         top: false,
@@ -64,7 +64,7 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: AppColors.borderColor(context),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -73,19 +73,19 @@ class PdfSourceSelectionSheet extends StatelessWidget {
               // Header
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+                  color: AppColors.primaryColor(context),
                   letterSpacing: -0.3,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 subtitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryColor(context),
                   height: 1.3,
                 ),
               ),
@@ -100,21 +100,21 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceMuted,
+                      color: AppColors.elevatedSurfaceColor(context),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                     ),
                     child: Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.lightPurple,
+                            color: AppColors.primaryColor(context).withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.lock_outline_rounded,
-                            color: AppColors.primary,
+                            color: AppColors.primaryColor(context),
                             size: 24,
                           ),
                         ),
@@ -125,13 +125,13 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                             children: [
                               Row(
                                 children: [
-                                  const Flexible(
+                                  Flexible(
                                     child: Text(
                                       'Vertex Docs Local Vault',
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.text,
+                                        color: AppColors.textColor(context),
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -144,35 +144,35 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                                       vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppColors.lightPurple,
+                                      color: AppColors.primaryColor(context).withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
                                       '$localVaultPdfCount Available',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.primary,
+                                        color: AppColors.primaryColor(context),
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 4),
-                              const Text(
+                              Text(
                                 'Choose a PDF stored in Vertex Docs.',
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryColor(context),
                                 ),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right_rounded,
-                          color: AppColors.textMuted,
+                          color: AppColors.textMutedColor(context),
                           size: 22,
                         ),
                       ],
@@ -191,26 +191,26 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceMuted,
+                      color: AppColors.elevatedSurfaceColor(context),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                     ),
                     child: Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.lightPurple,
+                            color: AppColors.primaryColor(context).withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.phone_android_rounded,
-                            color: AppColors.accentViolet,
+                            color: AppColors.primaryColor(context),
                             size: 24,
                           ),
                         ),
                         const SizedBox(width: 14),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -219,26 +219,26 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.text,
+                                  color: AppColors.textColor(context),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              SizedBox(height: 4),
+                              const SizedBox(height: 4),
                               Text(
                                 'Select a PDF from Downloads or device storage.',
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryColor(context),
                                 ),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right_rounded,
-                          color: AppColors.textMuted,
+                          color: AppColors.textMutedColor(context),
                           size: 22,
                         ),
                       ],

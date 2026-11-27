@@ -23,13 +23,15 @@ class PdfFilePickerHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
+        border: Border.all(color: AppColors.borderColor(context)),
+        boxShadow: isDark ? null : AppColors.subtleShadow,
       ),
       child: Row(
         children: [
@@ -62,10 +64,10 @@ class PdfFilePickerHeader extends StatelessWidget {
                   fileName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -82,7 +84,9 @@ class PdfFilePickerHeader extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: sourceLabel == 'Local Vault'
                             ? AppColors.success.withValues(alpha: 0.12)
-                            : AppColors.accentViolet.withValues(alpha: 0.12),
+                            : (isDark
+                                ? AppColors.neonGreen.withValues(alpha: 0.15)
+                                : AppColors.accentViolet.withValues(alpha: 0.12)),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -91,16 +95,16 @@ class PdfFilePickerHeader extends StatelessWidget {
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           color: sourceLabel == 'Local Vault'
-                              ? AppColors.success
-                              : AppColors.accentViolet,
+                              ? (isDark ? AppColors.neonGreen : AppColors.success)
+                              : (isDark ? AppColors.neonGreen : AppColors.accentViolet),
                         ),
                       ),
                     ),
                     Text(
                       '${FileUtils.formatBytes(fileSize)}  •  $pageCount ${pageCount == 1 ? "page" : "pages"}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                   ],
@@ -108,19 +112,15 @@ class PdfFilePickerHeader extends StatelessWidget {
               ],
             ),
           ),
-
-          // Change Action
-          TextButton.icon(
+          // Change File Button
+          IconButton(
             onPressed: onChangeFile,
-            icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-            label: const Text('Change'),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              textStyle: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+            icon: Icon(
+              Icons.swap_horizontal_circle_outlined,
+              color: isDark ? AppColors.neonGreen : AppColors.primary,
+              size: 24,
             ),
+            tooltip: 'Change Selected PDF',
           ),
         ],
       ),

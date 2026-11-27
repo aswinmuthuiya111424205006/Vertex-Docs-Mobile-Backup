@@ -409,7 +409,9 @@ class QuickActionsRow extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: bgColor,
+                    color: AppColors.isDarkMode(context)
+                        ? iconColor.withValues(alpha: 0.16)
+                        : bgColor,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(icon, color: iconColor, size: 22),
@@ -475,7 +477,9 @@ class QuickActionsRow extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: lightColor,
+                    color: AppColors.isDarkMode(context)
+                        ? color.withValues(alpha: 0.16)
+                        : lightColor,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(icon, color: color, size: 18),
