@@ -1,6 +1,7 @@
 import { prisma } from "../../../lib/prisma";
+import { env } from "../../../config/environment";
 import { AppError } from "../../../errors/app-error";
-import { AiProviderManager } from "../../../lib/ai-provider";
+import { AiChatMessage, AiProviderManager } from "../../../lib/ai-provider";
 import { FeatureRegistry } from "../feature-registry";
 import { IntentMatcherService } from "./intent-matcher.service";
 import { AssistantUsageService } from "./assistant-usage.service";
@@ -12,9 +13,11 @@ import {
 } from "../types/assistant.types";
 
 export class AssistantService {
+  private static readonly HISTORY_MESSAGE_LIMIT = 12;
+
   /**
    * Processes a chat query, determines user intent, saves conversation & message
-   * to the database, and returns feature recommendations.
+   * to the database, and returns feature recommendations or AI responses.
    */
   public static async processChat(
     userId: string,
@@ -43,6 +46,7 @@ export class AssistantService {
 
     // 1. Resolve or Create Conversation
     let conversation: { id: string; userId: string; title: string };
+    let priorHistory: AiChatMessage[] = [];
 
     if (request.conversationId) {
       const existing = await prisma.assistantConversation.findFirst({
@@ -56,6 +60,7 @@ export class AssistantService {
         throw new AppError(404, "NotFound", "Conversation not found");
       }
       conversation = existing;
+      priorHistory = await this.loadConversationHistory(conversation.id);
     } else {
       // Create new conversation with auto-generated title
       const title =
@@ -80,25 +85,35 @@ export class AssistantService {
       },
     });
 
-    // 3. Dual-Engine Intent Matching: Heuristic Primary + Optional LLM Enhancement
+    // 3. Dual-Engine Intent Matching: Heuristic Primary + LLM Enhancement / General Q&A
     let recommendation = IntentMatcherService.matchIntent(
       messageText,
       conversation.id,
       request.documentContext
     );
 
-    // If an AI provider is configured and reachable, attempt light refinement
-    if (AiProviderManager.isConfigured() && recommendation.confidence >= 0.35) {
+    const conversationMessages: AiChatMessage[] = [
+      ...priorHistory,
+      { role: "user", content: messageText },
+    ];
+
+    // If an AI provider is configured and reachable, generate response for both matched features and general questions
+    if (AiProviderManager.isConfigured()) {
       try {
         const isLive = await this.checkAiAvailability();
         if (isLive) {
-          recommendation = await this.enhanceWithAi(messageText, recommendation);
+          recommendation = await this.enhanceWithAi(
+            messageText,
+            recommendation,
+            conversationMessages,
+            request
+          );
         }
       } catch (err: any) {
-        // Log & gracefully continue with deterministic heuristic recommendation
+        // Log & gracefully continue with safe deterministic fallback (never claiming AI output)
         console.warn(
-          "[AssistantService] AI enhancement skipped/failed, using heuristic recommendation:",
-          err?.message || err
+          "[AssistantService] AI response failed, using safe deterministic fallback:",
+          err?.message || "Unknown AI error"
         );
       }
     }
@@ -150,34 +165,94 @@ export class AssistantService {
   }
 
   /**
-   * Enhances heuristic recommendation with LLM if available, strictly preserving
-   * verified navigation routes and registered feature definitions.
+   * Loads recent persisted messages for a conversation in chronological order.
+   */
+  private static async loadConversationHistory(
+    conversationId: string
+  ): Promise<AiChatMessage[]> {
+    const recentRows = await prisma.assistantMessage.findMany({
+      where: { conversationId },
+      orderBy: { createdAt: "desc" },
+      take: this.HISTORY_MESSAGE_LIMIT,
+      select: {
+        sender: true,
+        content: true,
+      },
+    });
+
+    return recentRows
+      .reverse()
+      .filter((row) => typeof row.content === "string" && row.content.trim().length > 0)
+      .map((row) => ({
+        role: row.sender === "ASSISTANT" ? "assistant" : "user",
+        content: row.content.trim(),
+      }));
+  }
+
+  /**
+   * Generates an AI response using conversation history while strictly preserving
+   * verified navigation routes, registered feature definitions, and safe tool boundaries.
    */
   private static async enhanceWithAi(
     prompt: string,
-    base: RecommendationResult
+    base: RecommendationResult,
+    messages: AiChatMessage[],
+    request: AssistantChatRequest
   ): Promise<RecommendationResult> {
-    const systemPrompt = `You are the Vertex Docs Feature Assistant on Android.
-A user asked: "${prompt}".
-The heuristic matcher determined:
-- Recommended Feature: ${base.recommendedFeature?.name || "None"} (ID: ${base.recommendedFeature?.id || "none"})
+    const isMatchedFeature = base.confidence >= 0.35 && base.detectedIntent !== "unknown_intent";
+    const docContextNote = request.documentContext?.fileName
+      ? `Attached document metadata: fileName="${request.documentContext.fileName}", mimeType="${request.documentContext.mimeType || "unknown"}".`
+      : "No document is currently attached.";
+
+    let systemPrompt: string;
+    if (isMatchedFeature) {
+      const workflowNote =
+        base.workflowSteps && base.workflowSteps.length > 0
+          ? `Workflow steps: ${base.workflowSteps
+              .map((s) => `${s.stepNumber}. ${s.name}`)
+              .join(" -> ")}.`
+          : "";
+
+      systemPrompt = `You are the JM Doxs (Vertex Docs) AI Assistant on mobile.
+${docContextNote}
+The deterministic intent matcher identified:
 - Intent: ${base.detectedIntent}
-Provide a brief, encouraging 2-sentence explanation of why this feature is ideal for their task and what they can do next. Keep it concise, friendly, and professional. Return only the explanation text.`;
+- Recommended Feature: ${base.recommendedFeature?.name || "None"} (ID: ${base.recommendedFeature?.id || "none"})
+- Needs Clarification: ${base.needsClarification}
+${workflowNote}
 
-    const aiResult = await Promise.race([
-      AiProviderManager.generateCompletion(systemPrompt, {
-        temperature: 0.3,
-        maxTokens: 120,
-      }),
-      new Promise<null>((_, reject) =>
-        setTimeout(() => reject(new Error("AI timeout")), 4000)
-      ),
-    ]);
+Rules:
+1. Provide a clear, friendly 2-3 sentence response explaining why the recommended feature or workflow fits the user's request and what they can do next.
+2. If Needs Clarification is true, briefly ask the user which specific action they want.
+3. Do NOT claim that you already compressed, merged, converted, translated, or modified any file.
+4. Keep the response concise and return only the assistant reply text.`;
+    } else {
+      systemPrompt = `You are the JM Doxs (Vertex Docs) AI Assistant on mobile.
+${docContextNote}
+JM Doxs provides PDF tools (merge, split, organize, compress, repair, rotate, watermark, page numbers, redact, protect, unlock, sign), document conversions (Word, Excel, PowerPoint, JPG, HTML, Markdown), OCR, and AI document intelligence (summarizer, translator, Q&A).
 
-    if (aiResult && aiResult.text && aiResult.text.trim().length > 10) {
+Rules:
+1. Answer the user's general or document-related question helpfully, accurately, and concisely using conversation history when relevant.
+2. If the user asks about a PDF or document task, explain how JM Doxs can help or ask clarifying questions.
+3. Never claim to have executed any file operation, command, or PDF tool.
+4. If a request is unclear or outside what you can verify, respond honestly and gracefully.
+5. Keep responses concise and return only the assistant reply text.`;
+    }
+
+    const timeoutMs = Math.min(env.GEMINI_TIMEOUT_MS || 30000, 25000);
+    const aiResult = await AiProviderManager.generateCompletion(prompt, {
+      systemPrompt,
+      messages,
+      temperature: 0.3,
+      maxTokens: isMatchedFeature ? 220 : 450,
+      timeoutMs,
+    });
+
+    const replyText = aiResult?.text?.trim();
+    if (replyText && replyText.length > 0 && replyText !== prompt.trim()) {
       return {
         ...base,
-        explanation: aiResult.text.trim(),
+        explanation: replyText,
       };
     }
 
@@ -188,11 +263,15 @@ Provide a brief, encouraging 2-sentence explanation of why this feature is ideal
   private static lastAiCheckTime: number = 0;
 
   /**
-   * Fast probe to verify if configured AI provider (e.g. local Ollama) is responsive.
-   * Prevents long connection timeouts when operating offline or during local tests.
+   * Verifies if the active configured AI provider in AiProviderManager is available.
    */
   private static async checkAiAvailability(): Promise<boolean> {
-    if (process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY) {
+    const activeProvider = AiProviderManager.resolveProvider();
+    if (activeProvider === "none" || !AiProviderManager.isConfigured()) {
+      return false;
+    }
+
+    if (activeProvider === "gemini" || activeProvider === "openai") {
       return true;
     }
 
@@ -204,7 +283,7 @@ Provide a brief, encouraging 2-sentence explanation of why this feature is ideal
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 400);
-      const baseUrl = process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
+      const baseUrl = (env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
       const res = await fetch(`${baseUrl}/api/tags`, { signal: controller.signal });
       clearTimeout(timeout);
       this.isAiReachable = res.ok;

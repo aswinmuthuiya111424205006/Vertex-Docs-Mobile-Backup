@@ -44,7 +44,7 @@ async function runPhase2AssistantUsageTests() {
     const signupAResp = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: userAEmail, password: testPassword, fullName: "User A" }),
+      body: JSON.stringify({ email: userAEmail, password: testPassword, fullName: "User A", termsAccepted: true, privacyNoticeAcknowledged: true }),
     });
     const signupAData: any = await signupAResp.json();
     tokenA = signupAData.accessToken;
@@ -53,7 +53,7 @@ async function runPhase2AssistantUsageTests() {
     const signupBResp = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: userBEmail, password: testPassword, fullName: "User B" }),
+      body: JSON.stringify({ email: userBEmail, password: testPassword, fullName: "User B", termsAccepted: true, privacyNoticeAcknowledged: true }),
     });
     const signupBData: any = await signupBResp.json();
     tokenB = signupBData.accessToken;
