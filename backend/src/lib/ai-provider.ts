@@ -95,8 +95,12 @@ export class AiProviderManager {
     if (env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim().length > 0) {
       cleaned = cleaned.split(env.OPENAI_API_KEY.trim()).join("[REDACTED]");
     }
+    if (env.OLLAMA_API_KEY && env.OLLAMA_API_KEY.trim().length > 0) {
+      cleaned = cleaned.split(env.OLLAMA_API_KEY.trim()).join("[REDACTED]");
+    }
 
     cleaned = cleaned.replace(/([?&]key=)[^&\s]+/gi, "$1[REDACTED]");
+    cleaned = cleaned.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]");
     cleaned = cleaned.replace(/AIza[0-9A-Za-z_-]{10,}/g, "[REDACTED_KEY]");
     cleaned = cleaned.replace(/sk-[0-9A-Za-z_-]{10,}/g, "[REDACTED_KEY]");
     return cleaned;
@@ -143,7 +147,7 @@ export class AiProviderManager {
       return {
         configured: this.hasOllamaUrl(),
         activeProvider: "ollama",
-        model: "qwen2.5:1.5b",
+        model: env.OLLAMA_MODEL || "qwen3:1.7b",
       };
     }
 
@@ -464,7 +468,7 @@ export class AiProviderManager {
     options: AiCompletionOptions
   ): Promise<AiCompletionResult> {
     const baseUrl = (env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
-    const model = "qwen2.5:1.5b";
+    const model = env.OLLAMA_MODEL || "qwen3:1.7b";
     const fullPrompt = options.systemPrompt
       ? `${options.systemPrompt}\n\n${prompt}`
       : prompt;
@@ -487,12 +491,30 @@ export class AiProviderManager {
     const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? this.TIMEOUT_MS);
 
     try {
-      const response = await fetch(`${baseUrl}/api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      const apiKey = env.OLLAMA_API_KEY?.trim();
+      if (apiKey) {
+        headers.Authorization = `Bearer ${apiKey}`;
+      }
+
+      let response: globalThis.Response;
+      try {
+        response = await fetch(`${baseUrl}/api/generate`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+      } catch (fetchErr: any) {
+        if (fetchErr?.name === "AbortError") {
+          throw new AppError(504, "AiTimeout", "Ollama completion request timed out.");
+        }
+        throw new AppError(
+          503,
+          "AiProviderUnavailable",
+          `Ollama service is unreachable: ${this.sanitizeErrorMessage(fetchErr?.message || "Connection failed")}`
+        );
+      }
 
       if (!response.ok) {
         const errText = await response.text();

@@ -60,6 +60,108 @@ export class OllamaService {
   private static readonly requestQueue: Array<() => void> = [];
 
   /**
+   * Strips server-side Ollama API keys and Bearer tokens from error messages before logging or returning.
+   */
+  public static sanitizeErrorMessage(rawMessage: string): string {
+    let cleaned = rawMessage || "Unknown Ollama error";
+    const apiKey = env.OLLAMA_API_KEY?.trim();
+    if (apiKey && apiKey.length > 0) {
+      cleaned = cleaned.split(apiKey).join("[REDACTED]");
+    }
+    cleaned = cleaned.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]");
+    return cleaned;
+  }
+
+  /**
+   * Resolves a trusted Ollama base URL, preventing SSRF to arbitrary external hosts.
+   * Allows only the configured OLLAMA_BASE_URL origin or loopback addresses (for local/test use).
+   */
+  public static resolveTrustedBaseUrl(requestedEndpointUrl?: string): string {
+    const configured = (env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
+    if (!requestedEndpointUrl || !requestedEndpointUrl.trim()) {
+      return configured;
+    }
+
+    let parsedRequested: URL;
+    let parsedConfigured: URL;
+    try {
+      parsedRequested = new URL(requestedEndpointUrl.trim());
+      parsedConfigured = new URL(configured);
+    } catch {
+      throw new AppError(400, "BAD_REQUEST", "Invalid Ollama endpoint URL.");
+    }
+
+    if (parsedRequested.protocol !== "http:" && parsedRequested.protocol !== "https:") {
+      throw new AppError(400, "BAD_REQUEST", "Ollama endpoint URL must use http or https.");
+    }
+
+    const host = parsedRequested.hostname.toLowerCase();
+    const isLoopback =
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "[::1]" ||
+      host.startsWith("127.");
+
+    if (parsedRequested.origin === parsedConfigured.origin || isLoopback) {
+      return requestedEndpointUrl.trim().replace(/\/+$/, "");
+    }
+
+    throw new AppError(
+      403,
+      "OLLAMA_ENDPOINT_FORBIDDEN",
+      "Arbitrary external Ollama endpoint URLs are not permitted."
+    );
+  }
+
+  /**
+   * Returns Authorization header ONLY when OLLAMA_API_KEY is configured and target matches configured OLLAMA_BASE_URL.
+   */
+  public static buildAuthHeaders(targetBaseUrl: string): Record<string, string> {
+    const apiKey = env.OLLAMA_API_KEY?.trim();
+    if (!apiKey) {
+      return {};
+    }
+    try {
+      const configured = (env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
+      if (new URL(targetBaseUrl).origin === new URL(configured).origin) {
+        return { Authorization: `Bearer ${apiKey}` };
+      }
+    } catch {
+      // Do not attach credentials to unparseable URLs
+    }
+    return {};
+  }
+
+  /**
+   * Controls remote tunnel-backed Ollama access via OLLAMA_TUNNEL_ACCESS_MODE:
+   * - "allowlist" (default): requires userEmail in OLLAMA_TUNNEL_ALLOWED_EMAILS
+   * - "authenticated": allows any authenticated user with a non-empty verified email
+   * Local loopback Ollama access remains available without tunnel flags.
+   */
+  public static isTunnelAccessAllowedForUser(userEmail?: string, baseUrl?: string): boolean {
+    if (this.getProcessingLocation(baseUrl) === "local") {
+      return true;
+    }
+    if (!env.OLLAMA_TUNNEL_ENABLED || !userEmail || !userEmail.trim()) {
+      return false;
+    }
+    if (env.OLLAMA_TUNNEL_ACCESS_MODE === "authenticated") {
+      return true;
+    }
+    const allowedRaw = env.OLLAMA_TUNNEL_ALLOWED_EMAILS || "";
+    const allowedEmails = allowedRaw
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter((e) => e.length > 0);
+
+    if (allowedEmails.length === 0) {
+      return false;
+    }
+    return allowedEmails.includes(userEmail.trim().toLowerCase());
+  }
+
+  /**
    * Identifies whether the target Ollama endpoint is local (loopback/private on-prem)
    * or remote (cloud egress), determining privacy and consent implications.
    */
@@ -115,7 +217,7 @@ export class OllamaService {
    * Verifies connectivity to the Ollama server and lists installed models.
    */
   public static async getStatus(customBaseUrl?: string, customModel?: string): Promise<OllamaHealthStatus> {
-    const baseUrl = (customBaseUrl || env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
+    const baseUrl = this.resolveTrustedBaseUrl(customBaseUrl);
     const targetModel = customModel || env.OLLAMA_MODEL || "qwen3:1.7b";
     const processingLocation = this.getProcessingLocation(baseUrl);
 
@@ -126,7 +228,10 @@ export class OllamaService {
     try {
       const response = await fetch(`${baseUrl}/api/tags`, {
         method: "GET",
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          ...this.buildAuthHeaders(baseUrl),
+        },
         signal: controller.signal,
       });
 
@@ -187,7 +292,7 @@ export class OllamaService {
    * Multi-turn chat completion using Ollama's native POST /api/chat endpoint.
    */
   public static async chat(params: OllamaChatParams): Promise<OllamaChatResult> {
-    const baseUrl = (params.baseUrl || env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
+    const baseUrl = this.resolveTrustedBaseUrl(params.baseUrl);
     const model = params.model || env.OLLAMA_MODEL || "qwen3:1.7b";
     const timeoutMs = params.timeoutMs || this.DEFAULT_TIMEOUT_MS;
     const processingLocation = this.getProcessingLocation(baseUrl);
@@ -221,7 +326,10 @@ export class OllamaService {
       try {
         response = await fetch(`${baseUrl}/api/chat`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...this.buildAuthHeaders(baseUrl),
+          },
           body: JSON.stringify(payload),
           signal: controller.signal,
         });
@@ -232,17 +340,17 @@ export class OllamaService {
         throw new AppError(
           503,
           "OLLAMA_UNAVAILABLE",
-          `Ollama service is unreachable at ${baseUrl}. Ensure Ollama daemon is running.`
+          `Ollama service is unreachable: ${this.sanitizeErrorMessage(fetchErr?.message || "Connection failed")}`
         );
       }
 
       if (!response.ok) {
-        const errorText = await response.text();
+        const errorText = this.sanitizeErrorMessage(await response.text());
         if (response.status === 404 || errorText.toLowerCase().includes("not found")) {
           throw new AppError(
             404,
             "OLLAMA_MODEL_NOT_FOUND",
-            `Model '${model}' not found on Ollama server at ${baseUrl}. Run 'ollama pull ${model}' first.`
+            `Model '${model}' not found on Ollama server. Run 'ollama pull ${model}' first.`
           );
         }
         throw new AppError(
@@ -281,7 +389,7 @@ export class OllamaService {
   public static async *chatStream(
     params: OllamaChatParams
   ): AsyncGenerator<OllamaStreamChunk, void, unknown> {
-    const baseUrl = (params.baseUrl || env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
+    const baseUrl = this.resolveTrustedBaseUrl(params.baseUrl);
     const model = params.model || env.OLLAMA_MODEL || "qwen3:1.7b";
     const timeoutMs = params.timeoutMs || this.DEFAULT_TIMEOUT_MS;
 
@@ -313,7 +421,10 @@ export class OllamaService {
       try {
         response = await fetch(`${baseUrl}/api/chat`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...this.buildAuthHeaders(baseUrl),
+          },
           body: JSON.stringify(payload),
           signal: controller.signal,
         });
@@ -324,17 +435,17 @@ export class OllamaService {
         throw new AppError(
           503,
           "OLLAMA_UNAVAILABLE",
-          `Ollama service is unreachable at ${baseUrl}. Ensure Ollama daemon is running.`
+          `Ollama service is unreachable: ${this.sanitizeErrorMessage(fetchErr?.message || "Connection failed")}`
         );
       }
 
       if (!response.ok) {
-        const errorText = await response.text();
+        const errorText = this.sanitizeErrorMessage(await response.text());
         if (response.status === 404 || errorText.toLowerCase().includes("not found")) {
           throw new AppError(
             404,
             "OLLAMA_MODEL_NOT_FOUND",
-            `Model '${model}' not found on Ollama server at ${baseUrl}.`
+            `Model '${model}' not found on Ollama server.`
           );
         }
         throw new AppError(

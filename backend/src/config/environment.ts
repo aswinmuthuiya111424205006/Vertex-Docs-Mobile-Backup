@@ -54,8 +54,16 @@ const envSchema = z.object({
   ),
   AI_PROVIDER: z.string().optional().default("auto"), // "openai" | "gemini" | "ollama" | "microservice" | "auto"
   OLLAMA_BASE_URL: z.string().optional().default("http://127.0.0.1:11434"),
+  OLLAMA_API_KEY: z.string().optional().default(""),
   OLLAMA_MODEL: z.string().optional().default("qwen3:1.7b"),
   OLLAMA_TIMEOUT_MS: z.coerce.number().optional().default(60000),
+  OLLAMA_TUNNEL_ENABLED: z
+    .preprocess((val) => val === "true" || val === true, z.boolean())
+    .default(false),
+  OLLAMA_TUNNEL_ACCESS_MODE: z
+    .enum(["allowlist", "authenticated"])
+    .default("allowlist"),
+  OLLAMA_TUNNEL_ALLOWED_EMAILS: z.string().optional().default(""),
   // Razorpay Payment Gateway Configuration
   RAZORPAY_KEY_ID: z.string().optional().default(""),
   RAZORPAY_KEY_SECRET: z.string().optional().default(""),

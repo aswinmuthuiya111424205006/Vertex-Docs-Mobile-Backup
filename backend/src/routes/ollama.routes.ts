@@ -62,8 +62,17 @@ ollamaRouter.get("/status", async (req: Request, res: Response, next: NextFuncti
   try {
     const customEndpoint = typeof req.query.endpointUrl === "string" ? req.query.endpointUrl : undefined;
     const customModel = typeof req.query.model === "string" ? req.query.model : undefined;
+    const trustedBaseUrl = OllamaService.resolveTrustedBaseUrl(customEndpoint);
 
-    const health = await OllamaService.getStatus(customEndpoint, customModel);
+    if (!OllamaService.isTunnelAccessAllowedForUser(req.user?.email, trustedBaseUrl)) {
+      return res.status(403).json({
+        error: "Forbidden",
+        code: "OLLAMA_TUNNEL_FORBIDDEN",
+        message: "Remote Ollama tunnel access is restricted to authorized development test users.",
+      });
+    }
+
+    const health = await OllamaService.getStatus(trustedBaseUrl, customModel);
     const quota = req.user ? await OllamaQuotaService.getQuotaStatus(req.user.id) : null;
 
     res.json({
@@ -103,8 +112,21 @@ ollamaRouter.post("/chat", async (req: Request, res: Response, next: NextFunctio
 
   const { messages, model, endpointUrl, timeoutMs, requireCloud, options, toolSelection } = parseResult.data;
   const targetModel = model || env.OLLAMA_MODEL || "qwen3:1.7b";
-  const baseUrl = endpointUrl || env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
+  let baseUrl: string;
+  try {
+    baseUrl = OllamaService.resolveTrustedBaseUrl(endpointUrl ?? undefined);
+  } catch (urlErr) {
+    return next(urlErr);
+  }
   const processingLocation = OllamaService.getProcessingLocation(baseUrl);
+
+  if (!OllamaService.isTunnelAccessAllowedForUser(req.user?.email, baseUrl)) {
+    return res.status(403).json({
+      error: "Forbidden",
+      code: "OLLAMA_TUNNEL_FORBIDDEN",
+      message: "Remote Ollama tunnel access is restricted to authorized development test users.",
+    });
+  }
 
   const sanitizedOptions: OllamaChatOptions | undefined = options
     ? {
@@ -219,8 +241,21 @@ ollamaRouter.post("/chat/stream", async (req: Request, res: Response, next: Next
 
   const { messages, model, endpointUrl, timeoutMs, requireCloud, options } = parseResult.data;
   const targetModel = model || env.OLLAMA_MODEL || "qwen3:1.7b";
-  const baseUrl = endpointUrl || env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
+  let baseUrl: string;
+  try {
+    baseUrl = OllamaService.resolveTrustedBaseUrl(endpointUrl ?? undefined);
+  } catch (urlErr) {
+    return next(urlErr);
+  }
   const processingLocation = OllamaService.getProcessingLocation(baseUrl);
+
+  if (!OllamaService.isTunnelAccessAllowedForUser(req.user?.email, baseUrl)) {
+    return res.status(403).json({
+      error: "Forbidden",
+      code: "OLLAMA_TUNNEL_FORBIDDEN",
+      message: "Remote Ollama tunnel access is restricted to authorized development test users.",
+    });
+  }
 
   const sanitizedOptions: OllamaChatOptions | undefined = options
     ? {
