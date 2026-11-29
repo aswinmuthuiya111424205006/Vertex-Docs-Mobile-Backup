@@ -73,7 +73,7 @@ async function runTests() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password: pw, deviceInfo: "Test Suite" }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as any;
       return { status: res.status, json };
     };
 
@@ -188,7 +188,7 @@ async function runTests() {
         }),
       });
       assert(createAnn.status === 201, `Expected 201 creating announcement, got ${createAnn.status}`);
-      const annJson = await createAnn.json();
+      const annJson = (await createAnn.json()) as any;
       createdAnnouncementId = annJson.data.id;
 
       const denyPay = await fetch(`${apiBase}/admin/payments`, {
@@ -256,7 +256,7 @@ async function runTests() {
         headers: { Authorization: `Bearer ${superToken}` },
       });
       assert(logsRes.status === 200, "Audit logs must return 200");
-      const logsJson = await logsRes.json();
+      const logsJson = (await logsRes.json()) as any;
       const actions = (logsJson.data.items as Array<{ action: string }>).map((i) => i.action);
       assert(actions.includes("USER_SUSPENDED"), "Audit logs must record USER_SUSPENDED");
       assert(actions.includes("USER_REACTIVATED"), "Audit logs must record USER_REACTIVATED");
