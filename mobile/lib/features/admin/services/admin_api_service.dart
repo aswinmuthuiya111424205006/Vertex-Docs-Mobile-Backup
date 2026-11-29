@@ -5,55 +5,79 @@ import '../../../core/network/api_client.dart';
 class AdminDashboardStats {
   final int totalUsers;
   final int activeUsers;
-  final int deactivatedUsers;
+  final int suspendedUsers;
+  final int newRegistrations;
   final int freeUsers;
-  final int proUsers;
-  final int enterpriseUsers;
+  final int premiumUsers;
+  final int verifiedRevenuePaise;
+  final int successfulPayments;
+  final int failedPayments;
   final int totalDocuments;
-  final String totalStorageBytes;
-  final int totalAuditLogs;
-  final String nodeVersion;
-  final int uptimeSeconds;
+  final int totalStorageBytes;
+  final int completedDocumentOps;
+  final int failedDocumentOps;
+  final int aiRequests;
   final String databaseStatus;
-  final List<AdminUserItem> recentUsers;
+  final String aiStatus;
+  final String storageStatus;
+  final int uptimeSeconds;
+  final String nodeVersion;
+  final String? generatedAt;
+  final List<Map<String, dynamic>> recentActivity;
 
   AdminDashboardStats({
     required this.totalUsers,
     required this.activeUsers,
-    required this.deactivatedUsers,
+    required this.suspendedUsers,
+    required this.newRegistrations,
     required this.freeUsers,
-    required this.proUsers,
-    required this.enterpriseUsers,
+    required this.premiumUsers,
+    required this.verifiedRevenuePaise,
+    required this.successfulPayments,
+    required this.failedPayments,
     required this.totalDocuments,
     required this.totalStorageBytes,
-    required this.totalAuditLogs,
-    required this.nodeVersion,
-    required this.uptimeSeconds,
+    required this.completedDocumentOps,
+    required this.failedDocumentOps,
+    required this.aiRequests,
     required this.databaseStatus,
-    required this.recentUsers,
+    required this.aiStatus,
+    required this.storageStatus,
+    required this.uptimeSeconds,
+    required this.nodeVersion,
+    this.generatedAt,
+    required this.recentActivity,
   });
 
   factory AdminDashboardStats.fromJson(Map<String, dynamic> json) {
-    final plan = json['planBreakdown'] as Map<String, dynamic>? ?? {};
-    final system = json['system'] as Map<String, dynamic>? ?? {};
-    final recent = (json['recentUsers'] as List<dynamic>? ?? [])
-        .map((u) => AdminUserItem.fromJson(u as Map<String, dynamic>))
+    final kpis = json['kpis'] as Map<String, dynamic>? ?? json;
+    final sys = json['system'] as Map<String, dynamic>? ?? {};
+    final recent = (json['recentActivity'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
 
     return AdminDashboardStats(
-      totalUsers: (json['totalUsers'] as num?)?.toInt() ?? 0,
-      activeUsers: (json['activeUsers'] as num?)?.toInt() ?? 0,
-      deactivatedUsers: (json['deactivatedUsers'] as num?)?.toInt() ?? 0,
-      freeUsers: (plan['free'] as num?)?.toInt() ?? 0,
-      proUsers: (plan['pro'] as num?)?.toInt() ?? 0,
-      enterpriseUsers: (plan['enterprise'] as num?)?.toInt() ?? 0,
-      totalDocuments: (json['totalDocuments'] as num?)?.toInt() ?? 0,
-      totalStorageBytes: json['totalStorageBytes']?.toString() ?? '0',
-      totalAuditLogs: (json['totalAuditLogs'] as num?)?.toInt() ?? 0,
-      nodeVersion: system['nodeVersion']?.toString() ?? 'N/A',
-      uptimeSeconds: (system['uptimeSeconds'] as num?)?.toInt() ?? 0,
-      databaseStatus: system['databaseStatus']?.toString() ?? 'ONLINE',
-      recentUsers: recent,
+      totalUsers: (kpis['totalUsers'] as num?)?.toInt() ?? 0,
+      activeUsers: (kpis['activeUsers'] as num?)?.toInt() ?? 0,
+      suspendedUsers: (kpis['suspendedUsers'] as num?)?.toInt() ?? 0,
+      newRegistrations: (kpis['newRegistrations'] as num?)?.toInt() ?? 0,
+      freeUsers: (kpis['freeSubscriptions'] as num?)?.toInt() ?? 0,
+      premiumUsers: (kpis['premiumSubscriptions'] as num?)?.toInt() ?? 0,
+      verifiedRevenuePaise: (kpis['verifiedRevenuePaise'] as num?)?.toInt() ?? 0,
+      successfulPayments: (kpis['successfulPayments'] as num?)?.toInt() ?? 0,
+      failedPayments: (kpis['failedPayments'] as num?)?.toInt() ?? 0,
+      totalDocuments: (kpis['totalDocuments'] as num?)?.toInt() ?? 0,
+      totalStorageBytes: (kpis['totalStorageBytes'] as num?)?.toInt() ?? 0,
+      completedDocumentOps: (kpis['completedDocumentOps'] as num?)?.toInt() ?? 0,
+      failedDocumentOps: (kpis['failedDocumentOps'] as num?)?.toInt() ?? 0,
+      aiRequests: (kpis['aiRequests'] as num?)?.toInt() ?? 0,
+      databaseStatus: sys['databaseStatus']?.toString() ?? 'UNKNOWN',
+      aiStatus: sys['aiStatus']?.toString() ?? 'UNKNOWN',
+      storageStatus: sys['storageStatus']?.toString() ?? 'UNKNOWN',
+      uptimeSeconds: (sys['uptimeSeconds'] as num?)?.toInt() ?? 0,
+      nodeVersion: sys['nodeVersion']?.toString() ?? 'N/A',
+      generatedAt: json['generatedAt']?.toString(),
+      recentActivity: recent,
     );
   }
 }
@@ -65,6 +89,7 @@ class AdminUserItem {
   final String role;
   final bool isActive;
   final String storagePlan;
+  final String subscriptionStatus;
   final String storageUsedBytes;
   final int documentsCount;
   final DateTime? createdAt;
@@ -76,6 +101,7 @@ class AdminUserItem {
     required this.role,
     required this.isActive,
     required this.storagePlan,
+    required this.subscriptionStatus,
     required this.storageUsedBytes,
     this.documentsCount = 0,
     this.createdAt,
@@ -89,44 +115,49 @@ class AdminUserItem {
       role: json['role']?.toString() ?? 'USER',
       isActive: json['isActive'] ?? json['is_active'] ?? true,
       storagePlan: json['storagePlan']?.toString() ?? 'FREE',
+      subscriptionStatus: json['subscriptionStatus']?.toString() ?? 'FREE',
       storageUsedBytes: json['storageUsedBytes']?.toString() ?? '0',
       documentsCount: (json['documentsCount'] as num?)?.toInt() ?? 0,
-      createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
     );
   }
 }
 
 class AdminAuditLogItem {
   final String id;
-  final String requestId;
   final String action;
   final String actorEmail;
-  final String? actorName;
-  final String? details;
-  final String? ipAddress;
-  final DateTime? timestamp;
+  final String actorRole;
+  final String result;
+  final String? targetType;
+  final String? targetId;
+  final DateTime? createdAt;
 
   AdminAuditLogItem({
     required this.id,
-    required this.requestId,
     required this.action,
     required this.actorEmail,
-    this.actorName,
-    this.details,
-    this.ipAddress,
-    this.timestamp,
+    required this.actorRole,
+    required this.result,
+    this.targetType,
+    this.targetId,
+    this.createdAt,
   });
 
   factory AdminAuditLogItem.fromJson(Map<String, dynamic> json) {
     return AdminAuditLogItem(
       id: json['id']?.toString() ?? '',
-      requestId: json['requestId']?.toString() ?? '',
       action: json['action']?.toString() ?? '',
       actorEmail: json['actorEmail']?.toString() ?? '',
-      actorName: json['actorName']?.toString(),
-      details: json['details']?.toString(),
-      ipAddress: json['ipAddress']?.toString(),
-      timestamp: json['timestamp'] != null ? DateTime.tryParse(json['timestamp'].toString()) : null,
+      actorRole: json['actorRole']?.toString() ?? '',
+      result: json['result']?.toString() ?? 'SUCCESS',
+      targetType: json['targetType']?.toString(),
+      targetId: json['targetId']?.toString(),
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
     );
   }
 }
@@ -136,17 +167,22 @@ class AdminApiService {
   factory AdminApiService() => _instance;
   AdminApiService._internal();
 
-  Future<AdminDashboardStats> getDashboardStats() async {
+  Future<Map<String, dynamic>> _getDataMap(String endpoint) async {
     try {
-      final res = await ApiClient.get(ApiEndpoints.adminDashboard);
+      final res = await ApiClient.get(endpoint);
       if (res is Map && res['data'] is Map) {
-        return AdminDashboardStats.fromJson(Map<String, dynamic>.from(res['data']));
+        return Map<String, dynamic>.from(res['data']);
       }
-      throw Exception('Unexpected dashboard response format');
+      throw Exception('Unexpected response format');
     } catch (e) {
-      debugPrint('[AdminApiService] getDashboardStats error: $e');
+      debugPrint('[AdminApiService] GET $endpoint error: $e');
       rethrow;
     }
+  }
+
+  Future<AdminDashboardStats> getDashboardStats({int days = 30}) async {
+    final data = await _getDataMap('${ApiEndpoints.adminDashboard}?days=$days');
+    return AdminDashboardStats.fromJson(data);
   }
 
   Future<List<AdminUserItem>> listUsers({
@@ -154,65 +190,126 @@ class AdminApiService {
     int limit = 20,
     String? search,
     String? role,
+    String? status,
   }) async {
-    try {
-      var query = 'page=$page&limit=$limit';
-      if (search != null && search.trim().isNotEmpty) {
-        query += '&search=${Uri.encodeComponent(search.trim())}';
-      }
-      if (role != null && role.trim().isNotEmpty) {
-        query += '&role=${Uri.encodeComponent(role.trim())}';
-      }
-
-      final res = await ApiClient.get('${ApiEndpoints.adminUsers}?$query');
-      if (res is Map && res['data'] is List) {
-        return (res['data'] as List)
-            .map((u) => AdminUserItem.fromJson(u as Map<String, dynamic>))
-            .toList();
-      }
-      return [];
-    } catch (e) {
-      debugPrint('[AdminApiService] listUsers error: $e');
-      rethrow;
+    var query = 'page=$page&limit=$limit';
+    if (search != null && search.trim().isNotEmpty) {
+      query += '&search=${Uri.encodeComponent(search.trim())}';
     }
+    if (role != null && role.trim().isNotEmpty && role != 'ALL') {
+      query += '&role=${Uri.encodeComponent(role.trim())}';
+    }
+    if (status != null && status.trim().isNotEmpty && status != 'ALL') {
+      query += '&status=${Uri.encodeComponent(status.trim())}';
+    }
+    final data = await _getDataMap('${ApiEndpoints.adminUsers}?$query');
+    final items = data['items'] as List<dynamic>? ?? [];
+    return items
+        .map((u) => AdminUserItem.fromJson(Map<String, dynamic>.from(u as Map)))
+        .toList();
   }
 
-  Future<void> updateUserStatus(String userId, bool isActive) async {
-    try {
-      await ApiClient.patch(
-        ApiEndpoints.adminUserStatus(userId),
-        body: {'isActive': isActive},
-      );
-    } catch (e) {
-      debugPrint('[AdminApiService] updateUserStatus error: $e');
-      rethrow;
-    }
+  Future<void> updateUserStatus(String userId, bool isActive, {String? reason}) async {
+    await ApiClient.patch(
+      ApiEndpoints.adminUserStatus(userId),
+      body: {'isActive': isActive, 'reason': ?reason},
+    );
   }
 
   Future<void> updateUserRole(String userId, String role) async {
-    try {
-      await ApiClient.patch(
-        ApiEndpoints.adminUserRole(userId),
-        body: {'role': role},
-      );
-    } catch (e) {
-      debugPrint('[AdminApiService] updateUserRole error: $e');
-      rethrow;
-    }
+    await ApiClient.patch(
+      ApiEndpoints.adminUserRole(userId),
+      body: {'role': role},
+    );
   }
 
+  Future<Map<String, dynamic>> getSubscriptions() =>
+      _getDataMap(ApiEndpoints.adminSubscriptions);
+
+  Future<Map<String, dynamic>> getPayments({String status = 'ALL'}) =>
+      _getDataMap('${ApiEndpoints.adminPayments}?status=$status');
+
+  Future<void> refundPayment(String paymentId, String reason) async {
+    await ApiClient.post(
+      ApiEndpoints.adminPaymentRefund(paymentId),
+      body: {'reason': reason},
+    );
+  }
+
+  Future<Map<String, dynamic>> getAiManagement() =>
+      _getDataMap(ApiEndpoints.adminAi);
+
+  Future<Map<String, dynamic>> getDocumentAnalytics({int days = 30}) =>
+      _getDataMap('${ApiEndpoints.adminDocumentsAnalytics}?days=$days');
+
+  Future<Map<String, dynamic>> getStorageOverview() =>
+      _getDataMap(ApiEndpoints.adminStorage);
+
+  Future<List<Map<String, dynamic>>> getNotifications() async {
+    final data = await _getDataMap(ApiEndpoints.adminNotifications);
+    return (data['items'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<void> createAnnouncement({
+    required String title,
+    required String message,
+    String category = 'GENERAL',
+    String severity = 'INFO',
+  }) async {
+    await ApiClient.post(
+      ApiEndpoints.adminNotifications,
+      body: {
+        'title': title,
+        'message': message,
+        'category': category,
+        'severity': severity,
+        'status': 'DRAFT',
+      },
+    );
+  }
+
+  Future<void> publishAnnouncement(String id) async {
+    await ApiClient.post(ApiEndpoints.adminNotificationPublish(id), body: {});
+  }
+
+  Future<List<Map<String, dynamic>>> getSupportTickets() async {
+    final data = await _getDataMap(ApiEndpoints.adminSupport);
+    return (data['items'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<void> replySupportTicket(String id, String message) async {
+    await ApiClient.post(
+      ApiEndpoints.adminSupportReply(id),
+      body: {'message': message},
+    );
+  }
+
+  Future<Map<String, dynamic>> getSystemHealth() =>
+      _getDataMap(ApiEndpoints.adminSystemHealth);
+
   Future<List<AdminAuditLogItem>> getAuditLogs({int limit = 50}) async {
-    try {
-      final res = await ApiClient.get('${ApiEndpoints.adminAuditLogs}?limit=$limit');
-      if (res is Map && res['data'] is List) {
-        return (res['data'] as List)
-            .map((item) => AdminAuditLogItem.fromJson(item as Map<String, dynamic>))
-            .toList();
-      }
-      return [];
-    } catch (e) {
-      debugPrint('[AdminApiService] getAuditLogs error: $e');
-      rethrow;
-    }
+    final data = await _getDataMap('${ApiEndpoints.adminAuditLogs}?limit=$limit');
+    final items = data['items'] as List<dynamic>? ?? [];
+    return items
+        .map((item) => AdminAuditLogItem.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
+  }
+
+  Future<void> updateOwnEmail(String newEmail, String currentPassword) async {
+    await ApiClient.patch(
+      ApiEndpoints.adminSettingsEmail,
+      body: {'newEmail': newEmail, 'currentPassword': currentPassword},
+    );
+  }
+
+  Future<void> updateOwnPassword(String currentPassword, String newPassword) async {
+    await ApiClient.patch(
+      ApiEndpoints.adminSettingsPassword,
+      body: {'currentPassword': currentPassword, 'newPassword': newPassword},
+    );
   }
 }

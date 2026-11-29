@@ -114,10 +114,27 @@ class ApiEndpoints {
   static const String ollamaToolsCatalog = '/ollama/tools/catalog';
   static const String ollamaToolsValidate = '/ollama/tools/validate';
 
-  // Admin Panel & Management (RBAC: MAIN_ADMIN, TEAM_ADMIN)
+  // Admin Panel & Management (RBAC: SUPER_ADMIN, OPERATIONS_ADMIN, FINANCE_ADMIN, SUPPORT_ADMIN)
+  static const String adminAuthMe = '/admin/auth/me';
   static const String adminDashboard = '/admin/dashboard';
   static const String adminUsers = '/admin/users';
+  static String adminUserDetail(String id) => '/admin/users/$id';
   static String adminUserStatus(String id) => '/admin/users/$id/status';
   static String adminUserRole(String id) => '/admin/users/$id/role';
+  static const String adminRoles = '/admin/roles';
+  static const String adminSubscriptions = '/admin/subscriptions';
+  static const String adminPayments = '/admin/payments';
+  static String adminPaymentRefund(String id) => '/admin/payments/$id/refund';
+  static const String adminAi = '/admin/ai';
+  static const String adminDocumentsAnalytics = '/admin/documents/analytics';
+  static const String adminStorage = '/admin/storage';
+  static const String adminNotifications = '/admin/notifications';
+  static String adminNotificationPublish(String id) => '/admin/notifications/$id/publish';
+  static const String adminSupport = '/admin/support';
+  static String adminSupportDetail(String id) => '/admin/support/$id';
+  static String adminSupportReply(String id) => '/admin/support/$id/reply';
+  static const String adminSystemHealth = '/admin/system/health';
   static const String adminAuditLogs = '/admin/audit-logs';
+  static const String adminSettingsEmail = '/admin/settings/email';
+  static const String adminSettingsPassword = '/admin/settings/password';
 }

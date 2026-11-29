@@ -14,7 +14,11 @@ export class AuthController {
 
   public static async login(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await AuthService.login(req.body);
+      const result = await AuthService.login({
+        ...req.body,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
       // Reset account failure counter on confirmed successful login
       if (req.body?.email && typeof req.body.email === "string") {
         resetAccountLoginAttempts(req.body.email);

@@ -41,6 +41,12 @@ model User {
   marketingOptIn       Boolean   @default(false) @map("marketing_opt_in")
   marketingOptInAt     DateTime? @map("marketing_opt_in_at")
 
+  // Admin & Account Lifecycle Metadata (Additive)
+  suspendedAt          DateTime? @map("suspended_at")
+  suspendedReason      String?   @map("suspended_reason")
+  deletionRequestedAt  DateTime? @map("deletion_requested_at")
+  lastLoginAt          DateTime? @map("last_login_at")
+
   consentLogs              ConsentAuditLog[]
   documents                Document[]
   refreshTokens            RefreshToken[]
@@ -61,6 +67,13 @@ model User {
   assistantConversations   AssistantConversation[]
   assistantDailyUsages     AssistantDailyUsage[]
   usageEvents              UsageEvent[]
+  adminAuditLogs           AdminAuditLog[]           @relation("AdminAuditActor")
+  adminLoginHistories      AdminLoginHistory[]
+  documentOperationLogs    DocumentOperationLog[]
+  supportTickets           SupportTicket[]           @relation("SupportTicketUser")
+  assignedSupportTickets   SupportTicket[]           @relation("SupportTicketAssignee")
+  supportTicketMessages    SupportTicketMessage[]
+  announcements            Announcement[]
 
   @@map("users")
 }
@@ -626,4 +639,129 @@ model ConsentAuditLog {
   @@index([userId, consentType])
   @@index([userHash])
   @@map("consent_audit_logs")
+}
+
+// ==============================================================================
+// ADMIN CONTROL CENTER MODELS (ADDITIVE)
+// ==============================================================================
+
+model AdminAuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?  @map("actor_id")
+  actor      User?    @relation("AdminAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorEmail String   @map("actor_email")
+  actorRole  String   @map("actor_role")
+  action     String
+  targetType String?  @map("target_type")
+  targetId   String?  @map("target_id")
+  result     String   @default("SUCCESS") // "SUCCESS" | "FAILURE" | "DENIED"
+  metadata   Json?
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([actorId])
+  @@index([action])
+  @@index([targetType])
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
+
+model AdminLoginHistory {
+  id            String   @id @default(uuid())
+  userId        String?  @map("user_id")
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email         String
+  role          String?
+  success       Boolean
+  failureReason String?  @map("failure_reason")
+  ipAddress     String?  @map("ip_address")
+  userAgent     String?  @map("user_agent")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([email])
+  @@index([success])
+  @@index([createdAt])
+  @@map("admin_login_history")
+}
+
+model DocumentOperationLog {
+  id            String   @id @default(uuid())
+  userId        String?  @map("user_id")
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  operationType String   @map("operation_type")
+  status        String   // "SUCCESS" | "FAILED"
+  durationMs    Int?     @map("duration_ms")
+  errorCode     String?  @map("error_code")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([operationType])
+  @@index([status])
+  @@index([createdAt])
+  @@index([userId])
+  @@map("document_operation_logs")
+}
+
+model SupportTicket {
+  id              String    @id @default(uuid())
+  userId          String?   @map("user_id")
+  user            User?     @relation("SupportTicketUser", fields: [userId], references: [id], onDelete: SetNull)
+  userEmail       String    @map("user_email")
+  subject         String
+  category        String    @default("GENERAL") // "BILLING" | "TECHNICAL" | "ACCOUNT" | "DOCUMENT_TOOL" | "AI_ASSISTANT" | "GENERAL"
+  priority        String    @default("MEDIUM") // "LOW" | "MEDIUM" | "HIGH" | "URGENT"
+  status          String    @default("OPEN") // "OPEN" | "IN_PROGRESS" | "WAITING_USER" | "RESOLVED" | "CLOSED"
+  assignedAdminId String?   @map("assigned_admin_id")
+  assignedAdmin   User?     @relation("SupportTicketAssignee", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+  resolvedAt      DateTime? @map("resolved_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  messages SupportTicketMessage[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([priority])
+  @@index([assignedAdminId])
+  @@index([createdAt])
+  @@map("support_tickets")
+}
+
+model SupportTicketMessage {
+  id             String        @id @default(uuid())
+  ticketId       String        @map("ticket_id")
+  ticket         SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderId       String?       @map("sender_id")
+  sender         User?         @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  senderRole     String        @map("sender_role") // "USER" | "ADMIN"
+  message        String        @db.Text
+  isInternalNote Boolean       @default(false) @map("is_internal_note")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  @@index([ticketId])
+  @@index([createdAt])
+  @@map("support_ticket_messages")
+}
+
+model Announcement {
+  id            String    @id @default(uuid())
+  title         String
+  message       String    @db.Text
+  category      String    @default("GENERAL") // "GENERAL" | "MAINTENANCE" | "FEATURE" | "SECURITY"
+  severity      String    @default("INFO") // "INFO" | "WARNING" | "CRITICAL"
+  status        String    @default("DRAFT") // "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED"
+  scheduledAt   DateTime? @map("scheduled_at")
+  publishedAt   DateTime? @map("published_at")
+  expiresAt     DateTime? @map("expires_at")
+  createdById   String?   @map("created_by_id")
+  createdBy     User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  deliveryCount Int       @default(0) @map("delivery_count")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([publishedAt])
+  @@index([scheduledAt])
+  @@map("announcements")
 }

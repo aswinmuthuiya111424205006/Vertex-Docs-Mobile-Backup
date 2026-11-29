@@ -29,6 +29,7 @@ import 'features/payments/providers/payment_provider.dart';
 import 'features/payments/presentation/screens/payment_history_screen.dart';
 import 'features/legal/screens/terms_of_service_screen.dart';
 import 'features/legal/screens/privacy_policy_screen.dart';
+import 'features/admin/screens/admin_dashboard_screen.dart';
 
 class VertexDocsApp extends StatelessWidget {
   final ThemeMode? initialThemeMode;
@@ -97,6 +98,7 @@ class VertexDocsApp extends StatelessWidget {
                       const PaymentHistoryScreen(),
                   '/legal/terms': (context) => const TermsOfServiceScreen(),
                   '/legal/privacy': (context) => const PrivacyPolicyScreen(),
+                  '/admin': (context) => const AdminDashboardScreen(),
                 },
               );
             },

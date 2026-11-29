@@ -4,12 +4,45 @@ import { requireCloudAccess } from "../middlewares/subscription.middleware";
 import { pdfUpload, documentUpload } from "../middlewares/upload.middleware";
 import { PdfController } from "../controllers/pdf.controller";
 import { PdfAiController } from "../controllers/pdf-ai.controller";
+import {
+  DocumentOperationLogService,
+  DocumentOperationType,
+} from "../services/document-operation-log.service";
 
 export const pdfRouter = Router();
+
+function mapPdfPathToOp(path: string): DocumentOperationType {
+  if (path.includes("merge")) return "PDF_MERGE";
+  if (path.includes("split") || path.includes("remove-pages") || path.includes("extract-pages") || path.includes("organize")) return "PDF_SPLIT";
+  if (path.includes("compress")) return "PDF_COMPRESS";
+  if (path.includes("scan")) return "PDF_SCAN";
+  if (path.includes("hwp")) return "HWP_TO_PDF";
+  if (path.includes("word-to-pdf") || path.includes("docx-to-pdf")) return "WORD_TO_PDF";
+  if (path.includes("pdf-to-word") || path.includes("to-docx")) return "PDF_TO_WORD";
+  if (path.includes("translate")) return "PDF_TRANSLATE";
+  if (path.includes("ocr")) return "PDF_OCR";
+  if (path.includes("edit") || path.includes("watermark") || path.includes("redact") || path.includes("sign")) return "PDF_EDIT";
+  return "OTHER";
+}
 
 // All PDF processing routes require authentication and active cloud subscription access
 pdfRouter.use(authenticateToken);
 pdfRouter.use(requireCloudAccess);
+pdfRouter.use((req, res, next) => {
+  const start = Date.now();
+  res.on("finish", () => {
+    if (req.method === "POST") {
+      void DocumentOperationLogService.record({
+        userId: req.user?.id,
+        operationType: mapPdfPathToOp(req.path.toLowerCase()),
+        status: res.statusCode < 400 ? "SUCCESS" : "FAILED",
+        durationMs: Date.now() - start,
+        errorCode: res.statusCode >= 400 ? `HTTP_${res.statusCode}` : null,
+      });
+    }
+  });
+  next();
+});
 
 // 1. POST /api/pdf/merge - Merge multiple uploaded PDFs or cloud document IDs
 pdfRouter.post(

@@ -3,6 +3,7 @@ class UserModel {
   final String email;
   final String? fullName;
   final String role;
+  final List<String> adminPermissions;
   final bool isActive;
   final String storagePlan;
   final String subscriptionStatus;
@@ -25,6 +26,7 @@ class UserModel {
     required this.email,
     this.fullName,
     this.role = 'USER',
+    this.adminPermissions = const [],
     this.isActive = true,
     this.storagePlan = 'FREE',
     this.subscriptionStatus = 'FREE',
@@ -59,12 +61,29 @@ class UserModel {
 
   bool get isFreePlan => !hasCloudAccess && !isSubscriptionActive;
 
-  bool get isAdmin =>
-      role.toUpperCase() == 'MAIN_ADMIN' ||
-      role.toUpperCase() == 'TEAM_ADMIN' ||
-      role.toUpperCase() == 'ADMIN';
+  bool get isAdmin {
+    final upper = role.toUpperCase();
+    return upper == 'SUPER_ADMIN' ||
+        upper == 'OPERATIONS_ADMIN' ||
+        upper == 'FINANCE_ADMIN' ||
+        upper == 'SUPPORT_ADMIN' ||
+        upper == 'MAIN_ADMIN' ||
+        upper == 'TEAM_ADMIN' ||
+        upper == 'ADMIN';
+  }
 
-  bool get isMainAdmin => role.toUpperCase() == 'MAIN_ADMIN';
+  bool get isMainAdmin {
+    final upper = role.toUpperCase();
+    return upper == 'SUPER_ADMIN' || upper == 'MAIN_ADMIN';
+  }
+
+  bool get isSuperAdmin => isMainAdmin;
+
+  bool hasAdminPermission(String permission) {
+    if (!isAdmin) return false;
+    if (isSuperAdmin) return true;
+    return adminPermissions.contains(permission);
+  }
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     final plan = json['storagePlan']?.toString() ??
@@ -94,6 +113,10 @@ class UserModel {
       email: json['email']?.toString() ?? '',
       fullName: json['fullName']?.toString() ?? json['full_name']?.toString(),
       role: json['role']?.toString() ?? 'USER',
+      adminPermissions: (json['adminPermissions'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
       isActive: json['isActive'] ?? json['is_active'] ?? true,
       storagePlan: plan,
       subscriptionStatus: status,

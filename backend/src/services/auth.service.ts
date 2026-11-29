@@ -25,6 +25,8 @@ import {
   SafeUserProfile,
 } from "../types/auth.types";
 import { EmailService } from "./email.service";
+import { AdminAuditService } from "./admin-audit.service";
+import { getPermissionsForRole, isAdminRole } from "../config/admin-rbac";
 
 // Precomputed valid bcrypt hash for constant-time comparison when email is not found
 // Prevents user enumeration via timing attack
@@ -213,13 +215,22 @@ export class AuthService {
   /**
    * Authenticates user credentials and issues an access token + hashed refresh token.
    */
-  public static async login(input: LoginInput): Promise<LoginResponse> {
+  public static async login(
+    input: LoginInput & { userAgent?: string }
+  ): Promise<LoginResponse> {
     const user = await prisma.user.findUnique({
       where: { email: input.email },
     });
 
     if (!user || !user.passwordHash) {
       await verifyPassword(input.password, DUMMY_BCRYPT_HASH);
+      await AdminAuditService.recordLoginAttempt({
+        email: input.email,
+        success: false,
+        failureReason: "INVALID_CREDENTIALS",
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+      });
       throw new AppError(
         401,
         "Unauthorized",
@@ -229,6 +240,29 @@ export class AuthService {
 
     const isMatch = await verifyPassword(input.password, user.passwordHash);
     if (!isMatch) {
+      await AdminAuditService.recordLoginAttempt({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        success: false,
+        failureReason: "WRONG_PASSWORD",
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+      });
+      if (isAdminRole(user.role)) {
+        await AdminAuditService.log({
+          actorId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role,
+          action: "ADMIN_LOGIN_FAILED",
+          targetType: "USER",
+          targetId: user.id,
+          result: "FAILURE",
+          metadata: { reason: "WRONG_PASSWORD" },
+          ipAddress: input.ipAddress,
+          userAgent: input.userAgent,
+        });
+      }
       throw new AppError(
         401,
         "Unauthorized",
@@ -237,6 +271,15 @@ export class AuthService {
     }
 
     if (!user.isActive) {
+      await AdminAuditService.recordLoginAttempt({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        success: false,
+        failureReason: "ACCOUNT_DEACTIVATED",
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+      });
       throw new AppError(
         403,
         "Forbidden",
@@ -265,6 +308,35 @@ export class AuthService {
       },
     });
 
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    await AdminAuditService.recordLoginAttempt({
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      success: true,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+    });
+
+    if (isAdminRole(user.role)) {
+      await AdminAuditService.log({
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role,
+        action: "ADMIN_LOGIN_SUCCESS",
+        targetType: "USER",
+        targetId: user.id,
+        result: "SUCCESS",
+        metadata: { deviceInfo: input.deviceInfo || "Unknown" },
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+      });
+    }
+
     const plan = (user.storagePlan || "FREE").toUpperCase();
     const status = (user.subscriptionStatus || "FREE").toUpperCase();
     const isPaidPlan =
@@ -279,6 +351,9 @@ export class AuthService {
       hasPastExpiry ||
       (status === "CANCELLED" && (user.subscriptionExpiresAt === null || hasPastExpiry));
     const hasCloudAccess = isPaidPlan && !isExpired && status !== "FREE";
+    const adminPermissions = isAdminRole(user.role)
+      ? [...getPermissionsForRole(user.role)]
+      : undefined;
 
     return {
       message: "Login successful",
@@ -289,6 +364,7 @@ export class AuthService {
         email: user.email,
         fullName: user.fullName,
         role: user.role,
+        ...(adminPermissions ? { adminPermissions } : {}),
         storagePlan: user.storagePlan,
         subscriptionStatus: user.subscriptionStatus,
         hasCloudAccess,
@@ -646,6 +722,9 @@ export class AuthService {
       email: user.email,
       fullName: user.fullName,
       role: user.role,
+      ...(isAdminRole(user.role)
+        ? { adminPermissions: [...getPermissionsForRole(user.role)] }
+        : {}),
       isActive: user.isActive,
       avatarUrl: user.avatarUrl,
       preferences: user.preferences,

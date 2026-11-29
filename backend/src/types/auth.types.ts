@@ -16,6 +16,7 @@ export interface SafeUserProfile {
   fullName: string | null;
   role: string;
   isActive: boolean;
+  adminPermissions?: string[];
   avatarUrl?: string | null;
   preferences?: any;
   storagePlan: string;
@@ -48,6 +49,7 @@ export interface LoginResponse extends AuthTokensResponse {
     email: string;
     fullName: string | null;
     role: string;
+    adminPermissions?: string[];
     storagePlan: string;
     subscriptionStatus: string;
     hasCloudAccess: boolean;

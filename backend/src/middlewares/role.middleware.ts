@@ -1,4 +1,11 @@
 import { Request, Response, NextFunction } from "express";
+import {
+  AdminPermission,
+  hasPermission,
+  isAdminRole,
+  normalizeAdminRole,
+} from "../config/admin-rbac";
+import { AdminAuditService } from "../services/admin-audit.service";
 
 export function requireAdmin(
   req: Request,
@@ -14,11 +21,22 @@ export function requireAdmin(
     return;
   }
 
-  const role = (user.role || "").toUpperCase();
-  if (role !== "MAIN_ADMIN" && role !== "TEAM_ADMIN" && role !== "ADMIN") {
+  if (!isAdminRole(user.role)) {
+    void AdminAuditService.log({
+      actorId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role || "USER",
+      action: "ADMIN_ACCESS_DENIED",
+      targetType: "ROUTE",
+      targetId: req.originalUrl,
+      result: "DENIED",
+      ipAddress: req.ip,
+      userAgent: req.get("user-agent"),
+    });
+
     res.status(403).json({
       error: "Forbidden",
-      message: "Admin privileges required to access this resource",
+      message: "Administrator privileges required to access this resource",
     });
     return;
   }
@@ -40,14 +58,63 @@ export function requireMainAdmin(
     return;
   }
 
-  const role = (user.role || "").toUpperCase();
-  if (role !== "MAIN_ADMIN") {
+  if (normalizeAdminRole(user.role) !== "SUPER_ADMIN") {
+    void AdminAuditService.log({
+      actorId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role || "USER",
+      action: "SUPER_ADMIN_ACCESS_DENIED",
+      targetType: "ROUTE",
+      targetId: req.originalUrl,
+      result: "DENIED",
+      ipAddress: req.ip,
+      userAgent: req.get("user-agent"),
+    });
+
     res.status(403).json({
       error: "Forbidden",
-      message: "Main Administrator privileges required",
+      message: "Super Administrator privileges required",
     });
     return;
   }
 
   next();
+}
+
+export const requireSuperAdmin = requireMainAdmin;
+
+export function requirePermission(permission: AdminPermission) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const user = req.user;
+    if (!user) {
+      res.status(401).json({
+        error: "Unauthorized",
+        message: "Authentication required",
+      });
+      return;
+    }
+
+    if (!isAdminRole(user.role) || !hasPermission(user.role, permission)) {
+      void AdminAuditService.log({
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role || "USER",
+        action: "PERMISSION_DENIED",
+        targetType: "PERMISSION",
+        targetId: permission,
+        result: "DENIED",
+        metadata: { path: req.originalUrl, method: req.method },
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.status(403).json({
+        error: "Forbidden",
+        message: `Missing required permission: ${permission}`,
+      });
+      return;
+    }
+
+    next();
+  };
 }

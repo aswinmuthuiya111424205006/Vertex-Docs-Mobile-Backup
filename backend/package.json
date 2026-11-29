@@ -15,6 +15,7 @@
     "test:account": "tsx src/tests/account-phase7.test.ts",
     "test:phase8": "tsx src/tests/phase8-production-audit.test.ts",
     "test:auth": "tsx src/tests/auth.test.ts",
+    "test:admin": "tsx src/tests/admin-control-center.test.ts",
     "test:ollama": "tsx src/tests/ollama.test.ts",
     "test:rate-limit": "tsx src/tests/rate-limiting.test.ts",
     "test:pdf": "tsx src/tests/pdf-merge.test.ts",
@@ -31,6 +32,7 @@
     "test:ai-phase3": "tsx src/tests/ai-phase3.test.ts",
     "verify-db": "tsx src/test-db-connection.ts",
     "verify:s3": "tsx src/scripts/verify-s3.ts",
+    "bootstrap:super-admin": "tsx src/scripts/bootstrap-super-admin.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy"

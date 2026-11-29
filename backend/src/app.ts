@@ -18,6 +18,8 @@ import { workflowRouter } from "./routes/workflow.routes";
 import { assistantRouter } from "./modules/assistant/assistant.routes";
 import { ocrRouter } from "./routes/ocr.routes";
 import { ollamaRouter } from "./routes/ollama.routes";
+import { adminRouter } from "./routes/admin.routes";
+import { notificationsRouter } from "./routes/notifications.routes";
 import { env } from "./config/environment";
 import { AppError } from "./errors/app-error";
 import { UsageLimitError } from "./errors/usage-limit-error";
@@ -100,6 +102,8 @@ app.use("/api/workflows", workflowRouter);
 app.use("/api/assistant", assistantRouter);
 app.use("/api/ocr", ocrRouter);
 app.use("/api/ollama", ollamaRouter);
+app.use("/api/admin", adminRouter);
+app.use("/api/notifications", notificationsRouter);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {
