@@ -2,6 +2,7 @@ import http from "http";
 import { app } from "../app";
 import { prisma } from "../lib/prisma";
 import { hashToken } from "../utils/token";
+import { EmailService } from "../services/email.service";
 
 interface TestResult {
   name: string;
@@ -47,6 +48,8 @@ async function runTestSuite() {
           email: testEmail,
           password: initialPassword,
           fullName: testFullName,
+          termsAccepted: true,
+          privacyNoticeAcknowledged: true,
         }),
       });
       const data = (await res.json()) as any;
@@ -179,8 +182,15 @@ async function runTestSuite() {
       results.push({ name: "6. Invalid email format", passed: false, error: err.message });
     }
 
+    let capturedOtp = "";
+    let verifiedResetToken = "";
+    EmailService.passwordResetSendOverride = async ({ otp }) => {
+      capturedOtp = otp;
+      return { delivered: true, status: "ACCEPTED", messageId: "test-auth-msg" };
+    };
+
     // -------------------------------------------------------------
-    // Scenario 7: Forgot Password for an Existing Email
+    // Scenario 7: Forgot Password for an Existing Email (Email OTP)
     // -------------------------------------------------------------
     try {
       const res = await fetch(`${baseUrl}/forgot-password`, {
@@ -192,32 +202,23 @@ async function runTestSuite() {
 
       assert(res.status === 200, `Expected status 200, got ${res.status}`);
       assert(typeof data.message === "string", "Expected confirmation message");
+      assert(data.devCode === undefined, "OTP must never be returned in API response");
+      assert(/^\d{6}$/.test(capturedOtp), "Expected 6-digit OTP to be sent to EmailService");
 
-      // Retrieve the generated reset code for subsequent test steps
-      const user = await prisma.user.findUnique({ where: { email: testEmail.toLowerCase() } });
-      assert(user !== null, "User must exist");
-
-      // In dev mode, data.devCode is also returned if SMTP is unconfigured
-      const tokenRecord = await prisma.passwordResetToken.findFirst({
-        where: { userId: user!.id, used: false },
-        orderBy: { createdAt: "desc" },
+      // Verify OTP to obtain short-lived resetToken
+      const verifyRes = await fetch(`${baseUrl}/verify-reset-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: testEmail, otp: capturedOtp }),
       });
-      assert(tokenRecord !== null, "Password reset token record must exist in DB");
-      assert(tokenRecord!.tokenHash.length > 20, "Token hash must be securely hashed");
+      const verifyData = (await verifyRes.json()) as any;
+      assert(verifyRes.status === 200, `Expected verify status 200, got ${verifyRes.status}`);
+      assert(typeof verifyData.resetToken === "string" && verifyData.resetToken.length >= 32, "Expected resetToken");
+      verifiedResetToken = verifyData.resetToken;
 
-      validResetCode = data.devCode || "123456";
-      if (!data.devCode) {
-        // If SMTP mock/real was active, update with known code hash
-        validResetCode = "654321";
-        await prisma.passwordResetToken.update({
-          where: { id: tokenRecord!.id },
-          data: { tokenHash: hashToken(validResetCode) },
-        });
-      }
-
-      results.push({ name: "7. Forgot password for an existing email", passed: true });
+      results.push({ name: "7. Forgot password & verify OTP for an existing email", passed: true });
     } catch (err: any) {
-      results.push({ name: "7. Forgot password for an existing email", passed: false, error: err.message });
+      results.push({ name: "7. Forgot password & verify OTP for an existing email", passed: false, error: err.message });
     }
 
     // -------------------------------------------------------------
@@ -250,8 +251,7 @@ async function runTestSuite() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: testEmail,
-          token: validResetCode,
+          resetToken: verifiedResetToken,
           newPassword: newPassword,
         }),
       });
@@ -270,13 +270,12 @@ async function runTestSuite() {
     // -------------------------------------------------------------
     try {
       const user = await prisma.user.findUnique({ where: { email: testEmail.toLowerCase() } });
-      const expiredCode = "998877";
-      // Manually create an expired token
+      const expiredRawToken = "a".repeat(64);
       await prisma.passwordResetToken.create({
         data: {
-          tokenHash: hashToken(expiredCode),
+          tokenHash: hashToken(expiredRawToken),
           userId: user!.id,
-          expiresAt: new Date(Date.now() - 60 * 1000), // 1 minute in the past
+          expiresAt: new Date(Date.now() - 60 * 1000),
           used: false,
         },
       });
@@ -285,8 +284,7 @@ async function runTestSuite() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: testEmail,
-          token: expiredCode,
+          resetToken: expiredRawToken,
           newPassword: "AnotherNewPassword789!",
         }),
       });
@@ -304,13 +302,11 @@ async function runTestSuite() {
     // Scenario 11: Reused Reset Token Rejection (HTTP 400)
     // -------------------------------------------------------------
     try {
-      // Attempt to reuse validResetCode which was consumed in Scenario 9
       const res = await fetch(`${baseUrl}/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: testEmail,
-          token: validResetCode,
+          resetToken: verifiedResetToken,
           newPassword: "YetAnotherPassword111!",
         }),
       });
@@ -323,6 +319,8 @@ async function runTestSuite() {
     } catch (err: any) {
       results.push({ name: "11. Reused reset token", passed: false, error: err.message });
     }
+
+    EmailService.passwordResetSendOverride = null;
 
     // -------------------------------------------------------------
     // Scenario 12: Login with the New Password

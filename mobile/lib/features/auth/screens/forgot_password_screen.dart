@@ -6,7 +6,7 @@ import '../../../shared/widgets/custom_text_field.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/vertex_logo.dart';
 import '../providers/auth_provider.dart';
-import 'reset_password_screen.dart';
+import 'verify_reset_otp_screen.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   final String? initialEmail;
@@ -44,26 +44,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     if (mounted) {
       if (res != null) {
-        final devCode = res['devCode']?.toString();
-
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          const SnackBar(
             content: Text(
-              devCode != null
-                  ? 'Verification code generated! (Dev Code: $devCode)'
-                  : 'If an account exists, verification instructions have been dispatched.',
+              'If an account with this email exists, a 6-digit verification code has been sent.',
             ),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 4),
+            duration: Duration(seconds: 4),
           ),
         );
 
-        // Transition to ResetPasswordScreen with email and optional devCode prefilled
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (ctx) =>
-                ResetPasswordScreen(email: email, initialCode: devCode),
+            builder: (ctx) => VerifyResetOtpScreen(email: email),
           ),
         );
       } else {
@@ -198,10 +192,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         final currentEmail = _emailController.text
                             .trim()
                             .toLowerCase();
+                        if (currentEmail.isEmpty ||
+                            !currentEmail.contains('@')) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Please enter your registered email address first.',
+                              ),
+                              backgroundColor: AppColors.error,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                          return;
+                        }
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (ctx) =>
-                                ResetPasswordScreen(email: currentEmail),
+                                VerifyResetOtpScreen(email: currentEmail),
                           ),
                         );
                       },

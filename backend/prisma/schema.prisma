@@ -53,6 +53,7 @@ model User {
   consentLogs              ConsentAuditLog[]
   documents                Document[]
   refreshTokens            RefreshToken[]
+  passwordResetOtps        PasswordResetOtp[]
   passwordResetTokens      PasswordResetToken[]
   subscriptionTransactions SubscriptionTransaction[]
   payments                 Payment[]
@@ -124,6 +125,23 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
+model PasswordResetOtp {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  normalizedEmail String    @map("normalized_email")
+  codeHash        String    @map("code_hash")
+  attempts        Int       @default(0)
+  expiresAt       DateTime  @map("expires_at")
+  consumedAt      DateTime? @map("consumed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([normalizedEmail, consumedAt, createdAt])
+  @@index([expiresAt])
+  @@map("password_reset_otps")
+}
+
 model PasswordResetToken {
   id        String    @id @default(uuid())
   tokenHash String    @map("token_hash")
@@ -136,6 +154,7 @@ model PasswordResetToken {
 
   @@index([userId])
   @@index([tokenHash])
+  @@index([expiresAt])
   @@map("password_reset_tokens")
 }
 

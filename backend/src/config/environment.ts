@@ -75,6 +75,10 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional().default(""),
   SMTP_SECURE: z.string().optional().default("false"),
   SMTP_FROM: z.string().optional().default("noreply@vertexdocs.com"),
+  // Resend Transactional Email & OTP Security
+  RESEND_API_KEY: z.string().optional().default(""),
+  EMAIL_FROM: z.string().optional().default("JM Vertex Docs <onboarding@resend.dev>"),
+  OTP_HMAC_SECRET: z.string().optional().default(""),
   API_BASE_URL: z.string().optional().default("https://api.vertexdocs.com"),
   // Legal Document Safety Gate
   LEGAL_DOCUMENTS_APPROVED: z
@@ -82,6 +86,17 @@ const envSchema = z.object({
     .default(false),
   // Google OAuth 2.0 / OpenID Connect
   GOOGLE_WEB_CLIENT_ID: z.string().optional().default(""),
+}).superRefine((data, ctx) => {
+  if (data.NODE_ENV === "production") {
+    const otpSecret = (data.OTP_HMAC_SECRET || "").trim();
+    if (otpSecret.length < 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["OTP_HMAC_SECRET"],
+        message: "OTP_HMAC_SECRET is required in production and must be at least 32 characters long",
+      });
+    }
+  }
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

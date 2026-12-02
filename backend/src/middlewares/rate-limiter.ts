@@ -115,6 +115,45 @@ export function resetRateLimitStore(): void {
 }
 
 /**
+ * Computes a keyed HMAC-SHA256 digest of a normalized email for cooldown keys,
+ * ensuring raw email addresses are never stored in rate-limit memory.
+ */
+export function getPasswordResetCooldownKey(email: string, hmacKey: string): string {
+  const normalized = (email || "").trim().toLowerCase();
+  const digest = crypto
+    .createHmac("sha256", hmacKey)
+    .update(`pw_cooldown:${normalized}`)
+    .digest("hex")
+    .slice(0, 24);
+  return `pw_cooldown:${digest}`;
+}
+
+/**
+ * Checks and records a uniform 60-second resend cooldown for password-reset requests.
+ * Returns true if the request is currently in cooldown (and must be rejected with 429).
+ */
+export function checkAndStartPasswordResetCooldown(
+  email: string,
+  hmacKey: string,
+  cooldownMs = 60 * 1000
+): boolean {
+  const key = getPasswordResetCooldownKey(email, hmacKey);
+  const existing = defaultRateLimitStore.get(key);
+  if (existing) {
+    return true;
+  }
+  defaultRateLimitStore.increment(key, cooldownMs);
+  return false;
+}
+
+/**
+ * Clears the password-reset resend cooldown for a specific email (used in tests).
+ */
+export function resetPasswordResetCooldown(email: string, hmacKey: string): void {
+  defaultRateLimitStore.reset(getPasswordResetCooldownKey(email, hmacKey));
+}
+
+/**
  * Determines if rate limiting should be skipped.
  * In test mode (NODE_ENV === 'test'), rate limits are skipped UNLESS
  * explicitly requested via x-test-rate-limit header or TEST_RATE_LIMITS env var.
@@ -261,6 +300,22 @@ export const passwordResetSubmitLimiter = createRateLimiter({
   max: 5,
   message: "Too many password reset attempts. Please try again after 15 minutes.",
   keyGenerator: (req) => `pw_reset:${getClientIp(req)}`,
+  skip: shouldSkipInTest,
+});
+
+/**
+ * 6b. Password Reset OTP Verification Limiter: Targeted protection for POST /verify-reset-otp.
+ * Allows max 10 OTP verification requests per 15 minutes per IP and normalized account.
+ */
+export const passwordResetVerifyLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many OTP verification attempts. Please try again after 15 minutes.",
+  keyGenerator: (req) => {
+    const email = req.body?.email;
+    const emailHash = email && typeof email === "string" ? hashEmailForRateLimit(email) : "none";
+    return `pw_verify:${getClientIp(req)}:${emailHash}`;
+  },
   skip: shouldSkipInTest,
 });
 

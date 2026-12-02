@@ -400,9 +400,48 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> resetPassword({
+  Future<String?> verifyResetOtp({
     required String email,
-    required String token,
+    required String otp,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final res = await AuthApiService.verifyResetOtp(
+        email: email,
+        otp: otp,
+      );
+      final resetToken = res['resetToken']?.toString() ?? '';
+      _isLoading = false;
+      if (resetToken.isEmpty) {
+        _errorMessage = 'Invalid server response during OTP verification.';
+        notifyListeners();
+        return null;
+      }
+      notifyListeners();
+      return resetToken;
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return null;
+    } on NetworkException catch (e) {
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      _errorMessage = 'OTP verification failed: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<bool> resetPassword({
+    required String resetToken,
     required String newPassword,
   }) async {
     _isLoading = true;
@@ -411,8 +450,7 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       await AuthApiService.resetPassword(
-        email: email,
-        token: token,
+        resetToken: resetToken,
         newPassword: newPassword,
       );
       _isLoading = false;

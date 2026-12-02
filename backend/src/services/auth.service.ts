@@ -15,6 +15,7 @@ import {
   LoginInput,
   GoogleAuthInput,
   ForgotPasswordInput,
+  VerifyResetOtpInput,
   ResetPasswordInput,
 } from "../schemas/auth.schema";
 import {
@@ -26,6 +27,7 @@ import {
 } from "../types/auth.types";
 import { EmailService } from "./email.service";
 import { AdminAuditService } from "./admin-audit.service";
+import { checkAndStartPasswordResetCooldown } from "../middlewares/rate-limiter";
 import {
   isAdminRole,
   resolveEffectivePermissions,
@@ -867,119 +869,338 @@ export class AuthService {
     return { message: "All sessions have been revoked successfully" };
   }
 
+  private static readonly OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
+  private static readonly OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
+  private static readonly OTP_MAX_ATTEMPTS = 5;
+  private static readonly RESET_TOKEN_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
+  private static readonly GENERIC_FORGOT_PASSWORD_MESSAGE =
+    "If an account with this email address exists, a 6-digit verification code has been sent.";
+
+  private static getOtpHmacSecret(): string {
+    const configured = env.OTP_HMAC_SECRET?.trim();
+    if (env.NODE_ENV === "production") {
+      if (!configured || configured.length < 32) {
+        throw new AppError(
+          500,
+          "ConfigurationError",
+          "OTP_HMAC_SECRET is required in production."
+        );
+      }
+      return configured;
+    }
+    return configured || env.JWT_ACCESS_SECRET;
+  }
+
+  private static computeOtpHmac(normalizedEmail: string, otp: string): string {
+    const secret = this.getOtpHmacSecret();
+    return crypto
+      .createHmac("sha256", secret)
+      .update(`${normalizedEmail}:${otp}`)
+      .digest("hex");
+  }
+
+  private static timingSafeEqualHex(a: string, b: string): boolean {
+    try {
+      const bufA = Buffer.from(a, "hex");
+      const bufB = Buffer.from(b, "hex");
+      if (bufA.length === 0 || bufA.length !== bufB.length) {
+        return false;
+      }
+      return crypto.timingSafeEqual(bufA, bufB);
+    } catch {
+      return false;
+    }
+  }
+
+  private static async cleanupExpiredPasswordResetRecords(): Promise<void> {
+    try {
+      const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      await prisma.$transaction([
+        prisma.passwordResetOtp.deleteMany({
+          where: {
+            OR: [{ expiresAt: { lt: cutoff } }, { consumedAt: { lt: cutoff } }],
+          },
+        }),
+        prisma.passwordResetToken.deleteMany({
+          where: {
+            OR: [{ expiresAt: { lt: cutoff } }, { usedAt: { lt: cutoff } }],
+          },
+        }),
+      ]);
+    } catch {
+      // Best-effort opportunistic cleanup
+    }
+  }
+
   /**
-   * Generates and dispatches a single-use password reset code.
-   * Secure timing: Never reveals whether an email exists.
+   * Generates and dispatches a single-use 6-digit Email OTP for password recovery.
+   * Enforces uniform 60-second resend cooldown, 5-minute expiry, and generic anti-enumeration responses.
    */
   public static async forgotPassword(
     input: ForgotPasswordInput
-  ): Promise<{ message: string; emailDelivered: boolean; devCode?: string }> {
-    const user = await prisma.user.findUnique({
-      where: { email: input.email },
-    });
+  ): Promise<{ message: string }> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    await this.cleanupExpiredPasswordResetRecords();
 
-    const genericSuccess = {
-      message:
-        "If an account with this email address exists, a password reset code has been sent.",
-      emailDelivered: false,
-    };
-
-    if (!user || !user.isActive) {
-      return genericSuccess;
+    // Enforce 60-second resend cooldown uniformly before any user lookup
+    const inCooldown = checkAndStartPasswordResetCooldown(
+      normalizedEmail,
+      this.getOtpHmacSecret(),
+      this.OTP_RESEND_COOLDOWN_MS
+    );
+    if (inCooldown) {
+      throw new AppError(
+        429,
+        "ResendCooldown",
+        "Please wait 60 seconds before requesting another verification code."
+      );
     }
 
-    // Invalidate any previously pending reset tokens for this user
-    await prisma.passwordResetToken.updateMany({
-      where: { userId: user.id, used: false },
-      data: { used: true, usedAt: new Date() },
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
     });
 
-    // Generate cryptographically secure 6-digit numeric reset code
-    const rawCode = crypto.randomInt(100000, 1000000).toString();
-    const tokenHash = hashToken(rawCode);
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+    if (!user || !user.isActive) {
+      return {
+        message: this.GENERIC_FORGOT_PASSWORD_MESSAGE,
+      };
+    }
+
+    const now = new Date();
+
+    // Invalidate all previously active OTPs for this user
+    await prisma.passwordResetOtp.updateMany({
+      where: { userId: user.id, consumedAt: null },
+      data: { consumedAt: now },
+    });
+
+    // Generate cryptographically secure 6-digit OTP and store only its HMAC verifier
+    const rawOtp = crypto.randomInt(100000, 1000000).toString();
+    const codeHash = this.computeOtpHmac(normalizedEmail, rawOtp);
+    const expiresAt = new Date(now.getTime() + this.OTP_EXPIRY_MS);
+
+    const createdOtp = await prisma.passwordResetOtp.create({
+      data: {
+        userId: user.id,
+        normalizedEmail,
+        codeHash,
+        attempts: 0,
+        expiresAt,
+      },
+    });
+
+    const emailResult = await EmailService.sendPasswordResetOtpEmail(
+      user.email,
+      rawOtp
+    );
+
+    if (!emailResult.delivered) {
+      await prisma.passwordResetOtp.update({
+        where: { id: createdOtp.id },
+        data: { consumedAt: new Date() },
+      });
+      throw new AppError(
+        502,
+        "EmailDeliveryFailed",
+        "Unable to send verification email at this time. Please try again later."
+      );
+    }
+
+    return {
+      message: this.GENERIC_FORGOT_PASSWORD_MESSAGE,
+    };
+  }
+
+  /**
+   * Verifies a 6-digit Email OTP atomically, enforces 5-attempt limit and 5-minute expiry,
+   * and issues a short-lived single-use password-reset token.
+   */
+  public static async verifyResetOtp(
+    input: VerifyResetOtpInput
+  ): Promise<{ message: string; resetToken: string }> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const otp = input.otp.trim();
+    const now = new Date();
+
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user || !user.isActive) {
+      throw new AppError(400, "InvalidOtp", "Invalid or expired verification code.");
+    }
+
+    const otpRecord = await prisma.passwordResetOtp.findFirst({
+      where: {
+        userId: user.id,
+        normalizedEmail,
+        consumedAt: null,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (!otpRecord) {
+      throw new AppError(400, "InvalidOtp", "Invalid or expired verification code.");
+    }
+
+    if (otpRecord.expiresAt <= now) {
+      await prisma.passwordResetOtp.updateMany({
+        where: { id: otpRecord.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      throw new AppError(
+        400,
+        "OtpExpired",
+        "Verification code has expired. Please request a new one."
+      );
+    }
+
+    if (otpRecord.attempts >= this.OTP_MAX_ATTEMPTS) {
+      await prisma.passwordResetOtp.updateMany({
+        where: { id: otpRecord.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      throw new AppError(
+        429,
+        "OtpAttemptsExceeded",
+        "Maximum verification attempts exceeded. Please request a new code."
+      );
+    }
+
+    const expectedHash = this.computeOtpHmac(normalizedEmail, otp);
+    const isMatch = this.timingSafeEqualHex(otpRecord.codeHash, expectedHash);
+
+    if (!isMatch) {
+      const updated = await prisma.passwordResetOtp.update({
+        where: { id: otpRecord.id },
+        data: { attempts: { increment: 1 } },
+      });
+
+      if (updated.attempts >= this.OTP_MAX_ATTEMPTS) {
+        await prisma.passwordResetOtp.updateMany({
+          where: { id: otpRecord.id, consumedAt: null },
+          data: { consumedAt: now },
+        });
+        throw new AppError(
+          429,
+          "OtpAttemptsExceeded",
+          "Maximum verification attempts exceeded. Please request a new code."
+        );
+      }
+
+      throw new AppError(400, "InvalidOtp", "Invalid verification code.");
+    }
+
+    // Atomic single-use OTP consumption prevents concurrent reuse
+    const consumed = await prisma.passwordResetOtp.updateMany({
+      where: {
+        id: otpRecord.id,
+        consumedAt: null,
+        expiresAt: { gt: now },
+        attempts: { lt: this.OTP_MAX_ATTEMPTS },
+      },
+      data: { consumedAt: now },
+    });
+
+    if (consumed.count !== 1) {
+      throw new AppError(
+        400,
+        "InvalidOtp",
+        "Verification code has already been used or expired."
+      );
+    }
+
+    // Invalidate any prior unused reset tokens for this user
+    await prisma.passwordResetToken.updateMany({
+      where: { userId: user.id, used: false },
+      data: { used: true, usedAt: now },
+    });
+
+    const rawResetToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = hashToken(rawResetToken);
+    const resetExpiresAt = new Date(now.getTime() + this.RESET_TOKEN_EXPIRY_MS);
 
     await prisma.passwordResetToken.create({
       data: {
         tokenHash,
         userId: user.id,
-        expiresAt,
+        expiresAt: resetExpiresAt,
       },
     });
 
-    const emailResult = await EmailService.sendPasswordResetEmail(user.email, rawCode);
-
     return {
-      message:
-        "If an account with this email address exists, a password reset code has been sent.",
-      emailDelivered: emailResult.delivered,
-      ...(process.env.NODE_ENV !== "production" && !emailResult.delivered
-        ? { devCode: rawCode }
-        : {}),
+      message: "Verification code verified successfully.",
+      resetToken: rawResetToken,
     };
   }
 
   /**
-   * Validates reset code, changes password, and revokes all active refresh tokens.
+   * Validates the short-lived single-use reset token, updates password,
+   * and revokes all active refresh tokens.
    */
   public static async resetPassword(
     input: ResetPasswordInput
   ): Promise<{ message: string }> {
-    const user = await prisma.user.findUnique({
-      where: { email: input.email },
-    });
-
-    if (!user) {
-      throw new AppError(400, "BadRequest", "Invalid reset code or email address.");
-    }
-
-    const tokenHash = hashToken(input.token.trim());
+    const now = new Date();
+    const tokenHash = hashToken(input.resetToken.trim());
 
     const tokenRecord = await prisma.passwordResetToken.findFirst({
-      where: {
-        userId: user.id,
-        tokenHash,
-      },
+      where: { tokenHash },
+      include: { user: { select: { id: true, isActive: true } } },
       orderBy: { createdAt: "desc" },
     });
 
-    if (!tokenRecord) {
-      throw new AppError(400, "BadRequest", "Invalid reset code.");
+    if (!tokenRecord || !tokenRecord.user?.isActive) {
+      throw new AppError(400, "InvalidResetToken", "Invalid or expired reset token.");
     }
 
     if (tokenRecord.used) {
       throw new AppError(
         400,
-        "BadRequest",
-        "This reset code has already been used. Please request a new one."
+        "InvalidResetToken",
+        "This reset token has already been used. Please verify a new code."
       );
     }
 
-    if (tokenRecord.expiresAt < new Date()) {
+    if (tokenRecord.expiresAt <= now) {
       throw new AppError(
         400,
-        "BadRequest",
-        "This reset code has expired. Please request a new one."
+        "ResetTokenExpired",
+        "This reset token has expired. Please request a new verification code."
       );
     }
 
     const newPasswordHash = await hashPassword(input.newPassword);
 
-    // Atomic transaction: invalidate reset code, revoke all refresh tokens, update password
-    await prisma.$transaction([
-      prisma.passwordResetToken.update({
-        where: { id: tokenRecord.id },
-        data: { used: true, usedAt: new Date() },
-      }),
-      prisma.refreshToken.updateMany({
-        where: { userId: user.id, revoked: false },
+    // Atomic transaction: consume reset token once, revoke all refresh tokens, update password
+    await prisma.$transaction(async (tx) => {
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: {
+          id: tokenRecord.id,
+          used: false,
+          expiresAt: { gt: now },
+        },
+        data: { used: true, usedAt: now },
+      });
+
+      if (consumed.count !== 1) {
+        throw new AppError(
+          400,
+          "InvalidResetToken",
+          "This reset token has already been used or expired."
+        );
+      }
+
+      await tx.refreshToken.updateMany({
+        where: { userId: tokenRecord.userId, revoked: false },
         data: { revoked: true },
-      }),
-      prisma.user.update({
-        where: { id: user.id },
+      });
+
+      await tx.user.update({
+        where: { id: tokenRecord.userId },
         data: { passwordHash: newPasswordHash },
-      }),
-    ]);
+      });
+    });
 
     return {
       message: "Password has been reset successfully. Please log in with your new password.",

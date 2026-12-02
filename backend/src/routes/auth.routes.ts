@@ -7,6 +7,7 @@ import {
   loginAccountLimiter,
   registerLimiter,
   passwordResetRequestLimiter,
+  passwordResetVerifyLimiter,
   passwordResetSubmitLimiter,
 } from "../middlewares/rate-limiter";
 import {
@@ -14,6 +15,7 @@ import {
   loginSchema,
   refreshTokenSchema,
   forgotPasswordSchema,
+  verifyResetOtpSchema,
   resetPasswordSchema,
   changePasswordSchema,
 } from "../schemas/auth.schema";
@@ -47,6 +49,13 @@ authRouter.post(
   passwordResetRequestLimiter,
   validateBody(forgotPasswordSchema),
   AuthController.forgotPassword
+);
+
+authRouter.post(
+  "/verify-reset-otp",
+  passwordResetVerifyLimiter,
+  validateBody(verifyResetOtpSchema),
+  AuthController.verifyResetOtp
 );
 
 authRouter.post(
