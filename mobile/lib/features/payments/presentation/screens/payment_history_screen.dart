@@ -38,16 +38,19 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     final isLoading = paymentProvider.isLoading && history.isEmpty;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
-        title: const Text('Payment History & Receipts',
-            style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 17,
-                color: AppColors.primary)),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.primary,
-        iconTheme: const IconThemeData(color: AppColors.primary),
+        title: Text(
+          'Payment History & Receipts',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 17,
+            color: AppColors.primaryColor(context),
+          ),
+        ),
+        backgroundColor: AppColors.surfaceColor(context),
+        foregroundColor: AppColors.primaryColor(context),
+        iconTheme: IconThemeData(color: AppColors.primaryColor(context)),
         elevation: 0,
       ),
       body: RefreshIndicator(
@@ -58,56 +61,56 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                 child: CircularProgressIndicator(color: AppColors.primary),
               )
             : history.isEmpty
-                ? Center(
-                    child: SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: AppColors.royalBlueSoft,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.receipt_long_rounded,
-                              size: 48,
-                              color: AppColors.accentViolet,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          const Text(
-                            'No Payments Yet',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Your completed payments and digital receipts will appear here.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
+            ? Center(
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: AppColors.royalBlueSoft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.receipt_long_rounded,
+                          size: 48,
+                          color: AppColors.accentViolet,
+                        ),
                       ),
-                    ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: history.length,
-                    separatorBuilder: (ctx, index) => const SizedBox(height: 12),
-                    itemBuilder: (ctx, idx) {
-                      final item = history[idx];
-                      return _buildTransactionCard(item);
-                    },
+                      const SizedBox(height: 18),
+                      const Text(
+                        'No Payments Yet',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Your completed payments and digital receipts will appear here.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: history.length,
+                separatorBuilder: (ctx, index) => const SizedBox(height: 12),
+                itemBuilder: (ctx, idx) {
+                  final item = history[idx];
+                  return _buildTransactionCard(item);
+                },
+              ),
       ),
     );
   }
@@ -123,9 +126,9 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppColors.borderColor(context)),
           boxShadow: const [
             BoxShadow(
               color: Color(0x0410264B),
@@ -148,21 +151,21 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                         color: isSuccess
                             ? const Color(0xFFDCFCE7)
                             : isPending
-                                ? const Color(0xFFFEF3C7)
-                                : const Color(0xFFFEE2E2),
+                            ? const Color(0xFFFEF3C7)
+                            : const Color(0xFFFEE2E2),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
                         isSuccess
                             ? Icons.check_circle_rounded
                             : isPending
-                                ? Icons.hourglass_top_rounded
-                                : Icons.cancel_rounded,
+                            ? Icons.hourglass_top_rounded
+                            : Icons.cancel_rounded,
                         color: isSuccess
                             ? const Color(0xFF16A34A)
                             : isPending
-                                ? const Color(0xFFD97706)
-                                : const Color(0xFFDC2626),
+                            ? const Color(0xFFD97706)
+                            : const Color(0xFFDC2626),
                         size: 20,
                       ),
                     ),
@@ -205,13 +208,16 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: isSuccess
                         ? const Color(0xFFDCFCE7)
                         : isPending
-                            ? const Color(0xFFFEF3C7)
-                            : const Color(0xFFFEE2E2),
+                        ? const Color(0xFFFEF3C7)
+                        : const Color(0xFFFEE2E2),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -222,8 +228,8 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                       color: isSuccess
                           ? const Color(0xFF16A34A)
                           : isPending
-                              ? const Color(0xFFD97706)
-                              : const Color(0xFFDC2626),
+                          ? const Color(0xFFD97706)
+                          : const Color(0xFFDC2626),
                     ),
                   ),
                 ),
@@ -261,13 +267,14 @@ class _PaymentReceiptModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateStr = DateFormat('dd MMMM yyyy, hh:mm a').format(payment.createdAt);
+    final dateStr = DateFormat('dd MMMM yyyy, hh:mm a')
+        .format(payment.createdAt);
     final isSuccess = payment.isCaptured;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceColor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.only(
         top: 24,
@@ -302,7 +309,10 @@ class _PaymentReceiptModal extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: isSuccess
                       ? const Color(0xFFDCFCE7)
@@ -314,7 +324,9 @@ class _PaymentReceiptModal extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: isSuccess ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                    color: isSuccess
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFFDC2626),
                   ),
                 ),
               ),
@@ -334,7 +346,10 @@ class _PaymentReceiptModal extends StatelessWidget {
               children: [
                 const Text(
                   'Amount Paid',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -382,9 +397,14 @@ class _PaymentReceiptModal extends StatelessWidget {
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-              child: const Text('Close Receipt', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: const Text(
+                'Close Receipt',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],
@@ -398,7 +418,13 @@ class _PaymentReceiptModal extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
           Flexible(
             child: Text(
               value,

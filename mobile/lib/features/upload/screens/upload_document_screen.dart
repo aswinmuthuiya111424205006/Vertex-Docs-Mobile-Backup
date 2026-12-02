@@ -177,7 +177,9 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
             title: const Text('Extracted OCR Text'),
             content: SingleChildScrollView(
               child: SelectableText(
-                text.isNotEmpty ? text : 'No text could be extracted from image.',
+                text.isNotEmpty
+                    ? text
+                    : 'No text could be extracted from image.',
               ),
             ),
             actions: [
@@ -262,8 +264,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
     // Enforce cloud subscription access
     if (_uploadToCloud && !hasCloudAccess) {
       setState(() {
-        _errorMessage =
-            'Cloud Vault is available with a subscription. Upgrade your plan to access cloud storage.';
+        _errorMessage = 'Cloud Vault is available with a subscription. Upgrade your plan to access cloud storage.';
       });
       return;
     }
@@ -291,8 +292,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
       String mime = 'application/octet-stream';
       if (isPdf) mime = 'application/pdf';
       if (isWord) {
-        mime =
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       }
 
       // Save a local private copy in vault_documents
@@ -383,7 +383,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
     final effectiveUploadToCloud = hasCloudAccess && _uploadToCloud;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(title: const Text('Upload Document')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
@@ -400,12 +400,12 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                   vertical: 36,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceCardColor(context),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: _pickedFile != null
                         ? AppColors.accentViolet
-                        : AppColors.border,
+                        : AppColors.borderColor(context),
                     width: _pickedFile != null ? 2 : 1.5,
                   ),
                   boxShadow: const [
@@ -423,7 +423,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                       decoration: BoxDecoration(
                         color: _pickedFile != null
                             ? AppColors.royalBlueSoft
-                            : AppColors.surfaceMuted,
+                            : AppColors.surfaceMutedColor(context),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -433,7 +433,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                         size: 40,
                         color: _pickedFile != null
                             ? AppColors.accentViolet
-                            : AppColors.textSecondary,
+                            : AppColors.textSecondaryColor(context),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -449,13 +449,11 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _pickedFile != null
-                          ? 'Tap to select a different file'
-                          : 'Supports PDF, Word (.doc, .docx), and Text up to 25 MB',
+                      _pickedFile != null ? 'Tap to select a different file' : 'Supports PDF, Word (.doc, .docx), and Text up to 25 MB',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                   ],
@@ -470,10 +468,13 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _isProcessing ? null : _pickFromCamera,
                       icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                      label: const Text('Camera', style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'Camera',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide(color: AppColors.borderColor(context)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -485,10 +486,13 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _isProcessing ? null : _pickMultiFiles,
                       icon: const Icon(Icons.copy_all_outlined, size: 18),
-                      label: const Text('Batch', style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'Batch',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide(color: AppColors.borderColor(context)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -500,10 +504,13 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _isProcessing ? null : _scanQrCode,
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                      label: const Text('QR Code', style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'QR Code',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide(color: AppColors.borderColor(context)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -520,9 +527,9 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceCardColor(context),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.borderColor(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -556,28 +563,28 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                 _pickedFile!.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.textColor(context),
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 FileUtils.formatBytes(_pickedFileSize),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryColor(context),
                                 ),
                               ),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
-                            color: AppColors.textMuted,
+                            color: AppColors.textMutedColor(context),
                             size: 20,
                           ),
                           onPressed: () {
@@ -592,6 +599,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                     ),
                     const SizedBox(height: 14),
                     TextField(
+                      style: TextStyle(color: AppColors.textColor(context)),
                       controller: _titleController,
                       decoration: const InputDecoration(
                         labelText: 'Document Title',
@@ -607,14 +615,19 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                       initialValue: _selectedFolder,
                       decoration: const InputDecoration(
                         labelText: 'Folder / Category',
-                        prefixIcon: Icon(Icons.folder_outlined, color: AppColors.primary),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        prefixIcon: Icon(
+                          Icons.folder_outlined,
+                          color: AppColors.primary,
+                        ),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                       ),
                       items: _availableFolders
-                          .map((f) => DropdownMenuItem(
-                                value: f,
-                                child: Text(f),
-                              ))
+                          .map(
+                            (f) => DropdownMenuItem(value: f, child: Text(f)),
+                          )
                           .toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _selectedFolder = val);
@@ -623,7 +636,10 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _runOcr,
-                      icon: const Icon(Icons.document_scanner_outlined, size: 18),
+                      icon: const Icon(
+                        Icons.document_scanner_outlined,
+                        size: 18,
+                      ),
                       label: const Text('Extract Text (OCR)'),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.accentViolet),
@@ -641,9 +657,9 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceCardColor(context),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.borderColor(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -670,7 +686,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                             width: 1.5,
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
                             Icon(
                               Icons.phone_android_rounded,
@@ -695,7 +711,9 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                     'Saved privately on this phone. Cloud Vault is available with a subscription.',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: AppColors.textSecondary,
+                                      color: AppColors.textSecondaryColor(
+                                        context,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -718,7 +736,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                           decoration: BoxDecoration(
                             color: effectiveUploadToCloud
                                 ? AppColors.royalBlueSoft
-                                : AppColors.surfaceMuted,
+                                : AppColors.surfaceMutedColor(context),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: effectiveUploadToCloud
@@ -735,7 +753,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                     : Icons.radio_button_off_rounded,
                                 color: effectiveUploadToCloud
                                     ? AppColors.accentViolet
-                                    : AppColors.textMuted,
+                                    : AppColors.textMutedColor(context),
                                 size: 20,
                               ),
                               const SizedBox(width: 12),
@@ -754,9 +772,11 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                     const SizedBox(height: 2),
                                     Text(
                                       'Encrypted cloud backup. ${FileUtils.formatBytes(docProvider.cloudVaultRemainingBytes)} remaining.',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
-                                        color: AppColors.textSecondary,
+                                        color: AppColors.textSecondaryColor(
+                                          context,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -779,7 +799,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                           decoration: BoxDecoration(
                             color: !effectiveUploadToCloud
                                 ? AppColors.royalBlueSoft
-                                : AppColors.surfaceMuted,
+                                : AppColors.surfaceMutedColor(context),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: !effectiveUploadToCloud
@@ -796,11 +816,11 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                     : Icons.radio_button_off_rounded,
                                 color: !effectiveUploadToCloud
                                     ? AppColors.accentViolet
-                                    : AppColors.textMuted,
+                                    : AppColors.textMutedColor(context),
                                 size: 20,
                               ),
                               const SizedBox(width: 12),
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -817,7 +837,9 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                                       'Consumes 0 bytes of Cloud Quota. Saved securely on this phone.',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: AppColors.textSecondary,
+                                        color: AppColors.textSecondaryColor(
+                                          context,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -838,7 +860,7 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
             if (_isProcessing) ...[
               LinearProgressIndicator(
                 value: _uploadProgress,
-                backgroundColor: AppColors.border,
+                backgroundColor: AppColors.borderColor(context),
                 color: AppColors.accentViolet,
                 minHeight: 6,
                 borderRadius: BorderRadius.circular(3),
@@ -941,8 +963,8 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
                 _isProcessing
                     ? 'Processing...'
                     : effectiveUploadToCloud
-                        ? 'Upload to Cloud Vault'
-                        : 'Save to Local Vault',
+                    ? 'Upload to Cloud Vault'
+                    : 'Save to Local Vault',
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),

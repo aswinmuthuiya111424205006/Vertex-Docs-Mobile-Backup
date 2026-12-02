@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,17 +23,14 @@ class SignPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const SignPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const SignPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<SignPdfScreen> createState() => _SignPdfScreenState();
 }
 
-class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProviderStateMixin {
+class _SignPdfScreenState extends State<SignPdfScreen>
+    with SingleTickerProviderStateMixin {
   File? _selectedFile;
   String? _fileName;
   int _fileSize = 0;
@@ -72,7 +70,10 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
           _loadingSavedSignatures = false;
         });
         if (sigs.isNotEmpty && _selectedSavedSignatureId == null) {
-          final defaultSig = sigs.firstWhere((s) => s.isDefault, orElse: () => sigs.first);
+          final defaultSig = sigs.firstWhere(
+            (s) => s.isDefault,
+            orElse: () => sigs.first,
+          );
           _selectSavedSignature(defaultSig);
         }
       }
@@ -84,7 +85,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
   void _selectSavedSignature(SavedSignatureModel sig) {
     try {
       final commaIdx = sig.imageData.indexOf(',');
-      final base64Str = commaIdx != -1 ? sig.imageData.substring(commaIdx + 1) : sig.imageData;
+      final base64Str = commaIdx != -1
+          ? sig.imageData.substring(commaIdx + 1)
+          : sig.imageData;
       final bytes = base64Decode(base64Str);
       setState(() {
         _selectedSavedSignatureId = sig.id;
@@ -97,7 +100,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
   String? _certFileName;
   Uint8List? _certBytes;
   final _certPasswordController = TextEditingController();
-  final _reasonController = TextEditingController(text: 'I have reviewed and approve this document');
+  final _reasonController = TextEditingController(
+    text: 'I have reviewed and approve this document',
+  );
   final _locationController = TextEditingController(text: 'Verified Device');
   final _contactController = TextEditingController();
   bool _obscureCertPassword = true;
@@ -238,7 +243,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
 
       if (isDigital) {
         if (_certBytes == null) {
-          throw Exception('Please select a PKCS#12 (.pfx/.p12) digital certificate file.');
+          throw Exception(
+            'Please select a PKCS#12 (.pfx/.p12) digital certificate file.',
+          );
         }
         sigModel = PdfSignatureModel(
           type: 'digital',
@@ -260,7 +267,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
         if (_visualMode == 'draw') {
           sigBytes = await _renderDrawnPointsToBytes();
           if (sigBytes == null) {
-            throw Exception('Please draw your signature on the signature pad before applying.');
+            throw Exception(
+              'Please draw your signature on the signature pad before applying.',
+            );
           }
         } else if (_visualMode == 'image' || _visualMode == 'saved') {
           sigBytes = _uploadedImageBytes;
@@ -283,7 +292,8 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
         );
       }
 
-      final outName = 'Signed_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
+      final outName =
+          'Signed_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
       final result = await LocalPdfService.signPdf(
         file: _selectedFile!,
         signature: sigModel,
@@ -295,7 +305,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
 
       await PdfSuccessResultSheet.show(
         context,
-        toolTitle: isDigital ? 'Digital Signature (X.509)' : 'Visual E-Signature',
+        toolTitle: isDigital
+            ? 'Digital Signature (X.509)'
+            : 'Visual E-Signature',
         document: result.document,
         pageCount: result.pageCount,
         customNote: isDigital
@@ -304,7 +316,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -314,9 +328,16 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
-        title: const Text('Sign PDF', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: Colors.white)),
+        title: const Text(
+          'Sign PDF',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            color: Colors.white,
+          ),
+        ),
         backgroundColor: AppColors.darkNavy,
         elevation: 0,
         leading: IconButton(
@@ -329,10 +350,19 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
           indicatorWeight: 3,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
           tabs: const [
-            Tab(icon: Icon(Icons.draw_rounded, size: 18), text: 'Visual E-Signature'),
-            Tab(icon: Icon(Icons.verified_user_rounded, size: 18), text: 'Digital Certificate (X.509)'),
+            Tab(
+              icon: Icon(Icons.draw_rounded, size: 18),
+              text: 'Visual E-Signature',
+            ),
+            Tab(
+              icon: Icon(Icons.verified_user_rounded, size: 18),
+              text: 'Digital Certificate (X.509)',
+            ),
           ],
         ),
       ),
@@ -359,7 +389,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
               animation: _tabController,
               builder: (ctx, _) {
                 final isDigital = _tabController.index == 1;
-                return isDigital ? _buildDigitalSignaturePanel() : _buildVisualSignaturePanel();
+                return isDigital
+                    ? _buildDigitalSignaturePanel()
+                    : _buildVisualSignaturePanel();
               },
             ),
             const SizedBox(height: 20),
@@ -395,21 +427,29 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
+                      const Icon(
+                        Icons.tune_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Signature Position Fine-Tuning',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: AppColors.textColor(context),
+                          ),
                         ),
                       ),
                       Switch(
@@ -417,7 +457,13 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                         activeThumbColor: AppColors.primary,
                         onChanged: (v) => setState(() => _applyToAllPages = v),
                       ),
-                      const Text('All Pages', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Text(
+                        'All Pages',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -427,7 +473,13 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('X Position: ${_x.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                            Text(
+                              'X Position: ${_x.toInt()} pt',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondaryColor(context),
+                              ),
+                            ),
                             Slider(
                               value: _x.clamp(0, 500),
                               min: 0,
@@ -443,7 +495,13 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Y Position: ${_y.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                            Text(
+                              'Y Position: ${_y.toInt()} pt',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondaryColor(context),
+                              ),
+                            ),
                             Slider(
                               value: _y.clamp(0, 800),
                               min: 0,
@@ -462,7 +520,13 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Stamp Width: ${_width.toInt()} pt', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                            Text(
+                              'Stamp Width: ${_width.toInt()} pt',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondaryColor(context),
+                              ),
+                            ),
                             Slider(
                               value: _width.clamp(60, 400),
                               min: 60,
@@ -478,7 +542,13 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Rotation: ${_rotation.toInt()}°', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                            Text(
+                              'Rotation: ${_rotation.toInt()}°',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondaryColor(context),
+                              ),
+                            ),
                             Slider(
                               value: _rotation,
                               min: 0,
@@ -508,12 +578,20 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -529,7 +607,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   elevation: 0,
                 ),
                 child: _isProcessing
@@ -539,20 +619,39 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                           SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           ),
                           SizedBox(width: 12),
-                          Text('Applying Signature...', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'Applying Signature...',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       )
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(_tabController.index == 1 ? Icons.verified_user_rounded : Icons.draw_rounded, size: 20),
+                          Icon(
+                            _tabController.index == 1
+                                ? Icons.verified_user_rounded
+                                : Icons.draw_rounded,
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Text(
-                            _tabController.index == 1 ? 'Sign with Digital Certificate' : 'Apply Visual E-Signature',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            _tabController.index == 1
+                                ? 'Sign with Digital Certificate'
+                                : 'Apply Visual E-Signature',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
                           ),
                         ],
                       ),
@@ -570,9 +669,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border, width: 1.5),
+          border: Border.all(color: AppColors.borderColor(context), width: 1.5),
           boxShadow: AppColors.subtleShadow,
         ),
         child: Column(
@@ -583,17 +682,28 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                 color: AppColors.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.draw_rounded, size: 36, color: AppColors.primary),
+              child: const Icon(
+                Icons.draw_rounded,
+                size: 36,
+                color: AppColors.primary,
+              ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Select PDF Document to Sign',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.text),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Choose from Phone Storage or Local Vault',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
           ],
         ),
@@ -611,16 +721,26 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
           decoration: BoxDecoration(
             color: const Color(0xFF7855FF).withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.secondary.withValues(alpha: 0.2)),
+            border: Border.all(
+              color: AppColors.secondary.withValues(alpha: 0.2),
+            ),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.info_outline_rounded, color: AppColors.secondary, size: 20),
+              Icon(
+                Icons.info_outline_rounded,
+                color: AppColors.secondary,
+                size: 20,
+              ),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Visual electronic signatures provide document representation stamps. For cryptographic non-repudiation, use Digital Certificate.',
-                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.3),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondaryColor(context),
+                    height: 1.3,
+                  ),
                 ),
               ),
             ],
@@ -665,13 +785,20 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: Row(
               children: [
-                const Text('Ink Color:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                Text(
+                  'Ink Color:',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 for (final color in [
                   const Color(0xFF111827), // Black
@@ -689,7 +816,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                         color: color,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: _signatureColor == color ? AppColors.primary : Colors.transparent,
+                          color: _signatureColor == color
+                              ? AppColors.primary
+                              : Colors.transparent,
                           width: 2.5,
                         ),
                         boxShadow: [
@@ -705,14 +834,26 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                   ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.undo_rounded, size: 20, color: AppColors.textSecondary),
+                  icon: Icon(
+                    Icons.undo_rounded,
+                    size: 20,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
                   tooltip: 'Undo last stroke',
-                  onPressed: _strokes.isNotEmpty ? () => setState(() => _strokes.removeLast()) : null,
+                  onPressed: _strokes.isNotEmpty
+                      ? () => setState(() => _strokes.removeLast())
+                      : null,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondary),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 20,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
                   tooltip: 'Clear signature',
-                  onPressed: _strokes.isNotEmpty ? () => setState(() => _strokes.clear()) : null,
+                  onPressed: _strokes.isNotEmpty
+                      ? () => setState(() => _strokes.clear())
+                      : null,
                 ),
               ],
             ),
@@ -722,9 +863,9 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
             height: 180,
             width: double.infinity,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
@@ -748,15 +889,21 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                       });
                     },
                     child: CustomPaint(
-                      painter: _MultiStrokeCanvasPainter(_strokes, _signatureColor),
+                      painter: _MultiStrokeCanvasPainter(
+                        _strokes,
+                        _signatureColor,
+                      ),
                       size: const Size(double.infinity, 180),
                     ),
                   ),
                   if (_strokes.isEmpty)
-                    const Center(
+                    Center(
                       child: Text(
                         'Draw signature here using finger or stylus',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
                       ),
                     ),
                 ],
@@ -767,119 +914,169 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: _loadingSavedSignatures
                 ? const Center(
                     child: Padding(
                       padding: EdgeInsets.all(20),
-                      child: CircularProgressIndicator(color: AppColors.primary),
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
                     ),
                   )
                 : _savedSignatures.isEmpty
-                    ? Column(
+                ? Column(
+                    children: [
+                      Icon(
+                        Icons.draw_rounded,
+                        size: 36,
+                        color: AppColors.textMutedColor(context),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'No saved signatures found in your account.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await SignaturesManagementSheet.show(context);
+                          _loadSavedSignatures();
+                        },
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Add Saved Signature'),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Icon(Icons.draw_rounded, size: 36, color: AppColors.textMuted),
-                          const SizedBox(height: 8),
-                          const Text('No saved signatures found in your account.', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
+                          const Text(
+                            'Select Signature to Stamp',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          TextButton(
                             onPressed: () async {
                               await SignaturesManagementSheet.show(context);
                               _loadSavedSignatures();
                             },
-                            icon: const Icon(Icons.add, size: 16),
-                            label: const Text('Add Saved Signature'),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Select Signature to Stamp', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                              TextButton(
-                                onPressed: () async {
-                                  await SignaturesManagementSheet.show(context);
-                                  _loadSavedSignatures();
-                                },
-                                child: const Text('Manage', style: TextStyle(fontSize: 12)),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            height: 80,
-                            child: ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: _savedSignatures.length,
-                              itemBuilder: (ctx, idx) {
-                                final sig = _savedSignatures[idx];
-                                final isSelected = _selectedSavedSignatureId == sig.id;
-                                return GestureDetector(
-                                  onTap: () => _selectSavedSignature(sig),
-                                  child: Container(
-                                    width: 140,
-                                    margin: const EdgeInsets.only(right: 12),
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? AppColors.primary.withValues(alpha: 0.08) : AppColors.background,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: isSelected ? AppColors.primary : AppColors.border,
-                                        width: isSelected ? 2.0 : 1.0,
-                                      ),
-                                    ),
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          sig.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 12,
-                                            color: isSelected ? AppColors.primary : AppColors.text,
-                                          ),
-                                        ),
-                                        if (sig.isDefault)
-                                          const Text('(Default)', style: TextStyle(fontSize: 10, color: AppColors.primary)),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
+                            child: const Text(
+                              'Manage',
+                              style: TextStyle(fontSize: 12),
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 80,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _savedSignatures.length,
+                          itemBuilder: (ctx, idx) {
+                            final sig = _savedSignatures[idx];
+                            final isSelected =
+                                _selectedSavedSignatureId == sig.id;
+                            return GestureDetector(
+                              onTap: () => _selectSavedSignature(sig),
+                              child: Container(
+                                width: 140,
+                                margin: const EdgeInsets.only(right: 12),
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.primary.withValues(
+                                          alpha: 0.08,
+                                        )
+                                      : AppColors.background,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.borderColor(context),
+                                    width: isSelected ? 2.0 : 1.0,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      sig.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                        color: isSelected
+                                            ? AppColors.primary
+                                            : AppColors.textColor(context),
+                                      ),
+                                    ),
+                                    if (sig.isDefault)
+                                      const Text(
+                                        '(Default)',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ] else if (_visualMode == 'image') ...[
           Container(
             padding: const EdgeInsets.all(16),
             width: double.infinity,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: Column(
               children: [
                 if (_uploadedImageBytes != null) ...[
-                  Image.memory(_uploadedImageBytes!, height: 80, fit: BoxFit.contain),
+                  Image.memory(
+                    _uploadedImageBytes!,
+                    height: 80,
+                    fit: BoxFit.contain,
+                  ),
                   const SizedBox(height: 8),
-                  Text(_uploadedImageName ?? 'Signature.png', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  Text(
+                    _uploadedImageName ?? 'Signature.png',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                 ],
                 OutlinedButton.icon(
                   onPressed: _pickSignatureImage,
                   icon: const Icon(Icons.upload_file_rounded, size: 18),
-                  label: Text(_uploadedImageBytes == null ? 'Upload Signature Image (PNG/JPG)' : 'Change Signature Image'),
+                  label: Text(
+                    _uploadedImageBytes == null
+                        ? 'Upload Signature Image (PNG/JPG)'
+                        : 'Change Signature Image',
+                  ),
                 ),
               ],
             ),
@@ -888,16 +1085,19 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: TextField(
+              style: TextStyle(color: AppColors.textColor(context)),
               controller: _initialsController,
               decoration: InputDecoration(
                 labelText: 'Initials Text',
                 hintText: 'e.g. A.K. or J.D.',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
@@ -918,14 +1118,22 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.success.withValues(alpha: 0.2)),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.verified_user_rounded, color: AppColors.success, size: 20),
+              Icon(
+                Icons.verified_user_rounded,
+                color: AppColors.success,
+                size: 20,
+              ),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Cryptographic X.509 digital signature with PKCS#12 (.pfx/.p12) credentials. Generates official tamper-evident signature.',
-                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.3),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondaryColor(context),
+                    height: 1.3,
+                  ),
                 ),
               ),
             ],
@@ -937,53 +1145,82 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('PKCS#12 Digital Certificate (.pfx / .p12)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const Text(
+                'PKCS#12 Digital Certificate (.pfx / .p12)',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       _certFileName ?? 'No certificate file selected',
-                      style: TextStyle(fontSize: 12, color: _certFileName != null ? AppColors.textPrimary : AppColors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _certFileName != null
+                            ? AppColors.textColor(context)
+                            : AppColors.textSecondaryColor(context),
+                      ),
                     ),
                   ),
                   OutlinedButton.icon(
                     onPressed: _pickCertificateFile,
                     icon: const Icon(Icons.key_rounded, size: 16),
-                    label: Text(_certFileName == null ? 'Select .pfx' : 'Change'),
+                    label: Text(
+                      _certFileName == null ? 'Select .pfx' : 'Change',
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               TextField(
+                style: TextStyle(color: AppColors.textColor(context)),
                 controller: _certPasswordController,
                 obscureText: _obscureCertPassword,
                 decoration: InputDecoration(
                   labelText: 'Certificate Private Key Password',
                   hintText: 'Enter password to unlock .pfx certificate',
                   suffixIcon: IconButton(
-                    icon: Icon(_obscureCertPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 18),
-                    onPressed: () => setState(() => _obscureCertPassword = !_obscureCertPassword),
+                    icon: Icon(
+                      _obscureCertPassword
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
+                      size: 18,
+                    ),
+                    onPressed: () => setState(
+                      () => _obscureCertPassword = !_obscureCertPassword,
+                    ),
                   ),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
+                style: TextStyle(color: AppColors.textColor(context)),
                 controller: _reasonController,
                 decoration: InputDecoration(
                   labelText: 'Signing Reason',
                   hintText: 'e.g. Legal Acceptance, Document Approval',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -991,24 +1228,36 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
                 children: [
                   Expanded(
                     child: TextField(
+                      style: TextStyle(color: AppColors.textColor(context)),
                       controller: _locationController,
                       decoration: InputDecoration(
                         labelText: 'Location',
                         hintText: 'City, Country',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
+                      style: TextStyle(color: AppColors.textColor(context)),
                       controller: _contactController,
                       decoration: InputDecoration(
                         labelText: 'Contact / Email',
                         hintText: 'signer@example.com',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ),
@@ -1020,11 +1269,19 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
       ],
     );
   }
+
   Widget _buildSignatureOverlayThumbnail() {
     if (_visualMode == 'draw') {
       if (_strokes.isEmpty) {
         return const Center(
-          child: Text('Signature', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary)),
+          child: Text(
+            'Signature',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              color: AppColors.primary,
+            ),
+          ),
         );
       }
       return ClipRRect(
@@ -1034,13 +1291,20 @@ class _SignPdfScreenState extends State<SignPdfScreen> with SingleTickerProvider
           size: Size.infinite,
         ),
       );
-    } else if ((_visualMode == 'image' || _visualMode == 'saved') && _uploadedImageBytes != null) {
+    } else if ((_visualMode == 'image' || _visualMode == 'saved') &&
+        _uploadedImageBytes != null) {
       return Image.memory(_uploadedImageBytes!, fit: BoxFit.contain);
-    } else if (_visualMode == 'initials' && _initialsController.text.isNotEmpty) {
+    } else if (_visualMode == 'initials' &&
+        _initialsController.text.isNotEmpty) {
       return Center(
         child: Text(
           _initialsController.text,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF5425E8), fontStyle: FontStyle.italic),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+            color: Color(0xFF5425E8),
+            fontStyle: FontStyle.italic,
+          ),
         ),
       );
     }

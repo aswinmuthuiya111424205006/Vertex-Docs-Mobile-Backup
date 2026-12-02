@@ -30,20 +30,22 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDarkMode(context);
+    final primary = AppColors.primaryColor(context);
+    final secondary = AppColors.secondaryColor(context);
+    final defaultFg = isDark ? AppColors.darkBackground : Colors.white;
+
     if (isOutlined) {
       return OutlinedButton(
         onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
           minimumSize: Size.fromHeight(height),
-          side: BorderSide(
-            color: backgroundColor ?? AppColors.primary,
-            width: 1.5,
-          ),
+          side: BorderSide(color: backgroundColor ?? primary, width: 1.5),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(borderRadius),
           ),
         ),
-        child: _buildChild(context, textColor ?? AppColors.primary),
+        child: _buildChild(context, textColor ?? primary),
       );
     }
 
@@ -51,15 +53,15 @@ class PrimaryButton extends StatelessWidget {
       return Container(
         height: height,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [AppColors.primary, AppColors.secondary],
+          gradient: LinearGradient(
+            colors: [primary, secondary],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
           borderRadius: BorderRadius.circular(borderRadius),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.3),
+              color: primary.withValues(alpha: 0.3),
               blurRadius: 16,
               offset: const Offset(0, 5),
             ),
@@ -70,9 +72,7 @@ class PrimaryButton extends StatelessWidget {
           child: InkWell(
             onTap: isLoading ? null : onPressed,
             borderRadius: BorderRadius.circular(borderRadius),
-            child: Center(
-              child: _buildChild(context, textColor ?? Colors.white),
-            ),
+            child: Center(child: _buildChild(context, textColor ?? defaultFg)),
           ),
         ),
       );
@@ -82,14 +82,14 @@ class PrimaryButton extends StatelessWidget {
       onPressed: isLoading ? null : onPressed,
       style: ElevatedButton.styleFrom(
         minimumSize: Size.fromHeight(height),
-        backgroundColor: backgroundColor ?? AppColors.primary,
-        foregroundColor: textColor ?? Colors.white,
+        backgroundColor: backgroundColor ?? primary,
+        foregroundColor: textColor ?? defaultFg,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),
-      child: _buildChild(context, textColor ?? Colors.white),
+      child: _buildChild(context, textColor ?? defaultFg),
     );
   }
 

@@ -107,9 +107,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         final docProvider = context.read<DocumentProvider>();
         docProvider.setUserId(user.id);
         docProvider.updateSubscriptionStatus(
-              user.hasCloudAccess,
-              user.storagePlan,
-            );
+          user.hasCloudAccess,
+          user.storagePlan,
+        );
         docProvider.loadDocuments(user.id);
       }
       ScaffoldMessenger.of(context).showSnackBar(
@@ -125,7 +125,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
           .pushNamedAndRemoveUntil('/dashboard', (route) => false);
     } else if (mounted && authProvider.errorMessage != null) {
       final msg = authProvider.errorMessage!;
-      final isConflict = msg.toLowerCase().contains('already exists') ||
+      final isConflict =
+          msg.toLowerCase().contains('already exists') ||
           msg.toLowerCase().contains('conflict');
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -153,14 +154,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: AppColors.text,
+            color: AppColors.textColor(context),
             size: 20,
           ),
           onPressed: () => Navigator.of(context).pop(),
@@ -169,7 +170,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 8.0,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Form(
@@ -178,31 +182,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Brand Icon & Header
-                    const Center(
-                      child: VertexLogo(
-                        size: 64,
-                        showText: false,
-                      ),
-                    ),
+                    const Center(child: VertexLogo(size: 64, showText: false)),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'Create Your Account',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.text,
+                        color: AppColors.textColor(context),
                         letterSpacing: -0.5,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Join Vertex Docs for powerful PDF tools & local vault',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -211,9 +210,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     Container(
                       padding: const EdgeInsets.all(24.0),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0A101638),
@@ -472,7 +473,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ? ' *'
                           : ' (Audit Draft) *',
                       style: TextStyle(
-                        fontSize: LegalConfig.LEGAL_DOCUMENTS_APPROVED ? 13 : 11,
+                        fontSize: LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                            ? 13
+                            : 11,
                         fontWeight: FontWeight.bold,
                         color: AppColors.error,
                       ),
@@ -547,7 +550,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ? ' *'
                           : ' (Audit Draft) *',
                       style: TextStyle(
-                        fontSize: LegalConfig.LEGAL_DOCUMENTS_APPROVED ? 13 : 11,
+                        fontSize: LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                            ? 13
+                            : 11,
                         fontWeight: FontWeight.bold,
                         color: AppColors.error,
                       ),
@@ -560,7 +565,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
 
         // Validation Error Message
-        if (_showConsentError && (!_termsAccepted || !_privacyNoticeAcknowledged)) ...[
+        if (_showConsentError &&
+            (!_termsAccepted || !_privacyNoticeAcknowledged)) ...[
           const SizedBox(height: 8),
           const Padding(
             padding: EdgeInsets.only(left: 34.0),
@@ -575,9 +581,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ],
 
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12.0),
-          child: Divider(color: AppColors.border),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12.0),
+          child: Divider(color: AppColors.borderColor(context)),
         ),
 
         // Optional Cloud AI Consent Checkbox
@@ -590,7 +596,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Checkbox(
                 key: const Key('register_cloud_ai_checkbox'),
                 value: _cloudAiConsent,
-                activeColor: AppColors.primary,
+                activeColor: AppColors.primaryColor(context),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -605,22 +611,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'Enable Cloud AI document processing (Optional)',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.text,
+                      color: AppColors.textColor(context),
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text(
                     'Allows document text transmission to Google Gemini & OpenAI for AI tools. Configurable anytime in Settings.',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryColor(context),
                       height: 1.3,
                     ),
                   ),
@@ -641,7 +647,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Checkbox(
                 key: const Key('register_marketing_checkbox'),
                 value: _marketingOptIn,
-                activeColor: AppColors.primary,
+                activeColor: AppColors.primaryColor(context),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -653,15 +659,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Padding(
-                padding: EdgeInsets.only(top: 2.0),
+                padding: const EdgeInsets.only(top: 2.0),
                 child: Text(
                   'Receive product updates and newsletters via email (Optional)',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                   ),
                 ),
               ),

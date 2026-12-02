@@ -23,11 +23,7 @@ class BookletScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const BookletScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const BookletScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<BookletScreen> createState() => _BookletScreenState();
@@ -48,14 +44,19 @@ class _BookletScreenState extends State<BookletScreen> {
   double _processingProgress = 0.0;
   String _processingStep = '';
 
-  final TextEditingController _outputTitleController =
-      TextEditingController(text: 'Booklet_Printable');
+  final TextEditingController _outputTitleController = TextEditingController(
+    text: 'Booklet_Printable',
+  );
 
   @override
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -177,14 +178,17 @@ class _BookletScreenState extends State<BookletScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Booklet Creation',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -194,8 +198,7 @@ class _BookletScreenState extends State<BookletScreen> {
             DocumentPickerHeroCard(
               icon: Icons.menu_book_rounded,
               title: 'Saddle-Stitch Booklet Imposition',
-              subtitle:
-                  'Arrange and re-sequence PDF pages into pairs ready for duplex printing, center folding, and stapling. Creates professional brochures, manuals, programs, and mini-books.',
+              subtitle: 'Arrange and re-sequence PDF pages into pairs ready for duplex printing, center folding, and stapling. Creates professional brochures, manuals, programs, and mini-books.',
               highlightPills: const [
                 'Saddle-Stitch Order',
                 'Multiple-of-4 Padding',
@@ -205,7 +208,9 @@ class _BookletScreenState extends State<BookletScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -271,7 +276,7 @@ class _BookletScreenState extends State<BookletScreen> {
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
+        children: [
           Icon(Icons.print_rounded, color: AppColors.primary, size: 24),
           SizedBox(width: 12),
           Expanded(
@@ -280,7 +285,7 @@ class _BookletScreenState extends State<BookletScreen> {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: AppColors.textPrimary,
+                color: AppColors.textColor(context),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -297,9 +302,9 @@ class _BookletScreenState extends State<BookletScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,16 +312,19 @@ class _BookletScreenState extends State<BookletScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Sheet 1 Pairing Imposition',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textColor(context),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.primarySoft,
                   borderRadius: BorderRadius.circular(12),
@@ -339,13 +347,19 @@ class _BookletScreenState extends State<BookletScreen> {
               Expanded(
                 child: Column(
                   children: [
-                    const Text('Sheet 1 — Front Side',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                    Text(
+                      'Sheet 1 — Front Side',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textColor(context),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Container(
                       height: 90,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.grey.shade400),
                         boxShadow: [
@@ -363,18 +377,29 @@ class _BookletScreenState extends State<BookletScreen> {
                                 _readingOrder == BookletReadingOrder.leftToRight
                                     ? 'Page $paddedTotal'
                                     : 'Page 1',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
                           ),
-                          Container(width: 1, color: AppColors.borderColor(context)),
+                          Container(
+                            width: 1,
+                            color: AppColors.borderColor(context),
+                          ),
                           Expanded(
                             child: Center(
                               child: Text(
                                 _readingOrder == BookletReadingOrder.leftToRight
                                     ? 'Page 1'
                                     : 'Page $paddedTotal',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
                           ),
@@ -382,7 +407,13 @@ class _BookletScreenState extends State<BookletScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text('(Outside Cover)', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                    Text(
+                      '(Outside Cover)',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -391,13 +422,19 @@ class _BookletScreenState extends State<BookletScreen> {
               Expanded(
                 child: Column(
                   children: [
-                    const Text('Sheet 1 — Back Side',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                    Text(
+                      'Sheet 1 — Back Side',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textColor(context),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Container(
                       height: 90,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.grey.shade400),
                         boxShadow: [
@@ -415,18 +452,29 @@ class _BookletScreenState extends State<BookletScreen> {
                                 _readingOrder == BookletReadingOrder.leftToRight
                                     ? 'Page 2'
                                     : 'Page ${paddedTotal - 1}',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
                           ),
-                          Container(width: 1, color: AppColors.borderColor(context)),
+                          Container(
+                            width: 1,
+                            color: AppColors.borderColor(context),
+                          ),
                           Expanded(
                             child: Center(
                               child: Text(
                                 _readingOrder == BookletReadingOrder.leftToRight
                                     ? 'Page ${paddedTotal - 1}'
                                     : 'Page 2',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
                           ),
@@ -434,7 +482,13 @@ class _BookletScreenState extends State<BookletScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text('(Inside Cover)', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                    Text(
+                      '(Inside Cover)',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -449,35 +503,47 @@ class _BookletScreenState extends State<BookletScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Booklet Configuration',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 12),
           // Binding Direction
           Row(
             children: [
-              const Text('Reading Direction:', style: TextStyle(fontSize: 14, color: AppColors.textPrimary)),
+              Text(
+                'Reading Direction:',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textColor(context),
+                ),
+              ),
               const Spacer(),
               DropdownButton<BookletReadingOrder>(
                 value: _readingOrder,
                 underline: const SizedBox(),
                 borderRadius: BorderRadius.circular(12),
-                dropdownColor: AppColors.surface,
+                dropdownColor: AppColors.surfaceColor(context),
                 items: const [
-                  DropdownMenuItem(value: BookletReadingOrder.leftToRight, child: Text('Left-to-Right (LTR)')),
-                  DropdownMenuItem(value: BookletReadingOrder.rightToLeft, child: Text('Right-to-Left (RTL)')),
+                  DropdownMenuItem(
+                    value: BookletReadingOrder.leftToRight,
+                    child: Text('Left-to-Right (LTR)'),
+                  ),
+                  DropdownMenuItem(
+                    value: BookletReadingOrder.rightToLeft,
+                    child: Text('Right-to-Left (RTL)'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) setState(() => _readingOrder = val);
@@ -489,17 +555,32 @@ class _BookletScreenState extends State<BookletScreen> {
           // Sheet Standard
           Row(
             children: [
-              const Text('Paper Size:', style: TextStyle(fontSize: 14, color: AppColors.textPrimary)),
+              Text(
+                'Paper Size:',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textColor(context),
+                ),
+              ),
               const Spacer(),
               DropdownButton<PageResizeStandard>(
                 value: _sheetStandard,
                 underline: const SizedBox(),
                 borderRadius: BorderRadius.circular(12),
-                dropdownColor: AppColors.surface,
+                dropdownColor: AppColors.surfaceColor(context),
                 items: const [
-                  DropdownMenuItem(value: PageResizeStandard.a4, child: Text('A4 Landscape (folds to A5)')),
-                  DropdownMenuItem(value: PageResizeStandard.letter, child: Text('Letter Landscape (folds to Half-Letter)')),
-                  DropdownMenuItem(value: PageResizeStandard.legal, child: Text('Legal Landscape')),
+                  DropdownMenuItem(
+                    value: PageResizeStandard.a4,
+                    child: Text('A4 Landscape (folds to A5)'),
+                  ),
+                  DropdownMenuItem(
+                    value: PageResizeStandard.letter,
+                    child: Text('Letter Landscape (folds to Half-Letter)'),
+                  ),
+                  DropdownMenuItem(
+                    value: PageResizeStandard.legal,
+                    child: Text('Legal Landscape'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) setState(() => _sheetStandard = val);
@@ -511,8 +592,20 @@ class _BookletScreenState extends State<BookletScreen> {
           // Fold Guideline Switch
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Spine Fold Line', style: TextStyle(fontSize: 14, color: AppColors.textPrimary)),
-            subtitle: const Text('Draws a subtle dashed vertical line for exact folding', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            title: Text(
+              'Spine Fold Line',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textColor(context),
+              ),
+            ),
+            subtitle: Text(
+              'Draws a subtle dashed vertical line for exact folding',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
+            ),
             value: _drawFoldGuide,
             activeThumbColor: AppColors.primary,
             onChanged: (val) => setState(() => _drawFoldGuide = val),
@@ -563,7 +656,10 @@ class _BookletScreenState extends State<BookletScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.6),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.6,
+                ),
               ),
             ),
           ),

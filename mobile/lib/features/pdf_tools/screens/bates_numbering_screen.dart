@@ -40,8 +40,12 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
   int _pageCount = 0;
   String _sourceLabel = 'Phone Storage';
 
-  final TextEditingController _prefixController = TextEditingController(text: 'CONFIDENTIAL-');
-  final TextEditingController _suffixController = TextEditingController(text: '');
+  final TextEditingController _prefixController = TextEditingController(
+    text: 'CONFIDENTIAL-',
+  );
+  final TextEditingController _suffixController = TextEditingController(
+    text: '',
+  );
   int _startNumber = 1;
   int _digitCount = 6;
   BatesPosition _position = BatesPosition.bottomRight;
@@ -56,7 +60,11 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -157,9 +165,11 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
       MultiDocumentResultSheet.show(
         context,
         title: 'Bates Numbering Applied!',
-        subtitle: 'Sequence stamped: ${_formatBates(0)} to ${_formatBates(_pageCount - 1)}',
+        subtitle:
+            'Sequence stamped: ${_formatBates(0)} to ${_formatBates(_pageCount - 1)}',
         documents: [result.document],
-        executionTelemetry: 'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
+        executionTelemetry:
+            'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
         onDone: () => Navigator.of(context).pop(),
       );
     } catch (e) {
@@ -177,14 +187,17 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Bates Numbering',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -194,8 +207,7 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
             DocumentPickerHeroCard(
               icon: Icons.tag_rounded,
               title: 'Sequential Bates Numbering',
-              subtitle:
-                  'Stamp standardized prefix codes and sequential indices across pages for litigation, legal discovery, medical records, and compliance auditing.',
+              subtitle: 'Stamp standardized prefix codes and sequential indices across pages for litigation, legal discovery, medical records, and compliance auditing.',
               highlightPills: const [
                 'Legal Standard',
                 'Custom Prefix / Suffix',
@@ -205,7 +217,9 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -263,17 +277,21 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Numbering Format',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -281,14 +299,20 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
               Expanded(
                 flex: 3,
                 child: TextField(
+                  style: TextStyle(color: AppColors.textColor(context)),
                   controller: _prefixController,
                   decoration: InputDecoration(
                     labelText: 'Prefix Code',
                     hintText: 'e.g. EXHIBIT-A-',
                     filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    fillColor: AppColors.inputFillColor(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -297,14 +321,20 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
               Expanded(
                 flex: 2,
                 child: TextField(
+                  style: TextStyle(color: AppColors.textColor(context)),
                   controller: _suffixController,
                   decoration: InputDecoration(
                     labelText: 'Suffix (Optional)',
                     hintText: 'e.g. -PLTF',
                     filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    fillColor: AppColors.inputFillColor(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -320,9 +350,14 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
                   decoration: InputDecoration(
                     labelText: 'Padding Digits',
                     filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    fillColor: AppColors.inputFillColor(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   items: [3, 4, 5, 6, 7, 8].map((d) {
                     return DropdownMenuItem(value: d, child: Text('$d Digits'));
@@ -339,9 +374,14 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
                   decoration: InputDecoration(
                     labelText: 'Start Index',
                     filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    fillColor: AppColors.inputFillColor(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   items: [1, 10, 50, 100, 500, 1000].map((n) {
                     return DropdownMenuItem(value: n, child: Text('Start: $n'));
@@ -362,17 +402,21 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Position & Margins',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           // 6-Position Grid
@@ -398,7 +442,13 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Text('Font Size:', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+              Text(
+                'Font Size:',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondaryColor(context),
+                ),
+              ),
               Expanded(
                 child: Slider(
                   value: _fontSize,
@@ -410,7 +460,10 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
                   onChanged: (val) => setState(() => _fontSize = val),
                 ),
               ),
-              Text('${_fontSize.toInt()} pt', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                '${_fontSize.toInt()} pt',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ],
           ),
         ],
@@ -427,10 +480,12 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSel ? AppColors.primarySoft : AppColors.surface,
+            color: isSel
+                ? AppColors.primarySoft
+                : AppColors.surfaceColor(context),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isSel ? AppColors.primary : AppColors.border,
+              color: isSel ? AppColors.primary : AppColors.borderColor(context),
               width: isSel ? 1.5 : 1.0,
             ),
           ),
@@ -440,7 +495,9 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: isSel ? AppColors.primary : AppColors.textSecondary,
+                color: isSel
+                    ? AppColors.primary
+                    : AppColors.textSecondaryColor(context),
               ),
             ),
           ),
@@ -456,9 +513,9 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -466,9 +523,13 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Sequence Preview',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const Spacer(),
               Container(
@@ -479,7 +540,11 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
                 ),
                 child: Text(
                   '$_pageCount Pages Total',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.success),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.success,
+                  ),
                 ),
               ),
             ],
@@ -488,16 +553,22 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: Column(
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Page 1 Stamp:', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text(
+                      'Page 1 Stamp:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
+                    ),
                     Text(
                       sampleFirst,
                       style: TextStyle(
@@ -513,7 +584,13 @@ class _BatesNumberingScreenState extends State<BatesNumberingScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Page $_pageCount Stamp:', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text(
+                      'Page $_pageCount Stamp:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
+                    ),
                     Text(
                       sampleLast,
                       style: TextStyle(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../models/subscription_info_model.dart';
 import '../models/subscription_plan_model.dart';
@@ -27,13 +28,11 @@ class PaymentSuccessScreen extends StatelessWidget {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          '/dashboard',
-          (route) => false,
-        );
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil('/dashboard', (route) => false);
       },
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.backgroundColor(context),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -71,23 +70,23 @@ class PaymentSuccessScreen extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 // Success Title & Subtitle
-                const Text(
+                Text(
                   'Payment Verified!',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.primary,
+                    color: AppColors.primaryColor(context),
                     letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Your Vertex Docs Pro subscription has been successfully activated on the backend.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryColor(context),
                     height: 1.4,
                   ),
                 ),
@@ -97,24 +96,48 @@ class PaymentSuccessScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: AppColors.surfaceCardColor(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: AppColors.borderColor(context)),
                   ),
                   child: Column(
                     children: [
-                      _buildReceiptRow('Activated Tier', plan.name,
-                          isHighlight: true),
-                      const Divider(height: 20, color: AppColors.border),
-                      _buildReceiptRow('Cloud Vault Quota', '5 GB Private Storage'),
-                      const Divider(height: 20, color: AppColors.border),
+                      _buildReceiptRow(
+                        'Activated Tier',
+                        plan.name,
+                        isHighlight: true,
+                      ),
+                      Divider(
+                        height: 20,
+                        color: AppColors.borderColor(context),
+                      ),
+                      _buildReceiptRow(
+                        'Cloud Vault Quota',
+                        '5 GB Private Storage',
+                      ),
+                      Divider(
+                        height: 20,
+                        color: AppColors.borderColor(context),
+                      ),
                       _buildReceiptRow('Valid Until', expiryText),
-                      const Divider(height: 20, color: AppColors.border),
-                      _buildReceiptRow('Payment Reference', paymentId,
-                          isSmall: true),
-                      const Divider(height: 20, color: AppColors.border),
-                      _buildReceiptRow('Order Reference', orderId,
-                          isSmall: true),
+                      Divider(
+                        height: 20,
+                        color: AppColors.borderColor(context),
+                      ),
+                      _buildReceiptRow(
+                        'Payment Reference',
+                        paymentId,
+                        isSmall: true,
+                      ),
+                      Divider(
+                        height: 20,
+                        color: AppColors.borderColor(context),
+                      ),
+                      _buildReceiptRow(
+                        'Order Reference',
+                        orderId,
+                        isSmall: true,
+                      ),
                     ],
                   ),
                 ),
@@ -122,8 +145,10 @@ class PaymentSuccessScreen extends StatelessWidget {
 
                 // Cloud Vault Access Status Chip
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(12),
@@ -131,8 +156,11 @@ class PaymentSuccessScreen extends StatelessWidget {
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.cloud_done_rounded,
-                          color: AppColors.accentViolet, size: 20),
+                      Icon(
+                        Icons.cloud_done_rounded,
+                        color: AppColors.accentViolet,
+                        size: 20,
+                      ),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -154,10 +182,9 @@ class PaymentSuccessScreen extends StatelessWidget {
                 ElevatedButton(
                   onPressed: () {
                     // Navigate to root dashboard and clear stack
-                    Navigator.of(context).pushNamedAndRemoveUntil(
-                      '/dashboard',
-                      (route) => false,
-                    );
+                    Navigator.of(
+                      context,
+                    ).pushNamedAndRemoveUntil('/dashboard', (route) => false);
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -191,8 +218,12 @@ class PaymentSuccessScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildReceiptRow(String label, String value,
-      {bool isHighlight = false, bool isSmall = false}) {
+  Widget _buildReceiptRow(
+    String label,
+    String value, {
+    bool isHighlight = false,
+    bool isSmall = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -211,7 +242,9 @@ class PaymentSuccessScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: isSmall ? 11 : 13,
               fontWeight: isHighlight ? FontWeight.w800 : FontWeight.w600,
-              color: isHighlight ? AppColors.accentViolet : AppColors.textPrimary,
+              color: isHighlight
+                  ? AppColors.accentViolet
+                  : AppColors.textPrimary,
             ),
           ),
         ),

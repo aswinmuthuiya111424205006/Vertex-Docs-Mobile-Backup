@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -91,9 +92,7 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
 
   Future<void> _pickFromGallery() async {
     try {
-      final List<XFile> images = await _picker.pickMultiImage(
-        imageQuality: 85,
-      );
+      final List<XFile> images = await _picker.pickMultiImage(imageQuality: 85);
 
       if (images.isNotEmpty) {
         final List<ScannedPageItem> newItems = [];
@@ -137,7 +136,9 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
     if (_scannedPages.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please capture or select at least 1 image to convert.'),
+          content: Text(
+            'Please capture or select at least 1 image to convert.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -184,7 +185,8 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Scan to PDF',
-          customNote: 'Created multi-page PDF from ${_scannedPages.length} scanned photos.',
+          customNote:
+              'Created multi-page PDF from ${_scannedPages.length} scanned photos.',
         );
       }
     } catch (e) {
@@ -198,14 +200,20 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Scan to PDF',
         actions: [
           if (_scannedPages.isNotEmpty)
             TextButton(
               onPressed: () => setState(() => _scannedPages.clear()),
-              child: const Text('Clear', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              child: const Text(
+                'Clear',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
         ],
       ),
@@ -215,7 +223,8 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
               icon: Icons.picture_as_pdf_rounded,
               onPressed: !_isProcessing ? _generatePdf : null,
               isLoading: _isProcessing,
-              summaryText: '${_scannedPages.length} scanned images • ${FileUtils.formatBytes(_totalSizeBytes)}',
+              summaryText:
+                  '${_scannedPages.length} scanned images • ${FileUtils.formatBytes(_totalSizeBytes)}',
             )
           : null,
       body: Stack(
@@ -314,8 +323,17 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
         Expanded(
           child: OutlinedButton.icon(
             onPressed: _pickFromGallery,
-            icon: const Icon(Icons.photo_library_rounded, color: AppColors.primary),
-            label: const Text('Add Gallery', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+            icon: const Icon(
+              Icons.photo_library_rounded,
+              color: AppColors.primary,
+            ),
+            label: const Text(
+              'Add Gallery',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             style: OutlinedButton.styleFrom(
               side: const BorderSide(color: AppColors.primary, width: 1.5),
               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -334,27 +352,34 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
       padding: const EdgeInsets.all(32),
       margin: const EdgeInsets.only(top: 24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Icon(Icons.document_scanner_rounded, size: 54, color: AppColors.primary),
+          Icon(
+            Icons.document_scanner_rounded,
+            size: 54,
+            color: AppColors.primary,
+          ),
           SizedBox(height: 16),
           Text(
             'No Scanned Pages Yet',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: AppColors.text,
+              color: AppColors.textColor(context),
             ),
           ),
           SizedBox(height: 8),
           Text(
             'Use your phone camera or select gallery photos to compile a clean multi-page PDF.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            style: TextStyle(
+              color: AppColors.textSecondaryColor(context),
+              fontSize: 13,
+            ),
           ),
         ],
       ),
@@ -365,14 +390,14 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Column(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -381,7 +406,10 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
               ),
               Text(
                 'Auto-scale and center images within A4 pages',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondaryColor(context),
+                ),
               ),
             ],
           ),
@@ -401,17 +429,17 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
       children: [
         Text(
           'Scanned Pages (${_scannedPages.length})',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: AppColors.text,
+            color: AppColors.textColor(context),
           ),
         ),
         Text(
           FileUtils.formatBytes(_totalSizeBytes),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: AppColors.textSecondary,
+            color: AppColors.textSecondaryColor(context),
           ),
         ),
       ],
@@ -436,14 +464,17 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
             boxShadow: AppColors.subtleShadow,
           ),
           child: Row(
             children: [
-              const Icon(Icons.drag_indicator_rounded, color: AppColors.textSecondary),
+              Icon(
+                Icons.drag_indicator_rounded,
+                color: AppColors.textSecondaryColor(context),
+              ),
               const SizedBox(width: 8),
 
               ClipRRect(
@@ -465,18 +496,18 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
                   children: [
                     Text(
                       'Page ${index + 1}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.text,
+                        color: AppColors.textColor(context),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${FileUtils.formatBytes(page.sizeBytes)}${page.rotation > 0 ? " • ${page.rotation}°" : ""}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                   ],
@@ -514,7 +545,11 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
         children: [
           Text(
             'Scanned PDF Title',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textColor(context)),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -526,8 +561,13 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
             ),
             decoration: InputDecoration(
               hintText: 'Enter title for scanned PDF',
-              hintStyle: TextStyle(color: AppColors.textSecondaryColor(context)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              hintStyle: TextStyle(
+                color: AppColors.textSecondaryColor(context),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
               filled: true,
               fillColor: AppColors.surfaceMutedColor(context),
               border: OutlineInputBorder(
@@ -540,10 +580,16 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.5),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.5,
+                ),
               ),
               suffixText: '.pdf',
-              suffixStyle: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.neonGreen),
+              suffixStyle: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.neonGreen,
+              ),
             ),
           ),
         ],

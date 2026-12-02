@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -30,6 +31,7 @@ class DocumentDetailSheet extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Rename Document'),
         content: TextField(
+          style: TextStyle(color: AppColors.textColor(context)),
           controller: controller,
           autofocus: true,
           decoration: const InputDecoration(labelText: 'New Document Title'),
@@ -51,9 +53,7 @@ class DocumentDetailSheet extends StatelessWidget {
               Navigator.of(ctx).pop();
               Navigator.of(context).pop();
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             child: const Text('Save'),
           ),
         ],
@@ -110,10 +110,7 @@ class DocumentDetailSheet extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: folders
-                  .map((f) => RadioListTile<String>(
-                        title: Text(f),
-                        value: f,
-                      ))
+                  .map((f) => RadioListTile<String>(title: Text(f), value: f))
                   .toList(),
             ),
           ),
@@ -126,9 +123,9 @@ class DocumentDetailSheet extends StatelessWidget {
           ElevatedButton(
             onPressed: () {
               context.read<DocumentProvider>().updateDocumentFolder(
-                    document.id,
-                    current,
-                  );
+                document.id,
+                current,
+              );
               Navigator.of(ctx).pop();
               Navigator.of(context).pop();
             },
@@ -157,7 +154,9 @@ class DocumentDetailSheet extends StatelessWidget {
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
             title: const Text('Extracted OCR Text'),
             content: SingleChildScrollView(
               child: SelectableText(
@@ -222,9 +221,7 @@ class DocumentDetailSheet extends StatelessWidget {
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             child: const Text('Close'),
           ),
         ],
@@ -235,26 +232,28 @@ class DocumentDetailSheet extends StatelessWidget {
   Widget _detailRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textMuted,
+      child: Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textMutedColor(context),
+              ),
             ),
-          ),
-          const SizedBox(height: 1),
-          SelectableText(
-            value,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textPrimary,
+            const SizedBox(height: 1),
+            SelectableText(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textColor(context),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -271,9 +270,9 @@ class DocumentDetailSheet extends StatelessWidget {
       child: SingleChildScrollView(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceColor(context),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -284,7 +283,7 @@ class DocumentDetailSheet extends StatelessWidget {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: AppColors.borderColor(context),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -328,9 +327,9 @@ class DocumentDetailSheet extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           '${document.formattedSize} • ${document.fileName}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -355,11 +354,13 @@ class DocumentDetailSheet extends StatelessWidget {
                               Text(
                                 document.syncStatus == SyncStatus.synced
                                     ? 'Synced (Local + Cloud Vault)'
-                                    : document.syncStatus == SyncStatus.cloudOnly
-                                        ? 'Cloud Vault Document'
-                                        : document.syncStatus == SyncStatus.localOnly
-                                            ? 'Local Device Storage'
-                                            : document.syncStatus.label,
+                                    : document.syncStatus ==
+                                          SyncStatus.cloudOnly
+                                    ? 'Cloud Vault Document'
+                                    : document.syncStatus ==
+                                          SyncStatus.localOnly
+                                    ? 'Local Device Storage'
+                                    : document.syncStatus.label,
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
@@ -396,7 +397,9 @@ class DocumentDetailSheet extends StatelessWidget {
               ),
 
               // 1b. PDF Editor (if PDF and local file exists)
-              if (isPdf && document.storagePath != null && File(document.storagePath!).existsSync())
+              if (isPdf &&
+                  document.storagePath != null &&
+                  File(document.storagePath!).existsSync())
                 ListTile(
                   leading: const Icon(
                     Icons.draw_rounded,
@@ -456,7 +459,9 @@ class DocumentDetailSheet extends StatelessWidget {
                     Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Downloading document from Cloud Vault...'),
+                        content: Text(
+                          'Downloading document from Cloud Vault...',
+                        ),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
@@ -561,7 +566,9 @@ class DocumentDetailSheet extends StatelessWidget {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Document backed up to Cloud Vault! Local copy preserved.'),
+                              content: Text(
+                                'Document backed up to Cloud Vault! Local copy preserved.',
+                              ),
                               backgroundColor: AppColors.success,
                               behavior: SnackBarBehavior.floating,
                             ),
@@ -642,9 +649,9 @@ class DocumentDetailSheet extends StatelessWidget {
               // CASE C: Synced -> Remove local copy ONLY OR Remove cloud copy ONLY OR Delete everywhere
               if (document.syncStatus == SyncStatus.synced) ...[
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.phonelink_erase_rounded,
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryColor(context),
                   ),
                   title: const Text('Remove Local Copy Only'),
                   subtitle: const Text(
@@ -770,9 +777,14 @@ class DocumentDetailSheet extends StatelessWidget {
                 ),
                 title: const Text(
                   'Ask Vertex AI Assistant',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
                 ),
-                subtitle: const Text('Q&A, summarize or translate this document'),
+                subtitle: const Text(
+                  'Q&A, summarize or translate this document',
+                ),
                 onTap: () {
                   Navigator.of(context).pop();
                   Navigator.of(context).push(
@@ -794,7 +806,9 @@ class DocumentDetailSheet extends StatelessWidget {
                     color: AppColors.primary,
                   ),
                   title: const Text('Open in External App'),
-                  subtitle: const Text('Open with native Android/iOS document reader'),
+                  subtitle: const Text(
+                    'Open with native Android/iOS document reader',
+                  ),
                   onTap: () async {
                     Navigator.of(context).pop();
                     await UniversalDocumentOpener.openWithAnotherApp(
@@ -827,7 +841,9 @@ class DocumentDetailSheet extends StatelessWidget {
                     color: AppColors.accentViolet,
                   ),
                   title: const Text('Extract Text (OCR)'),
-                  subtitle: const Text('Recognize text using Google ML Kit on-device'),
+                  subtitle: const Text(
+                    'Recognize text using Google ML Kit on-device',
+                  ),
                   onTap: () => _runOcr(context),
                 ),
               ],
@@ -869,9 +885,9 @@ class DocumentDetailSheet extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.info_outline_rounded,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryColor(context),
                 ),
                 title: const Text('Document Details'),
                 subtitle: Text(

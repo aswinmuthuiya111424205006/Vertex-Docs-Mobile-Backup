@@ -31,27 +31,35 @@ class AppEmptyState extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: AppColors.lightPurple,
+                color: AppColors.isDarkMode(context)
+                    ? AppColors.darkSecondaryCard
+                    : AppColors.lightPurple,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.12),
+                  color: AppColors.primaryColor(context).withValues(alpha: 0.2),
                   width: 1.5,
                 ),
               ),
-              child: Icon(icon, size: 44, color: AppColors.primary),
+              child: Icon(
+                icon,
+                size: 44,
+                color: AppColors.primaryColor(context),
+              ),
             ),
             const SizedBox(height: 20),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.titleLarge,
+              style: AppTypography.titleLarge.copyWith(
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
               style: AppTypography.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryColor(context),
               ),
             ),
             if (buttonLabel != null && onButtonPressed != null) ...[
@@ -62,8 +70,10 @@ class AppEmptyState extends StatelessWidget {
                 label: Text(buttonLabel!),
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(180, 48),
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.textWhite,
+                  backgroundColor: AppColors.primaryColor(context),
+                  foregroundColor: AppColors.isDarkMode(context)
+                      ? AppColors.darkBackground
+                      : AppColors.textWhite,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppRadius.button),

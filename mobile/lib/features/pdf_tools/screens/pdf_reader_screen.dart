@@ -17,11 +17,7 @@ class PdfReaderScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const PdfReaderScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const PdfReaderScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
@@ -62,7 +58,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     super.initState();
     _loadRecents();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -77,7 +77,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (mounted) setState(() => _recents = list);
   }
 
-  Future<void> _loadFile(File file, String name, String source, {String? password}) async {
+  Future<void> _loadFile(
+    File file,
+    String name,
+    String source, {
+    String? password,
+  }) async {
     setState(() {
       _selectedFile = file;
       _fileName = name;
@@ -97,7 +102,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       final initialPage = savedPage.clamp(1, count);
 
       // Extract bookmarks
-      final bm = await PdfReaderService.extractBookmarks(file, password: password);
+      final bm = await PdfReaderService.extractBookmarks(
+        file,
+        password: password,
+      );
 
       // Record in recent docs
       await PdfReaderService.recordRecentDocument(
@@ -244,7 +252,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (_searchResults.isEmpty) return;
     setState(() {
       _activeSearchIndex =
-          (_activeSearchIndex - 1 + _searchResults.length) % _searchResults.length;
+          (_activeSearchIndex - 1 + _searchResults.length) %
+          _searchResults.length;
       _onPageChanged(_searchResults[_activeSearchIndex].pageNumber);
     });
   }
@@ -264,7 +273,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               children: const [
                 Icon(Icons.bookmarks_rounded, color: AppColors.primary),
                 SizedBox(width: 8),
-                Text('Table of Contents', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(
+                  'Table of Contents',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -355,10 +367,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 children: [
                   Text(
                     'Page $_currentPage Text',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.copy_rounded, color: AppColors.primary),
+                    icon: const Icon(
+                      Icons.copy_rounded,
+                      color: AppColors.primary,
+                    ),
                     tooltip: 'Copy all page text',
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: _currentPageText));
@@ -377,14 +395,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 child: _isLoadingText
                     ? const Center(child: CircularProgressIndicator())
                     : _currentPageText.trim().isEmpty
-                        ? const Center(child: Text('No selectable text found on this page.'))
-                        : SingleChildScrollView(
-                            controller: scrollCtrl,
-                            child: SelectableText(
-                              _currentPageText,
-                              style: const TextStyle(fontSize: 14, height: 1.5),
-                            ),
-                          ),
+                    ? const Center(
+                        child: Text('No selectable text found on this page.'),
+                      )
+                    : SingleChildScrollView(
+                        controller: scrollCtrl,
+                        child: SelectableText(
+                          _currentPageText,
+                          style: const TextStyle(fontSize: 14, height: 1.5),
+                        ),
+                      ),
               ),
             ],
           ),
@@ -422,7 +442,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _isDarkMode ? const Color(0xFF121212) : AppColors.surface,
+      backgroundColor: _isDarkMode
+          ? const Color(0xFF121212)
+          : AppColors.surface,
       appBar: ToolAppBar(
         title: 'PDF Reader',
         subtitle: _selectedFile != null
@@ -450,9 +472,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 ),
                 _buildReaderToolbar(),
                 if (_isSearching) _buildSearchBar(),
-                Expanded(
-                  child: _buildReaderCanvas(),
-                ),
+                Expanded(child: _buildReaderCanvas()),
                 _buildReaderFooter(),
               ],
             ),
@@ -466,8 +486,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         DocumentPickerHeroCard(
           icon: Icons.chrome_reader_mode_rounded,
           title: 'Open PDF Document',
-          subtitle:
-              'Experience smooth page scrolling, continuous viewing, full-text search, outline navigation, and dark reading mode.',
+          subtitle: 'Experience smooth page scrolling, continuous viewing, full-text search, outline navigation, and dark reading mode.',
           onSelectPressed: _chooseFileSource,
         ),
         if (_recents.isNotEmpty) ...[
@@ -477,27 +496,37 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
-          ..._recents.map((doc) => Card(
-                elevation: 0,
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: AppColors.border),
-                ),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFEDE9FE),
-                    child: Icon(Icons.picture_as_pdf_rounded, color: AppColors.primary),
+          ..._recents.map(
+            (doc) => Card(
+              elevation: 0,
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: AppColors.border),
+              ),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFEDE9FE),
+                  child: Icon(
+                    Icons.picture_as_pdf_rounded,
+                    color: AppColors.primary,
                   ),
-                  title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(
-                    'Last page read: ${doc.lastPageRead} of ${doc.pageCount}',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                  ),
-                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
-                  onTap: () => _loadFile(File(doc.path), doc.title, 'Recent Vault'),
                 ),
-              )),
+                title: Text(
+                  doc.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  'Last page read: ${doc.lastPageRead} of ${doc.pageCount}',
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                onTap: () =>
+                    _loadFile(File(doc.path), doc.title, 'Recent Vault'),
+              ),
+            ),
+          ),
         ],
       ],
     );
@@ -520,18 +549,23 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           IconButton(
             icon: Icon(
               Icons.bookmarks_rounded,
-              color: _bookmarks.isNotEmpty ? AppColors.primary : Colors.grey.shade700,
+              color: _bookmarks.isNotEmpty
+                  ? AppColors.primary
+                  : Colors.grey.shade700,
             ),
             tooltip: 'Table of Contents',
             onPressed: _showBookmarksModal,
           ),
           IconButton(
             icon: Icon(
-              _isContinuousMode ? Icons.view_stream_rounded : Icons.view_carousel_rounded,
+              _isContinuousMode
+                  ? Icons.view_stream_rounded
+                  : Icons.view_carousel_rounded,
               color: Colors.grey.shade700,
             ),
             tooltip: _isContinuousMode ? 'Continuous View' : 'Single Page View',
-            onPressed: () => setState(() => _isContinuousMode = !_isContinuousMode),
+            onPressed: () =>
+                setState(() => _isContinuousMode = !_isContinuousMode),
           ),
           IconButton(
             icon: Icon(
@@ -551,7 +585,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           IconButton(
             icon: const Icon(Icons.zoom_out_rounded, size: 20),
             onPressed: _zoomLevel > 0.8
-                ? () => setState(() => _zoomLevel = (_zoomLevel - 0.2).clamp(0.8, 2.5))
+                ? () => setState(
+                    () => _zoomLevel = (_zoomLevel - 0.2).clamp(0.8, 2.5),
+                  )
                 : null,
           ),
           Text(
@@ -565,7 +601,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           IconButton(
             icon: const Icon(Icons.zoom_in_rounded, size: 20),
             onPressed: _zoomLevel < 2.5
-                ? () => setState(() => _zoomLevel = (_zoomLevel + 0.2).clamp(0.8, 2.5))
+                ? () => setState(
+                    () => _zoomLevel = (_zoomLevel + 0.2).clamp(0.8, 2.5),
+                  )
                 : null,
           ),
         ],
@@ -583,20 +621,33 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
             child: TextField(
               controller: _searchController,
               autofocus: true,
-              style: TextStyle(color: _isDarkMode ? Colors.white : Colors.black),
+              style: TextStyle(
+                color: _isDarkMode ? Colors.white : Colors.black,
+              ),
               decoration: InputDecoration(
                 hintText: 'Search words in PDF...',
-                hintStyle: TextStyle(color: _isDarkMode ? Colors.white54 : Colors.grey.shade500),
+                hintStyle: TextStyle(
+                  color: _isDarkMode ? Colors.white54 : Colors.grey.shade500,
+                ),
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               onSubmitted: _performSearch,
             ),
           ),
           const SizedBox(width: 8),
           if (_isSearchInProgress)
-            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
           else if (_searchResults.isNotEmpty) ...[
             Text(
               '${_activeSearchIndex + 1}/${_searchResults.length}',
@@ -647,7 +698,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                     width: canvasW,
                     height: canvasH,
                     decoration: BoxDecoration(
-                      color: _isDarkMode ? const Color(0xFF262626) : Colors.white,
+                      color: _isDarkMode
+                          ? const Color(0xFF262626)
+                          : Colors.white,
                       borderRadius: BorderRadius.circular(8),
                       boxShadow: [
                         BoxShadow(
@@ -657,7 +710,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                         ),
                       ],
                       border: Border.all(
-                        color: _currentPage == pageNum ? AppColors.primary : AppColors.border,
+                        color: _currentPage == pageNum
+                            ? AppColors.primary
+                            : AppColors.border,
                         width: _currentPage == pageNum ? 2 : 1,
                       ),
                     ),
@@ -667,7 +722,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                           top: 12,
                           right: 12,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.05),
                               borderRadius: BorderRadius.circular(4),
@@ -676,7 +734,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                               'Page $pageNum',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: _isDarkMode ? Colors.white70 : Colors.black54,
+                                color: _isDarkMode
+                                    ? Colors.white70
+                                    : Colors.black54,
                               ),
                             ),
                           ),
@@ -691,7 +751,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                                 Icon(
                                   Icons.menu_book_rounded,
                                   size: 40,
-                                  color: AppColors.primary.withValues(alpha: 0.4),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.4,
+                                  ),
                                 ),
                                 const SizedBox(height: 12),
                                 Text(
@@ -699,7 +761,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 14,
-                                    color: _isDarkMode ? Colors.white : Colors.black87,
+                                    color: _isDarkMode
+                                        ? Colors.white
+                                        : Colors.black87,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
@@ -708,7 +772,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: _isDarkMode ? Colors.white54 : Colors.grey.shade600,
+                                    color: _isDarkMode
+                                        ? Colors.white54
+                                        : Colors.grey.shade600,
                                   ),
                                 ),
                               ],
@@ -726,9 +792,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
             return GestureDetector(
               onHorizontalDragEnd: (details) {
                 if (details.primaryVelocity != null) {
-                  if (details.primaryVelocity! < -200 && _currentPage < _pageCount) {
+                  if (details.primaryVelocity! < -200 &&
+                      _currentPage < _pageCount) {
                     _onPageChanged(_currentPage + 1);
-                  } else if (details.primaryVelocity! > 200 && _currentPage > 1) {
+                  } else if (details.primaryVelocity! > 200 &&
+                      _currentPage > 1) {
                     _onPageChanged(_currentPage - 1);
                   }
                 }
@@ -759,7 +827,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: _isDarkMode ? Colors.white70 : Colors.black54,
+                            color: _isDarkMode
+                                ? Colors.white70
+                                : Colors.black54,
                           ),
                         ),
                       ),
@@ -780,7 +850,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,
-                                  color: _isDarkMode ? Colors.white : Colors.black87,
+                                  color: _isDarkMode
+                                      ? Colors.white
+                                      : Colors.black87,
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -789,7 +861,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: _isDarkMode ? Colors.white54 : Colors.grey.shade600,
+                                  color: _isDarkMode
+                                      ? Colors.white54
+                                      : Colors.grey.shade600,
                                 ),
                               ),
                             ],
@@ -816,7 +890,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         children: [
           IconButton(
             icon: const Icon(Icons.arrow_back_ios_rounded, size: 18),
-            onPressed: _currentPage > 1 ? () => _onPageChanged(_currentPage - 1) : null,
+            onPressed: _currentPage > 1
+                ? () => _onPageChanged(_currentPage - 1)
+                : null,
           ),
           InkWell(
             onTap: _showJumpToPageDialog,
@@ -841,7 +917,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
-            onPressed: _currentPage < _pageCount ? () => _onPageChanged(_currentPage + 1) : null,
+            onPressed: _currentPage < _pageCount
+                ? () => _onPageChanged(_currentPage + 1)
+                : null,
           ),
         ],
       ),

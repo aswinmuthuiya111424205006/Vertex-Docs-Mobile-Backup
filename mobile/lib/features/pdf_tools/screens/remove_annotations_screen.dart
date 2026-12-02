@@ -30,7 +30,8 @@ class RemoveAnnotationsScreen extends StatefulWidget {
   });
 
   @override
-  State<RemoveAnnotationsScreen> createState() => _RemoveAnnotationsScreenState();
+  State<RemoveAnnotationsScreen> createState() =>
+      _RemoveAnnotationsScreenState();
 }
 
 class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
@@ -51,7 +52,11 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -147,9 +152,11 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
       MultiDocumentResultSheet.show(
         context,
         title: 'Annotations Removed!',
-        subtitle: 'All comments, highlights, and freehand marks cleared from $_pageCount pages.',
+        subtitle:
+            'All comments, highlights, and freehand marks cleared from $_pageCount pages.',
         documents: [result.document],
-        executionTelemetry: 'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
+        executionTelemetry:
+            'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
         onDone: () => Navigator.of(context).pop(),
       );
     } catch (e) {
@@ -167,14 +174,17 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Remove Annotations',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -184,8 +194,7 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
             DocumentPickerHeroCard(
               icon: Icons.comments_disabled_rounded,
               title: 'Remove PDF Annotations & Comments',
-              subtitle:
-                  'Cleanly strip all sticky notes, reviewer comments, text highlights, freehand drawings, and popups while keeping all original document text and images completely intact.',
+              subtitle: 'Cleanly strip all sticky notes, reviewer comments, text highlights, freehand drawings, and popups while keeping all original document text and images completely intact.',
               highlightPills: const [
                 'Highlights Cleared',
                 'Notes Removed',
@@ -195,7 +204,9 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -251,9 +262,9 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -261,15 +272,23 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Annotation Scan Status',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: (_annotationsCount > 0 ? AppColors.warning : AppColors.success).withValues(alpha: 0.12),
+                  color:
+                      (_annotationsCount > 0
+                              ? AppColors.warning
+                              : AppColors.success)
+                          .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -277,7 +296,9 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: _annotationsCount > 0 ? AppColors.warning : AppColors.success,
+                    color: _annotationsCount > 0
+                        ? AppColors.warning
+                        : AppColors.success,
                   ),
                 ),
               ),
@@ -292,9 +313,17 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
               ),
             )
           else ...[
-            _buildRow('Total Document Pages', '$_pageCount pages', Icons.pages_rounded),
+            _buildRow(
+              'Total Document Pages',
+              '$_pageCount pages',
+              Icons.pages_rounded,
+            ),
             const Divider(height: 12),
-            _buildRow('Annotations Found', '$_annotationsCount annotations', Icons.edit_note_rounded),
+            _buildRow(
+              'Annotations Found',
+              '$_annotationsCount annotations',
+              Icons.edit_note_rounded,
+            ),
           ],
         ],
       ),
@@ -305,17 +334,21 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'What gets removed?',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           SizedBox(height: 10),
           Text(
@@ -327,7 +360,11 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
             '• All underlying document text\n'
             '• Embedded images and diagrams\n'
             '• Hyperlinks and bookmarks',
-            style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondaryColor(context),
+              height: 1.4,
+            ),
           ),
         ],
       ),
@@ -337,11 +374,24 @@ class _RemoveAnnotationsScreenState extends State<RemoveAnnotationsScreen> {
   Widget _buildRow(String label, String value, IconData icon) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: AppColors.textSecondary),
+        Icon(icon, size: 18, color: AppColors.textSecondaryColor(context)),
         const SizedBox(width: 8),
-        Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondaryColor(context),
+          ),
+        ),
         const Spacer(),
-        Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textColor(context),
+          ),
+        ),
       ],
     );
   }

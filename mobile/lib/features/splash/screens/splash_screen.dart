@@ -89,7 +89,10 @@ class _SplashScreenState extends State<SplashScreen>
         );
         unawaited(docProvider.loadDocuments(user.id));
       }
-      Navigator.of(context).pushReplacementNamed('/dashboard');
+      final targetRoute = (user != null && user.isAdmin)
+          ? '/admin'
+          : '/dashboard';
+      Navigator.of(context).pushReplacementNamed(targetRoute);
       ExternalPdfIntentService.instance.markNavigationReady();
     } else {
       Navigator.of(context).pushReplacementNamed('/login');
@@ -100,7 +103,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.darkNavy,
+      backgroundColor: AppColors.darkBackground,
       body: Stack(
         children: [
           // Ambient Gradient Accents
@@ -114,7 +117,7 @@ class _SplashScreenState extends State<SplashScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.primary.withValues(alpha: 0.4),
+                    AppColors.darkPrimary.withValues(alpha: 0.25),
                     Colors.transparent,
                   ],
                 ),
@@ -131,7 +134,7 @@ class _SplashScreenState extends State<SplashScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.secondary.withValues(alpha: 0.35),
+                    AppColors.darkSecondary.withValues(alpha: 0.25),
                     Colors.transparent,
                   ],
                 ),
@@ -181,7 +184,7 @@ class _SplashScreenState extends State<SplashScreen>
                               borderRadius: BorderRadius.circular(2),
                               child: const LinearProgressIndicator(
                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                  AppColors.secondary,
+                                  AppColors.darkPrimary,
                                 ),
                                 backgroundColor: Colors.transparent,
                               ),
@@ -195,7 +198,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 width: 7,
                                 height: 7,
                                 decoration: const BoxDecoration(
-                                  color: AppColors.success,
+                                  color: AppColors.darkPrimary,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -203,7 +206,7 @@ class _SplashScreenState extends State<SplashScreen>
                               const Text(
                                 'Enterprise PDF Platform v1.0',
                                 style: TextStyle(
-                                  color: Color(0xFF9AA1B8),
+                                  color: AppColors.darkTextSecondary,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   letterSpacing: 0.3,

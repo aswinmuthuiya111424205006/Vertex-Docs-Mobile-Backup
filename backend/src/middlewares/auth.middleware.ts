@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { verifyAccessToken } from "../utils/token";
 import { prisma } from "../lib/prisma";
+import { resolveEffectivePermissions } from "../config/admin-rbac";
 
 export async function authenticateToken(
   req: Request,
@@ -30,7 +31,14 @@ export async function authenticateToken(
     // Verify user exists and is active in database
     const user = await prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, role: true, isActive: true },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        isActive: true,
+        useCustomPermissions: true,
+        customPermissions: true,
+      },
     });
 
     if (!user || !user.isActive) {
@@ -41,11 +49,18 @@ export async function authenticateToken(
       return;
     }
 
-    // Attach verified identity strictly from the token / database lookup
+    // Attach verified identity and DB-resolved effective permissions
     req.user = {
       id: user.id,
       email: user.email,
       role: user.role,
+      effectivePermissions: [
+        ...resolveEffectivePermissions(
+          user.role,
+          user.useCustomPermissions,
+          user.customPermissions
+        ),
+      ],
     };
 
     next();

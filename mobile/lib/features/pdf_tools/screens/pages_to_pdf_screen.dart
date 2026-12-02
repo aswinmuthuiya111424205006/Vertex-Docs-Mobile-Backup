@@ -20,11 +20,7 @@ class PagesToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const PagesToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const PagesToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<PagesToPdfScreen> createState() => _PagesToPdfScreenState();
@@ -45,7 +41,10 @@ class _PagesToPdfScreenState extends State<PagesToPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'document.pages');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'document.pages',
+      );
     }
   }
 
@@ -110,7 +109,8 @@ class _PagesToPdfScreenState extends State<PagesToPdfScreen> {
           document: result.document,
           operationName: 'Pages to PDF',
           successTitle: 'Pages Converted to PDF!',
-          successDescription: 'Apple Pages document formatted and saved to your Local Vault.',
+          successDescription:
+              'Apple Pages document formatted and saved to your Local Vault.',
           originalFileName: _fileName,
           pageCount: result.pageCount,
         );
@@ -148,7 +148,7 @@ class _PagesToPdfScreenState extends State<PagesToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Pages to PDF',
         subtitle: 'Convert Apple Pages documents to PDF',
@@ -156,7 +156,12 @@ class _PagesToPdfScreenState extends State<PagesToPdfScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+            padding: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 120,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -206,23 +211,27 @@ class _PagesToPdfScreenState extends State<PagesToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 20),
+              Icon(
+                Icons.info_outline_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Text(
                 'Conversion Compatibility',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textColor(context),
                 ),
               ),
             ],
@@ -232,7 +241,11 @@ class _PagesToPdfScreenState extends State<PagesToPdfScreen> {
             '• Supports Pages 2013+ documents containing Apple QuickLook previews.\n'
             '• Preserves 100% of original Apple typography, images, and layout.\n'
             '• Legacy pre-2013 binary format without previews cannot be parsed on Android.',
-            style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
         ],
       ),
@@ -243,26 +256,33 @@ class _PagesToPdfScreenState extends State<PagesToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primary.withAlpha(80)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 48),
+          const Icon(
+            Icons.check_circle_rounded,
+            color: Color(0xFF10B981),
+            size: 48,
+          ),
           const SizedBox(height: 12),
           Text(
             'Pages Converted Successfully!',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             '${_result!.pageCount} pages generated • ${(_result!.sizeBytes / 1024).toStringAsFixed(1)} KB',
-            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 20),
           Row(
@@ -280,7 +300,9 @@ class _PagesToPdfScreenState extends State<PagesToPdfScreen> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -303,7 +325,9 @@ class _PagesToPdfScreenState extends State<PagesToPdfScreen> {
                     foregroundColor: AppColors.primary,
                     side: BorderSide(color: AppColors.primary),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),

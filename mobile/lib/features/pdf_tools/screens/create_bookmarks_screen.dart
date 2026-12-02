@@ -52,7 +52,11 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -80,7 +84,9 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
       _bookmarks.clear();
       // Default initial bookmark
       if (pCount > 0) {
-        _bookmarks.add(const CustomBookmarkItem(title: 'Introduction', pageNumber: 1));
+        _bookmarks.add(
+          const CustomBookmarkItem(title: 'Introduction', pageNumber: 1),
+        );
       }
     });
   }
@@ -123,10 +129,9 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
     }
 
     setState(() {
-      _bookmarks.add(CustomBookmarkItem(
-        title: title,
-        pageNumber: _targetPageNumber,
-      ));
+      _bookmarks.add(
+        CustomBookmarkItem(title: title, pageNumber: _targetPageNumber),
+      );
       _titleInputController.clear();
       _targetPageNumber = (_targetPageNumber + 1).clamp(1, _pageCount);
     });
@@ -169,9 +174,11 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
       MultiDocumentResultSheet.show(
         context,
         title: 'Bookmarks Created!',
-        subtitle: '${_bookmarks.length} chapters embedded into the PDF outline.',
+        subtitle:
+            '${_bookmarks.length} chapters embedded into the PDF outline.',
         documents: [result.document],
-        executionTelemetry: 'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
+        executionTelemetry:
+            'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
         onDone: () => Navigator.of(context).pop(),
       );
     } catch (e) {
@@ -189,14 +196,17 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Create Bookmarks',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -206,8 +216,7 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
             DocumentPickerHeroCard(
               icon: Icons.bookmark_add_rounded,
               title: 'Create PDF Table of Contents',
-              subtitle:
-                  'Build an interactive outline tree for documents lacking bookmarks. Allows readers and PDF viewers to jump directly to chapters and sections with one click.',
+              subtitle: 'Build an interactive outline tree for documents lacking bookmarks. Allows readers and PDF viewers to jump directly to chapters and sections with one click.',
               highlightPills: const [
                 'Clickable Outlines',
                 'Custom Chapter Titles',
@@ -217,7 +226,9 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -273,17 +284,21 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Add New Chapter / Section',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -291,14 +306,20 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
               Expanded(
                 flex: 3,
                 child: TextField(
+                  style: TextStyle(color: AppColors.textColor(context)),
                   controller: _titleInputController,
                   decoration: InputDecoration(
                     labelText: 'Chapter Title',
                     hintText: 'e.g. Chapter 2: Methods',
                     filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    fillColor: AppColors.inputFillColor(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                 ),
               ),
@@ -310,9 +331,14 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
                   decoration: InputDecoration(
                     labelText: 'Page',
                     filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    fillColor: AppColors.inputFillColor(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
                   ),
                   items: List.generate(_pageCount, (i) => i + 1).map((p) {
                     return DropdownMenuItem(value: p, child: Text('Page $p'));
@@ -334,7 +360,9 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ),
@@ -347,9 +375,9 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -357,23 +385,36 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Table of Contents Entries',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const Spacer(),
               Text(
                 '${_bookmarks.length} Chapters',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           if (_bookmarks.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
               child: Center(
-                child: Text('No bookmarks added yet. Use the form above to add chapters.', style: TextStyle(color: AppColors.textSecondary)),
+                child: Text(
+                  'No bookmarks added yet. Use the form above to add chapters.',
+                  style: TextStyle(
+                    color: AppColors.textSecondaryColor(context),
+                  ),
+                ),
               ),
             )
           else
@@ -396,7 +437,11 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
                       child: Center(
                         child: Text(
                           '${idx + 1}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
                     ),
@@ -405,13 +450,30 @@ class _CreateBookmarksScreenState extends State<CreateBookmarksScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(bm.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                          Text('Jumps to Page ${bm.pageNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                          Text(
+                            bm.title,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textColor(context),
+                            ),
+                          ),
+                          Text(
+                            'Jumps to Page ${bm.pageNumber}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondaryColor(context),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 20),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.error,
+                        size: 20,
+                      ),
                       onPressed: () => _removeBookmark(idx),
                     ),
                   ],

@@ -3,8 +3,12 @@ import { AppError } from "../errors/app-error";
 import {
   ADMIN_ROLE_DEFINITIONS,
   ASSIGNABLE_ROLES,
+  CREATABLE_ADMIN_ROLES,
   getPermissionsForRole,
+  isAdminRole,
   normalizeAdminRole,
+  resolveEffectivePermissions,
+  validateRestrictedPermissions,
 } from "../config/admin-rbac";
 import { AdminAuditService } from "./admin-audit.service";
 import { S3Service } from "./s3.service";
@@ -334,19 +338,35 @@ export class AdminService {
           deletionRequestedAt: true,
           lastLoginAt: true,
           createdAt: true,
+          useCustomPermissions: true,
+          customPermissions: true,
           _count: { select: { documents: true, payments: true } },
         },
       }),
     ]);
 
     return {
-      items: rows.map((u) => ({
-        ...u,
-        storageUsedBytes: u.storageUsedBytes.toString(),
-        storageQuotaBytes: u.storageQuotaBytes.toString(),
-        documentsCount: u._count.documents,
-        paymentsCount: u._count.payments,
-      })),
+      items: rows.map((u) => {
+        const {
+          useCustomPermissions,
+          customPermissions,
+          _count,
+          ...rest
+        } = u;
+        return {
+          ...rest,
+          ...(isAdminRole(u.role)
+            ? {
+                useCustomPermissions,
+                customPermissions,
+              }
+            : {}),
+          storageUsedBytes: u.storageUsedBytes.toString(),
+          storageQuotaBytes: u.storageQuotaBytes.toString(),
+          documentsCount: _count.documents,
+          paymentsCount: _count.payments,
+        };
+      }),
       pagination: {
         page: params.page,
         limit: params.limit,
@@ -492,6 +512,10 @@ export class AdminService {
   }
 
   public static async updateUserRole(actor: AdminActor, userId: string, newRole: string) {
+    if (normalizeAdminRole(actor.role) !== "SUPER_ADMIN") {
+      throw new AppError(403, "Forbidden", "Only Super Administrator can modify user roles");
+    }
+
     const normalized = newRole.trim().toUpperCase();
     if (!ASSIGNABLE_ROLES.includes(normalized as any)) {
       throw new AppError(400, "BadRequest", `Invalid role: ${newRole}`);
@@ -505,7 +529,20 @@ export class AdminService {
       throw new AppError(404, "NotFound", "User not found");
     }
 
-    if (actor.id === userId && normalized !== "SUPER_ADMIN") {
+    // Prevent self-promotion / self-demotion
+    if (actor.id === userId) {
+      if (normalized !== "SUPER_ADMIN") {
+        const superAdminCount = await prisma.user.count({
+          where: { role: { in: ["SUPER_ADMIN", "MAIN_ADMIN"] }, isActive: true },
+        });
+        if (superAdminCount <= 1) {
+          throw new AppError(400, "BadRequest", "Cannot demote the last active Super Administrator");
+        }
+      }
+      throw new AppError(400, "BadRequest", "Administrators cannot change their own role");
+    }
+
+    if (normalizeAdminRole(target.role) === "SUPER_ADMIN" && normalized !== "SUPER_ADMIN") {
       const superAdminCount = await prisma.user.count({
         where: { role: { in: ["SUPER_ADMIN", "MAIN_ADMIN"] }, isActive: true },
       });
@@ -516,8 +553,12 @@ export class AdminService {
 
     const updated = await prisma.user.update({
       where: { id: userId },
-      data: { role: normalized },
-      select: { id: true, email: true, role: true },
+      data: {
+        role: normalized,
+        useCustomPermissions: false,
+        customPermissions: [],
+      },
+      select: { id: true, email: true, role: true, isActive: true },
     });
 
     await AdminAuditService.log({
@@ -537,7 +578,236 @@ export class AdminService {
       userAgent: actor.userAgent,
     });
 
-    return updated;
+    return {
+      ...updated,
+      effectivePermissions: [...resolveEffectivePermissions(updated.role, false, [])],
+    };
+  }
+
+  public static async createAdmin(
+    actor: AdminActor,
+    input: {
+      fullName: string;
+      email: string;
+      password: string;
+      role: string;
+      permissions?: string[];
+    }
+  ) {
+    if (normalizeAdminRole(actor.role) !== "SUPER_ADMIN") {
+      throw new AppError(403, "Forbidden", "Only Super Administrator can create administrators");
+    }
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const normalizedRole = input.role.trim().toUpperCase();
+
+    if (!CREATABLE_ADMIN_ROLES.includes(normalizedRole as any)) {
+      throw new AppError(
+        400,
+        "BadRequest",
+        `Role must be one of: ${CREATABLE_ADMIN_ROLES.join(", ")}`
+      );
+    }
+
+    let useCustomPermissions = false;
+    let customPermissions: string[] = [];
+
+    if (Array.isArray(input.permissions)) {
+      const validation = validateRestrictedPermissions(normalizedRole, input.permissions);
+      if (validation.invalidPermissions.length > 0) {
+        throw new AppError(
+          400,
+          "BadRequest",
+          `Invalid permissions: ${validation.invalidPermissions.join(", ")}`
+        );
+      }
+      if (validation.exceedingPermissions.length > 0) {
+        throw new AppError(
+          400,
+          "BadRequest",
+          `Permissions exceed ${normalizedRole} role baseline: ${validation.exceedingPermissions.join(", ")}`
+        );
+      }
+      useCustomPermissions = true;
+      customPermissions = validation.sanitized;
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new AppError(409, "Conflict", "An account with this email already exists");
+    }
+
+    const passwordHash = await hashPassword(input.password);
+    const now = new Date();
+
+    const created = await prisma.user.create({
+      data: {
+        email: normalizedEmail,
+        passwordHash,
+        fullName: input.fullName.trim(),
+        role: normalizedRole,
+        isActive: true,
+        useCustomPermissions,
+        customPermissions,
+        createdByAdminId: actor.id,
+        termsAcceptedAt: now,
+        termsVersion: "1.0.0",
+        privacyNoticeAckAt: now,
+        privacyPolicyVersion: "1.0.0",
+      },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        role: true,
+        isActive: true,
+        useCustomPermissions: true,
+        customPermissions: true,
+        createdByAdminId: true,
+        createdAt: true,
+      },
+    });
+
+    const effectivePermissions = [
+      ...resolveEffectivePermissions(
+        created.role,
+        created.useCustomPermissions,
+        created.customPermissions
+      ),
+    ];
+
+    await AdminAuditService.log({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+      action: "ADMIN_CREATED",
+      targetType: "USER",
+      targetId: created.id,
+      result: "SUCCESS",
+      metadata: {
+        targetEmail: created.email,
+        role: created.role,
+        useCustomPermissions: created.useCustomPermissions,
+        effectivePermissions,
+      },
+      ipAddress: actor.ipAddress,
+      userAgent: actor.userAgent,
+    });
+
+    return {
+      ...created,
+      effectivePermissions,
+    };
+  }
+
+  public static async updateAdminPermissions(
+    actor: AdminActor,
+    targetUserId: string,
+    input: {
+      permissions: string[];
+      useCustomPermissions?: boolean;
+    }
+  ) {
+    if (normalizeAdminRole(actor.role) !== "SUPER_ADMIN") {
+      throw new AppError(403, "Forbidden", "Only Super Administrator can update admin permissions");
+    }
+
+    const target = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        useCustomPermissions: true,
+        customPermissions: true,
+      },
+    });
+    if (!target) {
+      throw new AppError(404, "NotFound", "Administrator not found");
+    }
+
+    const canonical = normalizeAdminRole(target.role);
+    if (!canonical) {
+      throw new AppError(400, "BadRequest", "Target user is not an administrator");
+    }
+    if (canonical === "SUPER_ADMIN") {
+      throw new AppError(400, "BadRequest", "SUPER_ADMIN permissions cannot be modified");
+    }
+
+    const enableCustom = input.useCustomPermissions !== false;
+    let sanitized: string[] = [];
+
+    if (enableCustom) {
+      const validation = validateRestrictedPermissions(canonical, input.permissions);
+      if (validation.invalidPermissions.length > 0) {
+        throw new AppError(
+          400,
+          "BadRequest",
+          `Invalid permissions: ${validation.invalidPermissions.join(", ")}`
+        );
+      }
+      if (validation.exceedingPermissions.length > 0) {
+        throw new AppError(
+          400,
+          "BadRequest",
+          `Permissions exceed ${canonical} role baseline: ${validation.exceedingPermissions.join(", ")}`
+        );
+      }
+      sanitized = validation.sanitized;
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: targetUserId },
+      data: {
+        useCustomPermissions: enableCustom,
+        customPermissions: sanitized,
+      },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        role: true,
+        isActive: true,
+        useCustomPermissions: true,
+        customPermissions: true,
+      },
+    });
+
+    const effectivePermissions = [
+      ...resolveEffectivePermissions(
+        updated.role,
+        updated.useCustomPermissions,
+        updated.customPermissions
+      ),
+    ];
+
+    await AdminAuditService.log({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+      action: "ADMIN_PERMISSIONS_UPDATED",
+      targetType: "USER",
+      targetId: targetUserId,
+      result: "SUCCESS",
+      metadata: {
+        targetEmail: updated.email,
+        role: updated.role,
+        previousUseCustom: target.useCustomPermissions,
+        previousPermissions: target.customPermissions,
+        newUseCustom: updated.useCustomPermissions,
+        effectivePermissions,
+      },
+      ipAddress: actor.ipAddress,
+      userAgent: actor.userAgent,
+    });
+
+    return {
+      ...updated,
+      effectivePermissions,
+    };
   }
 
   public static async handleDeletionRequest(

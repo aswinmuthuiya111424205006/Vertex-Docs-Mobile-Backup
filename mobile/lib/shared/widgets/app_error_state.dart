@@ -29,31 +29,35 @@ class AppErrorState extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.errorSoft,
+                color: AppColors.isDarkMode(context)
+                    ? AppColors.darkError.withValues(alpha: 0.14)
+                    : AppColors.errorSoft,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppColors.error.withValues(alpha: 0.2),
+                  color: AppColors.errorColor(context).withValues(alpha: 0.25),
                   width: 1.5,
                 ),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.error_outline_rounded,
                 size: 40,
-                color: AppColors.error,
+                color: AppColors.errorColor(context),
               ),
             ),
             const SizedBox(height: 18),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.titleLarge,
+              style: AppTypography.titleLarge.copyWith(
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
               style: AppTypography.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryColor(context),
               ),
             ),
             if (onRetry != null) ...[
@@ -64,8 +68,11 @@ class AppErrorState extends StatelessWidget {
                 label: Text(retryLabel),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(160, 46),
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary, width: 1.5),
+                  foregroundColor: AppColors.primaryColor(context),
+                  side: BorderSide(
+                    color: AppColors.primaryColor(context),
+                    width: 1.5,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppRadius.button),
                   ),

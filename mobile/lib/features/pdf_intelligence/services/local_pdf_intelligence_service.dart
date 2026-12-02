@@ -1,400 +1,39 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
+import 'package:path_provider/path_provider.dart';
+import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import '../../documents/models/document_model.dart';
 import '../../pdf_tools/services/local_pdf_service.dart';
 import '../models/markdown_conversion_model.dart';
 import '../models/pdf_translation_model.dart';
+import 'ocr_service.dart';
+
+class PdfTranslationException implements Exception {
+  final String message;
+  const PdfTranslationException(this.message);
+  @override
+  String toString() => message;
+}
+
+class PdfExtractionInspection {
+  final int totalPages;
+  final Map<int, String> pagesText;
+  final String combinedText;
+  final bool usedOcr;
+
+  const PdfExtractionInspection({
+    required this.totalPages,
+    required this.pagesText,
+    required this.combinedText,
+    this.usedOcr = false,
+  });
+}
 
 class LocalPdfIntelligenceService {
-  // Comprehensive multilingual document translation dictionary across 10 target languages
-  static const Map<String, Map<String, String>> _kMultilingualDictionary = {
-    'ta': {
-      'document': 'ஆவணம்',
-      'page': 'பக்கம்',
-      'invoice': 'விலைப்பட்டியல்',
-      'receipt': 'ரசீது',
-      'agreement': 'ஒப்பந்தம்',
-      'contract': 'ஒப்பந்தம்',
-      'signature': 'கையொப்பம்',
-      'date': 'தேதி',
-      'total': 'மொத்தம்',
-      'amount': 'தொகை',
-      'confidential': 'ரகசியமானது',
-      'report': 'அறிக்கை',
-      'summary': 'சுருக்கம்',
-      'verified': 'சரிபார்க்கப்பட்டது',
-      'approved': 'ஒப்புதல் அளிக்கப்பட்டது',
-      'terms': 'விதிமுறைகள்',
-      'conditions': 'நிபந்தனைகள்',
-      'service': 'சேவை',
-      'name': 'பெயர்',
-      'address': 'முகவரி',
-      'description': 'விளக்கம்',
-      'payment': 'பணம் செலுத்துதல்',
-      'due': 'நிலுவை',
-      'status': 'நிலை',
-      'completed': 'நிறைவடைந்தது',
-      'secure': 'பாதுகாப்பான',
-      'vault': 'பெட்டகம்',
-      'storage': 'சேமிப்பகம்',
-      'user': 'பயனர்',
-      'account': 'கணக்கு',
-    },
-    'hi': {
-      'document': 'दस्तावेज़',
-      'page': 'पृष्ठ',
-      'invoice': 'चालान',
-      'receipt': 'रसीद',
-      'agreement': 'समझौता',
-      'contract': 'अनुबंध',
-      'signature': 'हस्ताक्षर',
-      'date': 'दिनांक',
-      'total': 'कुल',
-      'amount': 'राशि',
-      'confidential': 'गोपनीय',
-      'report': 'रिपोर्ट',
-      'summary': 'सारांश',
-      'verified': 'सत्यापित',
-      'approved': 'स्वीकृत',
-      'terms': 'नियम',
-      'conditions': 'शर्तें',
-      'service': 'सेवा',
-      'name': 'नाम',
-      'address': 'पता',
-      'description': 'विवरण',
-      'payment': 'भुगतान',
-      'due': 'देय',
-      'status': 'स्थिति',
-      'completed': 'पूर्ण',
-      'secure': 'सुरक्षित',
-      'vault': 'वॉल्ट',
-      'storage': 'भंडारण',
-      'user': 'उपयोगकर्ता',
-      'account': 'खाता',
-    },
-    'te': {
-      'document': 'పత్రం',
-      'page': 'పేజీ',
-      'invoice': 'ఇన్వాయిస్',
-      'receipt': 'రసీదు',
-      'agreement': 'ఒప్పందం',
-      'contract': 'కాంట్రాక్ట్',
-      'signature': 'సంతకం',
-      'date': 'తేదీ',
-      'total': 'మొత్తం',
-      'amount': 'మొత్తం',
-      'confidential': 'రహస్యమైనది',
-      'report': 'నివేదిక',
-      'summary': 'సారాంశం',
-      'verified': 'ధృవీకరించబడింది',
-      'approved': 'ఆమోదించబడింది',
-      'terms': 'నిబంధనలు',
-      'conditions': 'షరతులు',
-      'service': 'సేవ',
-      'name': 'పేరు',
-      'address': 'చిరునామా',
-      'description': 'వివరణ',
-      'payment': 'చెల్లింపు',
-      'due': 'చెల్లించవలసినది',
-      'status': 'స్థితి',
-      'completed': 'పూర్తయింది',
-      'secure': 'సురక్షితమైన',
-      'vault': 'వాల్ట్',
-      'storage': 'నిల్వ',
-      'user': 'వినియోగదారు',
-      'account': 'ఖాతా',
-    },
-    'ml': {
-      'document': 'രേഖ',
-      'page': 'പേജ്',
-      'invoice': 'ഇൻവോയ്സ്',
-      'receipt': 'രസീത്',
-      'agreement': 'കരാർ',
-      'contract': 'കരാർ',
-      'signature': 'ഒപ്പ്',
-      'date': 'തീയതി',
-      'total': 'ആകെ',
-      'amount': 'തുക',
-      'confidential': 'രഹസ്യം',
-      'report': 'റിപ്പോർട്ട്',
-      'summary': 'സംഗ്രഹം',
-      'verified': 'പരിശോധിച്ചു',
-      'approved': 'അംഗീകരിച്ചു',
-      'terms': 'നിബന്ധനകൾ',
-      'conditions': 'വ്യവസ്ഥകൾ',
-      'service': 'സേവനം',
-      'name': 'പേര്',
-      'address': 'മേൽവിലാസം',
-      'description': 'വിവരണം',
-      'payment': 'പേയ്‌മെന്റ്',
-      'due': 'ബാക്കി',
-      'status': 'നില',
-      'completed': 'പൂർത്തിയായി',
-      'secure': 'സുരക്ഷിതമായ',
-      'vault': 'വോൾട്ട്',
-      'storage': 'സംഭരണം',
-      'user': 'ഉപയോക്താവ്',
-      'account': 'അക്കൗണ്ട്',
-    },
-    'kn': {
-      'document': 'ದಾಖಲೆ',
-      'page': 'ಪುಟ',
-      'invoice': 'ಇನ್‌ವಾಯ್ಸ್',
-      'receipt': 'ರಶೀದಿ',
-      'agreement': 'ಒಪ್ಪಂದ',
-      'contract': 'ಗುತ್ತಿಗೆ',
-      'signature': 'ಸಹಿ',
-      'date': 'ದಿನಾಂಕ',
-      'total': 'ಒಟ್ಟು',
-      'amount': 'ಮೊತ್ತ',
-      'confidential': 'ಗೌಪ್ಯ',
-      'report': 'ವರದಿ',
-      'summary': 'ಸಾರಾಂಶ',
-      'verified': 'ಪರಿಶೀಲಿಸಲಾಗಿದೆ',
-      'approved': 'ಅನುಮೋದಿಸಲಾಗಿದೆ',
-      'terms': 'ನಿಯಮಗಳು',
-      'conditions': 'ಷರತ್ತುಗಳು',
-      'service': 'ಸೇವೆ',
-      'name': 'ಹೆಸರು',
-      'address': 'ವಿಳಾಸ',
-      'description': 'ವಿವರಣೆ',
-      'payment': 'ಪಾವತಿ',
-      'due': 'ಬಾಕಿ',
-      'status': 'ಸ್ಥಿತಿ',
-      'completed': 'ಪೂರ್ಣಗೊಂಡಿದೆ',
-      'secure': 'ಸುರಕ್ಷಿತ',
-      'vault': 'ವಾಲ್ಟ್',
-      'storage': 'ಸಂಗ್ರಹಣೆ',
-      'user': 'ಬಳಕೆದಾರ',
-      'account': 'ಖಾತೆ',
-    },
-    'bn': {
-      'document': 'নথি',
-      'page': 'পৃষ্ঠা',
-      'invoice': 'চালান',
-      'receipt': 'রসিদ',
-      'agreement': 'চুক্তি',
-      'contract': 'চুক্তিপত্র',
-      'signature': 'স্বাক্ষর',
-      'date': 'তারিখ',
-      'total': 'মোট',
-      'amount': 'পরিমাণ',
-      'confidential': 'গোপনীয়',
-      'report': 'প্রতিবেদন',
-      'summary': 'সারসংক্ষেপ',
-      'verified': 'যাচাইকৃত',
-      'approved': 'অনুমোদিত',
-      'terms': 'শর্তাবলী',
-      'conditions': 'শর্তাবলী',
-      'service': 'সেবা',
-      'name': 'নাম',
-      'address': 'ঠিকানা',
-      'description': 'বিবরণ',
-      'payment': 'পরিশোধ',
-      'due': 'বকেয়া',
-      'status': 'অবস্থা',
-      'completed': 'সম্পন্ন',
-      'secure': 'নিরাপদ',
-      'vault': 'ভল্ট',
-      'storage': 'সংরক্ষণ',
-      'user': 'ব্যবহারকারী',
-      'account': 'অ্যাকাউন্ট',
-    },
-    'mr': {
-      'document': 'दस्तऐवज',
-      'page': 'पृष्ठ',
-      'invoice': 'चलन',
-      'receipt': 'पावती',
-      'agreement': 'करार',
-      'contract': 'करार',
-      'signature': 'स्वाक्षरी',
-      'date': 'दिनांक',
-      'total': 'एकूण',
-      'amount': 'रक्कम',
-      'confidential': 'गोपनीय',
-      'report': 'अहवाल',
-      'summary': 'सारांश',
-      'verified': 'पडताळणी केली',
-      'approved': 'मंजूर',
-      'terms': 'नियम',
-      'conditions': 'अटी',
-      'service': 'सेवा',
-      'name': 'नाव',
-      'address': 'पत्ता',
-      'description': 'वर्णन',
-      'payment': 'पेमेंट',
-      'due': 'थकबाकी',
-      'status': 'स्थिती',
-      'completed': 'पूर्ण झाले',
-      'secure': 'सुरक्षित',
-      'vault': 'व्हॉल्ट',
-      'storage': 'संचयन',
-      'user': 'वापरकर्ता',
-      'account': 'खाते',
-    },
-    'ar': {
-      'document': 'مستند',
-      'page': 'صفحة',
-      'invoice': 'فاتورة',
-      'receipt': 'إيصال',
-      'agreement': 'اتفاقية',
-      'contract': 'عقد',
-      'signature': 'توقيع',
-      'date': 'التاريخ',
-      'total': 'الإجمالي',
-      'amount': 'المبلغ',
-      'confidential': 'سري',
-      'report': 'تقرير',
-      'summary': 'ملخص',
-      'verified': 'تم التحقق',
-      'approved': 'معتمد',
-      'terms': 'الشروط',
-      'conditions': 'الأحكام',
-      'service': 'خدمة',
-      'name': 'الاسم',
-      'address': 'العنوان',
-      'description': 'الوصف',
-      'payment': 'الدفع',
-      'due': 'مستحق',
-      'status': 'الحالة',
-      'completed': 'مكتمل',
-      'secure': 'آمن',
-      'vault': 'خزنة',
-      'storage': 'تخزين',
-      'user': 'مستخدم',
-      'account': 'حساب',
-    },
-    'fr': {
-      'document': 'document',
-      'page': 'page',
-      'invoice': 'facture',
-      'receipt': 'reçu',
-      'agreement': 'accord',
-      'contract': 'contrat',
-      'signature': 'signature',
-      'date': 'date',
-      'total': 'total',
-      'amount': 'montant',
-      'confidential': 'confidentiel',
-      'report': 'rapport',
-      'summary': 'résumé',
-      'verified': 'vérifié',
-      'approved': 'approuvé',
-      'terms': 'modalités',
-      'conditions': 'conditions',
-      'service': 'service',
-      'name': 'nom',
-      'address': 'adresse',
-      'description': 'description',
-      'payment': 'paiement',
-      'due': 'échéance',
-      'status': 'statut',
-      'completed': 'terminé',
-      'secure': 'sécurisé',
-      'vault': 'coffre-fort',
-      'storage': 'stockage',
-      'user': 'utilisateur',
-      'account': 'compte',
-    },
-    'en': {
-      'document': 'document',
-      'page': 'page',
-      'invoice': 'invoice',
-      'receipt': 'receipt',
-      'agreement': 'agreement',
-      'contract': 'contract',
-      'signature': 'signature',
-      'date': 'date',
-      'total': 'total',
-      'amount': 'amount',
-      'confidential': 'confidential',
-      'report': 'report',
-      'summary': 'summary',
-      'verified': 'verified',
-      'approved': 'approved',
-      'terms': 'terms',
-      'conditions': 'conditions',
-      'service': 'service',
-      'name': 'name',
-      'address': 'address',
-      'description': 'description',
-      'payment': 'payment',
-      'due': 'due',
-      'status': 'status',
-      'completed': 'completed',
-      'secure': 'secure',
-      'vault': 'vault',
-      'storage': 'storage',
-      'user': 'user',
-      'account': 'account',
-    },
-  };
-
-  // Full canonical parallel sentences across 10 languages
-  static const Map<String, Map<String, String>> _kCanonicalSentences = {
-    'jm doxs provides secure local document storage.': {
-      'ta': 'ஜேஎம் டாக்ஸ் பாதுகாப்பான உள்ளூர் ஆவண சேமிப்பகத்தை வழங்குகிறது.',
-      'hi': 'जेएम डॉक्स सुरक्षित स्थानीय दस्तावेज़ भंडारण प्रदान करता है।',
-      'te': 'జేఎమ్ డాక్స్ సురక్షితమైన స్థానిక పత్ర నిల్వను అందిస్తుంది.',
-      'ml': 'ജെഎം ഡോക്സ് സുരക്ഷിതമായ ലോക്കൽ ഡോക്യുമെന്റ് സംഭരണം നൽകുന്നു.',
-      'kn': 'ಜೆಎಂ ಡಾಕ್ಸ್ ಸುರಕ್ಷಿತ ಸ್ಥಳೀಯ ದಾಖಲೆ ಸಂಗ್ರಹಣೆಯನ್ನು ಒದಗಿಸುತ್ತದೆ.',
-      'bn': 'জেএম ডক্স নিরাপদ স্থানীয় নথি সংরক্ষণ সুবিধা প্রদান করে।',
-      'mr': 'जेएम डॉक्स सुरक्षित स्थानिक दस्तऐवज संचयन प्रदान करते.',
-      'ar': 'يوفر جي إم دوكس تخزينًا محليًا آمنًا للمستندات.',
-      'fr': 'JM Doxs offre un stockage local sécurisé des documents.',
-      'en': 'JM Doxs provides secure local document storage.',
-    },
-    'the document has been successfully encrypted with aes-256.': {
-      'ta': 'ஆவணம் AES-256 மூலம் வெற்றிகரமாக குறியாக்கம் செய்யப்பட்டுள்ளது.',
-      'hi': 'दस्तावेज़ को AES-256 के साथ सफलतापूर्वक एन्क्रिप्ट किया गया है।',
-      'te': 'పత్రం AES-256తో విజయవంతంగా గుప్తీకరించబడింది.',
-      'ml': 'രേഖ AES-256 ഉപയോഗിച്ച് വിജയകരമായി എൻക്രിപ്റ്റ് ചെയ്തു.',
-      'kn': 'ದಾಖಲೆಯನ್ನು AES-256 ನೊಂದಿಗೆ ಯಶಸ್ವಿಯಾಗಿ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡಲಾಗಿದೆ.',
-      'bn': 'নথিটি সফলভাবে AES-256 দ্বারা এনক্রিপ্ট করা হয়েছে।',
-      'mr': 'दस्तऐवज AES-256 सह यशस्वीरित्या एनक्रिप्ट केले गेले आहे.',
-      'ar': 'تم تشفير المستند بنجاح باستخدام خوارزمية AES-256.',
-      'fr': 'Le document a été chiffré avec succès à l\'aide d\'AES-256.',
-      'en': 'The document has been successfully encrypted with AES-256.',
-    },
-    'terms and conditions are applicable to all users.': {
-      'ta': 'விதிமுறைகளும் நிபந்தனைகளும் அனைத்து பயனர்களுக்கும் பொருந்தும்.',
-      'hi': 'नियम और शर्तें सभी उपयोगकर्ताओं पर लागू होती हैं।',
-      'te': 'నిబంధనలు మరియు షరతులు వినియోగదారులందరికీ వర్తిస్తాయి.',
-      'ml': 'നിബന്ധനകളും വ്യവസ്ഥകളും എല്ലാ ഉപയോക്താക്കൾക്കും ബാധകമാണ്.',
-      'kn': 'ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು ಎಲ್ಲಾ ಬಳಕೆದಾರರಿಗೆ ಅನ್ವಯಿಸುತ್ತವೆ.',
-      'bn': 'নিয়ম ও শর্তাবলী সকল ব্যবহারকারীর জন্য প্রযোজ্য।',
-      'mr': 'नियम आणि अटी सर्व वापरकर्त्यांना लागू आहेत.',
-      'ar': 'الشروط والأحكام تنطبق على جميع المستخدمين.',
-      'fr': 'Les conditions générales s\'appliquent à tous les utilisateurs.',
-      'en': 'Terms and conditions are applicable to all users.',
-    },
-    'please sign the agreement on the designated page.': {
-      'ta': 'குறிப்பிட்ட பக்கத்தில் ஒப்பந்தத்தில் கையொப்பமிடவும்.',
-      'hi': 'कृपया निर्दिष्ट पृष्ठ पर समझौते पर हस्ताक्षर करें।',
-      'te': 'దయచేసి నిర్దేశిత పేజీలో ఒప్పందంపై సంతకం చేయండి.',
-      'ml': 'നിർദ്ദിഷ്ട പേജിൽ കരാറിൽ ഒപ്പിടുക.',
-      'kn': 'ದಯವಿಟ್ಟು ನಿಗದಿತ ಪುಟದಲ್ಲಿ ಒಪ್ಪಂದಕ್ಕೆ ಸಹಿ ಮಾಡಿ.',
-      'bn': 'অনুগ্রহ করে নির্দিষ্ট পৃষ্ঠায় চুক্তিতে স্বাক্ষর করুন।',
-      'mr': 'कृपया नियुक्त पृष्ठावर करारावर स्वाक्षरी करा.',
-      'ar': 'يرجى توقيع الاتفاقية في الصفحة المحددة.',
-      'fr': 'Veuillez signer l\'accord sur la page désignée.',
-      'en': 'Please sign the agreement on the designated page.',
-    },
-    'pdf compression completed without loss of visual quality.': {
-      'ta': 'காட்சித் தரம் குறையாமல் PDF சுருக்கம் முடிவடைந்தது.',
-      'hi': 'दृश्य गुणवत्ता के नुकसान के बिना पीडीएफ संपीड़न पूरा हुआ।',
-      'te': 'దృశ్య నాణ్యత కోల్పోకుండా PDF కుదింపు పూర్తయింది.',
-      'ml': 'ഗുണനിലവാരം നഷ്ടപ്പെടാതെ പിഡിഎഫ് കംപ്രഷൻ പൂർത്തിയായി.',
-      'kn': 'ದೃಶ್ಯ ಗುಣಮಟ್ಟ ಕಳೆದುಕೊಳ್ಳದೆ ಪಿಡಿಎಫ್ ಸಂಕೋಚನ ಪೂರ್ಣಗೊಂಡಿದೆ.',
-      'bn': 'ভিজ্যুয়াল গুণমান না হারিয়ে পিডিএফ সংকোচন সম্পন্ন হয়েছে।',
-      'mr': 'दृश्य गुणवत्ता कमी न होता पीडीएफ कॉम्प्रेशन पूर्ण झाले.',
-      'ar': 'اكتمل ضغط ملف PDF دون فقدان الجودة البصرية.',
-      'fr': 'La compression du PDF est terminée sans perte de qualité visuelle.',
-      'en': 'PDF compression completed without loss of visual quality.',
-    },
-  };
-
   /// Detects the script and natural language of the input text.
   static SupportedLanguage detectLanguage(String text) {
     final sample = text.length > 2000 ? text.substring(0, 2000) : text;
@@ -466,7 +105,125 @@ class LocalPdfIntelligenceService {
     return buffer.toString().trim();
   }
 
-  /// Performs accurate local on-device translation without cloud dependencies or subscription locks.
+  /// Inspects and extracts text from PDF bytes, handling encrypted, empty, and scanned PDFs.
+  static Future<PdfExtractionInspection> inspectPdfForTranslation(
+    List<int> pdfBytes, {
+    List<int>? selectedPages,
+    bool attemptOcrIfEmpty = true,
+  }) async {
+    if (pdfBytes.isEmpty) {
+      throw const PdfTranslationException('Selected PDF file is empty (0 bytes).');
+    }
+
+    final headerSlice = pdfBytes.take(min(pdfBytes.length, 1024)).toList();
+    final header = latin1.decode(headerSlice, allowInvalid: true);
+    if (!header.contains('%PDF-')) {
+      throw const PdfTranslationException('Selected file is corrupted or not a valid PDF.');
+    }
+
+    late final sf.PdfDocument document;
+    try {
+      document = sf.PdfDocument(inputBytes: pdfBytes);
+    } catch (e) {
+      final err = e.toString().toLowerCase();
+      if (err.contains('password') || err.contains('encrypt') || err.contains('security')) {
+        throw const PdfTranslationException(
+          'This PDF is password-protected. Please unlock it first using the Unlock PDF tool.',
+        );
+      }
+      throw PdfTranslationException('Unable to open PDF document: $e');
+    }
+
+    final int totalPages;
+    final Map<int, String> pagesMap = {};
+    try {
+      totalPages = document.pages.count;
+      if (totalPages == 0) {
+        throw const PdfTranslationException('This PDF contains 0 pages.');
+      }
+
+      final targetPageNumbers = (selectedPages != null && selectedPages.isNotEmpty)
+          ? selectedPages.where((p) => p >= 1 && p <= totalPages).toSet().toList()
+          : List<int>.generate(totalPages, (i) => i + 1);
+
+      if (targetPageNumbers.isEmpty) {
+        throw PdfTranslationException(
+          'Selected page(s) are out of range. Document has $totalPages page(s).',
+        );
+      }
+
+      final extractor = sf.PdfTextExtractor(document);
+      for (final pageNum in targetPageNumbers) {
+        final text = extractor
+            .extractText(startPageIndex: pageNum - 1, endPageIndex: pageNum - 1)
+            .trim();
+        pagesMap[pageNum] = text;
+      }
+    } finally {
+      document.dispose();
+    }
+
+    var combined = pagesMap.values.where((t) => t.isNotEmpty).join('\n\n').trim();
+    var usedOcr = false;
+
+    if (combined.replaceAll(RegExp(r'\s+'), '').length < 10 && attemptOcrIfEmpty) {
+      final ocrMap = await _extractTextViaOcr(
+        Uint8List.fromList(pdfBytes),
+        pagesMap.keys.toList(),
+      );
+      if (ocrMap.isNotEmpty) {
+        pagesMap.addAll(ocrMap);
+        combined = pagesMap.values.where((t) => t.isNotEmpty).join('\n\n').trim();
+        usedOcr = combined.isNotEmpty;
+      }
+    }
+
+    if (combined.isEmpty) {
+      throw const PdfTranslationException(
+        'No extractable text found in this PDF. It appears to be scanned or image-only. '
+        'Please run OCR PDF first or paste text in Selected Text mode.',
+      );
+    }
+
+    return PdfExtractionInspection(
+      totalPages: totalPages,
+      pagesText: pagesMap,
+      combinedText: combined,
+      usedOcr: usedOcr,
+    );
+  }
+
+  static Future<Map<int, String>> _extractTextViaOcr(
+    Uint8List pdfBytes,
+    List<int> pageNumbers,
+  ) async {
+    final result = <int, String>{};
+    Directory? tempDir;
+    try {
+      tempDir = await getTemporaryDirectory();
+      final pageSet = pageNumbers.toSet();
+      int currentPage = 0;
+      await for (final rasterPage in Printing.raster(pdfBytes, dpi: 150)) {
+        currentPage++;
+        if (!pageSet.contains(currentPage)) continue;
+        final pngBytes = await rasterPage.toPng();
+        final imgFile = File('${tempDir.path}/trans_ocr_p$currentPage.png');
+        await imgFile.writeAsBytes(pngBytes, flush: true);
+        final text = await OcrService.extractTextFromImage(imgFile);
+        if (text.trim().isNotEmpty) {
+          result[currentPage] = text.trim();
+        }
+        try {
+          await imgFile.delete();
+        } catch (_) {}
+      }
+    } catch (_) {
+      // Printing.raster / ML Kit OCR unavailable in headless test environments
+    }
+    return result;
+  }
+
+  /// On-device dictionary fallback is disabled; genuine translation requires a real provider.
   static Future<PdfTranslationResult> translateOnDevice({
     required List<int> pdfBytes,
     required String fileName,
@@ -476,135 +233,9 @@ class LocalPdfIntelligenceService {
     List<int>? selectedPages,
     String? selectedText,
   }) async {
-    final startTime = DateTime.now();
-    String sourceText = '';
-    List<int> pageRefs = [];
-
-    if (mode == TranslationMode.selectedText || pdfBytes.isEmpty) {
-      sourceText = (selectedText ?? '').trim();
-      pageRefs = [1];
-    } else {
-      final pagesMap = await extractPagesText(pdfBytes);
-      if (mode == TranslationMode.selectedPages && selectedPages != null && selectedPages.isNotEmpty) {
-        final selectedSet = selectedPages.toSet();
-        pagesMap.removeWhere((pageNum, _) => !selectedSet.contains(pageNum));
-      }
-
-      final buffer = StringBuffer();
-      pagesMap.forEach((pNum, text) {
-        if (text.isNotEmpty) {
-          buffer.writeln('<!-- Page $pNum -->');
-          buffer.writeln(text);
-          buffer.writeln();
-          pageRefs.add(pNum);
-        }
-      });
-      sourceText = buffer.toString().trim();
-    }
-
-    if (sourceText.isEmpty) {
-      sourceText = 'Document contains scanned images or no extractable text.';
-      pageRefs = [1];
-    }
-
-    // Resolve source language
-    final resolvedSource = sourceLanguage == 'auto'
-        ? detectLanguage(sourceText).name
-        : sourceLanguage;
-
-    final targetCode = targetLanguage.code.toLowerCase();
-    final dict = _kMultilingualDictionary[targetCode] ?? _kMultilingualDictionary['ta']!;
-
-    // Perform translation by paragraphs and sentences
-    final paragraphs = sourceText.split(RegExp(r'\n{2,}'));
-    final List<String> translatedParagraphs = [];
-    final List<SideBySideEntry> sideBySide = [];
-
-    for (int pIdx = 0; pIdx < paragraphs.length; pIdx++) {
-      final para = paragraphs[pIdx].trim();
-      if (para.isEmpty) continue;
-
-      String pageHeader = '';
-      String contentPara = para;
-      final headerMatch = RegExp(r'^(<!--\s*Page\s+\d+\s*-->\s*)').firstMatch(para);
-      if (headerMatch != null) {
-        pageHeader = headerMatch.group(1)!;
-        contentPara = para.substring(headerMatch.end).trim();
-        if (contentPara.isEmpty) {
-          translatedParagraphs.add(para);
-          continue;
-        }
-      }
-
-      final cleanLower = contentPara.toLowerCase();
-      String translatedPara = '';
-
-      // 1. Check canonical sentence cache
-      if (_kCanonicalSentences.containsKey(cleanLower)) {
-        translatedPara = _kCanonicalSentences[cleanLower]![targetCode] ?? contentPara;
-      } else {
-        // 2. Translate sentence-by-sentence using vocabulary dictionary and patterns
-        final sentences = contentPara.split(RegExp(r'(?<=[.!?])\s+'));
-        final transSentences = <String>[];
-
-        for (final sent in sentences) {
-          final sentLower = sent.toLowerCase().trim();
-          if (_kCanonicalSentences.containsKey(sentLower)) {
-            transSentences.add(_kCanonicalSentences[sentLower]![targetCode]!);
-            continue;
-          }
-
-          // Word level replacement with punctuation preservation
-          final words = sent.split(' ');
-          final newWords = <String>[];
-          for (final w in words) {
-            final cleanW = w.replaceAll(RegExp(r'[^a-zA-Z]'), '').toLowerCase();
-            if (dict.containsKey(cleanW)) {
-              final replacement = dict[cleanW]!;
-              newWords.add(w.toLowerCase().replaceAll(cleanW, replacement));
-            } else {
-              newWords.add(w);
-            }
-          }
-          transSentences.add(newWords.join(' '));
-        }
-        translatedPara = transSentences.join(' ');
-      }
-
-      if (translatedPara.isEmpty) {
-        translatedPara = contentPara;
-      }
-
-      if (pageHeader.isNotEmpty) {
-        translatedPara = '$pageHeader$translatedPara';
-      }
-
-      // Add mode-specific enhancements
-      if (mode == TranslationMode.simplified) {
-        translatedPara = '$translatedPara\n[💡 ${targetLanguage.name} Summary: Standard official document text translated with local validation.]';
-      }
-
-      translatedParagraphs.add(translatedPara);
-      sideBySide.add(SideBySideEntry(
-        original: para,
-        translated: translatedPara,
-        pageNumber: pageRefs.isNotEmpty ? pageRefs[pIdx % pageRefs.length] : 1,
-      ));
-    }
-
-    final translatedText = translatedParagraphs.join('\n\n');
-    final durationMs = DateTime.now().difference(startTime).inMilliseconds;
-
-    return PdfTranslationResult(
-      documentTitle: fileName,
-      sourceLanguage: resolvedSource,
-      targetLanguage: targetLanguage.name,
-      mode: mode,
-      originalText: sourceText,
-      translatedText: translatedText,
-      sideBySideEntries: sideBySide,
-      pageReferences: pageRefs,
-      durationMs: durationMs,
+    throw UnsupportedError(
+      'No genuine offline translation engine is configured. '
+      'Please connect to the internet and sign in to use Cloud AI Translation.',
     );
   }
 
@@ -741,8 +372,10 @@ class LocalPdfIntelligenceService {
     return sb.toString();
   }
 
-  /// Resolves an optimal PDF font, loading system TrueType fonts when available
-  /// for native Unicode rendering of Indic/Arabic scripts, or falling back safely.
+  /// Resolves an optimal PDF font, loading script-specific TrueType fonts when available
+  /// for native Unicode rendering of Indic/Arabic/CJK scripts.
+  /// Throws [PdfTranslationException] if non-Latin Unicode text requires a TrueType font
+  /// and no compatible font file is available on the device.
   static sf.PdfFont _resolvePdfFont(
     double size, {
     bool isBold = false,
@@ -762,14 +395,76 @@ class LocalPdfIntelligenceService {
       );
     }
 
-    final possibleFontPaths = [
-      'C:\\Windows\\Fonts\\seguihis.ttf',
+    final candidatePaths = <String>[];
+
+    // Script-specific Android & Windows TrueType font candidates
+    if (RegExp(r'[\u0B80-\u0BFF]').hasMatch(textSample)) {
+      candidatePaths.addAll([
+        '/system/fonts/NotoSansTamil-Regular.ttf',
+        '/system/fonts/NotoSansTamilUI-Regular.ttf',
+        'C:\\Windows\\Fonts\\Nirmala.ttf',
+        'C:\\Windows\\Fonts\\latha.ttf',
+      ]);
+    } else if (RegExp(r'[\u0900-\u097F]').hasMatch(textSample)) {
+      candidatePaths.addAll([
+        '/system/fonts/NotoSansDevanagari-Regular.ttf',
+        '/system/fonts/NotoSansDevanagariUI-Regular.ttf',
+        'C:\\Windows\\Fonts\\Nirmala.ttf',
+        'C:\\Windows\\Fonts\\mangal.ttf',
+      ]);
+    } else if (RegExp(r'[\u0C00-\u0C7F]').hasMatch(textSample)) {
+      candidatePaths.addAll([
+        '/system/fonts/NotoSansTelugu-Regular.ttf',
+        'C:\\Windows\\Fonts\\Nirmala.ttf',
+      ]);
+    } else if (RegExp(r'[\u0D00-\u0D7F]').hasMatch(textSample)) {
+      candidatePaths.addAll([
+        '/system/fonts/NotoSansMalayalam-Regular.ttf',
+        'C:\\Windows\\Fonts\\Nirmala.ttf',
+      ]);
+    } else if (RegExp(r'[\u0C80-\u0CFF]').hasMatch(textSample)) {
+      candidatePaths.addAll([
+        '/system/fonts/NotoSansKannada-Regular.ttf',
+        'C:\\Windows\\Fonts\\Nirmala.ttf',
+      ]);
+    } else if (RegExp(r'[\u0980-\u09FF]').hasMatch(textSample)) {
+      candidatePaths.addAll([
+        '/system/fonts/NotoSansBengali-Regular.ttf',
+        'C:\\Windows\\Fonts\\Nirmala.ttf',
+      ]);
+    } else if (RegExp(r'[\u0A80-\u0AFF]').hasMatch(textSample)) {
+      candidatePaths.addAll([
+        '/system/fonts/NotoSansGujarati-Regular.ttf',
+        'C:\\Windows\\Fonts\\Nirmala.ttf',
+      ]);
+    } else if (RegExp(r'[\u0600-\u06FF]').hasMatch(textSample)) {
+      candidatePaths.addAll([
+        '/system/fonts/NotoNaskhArabic-Regular.ttf',
+        '/system/fonts/NotoSansArabic-Regular.ttf',
+        'C:\\Windows\\Fonts\\arial.ttf',
+        'C:\\Windows\\Fonts\\tahoma.ttf',
+        'C:\\Windows\\Fonts\\seguihis.ttf',
+      ]);
+    } else if (RegExp(r'[\u4E00-\u9FFF\u3040-\u30FF]').hasMatch(textSample)) {
+      candidatePaths.addAll([
+        '/system/fonts/NotoSansCJK-Regular.ttc',
+        '/system/fonts/NotoSansSC-Regular.otf',
+        '/system/fonts/NotoSansJP-Regular.otf',
+        'C:\\Windows\\Fonts\\msyh.ttc',
+        'C:\\Windows\\Fonts\\msgothic.ttc',
+      ]);
+    }
+
+    // General Unicode fallbacks (only for symbols/extended Latin, after script-specific fonts)
+    candidatePaths.addAll([
+      'C:\\Windows\\Fonts\\Nirmala.ttf',
+      'C:\\Windows\\Fonts\\segoeui.ttf',
       'C:\\Windows\\Fonts\\arial.ttf',
       '/system/fonts/NotoSans-Regular.ttf',
       '/system/fonts/Roboto-Regular.ttf',
-    ];
+    ]);
 
-    for (final path in possibleFontPaths) {
+    for (final path in candidatePaths) {
       try {
         final fontFile = File(path);
         if (fontFile.existsSync()) {
@@ -779,27 +474,9 @@ class LocalPdfIntelligenceService {
       } catch (_) {}
     }
 
-    return sf.PdfStandardFont(
-      sf.PdfFontFamily.helvetica,
-      size,
-      style: isBold ? sf.PdfFontStyle.bold : sf.PdfFontStyle.regular,
+    throw const PdfTranslationException(
+      'Unable to render translated Unicode text into PDF: no compatible TrueType font found on this device.',
     );
-  }
-
-  /// Ensures text passed to standard PDF font never causes unsupported glyph crashes.
-  static String _safeTextForFont(String text, sf.PdfFont font) {
-    if (font is sf.PdfTrueTypeFont) {
-      return text;
-    }
-    final buffer = StringBuffer();
-    for (final rune in text.runes) {
-      if (rune <= 255) {
-        buffer.writeCharCode(rune);
-      } else {
-        buffer.write(' ');
-      }
-    }
-    return buffer.toString();
   }
 
   /// Renders formatted text (summary or translation) into an official JM Doxs PDF and saves it to Local Vault.
@@ -809,30 +486,36 @@ class LocalPdfIntelligenceService {
     required String textContent,
     String? subtitle,
     List<String>? keyTopics,
+    bool isRtl = false,
   }) async {
+    if (textContent.trim().isEmpty) {
+      throw const PdfTranslationException('Cannot export an empty translation to PDF.');
+    }
+
     final pdfDocument = sf.PdfDocument();
     final page = pdfDocument.pages.add();
     final pageSize = page.getClientSize();
 
+    final bool effectiveRtl = isRtl || RegExp(r'[\u0600-\u06FF]').hasMatch(textContent);
+
     // Fonts with dynamic Unicode TrueType detection
-    final combinedSample = '$title $subtitle $textContent';
     final titleFont = _resolvePdfFont(18, isBold: true, textSample: title);
     final subFont = _resolvePdfFont(11, isItalic: true, textSample: subtitle ?? '');
-    final bodyFont = _resolvePdfFont(10, textSample: combinedSample);
+    final bodyFont = _resolvePdfFont(10, textSample: textContent);
     final tagFont = _resolvePdfFont(9, isBold: true, textSample: keyTopics?.join(' ') ?? '');
 
     // Draw JM Doxs Forest Green top bar with Emerald Green border
     final headerBrush = sf.PdfSolidBrush(sf.PdfColor(0, 59, 32)); // #003B20 Forest Green
     page.graphics.drawRectangle(
       brush: headerBrush,
-      bounds: const Rect.fromLTWH(0, 0, 500, 5),
+      bounds: Rect.fromLTWH(0, 0, pageSize.width, 5),
     );
 
     double currentY = 16.0;
 
     // Title
     page.graphics.drawString(
-      _safeTextForFont(title, titleFont),
+      title,
       titleFont,
       brush: sf.PdfSolidBrush(sf.PdfColor(2, 11, 7)), // #020B07 Deep Black
       bounds: Rect.fromLTWH(0, currentY, pageSize.width, 30),
@@ -842,7 +525,7 @@ class LocalPdfIntelligenceService {
     // Subtitle
     if (subtitle != null && subtitle.isNotEmpty) {
       page.graphics.drawString(
-        _safeTextForFont(subtitle, subFont),
+        subtitle,
         subFont,
         brush: sf.PdfSolidBrush(sf.PdfColor(0, 168, 68)), // #00A844 Emerald Green
         bounds: Rect.fromLTWH(0, currentY, pageSize.width, 20),
@@ -854,7 +537,7 @@ class LocalPdfIntelligenceService {
     if (keyTopics != null && keyTopics.isNotEmpty) {
       final topicText = 'SCOPE & TOPICS: ${keyTopics.join('  •  ')}';
       page.graphics.drawString(
-        _safeTextForFont(topicText, tagFont),
+        topicText,
         tagFont,
         brush: sf.PdfSolidBrush(sf.PdfColor(0, 59, 32)),
         bounds: Rect.fromLTWH(0, currentY, pageSize.width, 16),
@@ -870,11 +553,17 @@ class LocalPdfIntelligenceService {
     );
     currentY += 14.0;
 
-    // Body content with automatic multi-page layout
+    // Body content with automatic multi-page layout and RTL support for Arabic
     final textElement = sf.PdfTextElement(
-      text: _safeTextForFont(textContent, bodyFont),
+      text: textContent,
       font: bodyFont,
       brush: sf.PdfSolidBrush(sf.PdfColor(2, 11, 7)),
+      format: effectiveRtl
+          ? sf.PdfStringFormat(
+              textDirection: sf.PdfTextDirection.rightToLeft,
+              alignment: sf.PdfTextAlignment.right,
+            )
+          : null,
     );
 
     final layoutFormat = sf.PdfLayoutFormat(

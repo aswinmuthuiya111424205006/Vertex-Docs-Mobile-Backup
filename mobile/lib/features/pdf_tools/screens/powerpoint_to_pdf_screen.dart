@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -42,7 +43,10 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Presentation.pptx');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Presentation.pptx',
+      );
     }
   }
 
@@ -78,7 +82,12 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
     });
 
     try {
-      final title = _fileName?.replaceAll(RegExp(r'\.(pptx|ppt)$', caseSensitive: false), '') ?? 'Presentation';
+      final title =
+          _fileName?.replaceAll(
+            RegExp(r'\.(pptx|ppt)$', caseSensitive: false),
+            '',
+          ) ??
+          'Presentation';
 
       setState(() {
         _processingStep = 'Rendering 16:9 widescreen slides to PDF...';
@@ -120,7 +129,7 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'PowerPoint to PDF',
         subtitle: 'Convert PPTX & PPT presentation slides to PDF',
@@ -131,7 +140,8 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
               icon: Icons.picture_as_pdf_rounded,
               onPressed: !_isProcessing ? _executeConversion : null,
               isLoading: _isProcessing,
-              summaryText: 'PowerPoint Slides • ${FileUtils.formatBytes(_fileSize)}',
+              summaryText:
+                  'PowerPoint Slides • ${FileUtils.formatBytes(_fileSize)}',
             )
           : null,
       body: Stack(
@@ -148,7 +158,11 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
                     subtitle: 'Convert Microsoft PowerPoint presentations (.pptx, .ppt) into crisp, high-resolution PDF slide decks.',
                     primaryButtonLabel: 'Select PowerPoint Presentation',
                     onSelectPressed: _pickPresentation,
-                    highlightPills: const ['PPTX & PPT Support', '16:9 Landscape Aspect Ratio', '100% On-Device'],
+                    highlightPills: const [
+                      'PPTX & PPT Support',
+                      '16:9 Landscape Aspect Ratio',
+                      '100% On-Device',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -184,9 +198,9 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceCardColor(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                       boxShadow: AppColors.subtleShadow,
                     ),
                     child: Row(
@@ -197,21 +211,32 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
                             color: AppColors.pptOrangeLight,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.slideshow_rounded, color: AppColors.pptOrange, size: 24),
+                          child: const Icon(
+                            Icons.slideshow_rounded,
+                            color: AppColors.pptOrange,
+                            size: 24,
+                          ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'OpenXML Slide Deck Engine',
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                  color: AppColors.textColor(context),
+                                ),
                               ),
                               SizedBox(height: 2),
                               Text(
                                 'Landscape layout alignment and vector slide presentation fidelity',
-                                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondaryColor(context),
+                                ),
                               ),
                             ],
                           ),
@@ -230,7 +255,10 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],

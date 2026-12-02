@@ -12,7 +12,18 @@ import '../storage/token_storage.dart';
 import 'api_exceptions.dart';
 
 class ApiClient {
-  static final http.Client _client = http.Client();
+  static http.Client _client = http.Client();
+
+  @visibleForTesting
+  static void setHttpClientForTesting(http.Client client) {
+    _client = client;
+  }
+
+  @visibleForTesting
+  static void resetHttpClientForTesting() {
+    _client = http.Client();
+    _refreshFuture = null;
+  }
 
   // Callback to notify app on critical authorization loss (forces re-login)
   static void Function()? onAuthenticationLost;
@@ -26,16 +37,19 @@ class ApiClient {
     final base = baseUrl != null && baseUrl.trim().isNotEmpty
         ? ApiConfig.normalizeUrl(baseUrl)
         : await PreferenceStorage.getBaseUrl();
-    final cleanBase =
-        base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+    final cleanBase = base.endsWith('/')
+        ? base.substring(0, base.length - 1)
+        : base;
     final healthUrl = '$cleanBase${ApiEndpoints.health}';
-    return await _client.get(
-      Uri.parse(healthUrl),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-    ).timeout(timeout);
+    return await _client
+        .get(
+          Uri.parse(healthUrl),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+        )
+        .timeout(timeout);
   }
 
   static Future<String> _resolveUrl(String path) async {
@@ -60,10 +74,19 @@ class ApiClient {
     };
 
     if (requiresAuth) {
-      final token = await TokenStorage.getAccessToken();
-      if (token != null && token.isNotEmpty) {
-        headers['Authorization'] = 'Bearer $token';
+      var token = await TokenStorage.getAccessToken();
+      if (token == null || token.isEmpty) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          token = await TokenStorage.getAccessToken();
+        }
       }
+      if (token == null || token.isEmpty) {
+        await TokenStorage.clearTokens();
+        onAuthenticationLost?.call();
+        throw UnauthorizedException('Session expired. Please sign in again.');
+      }
+      headers['Authorization'] = 'Bearer $token';
     }
 
     if (extraHeaders != null) {
@@ -96,7 +119,9 @@ class ApiClient {
       throw NetworkException('HTTP protocol communication error with server.');
     }
     if (e is FormatException) {
-      throw NetworkException('Invalid response format received from backend server.');
+      throw NetworkException(
+        'Invalid response format received from backend server.',
+      );
     }
     if (e is ApiException) {
       throw e;
@@ -153,12 +178,15 @@ class ApiClient {
           body['message'].toString().trim().isNotEmpty) {
         message = body['message'].toString();
       } else {
-        message = 'Internal server error occurred (${response.statusCode}). Please try again later.';
+        message =
+            'Internal server error occurred (${response.statusCode}). Please try again later.';
       }
     }
 
     if (kDebugMode) {
-      debugPrint('[ApiClient] HTTP ${response.statusCode} ($errorType): $message');
+      debugPrint(
+        '[ApiClient] HTTP ${response.statusCode} ($errorType): $message',
+      );
     }
 
     throw ApiException(
@@ -184,7 +212,8 @@ class ApiClient {
         requiresAuth: requiresAuth,
         extraHeaders: headers,
       );
-      final timeoutDuration = path.contains('/ollama/') || path.contains('/assistant/')
+      final timeoutDuration =
+          path.contains('/ollama/') || path.contains('/assistant/')
           ? const Duration(seconds: 45)
           : const Duration(seconds: 15);
       final response = await _client
@@ -225,12 +254,19 @@ class ApiClient {
         requiresAuth: requiresAuth,
         extraHeaders: headers,
       );
-      final encodedBody = body != null ? (body is String ? body : jsonEncode(body)) : null;
-      final timeoutDuration = path.contains('/ollama/') || path.contains('/assistant/')
+      final encodedBody = body != null
+          ? (body is String ? body : jsonEncode(body))
+          : null;
+      final timeoutDuration =
+          path.contains('/ollama/') || path.contains('/assistant/')
           ? const Duration(seconds: 60)
           : const Duration(seconds: 15);
       final response = await _client
-          .post(Uri.parse(resolvedUrl), headers: finalHeaders, body: encodedBody)
+          .post(
+            Uri.parse(resolvedUrl),
+            headers: finalHeaders,
+            body: encodedBody,
+          )
           .timeout(timeoutDuration);
 
       if (response.statusCode == 401 &&
@@ -244,7 +280,11 @@ class ApiClient {
             extraHeaders: headers,
           );
           final retryResponse = await _client
-              .post(Uri.parse(resolvedUrl), headers: retriedHeaders, body: encodedBody)
+              .post(
+                Uri.parse(resolvedUrl),
+                headers: retriedHeaders,
+                body: encodedBody,
+              )
               .timeout(timeoutDuration);
           return _handleResponse(retryResponse);
         }
@@ -270,9 +310,15 @@ class ApiClient {
         requiresAuth: requiresAuth,
         extraHeaders: headers,
       );
-      final encodedBody = body != null ? (body is String ? body : jsonEncode(body)) : null;
+      final encodedBody = body != null
+          ? (body is String ? body : jsonEncode(body))
+          : null;
       final response = await _client
-          .patch(Uri.parse(resolvedUrl), headers: finalHeaders, body: encodedBody)
+          .patch(
+            Uri.parse(resolvedUrl),
+            headers: finalHeaders,
+            body: encodedBody,
+          )
           .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 401 && requiresAuth) {
@@ -283,7 +329,11 @@ class ApiClient {
             extraHeaders: headers,
           );
           final retryResponse = await _client
-              .patch(Uri.parse(resolvedUrl), headers: retriedHeaders, body: encodedBody)
+              .patch(
+                Uri.parse(resolvedUrl),
+                headers: retriedHeaders,
+                body: encodedBody,
+              )
               .timeout(const Duration(seconds: 15));
           return _handleResponse(retryResponse);
         }
@@ -309,7 +359,9 @@ class ApiClient {
         requiresAuth: requiresAuth,
         extraHeaders: headers,
       );
-      final encodedBody = body != null ? (body is String ? body : jsonEncode(body)) : null;
+      final encodedBody = body != null
+          ? (body is String ? body : jsonEncode(body))
+          : null;
       final response = await _client
           .put(Uri.parse(resolvedUrl), headers: finalHeaders, body: encodedBody)
           .timeout(const Duration(seconds: 15));
@@ -322,7 +374,11 @@ class ApiClient {
             extraHeaders: headers,
           );
           final retryResponse = await _client
-              .put(Uri.parse(resolvedUrl), headers: retriedHeaders, body: encodedBody)
+              .put(
+                Uri.parse(resolvedUrl),
+                headers: retriedHeaders,
+                body: encodedBody,
+              )
               .timeout(const Duration(seconds: 15));
           return _handleResponse(retryResponse);
         }
@@ -386,10 +442,21 @@ class ApiClient {
       Future<http.Response> sendRequest() async {
         final request = http.MultipartRequest('POST', uri);
         if (requiresAuth) {
-          final token = await TokenStorage.getAccessToken();
-          if (token != null && token.isNotEmpty) {
-            request.headers['Authorization'] = 'Bearer $token';
+          var token = await TokenStorage.getAccessToken();
+          if (token == null || token.isEmpty) {
+            final refreshed = await _attemptTokenRefresh();
+            if (refreshed) {
+              token = await TokenStorage.getAccessToken();
+            }
           }
+          if (token == null || token.isEmpty) {
+            await TokenStorage.clearTokens();
+            onAuthenticationLost?.call();
+            throw UnauthorizedException(
+              'Session expired. Please sign in again.',
+            );
+          }
+          request.headers['Authorization'] = 'Bearer $token';
         }
         request.headers['Accept'] = 'application/json';
 
@@ -400,7 +467,9 @@ class ApiClient {
           request.files.add(file);
         }
 
-        final streamed = await request.send().timeout(const Duration(seconds: 45));
+        final streamed = await request.send().timeout(
+          const Duration(seconds: 45),
+        );
         return await http.Response.fromStream(streamed);
       }
 
@@ -439,7 +508,8 @@ class ApiClient {
           final retryResponse = await _client
               .get(Uri.parse(resolvedUrl), headers: retriedHeaders)
               .timeout(const Duration(seconds: 30));
-          if (retryResponse.statusCode >= 200 && retryResponse.statusCode < 300) {
+          if (retryResponse.statusCode >= 200 &&
+              retryResponse.statusCode < 300) {
             return retryResponse.bodyBytes;
           }
           return _handleResponse(retryResponse);
@@ -457,11 +527,22 @@ class ApiClient {
   }
 
   // Token refresh handling
-  static bool _isRefreshing = false;
-  static Future<bool> _attemptTokenRefresh() async {
-    if (_isRefreshing) return false;
-    _isRefreshing = true;
+  static Future<bool>? _refreshFuture;
 
+  /// Refreshes the access token using the stored refresh token.
+  /// Concurrent callers share the same in-flight refresh operation.
+  static Future<bool> refreshAccessToken() => _attemptTokenRefresh();
+
+  static Future<bool> _attemptTokenRefresh() {
+    if (_refreshFuture != null) return _refreshFuture!;
+
+    _refreshFuture = _performTokenRefresh().whenComplete(() {
+      _refreshFuture = null;
+    });
+    return _refreshFuture!;
+  }
+
+  static Future<bool> _performTokenRefresh() async {
     try {
       final refreshToken = await TokenStorage.getRefreshToken();
       if (refreshToken == null || refreshToken.isEmpty) {
@@ -483,7 +564,10 @@ class ApiClient {
         final data = jsonDecode(response.body);
         final newAccess = data['accessToken']?.toString();
         final newRefresh = data['refreshToken']?.toString();
-        if (newAccess != null && newRefresh != null) {
+        if (newAccess != null &&
+            newAccess.isNotEmpty &&
+            newRefresh != null &&
+            newRefresh.isNotEmpty) {
           await TokenStorage.saveTokens(
             accessToken: newAccess,
             refreshToken: newRefresh,
@@ -497,9 +581,9 @@ class ApiClient {
       onAuthenticationLost?.call();
       return false;
     } catch (_) {
+      await TokenStorage.clearTokens();
+      onAuthenticationLost?.call();
       return false;
-    } finally {
-      _isRefreshing = false;
     }
   }
 }

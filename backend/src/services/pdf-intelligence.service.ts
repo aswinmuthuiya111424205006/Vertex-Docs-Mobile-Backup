@@ -436,16 +436,49 @@ CRITICAL RULES:
 4. If mode is SIMPLIFIED, provide the translation followed by a brief simplified explanatory summary in ${targetLangName}.
 5. Do not omit text.`;
 
-    const userPrompt = `Translate the following document content into ${targetLangName}:\n\n${sourceText.slice(0, 10000)}`;
+    const maxChunkChars = 9000;
+    const chunks: string[] = [];
+    if (sourceText.length <= maxChunkChars) {
+      chunks.push(sourceText);
+    } else {
+      const paragraphs = sourceText.split(/\n{2,}/);
+      let current = "";
+      for (const para of paragraphs) {
+        if (current.length + para.length + 2 > maxChunkChars && current.length > 0) {
+          chunks.push(current);
+          current = para;
+        } else {
+          current = current ? `${current}\n\n${para}` : para;
+        }
+      }
+      if (current) {
+        chunks.push(current);
+      }
+    }
 
-    const completion = await AiProviderManager.generateCompletion(userPrompt, {
-      systemPrompt,
-      temperature: 0.1,
-      maxTokens: 3000,
-    });
+    const translatedChunks: string[] = [];
+    for (const chunk of chunks) {
+      const userPrompt = `Translate the following document content into ${targetLangName}:\n\n${chunk}`;
+      const completion = await AiProviderManager.generateCompletion(userPrompt, {
+        systemPrompt,
+        temperature: 0.1,
+        maxTokens: 3000,
+      });
+      if (completion.text && completion.text.trim().length > 0) {
+        translatedChunks.push(completion.text.trim());
+      }
+    }
 
     const durationMs = Date.now() - startTime;
-    const translatedText = completion.text;
+    const translatedText = translatedChunks.join("\n\n").trim();
+
+    if (!translatedText) {
+      throw new AppError(
+        502,
+        "EmptyTranslationResponse",
+        "The translation provider returned an empty response. Please try again."
+      );
+    }
 
     // Generate side-by-side comparative entries
     const originalParas = sourceText

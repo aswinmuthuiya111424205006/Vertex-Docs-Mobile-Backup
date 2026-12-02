@@ -1156,7 +1156,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceColor(context),
         title: const Text(
           'Rename Document',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
@@ -1201,7 +1201,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceColor(context),
         title: const Row(
           children: [
             Icon(Icons.info_outline_rounded, color: JmEditorTheme.forestGreen),
@@ -3150,9 +3150,9 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
   Widget _buildBottomNavigationBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: JmEditorTheme.border)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceColor(context),
+        border: Border(top: BorderSide(color: AppColors.borderColor(context))),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

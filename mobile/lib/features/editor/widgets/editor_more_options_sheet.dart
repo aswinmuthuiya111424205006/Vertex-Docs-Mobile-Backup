@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/jm_editor_theme.dart';
 import '../../../core/utils/file_utils.dart';
 
@@ -66,9 +68,9 @@ class EditorMoreOptionsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceColor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: SafeArea(
@@ -100,7 +102,9 @@ class EditorMoreOptionsSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
-                      isPdfMode ? Icons.picture_as_pdf_rounded : Icons.description_rounded,
+                      isPdfMode
+                          ? Icons.picture_as_pdf_rounded
+                          : Icons.description_rounded,
                       color: JmEditorTheme.forestGreen,
                       size: 22,
                     ),
@@ -114,11 +118,17 @@ class EditorMoreOptionsSheet extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
                         ),
                         Text(
                           '$pageCount Page(s) • ${FileUtils.formatBytes(fileSizeBytes)} • $wordCount words',
-                          style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: JmEditorTheme.textMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -220,16 +230,27 @@ class EditorMoreOptionsSheet extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: JmEditorTheme.black),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textColor(context),
+                    ),
                   ),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 18, color: JmEditorTheme.borderStrong),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: JmEditorTheme.borderStrong,
+            ),
           ],
         ),
       ),

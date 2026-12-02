@@ -2,6 +2,7 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   role: string;
+  effectivePermissions?: string[];
 }
 
 export interface JwtAccessPayload {

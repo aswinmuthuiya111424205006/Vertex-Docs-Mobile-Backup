@@ -28,10 +28,7 @@ enum LocalPdfToolType {
 class GenericLocalPdfToolScreen extends StatefulWidget {
   final LocalPdfToolType toolType;
 
-  const GenericLocalPdfToolScreen({
-    super.key,
-    required this.toolType,
-  });
+  const GenericLocalPdfToolScreen({super.key, required this.toolType});
 
   @override
   State<GenericLocalPdfToolScreen> createState() =>
@@ -195,7 +192,9 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
       final docProvider = context.read<DocumentProvider>();
 
       // Pre-Execution Storage Check (100 MB Limit)
-      final estimatedBytes = LocalStorageService.estimateOutputSizeBytes(_selectedFile!);
+      final estimatedBytes = LocalStorageService.estimateOutputSizeBytes(
+        _selectedFile!,
+      );
       if (!docProvider.hasLocalVaultSpaceFor(estimatedBytes)) {
         final proceed = await StorageLimitDialog.show(
           context,
@@ -272,7 +271,9 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
         case LocalPdfToolType.unlock:
           final pass = _paramController.text.trim();
           if (pass.isEmpty) {
-            throw Exception('Please enter the password to unlock this document.');
+            throw Exception(
+              'Please enter the password to unlock this document.',
+            );
           }
           final res = await LocalPdfService.unlockPdf(
             file: _selectedFile!,
@@ -289,7 +290,12 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
             await docProvider.addDocument(doc);
           }
           if (mounted && docs.isNotEmpty) {
-            _showSuccess(docs.first, 1, customNote: 'Split into ${docs.length} separate PDF documents in Local Vault.');
+            _showSuccess(
+              docs.first,
+              1,
+              customNote:
+                  'Split into ${docs.length} separate PDF documents in Local Vault.',
+            );
           }
           break;
       }
@@ -332,10 +338,8 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(_toolTitle),
-      ),
+      backgroundColor: AppColors.backgroundColor(context),
+      appBar: AppBar(title: Text(_toolTitle)),
       body: Stack(
         children: [
           ListView(
@@ -345,9 +349,9 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceCardColor(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.borderColor(context)),
                 ),
                 child: Row(
                   children: [
@@ -406,16 +410,25 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.errorSoft,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.error.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: AppColors.error,
+                        size: 20,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(fontSize: 12, color: AppColors.error),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.error,
+                          ),
                         ),
                       ),
                     ],
@@ -427,7 +440,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surfaceCardColor(context),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: _toolColor.withValues(alpha: 0.3),
@@ -436,7 +449,11 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                   ),
                   child: Column(
                     children: [
-                      Icon(Icons.file_open_rounded, size: 48, color: _toolColor),
+                      Icon(
+                        Icons.file_open_rounded,
+                        size: 48,
+                        color: _toolColor,
+                      ),
                       const SizedBox(height: 14),
                       const Text(
                         'Select a PDF Document',
@@ -447,20 +464,29 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Choose from your Local Vault or browse phone files',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
                       ),
                       const SizedBox(height: 20),
                       ElevatedButton.icon(
                         onPressed: _choosePdf,
-                        icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                        icon: const Icon(
+                          Icons.add_photo_alternate_outlined,
+                          size: 18,
+                        ),
                         label: const Text('Choose PDF'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _toolColor,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -474,9 +500,9 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surfaceCardColor(context),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: AppColors.borderColor(context)),
                   ),
                   child: Row(
                     children: [
@@ -486,7 +512,11 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                           color: AppColors.pdfRedLight,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.pdfRed, size: 24),
+                        child: const Icon(
+                          Icons.picture_as_pdf_rounded,
+                          color: AppColors.pdfRed,
+                          size: 24,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -506,16 +536,19 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                             const SizedBox(height: 2),
                             Text(
                               '${FileUtils.formatBytes(_selectedFileSize)} • $_pageCount pages • $_sourceLabel',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: AppColors.textSecondary,
+                                color: AppColors.textSecondaryColor(context),
                               ),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.change_circle_outlined, color: AppColors.accentViolet),
+                        icon: const Icon(
+                          Icons.change_circle_outlined,
+                          color: AppColors.accentViolet,
+                        ),
                         tooltip: 'Change file',
                         onPressed: _choosePdf,
                       ),
@@ -548,9 +581,7 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
           if (_isProcessing)
             Container(
               color: Colors.black.withValues(alpha: 0.4),
-              child: const Center(
-                child: CircularProgressIndicator(),
-              ),
+              child: const Center(child: CircularProgressIndicator()),
             ),
         ],
       ),
@@ -563,9 +594,9 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -592,9 +623,9 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -605,11 +636,12 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
               ),
               const SizedBox(height: 8),
               TextField(
+                style: TextStyle(color: AppColors.textColor(context)),
                 controller: _paramController,
                 decoration: InputDecoration(
                   hintText: 'e.g. CONFIDENTIAL, DRAFT, INTERNAL',
                   filled: true,
-                  fillColor: AppColors.surfaceMuted,
+                  fillColor: AppColors.inputFillColor(context),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide.none,
@@ -624,9 +656,9 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -637,12 +669,13 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
               ),
               const SizedBox(height: 8),
               TextField(
+                style: TextStyle(color: AppColors.textColor(context)),
                 controller: _paramController,
                 obscureText: true,
                 decoration: InputDecoration(
                   hintText: 'Enter secure password',
                   filled: true,
-                  fillColor: AppColors.surfaceMuted,
+                  fillColor: AppColors.inputFillColor(context),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide.none,
@@ -657,9 +690,9 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -670,12 +703,13 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
               ),
               const SizedBox(height: 8),
               TextField(
+                style: TextStyle(color: AppColors.textColor(context)),
                 controller: _paramController,
                 obscureText: true,
                 decoration: InputDecoration(
                   hintText: 'Enter password to unlock',
                   filled: true,
-                  fillColor: AppColors.surfaceMuted,
+                  fillColor: AppColors.inputFillColor(context),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide.none,
@@ -690,18 +724,21 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.bolt_rounded, color: Color(0xFFD97706)),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Best compression: Optimizes streams and subsets fonts to achieve smallest file size without visual quality degradation.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
                 ),
               ),
             ],
@@ -712,18 +749,24 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.format_list_numbered_rounded, color: Color(0xFF059669)),
+              Icon(
+                Icons.format_list_numbered_rounded,
+                color: Color(0xFF059669),
+              ),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Numbered layout: Formats and stamps "Page X of Y" at the bottom center of each page.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
                 ),
               ),
             ],
@@ -734,18 +777,21 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.call_split_rounded, color: Color(0xFF0284C7)),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Automatic page splitting: Divides the document into individual 1-page PDF files saved directly to Local Vault.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
                 ),
               ),
             ],
@@ -763,10 +809,12 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: isSelected ? _toolColor.withValues(alpha: 0.1) : AppColors.surfaceMuted,
+            color: isSelected
+                ? _toolColor.withValues(alpha: 0.1)
+                : AppColors.surfaceMutedColor(context),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSelected ? _toolColor : AppColors.border,
+              color: isSelected ? _toolColor : AppColors.borderColor(context),
               width: isSelected ? 1.5 : 1,
             ),
           ),
@@ -785,11 +833,13 @@ class _GenericLocalPdfToolScreenState extends State<GenericLocalPdfToolScreen> {
                 degrees == 90
                     ? 'Right'
                     : degrees == 180
-                        ? 'Flip'
-                        : 'Left',
+                    ? 'Flip'
+                    : 'Left',
                 style: TextStyle(
                   fontSize: 10,
-                  color: isSelected ? _toolColor : AppColors.textSecondary,
+                  color: isSelected
+                      ? _toolColor
+                      : AppColors.textSecondaryColor(context),
                 ),
               ),
             ],

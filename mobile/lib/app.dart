@@ -31,21 +31,54 @@ import 'features/legal/screens/terms_of_service_screen.dart';
 import 'features/legal/screens/privacy_policy_screen.dart';
 import 'features/admin/screens/admin_dashboard_screen.dart';
 
-class VertexDocsApp extends StatelessWidget {
+class _AuthRouteObserver extends NavigatorObserver {
+  String? currentRouteName;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    currentRouteName = route.settings.name;
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    currentRouteName = newRoute?.settings.name;
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    currentRouteName = previousRoute?.settings.name;
+  }
+}
+
+class VertexDocsApp extends StatefulWidget {
   final ThemeMode? initialThemeMode;
   final Locale? initialLocale;
 
   const VertexDocsApp({super.key, this.initialThemeMode, this.initialLocale});
 
   @override
+  State<VertexDocsApp> createState() => _VertexDocsAppState();
+}
+
+class _VertexDocsAppState extends State<VertexDocsApp> {
+  final _AuthRouteObserver _routeObserver = _AuthRouteObserver();
+  bool _isRedirectingToLogin = false;
+
+  @override
+  void dispose() {
+    AuthProvider.onUserLoggedOut = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => ThemeProvider(initialMode: initialThemeMode),
+          create: (_) => ThemeProvider(initialMode: widget.initialThemeMode),
         ),
         ChangeNotifierProvider(
-          create: (_) => LocaleProvider(initialLocale: initialLocale),
+          create: (_) => LocaleProvider(initialLocale: widget.initialLocale),
         ),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => DocumentProvider()),
@@ -56,15 +89,35 @@ class VertexDocsApp extends StatelessWidget {
       child: Builder(
         builder: (appContext) {
           AuthProvider.onUserLoggedOut = () {
+            if (!appContext.mounted) return;
             appContext.read<DocumentProvider>().clear();
             appContext.read<SubscriptionProvider>().clear();
             appContext.read<AiAssistantProvider>().clear();
             appContext.read<PaymentProvider>().clear();
+
+            if (!_isRedirectingToLogin &&
+                _routeObserver.currentRouteName != '/login') {
+              _isRedirectingToLogin = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                try {
+                  if (!mounted) return;
+                  if (_routeObserver.currentRouteName == '/login') return;
+                  final nav =
+                      ExternalPdfIntentService.navigatorKey.currentState;
+                  if (nav != null && nav.mounted) {
+                    nav.pushNamedAndRemoveUntil('/login', (_) => false);
+                  }
+                } finally {
+                  _isRedirectingToLogin = false;
+                }
+              });
+            }
           };
           return Consumer2<ThemeProvider, LocaleProvider>(
             builder: (context, themeProvider, localeProvider, child) {
               return MaterialApp(
                 navigatorKey: ExternalPdfIntentService.navigatorKey,
+                navigatorObservers: [_routeObserver],
                 title: 'Vertex Docs',
                 debugShowCheckedModeBanner: false,
                 theme: AppTheme.lightTheme,

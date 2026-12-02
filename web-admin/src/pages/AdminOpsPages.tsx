@@ -326,53 +326,435 @@ export const SupportPage: React.FC = () => {
 };
 
 export const RolesPage: React.FC = () => {
+  const { user, hasPermission } = useAuth();
+  const isSuperAdmin = ["SUPER_ADMIN", "MAIN_ADMIN"].includes(
+    (user?.role || "").toUpperCase()
+  );
+  const canManageRoles = isSuperAdmin && hasPermission("ROLES_MANAGE");
+
   const [data, setData] = useState<any>(null);
+  const [admins, setAdmins] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Create Administrator modal state
+  const [createOpen, setCreateOpen] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"OPERATIONS_ADMIN" | "FINANCE_ADMIN" | "SUPPORT_ADMIN">(
+    "OPERATIONS_ADMIN"
+  );
+  const [createPerms, setCreatePerms] = useState<string[]>([]);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Edit Permissions modal state
+  const [editTarget, setEditTarget] = useState<any | null>(null);
+  const [editPerms, setEditPerms] = useState<string[]>([]);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const baselineForRole = (rolesList: any[], targetRole: string): string[] => {
+    const found = (rolesList || []).find(
+      (r: any) => String(r.role || "").toUpperCase() === targetRole.toUpperCase()
+    );
+    return Array.isArray(found?.permissions) ? found.permissions : [];
+  };
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const rolesRes = await apiRequest("/admin/roles");
+      const rolesData = rolesRes.data;
+      setData(rolesData);
+
+      if (hasPermission("USERS_VIEW") || canManageRoles) {
+        const usersRes = await apiRequest("/admin/users?limit=50");
+        const allUsers = usersRes.data?.items || [];
+        setAdmins(allUsers.filter((u: any) => String(u.role || "").toUpperCase() !== "USER"));
+      }
+    } catch (err: any) {
+      setError(err?.message || "Failed to load roles matrix");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    void (async () => {
-      try {
-        const res = await apiRequest("/admin/roles");
-        setData(res.data);
-      } catch (err: any) {
-        setError(err?.message || "Failed to load roles matrix");
-      } finally {
-        setLoading(false);
-      }
-    })();
+    void load();
   }, []);
 
+  const openCreateModal = () => {
+    const baseline = baselineForRole(data?.roles || [], "OPERATIONS_ADMIN");
+    setFullName("");
+    setEmail("");
+    setPassword("");
+    setRole("OPERATIONS_ADMIN");
+    setCreatePerms(baseline);
+    setCreateError(null);
+    setCreateOpen(true);
+  };
+
+  const handleRoleChange = (
+    nextRole: "OPERATIONS_ADMIN" | "FINANCE_ADMIN" | "SUPPORT_ADMIN"
+  ) => {
+    setRole(nextRole);
+    setCreatePerms(baselineForRole(data?.roles || [], nextRole));
+  };
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateError(null);
+    if (fullName.trim().length < 2 || !email.includes("@") || password.length < 8) {
+      setCreateError("Provide valid full name, email, and password (minimum 8 characters).");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await apiRequest("/admin/admins", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          password,
+          role,
+          permissions: createPerms,
+        }),
+      });
+      setPassword("");
+      setCreateOpen(false);
+      setFeedback(`Created ${role} administrator (${email.trim()}).`);
+      await load();
+    } catch (err: any) {
+      setCreateError(err?.message || "Failed to create administrator");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openEditPermissions = (admin: any) => {
+    const baseline = baselineForRole(data?.roles || [], admin.role);
+    const current = admin.useCustomPermissions && Array.isArray(admin.customPermissions)
+      ? admin.customPermissions.filter((p: string) => baseline.includes(p))
+      : baseline;
+    setEditTarget(admin);
+    setEditPerms(current);
+    setEditError(null);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    setSubmitting(true);
+    setEditError(null);
+    try {
+      await apiRequest(`/admin/admins/${editTarget.id}/permissions`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          permissions: editPerms,
+          useCustomPermissions: true,
+        }),
+      });
+      setFeedback(`Updated restricted permissions for ${editTarget.email}.`);
+      setEditTarget(null);
+      await load();
+    } catch (err: any) {
+      setEditError(err?.message || "Failed to update permissions");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   if (loading) return <LoadingSkeleton rows={4} />;
-  if (error) return <ErrorBanner message={error} />;
+  if (error) return <ErrorBanner message={error} onRetry={() => void load()} />;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {(data?.roles || []).map((r: any) => (
-        <div
-          key={r.role}
-          className="rounded-xl border p-4 space-y-2"
-          style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
-        >
-          <div className="font-bold" style={{ color: "var(--primary)" }}>
-            {r.label} ({r.role})
-          </div>
+    <div className="space-y-6">
+      {feedback && <SuccessBanner message={feedback} />}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">Admin Management & Role Matrix</h2>
           <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            {r.description}
+            Manage restricted administrator accounts and review role permission baselines.
           </p>
-          <div className="flex flex-wrap gap-1.5 pt-2">
-            {(r.permissions || []).map((p: string) => (
-              <span
-                key={p}
-                className="text-[11px] font-mono px-2 py-0.5 rounded border"
-                style={{ borderColor: "var(--border-color)", color: "var(--text-main)" }}
-              >
-                {p}
-              </span>
-            ))}
-          </div>
         </div>
-      ))}
+        {canManageRoles && (
+          <button
+            onClick={openCreateModal}
+            className="px-4 py-2 rounded-xl text-sm font-semibold"
+            style={{ backgroundColor: "var(--primary)", color: "#00130E" }}
+          >
+            Create Administrator
+          </button>
+        )}
+      </div>
+
+      {/* Active Administrators List */}
+      <div
+        className="rounded-xl border overflow-hidden"
+        style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
+      >
+        <div
+          className="px-4 py-3 border-b font-semibold text-sm"
+          style={{ borderColor: "var(--border-color)" }}
+        >
+          Administrators ({admins.length})
+        </div>
+        {admins.length === 0 ? (
+          <div className="p-4">
+            <EmptyState title="No administrators found" />
+          </div>
+        ) : (
+          <div className="divide-y" style={{ borderColor: "var(--border-color)" }}>
+            {admins.map((admin: any) => {
+              const isTargetSuper = ["SUPER_ADMIN", "MAIN_ADMIN"].includes(
+                String(admin.role || "").toUpperCase()
+              );
+              return (
+                <div
+                  key={admin.id}
+                  className="p-4 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="font-semibold text-sm">
+                      {admin.fullName || admin.email}
+                    </div>
+                    <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      {admin.email} • <span className="font-mono">{admin.role}</span>
+                      {admin.useCustomPermissions ? " • Restricted" : ""}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={admin.isActive ? "ACTIVE" : "SUSPENDED"} />
+                    {canManageRoles && !isTargetSuper && (
+                      <button
+                        onClick={() => openEditPermissions(admin)}
+                        className="px-3 py-1.5 rounded-lg border text-xs font-medium"
+                        style={{ borderColor: "var(--border-color)" }}
+                      >
+                        Edit Permissions
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Role Permission Matrix */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {(data?.roles || []).map((r: any) => (
+          <div
+            key={r.role}
+            className="rounded-xl border p-4 space-y-2"
+            style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
+          >
+            <div className="font-bold" style={{ color: "var(--primary)" }}>
+              {r.label} ({r.role})
+            </div>
+            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+              {r.description}
+            </p>
+            <div className="flex flex-wrap gap-1.5 pt-2">
+              {(r.permissions || []).map((p: string) => (
+                <span
+                  key={p}
+                  className="text-[11px] font-mono px-2 py-0.5 rounded border"
+                  style={{ borderColor: "var(--border-color)", color: "var(--text-main)" }}
+                >
+                  {p}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Create Administrator Modal */}
+      {createOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form
+            onSubmit={handleCreateSubmit}
+            className="w-full max-w-lg rounded-2xl border p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            style={{ backgroundColor: "var(--bg-secondary)", borderColor: "var(--border-color)" }}
+          >
+            <h3 className="text-lg font-bold">Create Administrator</h3>
+            {createError && <ErrorBanner message={createError} />}
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Administrator Name"
+                  className="w-full px-3 py-2 rounded-xl border text-sm bg-transparent"
+                  style={{ borderColor: "var(--border-color)" }}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">Email</label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@example.com"
+                  className="w-full px-3 py-2 rounded-xl border text-sm bg-transparent"
+                  style={{ borderColor: "var(--border-color)" }}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">Initial Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  className="w-full px-3 py-2 rounded-xl border text-sm bg-transparent"
+                  style={{ borderColor: "var(--border-color)" }}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">Role</label>
+                <select
+                  aria-label="Admin Role"
+                  value={role}
+                  onChange={(e) =>
+                    handleRoleChange(
+                      e.target.value as "OPERATIONS_ADMIN" | "FINANCE_ADMIN" | "SUPPORT_ADMIN"
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-xl border text-sm"
+                  style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
+                >
+                  <option value="OPERATIONS_ADMIN">OPERATIONS_ADMIN</option>
+                  <option value="FINANCE_ADMIN">FINANCE_ADMIN</option>
+                  <option value="SUPPORT_ADMIN">SUPPORT_ADMIN</option>
+                </select>
+              </div>
+              <div>
+                <div className="text-xs font-medium mb-1.5">
+                  Restricted Permissions ({role} baseline)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {baselineForRole(data?.roles || [], role).map((perm) => (
+                    <label
+                      key={perm}
+                      className="flex items-center gap-2 text-xs font-mono cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={createPerms.includes(perm)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setCreatePerms((prev) => [...prev, perm]);
+                          } else {
+                            setCreatePerms((prev) => prev.filter((p) => p !== perm));
+                          }
+                        }}
+                      />
+                      <span>{perm}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  setPassword("");
+                  setCreateOpen(false);
+                }}
+                className="px-4 py-2 rounded-xl border text-sm"
+                style={{ borderColor: "var(--border-color)" }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-4 py-2 rounded-xl text-sm font-semibold"
+                style={{ backgroundColor: "var(--primary)", color: "#00130E" }}
+              >
+                {submitting ? "Creating..." : "Create Admin"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Permissions Modal */}
+      {editTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form
+            onSubmit={handleEditSubmit}
+            className="w-full max-w-lg rounded-2xl border p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            style={{ backgroundColor: "var(--bg-secondary)", borderColor: "var(--border-color)" }}
+          >
+            <h3 className="text-lg font-bold">Edit Permissions: {editTarget.email}</h3>
+            <p className="text-xs font-mono" style={{ color: "var(--text-secondary)" }}>
+              Role: {editTarget.role}
+            </p>
+            {editError && <ErrorBanner message={editError} />}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {baselineForRole(data?.roles || [], editTarget.role).map((perm) => (
+                <label
+                  key={perm}
+                  className="flex items-center gap-2 text-xs font-mono cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={editPerms.includes(perm)}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setEditPerms((prev) => [...prev, perm]);
+                      } else {
+                        setEditPerms((prev) => prev.filter((p) => p !== perm));
+                      }
+                    }}
+                  />
+                  <span>{perm}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setEditTarget(null)}
+                className="px-4 py-2 rounded-xl border text-sm"
+                style={{ borderColor: "var(--border-color)" }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-4 py-2 rounded-xl text-sm font-semibold"
+                style={{ backgroundColor: "var(--primary)", color: "#00130E" }}
+              >
+                {submitting ? "Saving..." : "Save Permissions"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

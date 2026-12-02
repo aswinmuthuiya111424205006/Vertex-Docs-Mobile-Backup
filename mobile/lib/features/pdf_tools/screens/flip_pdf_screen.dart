@@ -24,11 +24,7 @@ class FlipPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const FlipPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const FlipPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<FlipPdfScreen> createState() => _FlipPdfScreenState();
@@ -45,8 +41,9 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
   final TextEditingController _pageRangeController = TextEditingController();
   List<int> _selectedPageNumbers = [];
 
-  final TextEditingController _outputTitleController =
-      TextEditingController(text: 'Flipped_Document');
+  final TextEditingController _outputTitleController = TextEditingController(
+    text: 'Flipped_Document',
+  );
 
   bool _isProcessing = false;
   double _processingProgress = 0.0;
@@ -56,7 +53,11 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -76,7 +77,11 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
       _selectedPageNumbers.clear();
       _pageRangeController.clear();
       _outputTitleController.text =
-          '${name.replaceAll('.pdf', '')}_${_direction == FlipDirection.horizontal ? 'flipped_h' : _direction == FlipDirection.vertical ? 'flipped_v' : 'flipped_both'}';
+          '${name.replaceAll('.pdf', '')}_${_direction == FlipDirection.horizontal
+              ? 'flipped_h'
+              : _direction == FlipDirection.vertical
+              ? 'flipped_v'
+              : 'flipped_both'}';
     });
 
     try {
@@ -114,7 +119,10 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
 
   Future<void> _pickFromVault() async {
     final docs = await LocalVaultPdfPickerModal.show(context);
-    if (docs != null && docs.isNotEmpty && docs.first.storagePath != null && mounted) {
+    if (docs != null &&
+        docs.isNotEmpty &&
+        docs.first.storagePath != null &&
+        mounted) {
       final file = File(docs.first.storagePath!);
       if (file.existsSync()) {
         _loadFile(file, docs.first.fileName, 'Local Vault');
@@ -135,7 +143,9 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
       final result = await ExtractionFormatEngine.flipPdf(
         file: _selectedFile!,
         direction: _direction,
-        pageNumbers: _selectedPageNumbers.isNotEmpty ? _selectedPageNumbers : null,
+        pageNumbers: _selectedPageNumbers.isNotEmpty
+            ? _selectedPageNumbers
+            : null,
         outputTitle: _outputTitleController.text.trim(),
         onProgress: (prog, step) {
           if (mounted) {
@@ -157,13 +167,14 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
       final dirLabel = _direction == FlipDirection.horizontal
           ? 'Horizontally (Mirror Left-Right)'
           : _direction == FlipDirection.vertical
-              ? 'Vertically (Upside-Down)'
-              : 'Both Horizontally & Vertically';
+          ? 'Vertically (Upside-Down)'
+          : 'Both Horizontally & Vertically';
 
       MultiDocumentResultSheet.show(
         context,
         title: 'PDF Flipped Successfully!',
-        subtitle: 'Flipped ${result.pageCount} pages $dirLabel with lossless vector quality.',
+        subtitle:
+            'Flipped ${result.pageCount} pages $dirLabel with lossless vector quality.',
         documents: [result.document],
         executionTelemetry:
             'Processed ${result.pageCount} pages (${FileUtils.formatBytes(result.sizeBytes)})',
@@ -188,9 +199,10 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
         final suffix = dir == FlipDirection.horizontal
             ? 'flipped_h'
             : dir == FlipDirection.vertical
-                ? 'flipped_v'
-                : 'flipped_both';
-        _outputTitleController.text = '${_fileName!.replaceAll('.pdf', '')}_$suffix';
+            ? 'flipped_v'
+            : 'flipped_both';
+        _outputTitleController.text =
+            '${_fileName!.replaceAll('.pdf', '')}_$suffix';
       }
     });
   }
@@ -198,14 +210,17 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Flip PDF',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -215,8 +230,7 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
             DocumentPickerHeroCard(
               icon: Icons.flip_rounded,
               title: 'Flip PDF Page Orientation',
-              subtitle:
-                  'Mirror page contents horizontally, vertically, or across both axes. Perfect for iron-on transfers, backlit films, teleprompter scripts, and mirror printing.',
+              subtitle: 'Mirror page contents horizontally, vertically, or across both axes. Perfect for iron-on transfers, backlit films, teleprompter scripts, and mirror printing.',
               highlightPills: const [
                 'Horizontal Mirror (X-Axis)',
                 'Vertical Inversion (Y-Axis)',
@@ -257,7 +271,12 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
               right: 16,
               bottom: 16,
               child: FixedBottomActionBar(
-                label: 'Flip Pages (${_direction == FlipDirection.horizontal ? "Horizontal" : _direction == FlipDirection.vertical ? "Vertical" : "Both"})',
+                label:
+                    'Flip Pages (${_direction == FlipDirection.horizontal
+                        ? "Horizontal"
+                        : _direction == FlipDirection.vertical
+                        ? "Vertical"
+                        : "Both"})',
                 icon: Icons.flip_camera_android_rounded,
                 isLoading: _isProcessing,
                 onPressed: _executeFlip,
@@ -279,24 +298,28 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
-      color: AppColors.surface,
+      color: AppColors.surfaceColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.remove_red_eye_outlined, size: 18, color: AppColors.primary),
+                Icon(
+                  Icons.remove_red_eye_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
                 SizedBox(width: 8),
                 Text(
                   'Live Reflection Simulation',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                   ),
                 ),
               ],
@@ -310,11 +333,19 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
                   flipX: false,
                   flipY: false,
                 ),
-                const Icon(Icons.arrow_forward_rounded, color: AppColors.primary, size: 22),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppColors.primary,
+                  size: 22,
+                ),
                 _buildSimulationPage(
                   label: 'Reflected',
-                  flipX: _direction == FlipDirection.horizontal || _direction == FlipDirection.both,
-                  flipY: _direction == FlipDirection.vertical || _direction == FlipDirection.both,
+                  flipX:
+                      _direction == FlipDirection.horizontal ||
+                      _direction == FlipDirection.both,
+                  flipY:
+                      _direction == FlipDirection.vertical ||
+                      _direction == FlipDirection.both,
                   isTarget: true,
                 ),
               ],
@@ -344,10 +375,14 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
             width: 84,
             height: 110,
             decoration: BoxDecoration(
-              color: isTarget ? AppColors.primary.withValues(alpha: 0.06) : AppColors.surfaceMuted,
+              color: isTarget
+                  ? AppColors.primary.withValues(alpha: 0.06)
+                  : AppColors.surfaceMutedColor(context),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: isTarget ? AppColors.primary : AppColors.border,
+                color: isTarget
+                    ? AppColors.primary
+                    : AppColors.borderColor(context),
                 width: isTarget ? 1.5 : 1.0,
               ),
               boxShadow: [
@@ -368,19 +403,21 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
                     width: 14,
                     height: 14,
                     decoration: BoxDecoration(
-                      color: isTarget ? AppColors.primary : AppColors.borderStrong,
+                      color: isTarget
+                          ? AppColors.primary
+                          : AppColors.borderStrong,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
                 ),
                 // Stylized "F" character to clearly show asymmetry
-                const Center(
+                Center(
                   child: Text(
                     'F',
                     style: TextStyle(
                       fontSize: 44,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.text,
+                      color: AppColors.textColor(context),
                     ),
                   ),
                 ),
@@ -391,9 +428,16 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
                   right: 10,
                   child: Column(
                     children: [
-                      Container(height: 3, color: AppColors.border),
+                      Container(
+                        height: 3,
+                        color: AppColors.borderColor(context),
+                      ),
                       const SizedBox(height: 3),
-                      Container(height: 3, width: 40, color: AppColors.border),
+                      Container(
+                        height: 3,
+                        width: 40,
+                        color: AppColors.borderColor(context),
+                      ),
                     ],
                   ),
                 ),
@@ -407,7 +451,9 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: isTarget ? FontWeight.bold : FontWeight.w500,
-            color: isTarget ? AppColors.primary : AppColors.textSecondary,
+            color: isTarget
+                ? AppColors.primary
+                : AppColors.textSecondaryColor(context),
           ),
         ),
       ],
@@ -419,34 +465,36 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
-      color: AppColors.surface,
+      color: AppColors.surfaceColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Flip Direction',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
               ),
             ),
             const SizedBox(height: 12),
             _buildDirectionTile(
               direction: FlipDirection.horizontal,
               title: 'Horizontal Flip (Mirror X)',
-              subtitle: 'Flips page left-to-right across the vertical center axis.',
+              subtitle:
+                  'Flips page left-to-right across the vertical center axis.',
               icon: Icons.swap_horiz_rounded,
             ),
             const SizedBox(height: 8),
             _buildDirectionTile(
               direction: FlipDirection.vertical,
               title: 'Vertical Flip (Invert Y)',
-              subtitle: 'Flips page upside-down across the horizontal center axis.',
+              subtitle:
+                  'Flips page upside-down across the horizontal center axis.',
               icon: Icons.swap_vert_rounded,
             ),
             const SizedBox(height: 8),
@@ -478,10 +526,14 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary.withValues(alpha: 0.08) : Colors.transparent,
+            color: isSelected
+                ? AppColors.primary.withValues(alpha: 0.08)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSelected ? AppColors.primary : AppColors.border,
+              color: isSelected
+                  ? AppColors.primary
+                  : AppColors.borderColor(context),
               width: isSelected ? 1.5 : 1.0,
             ),
           ),
@@ -491,12 +543,16 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : AppColors.surfaceMuted,
+                  color: isSelected
+                      ? AppColors.primary
+                      : AppColors.surfaceMutedColor(context),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
                   icon,
-                  color: isSelected ? Colors.white : AppColors.textSecondary,
+                  color: isSelected
+                      ? Colors.white
+                      : AppColors.textSecondaryColor(context),
                   size: 20,
                 ),
               ),
@@ -510,15 +566,17 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: isSelected ? AppColors.primary : AppColors.text,
+                        color: isSelected
+                            ? AppColors.primary
+                            : AppColors.textColor(context),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                   ],
@@ -530,7 +588,9 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.border,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.borderColor(context),
                     width: 2,
                   ),
                 ),
@@ -559,26 +619,29 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
-      color: AppColors.surface,
+      color: AppColors.surfaceColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Page Selection',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Choose whether to flip every page or only selected page sequences (e.g. 1, 3-5).',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
             const SizedBox(height: 12),
             PageRangeSelectorWidget(
@@ -641,7 +704,10 @@ class _FlipPdfScreenState extends State<FlipPdfScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.6),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.6,
+                ),
               ),
             ),
           ),

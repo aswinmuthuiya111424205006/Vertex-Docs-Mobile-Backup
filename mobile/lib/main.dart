@@ -29,13 +29,14 @@ void main() async {
     initialLocale = Locale(langCode);
   } catch (_) {}
 
-  // Set system UI styling for professional appearance
+  // Set system UI styling matching initial theme mode
+  final isDarkInitial = initialThemeMode == ThemeMode.dark;
   SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
+    SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
-      systemNavigationBarColor: AppColors.surfaceWhite,
-      systemNavigationBarIconBrightness: Brightness.dark,
+      statusBarIconBrightness: isDarkInitial ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: isDarkInitial ? AppColors.darkSurface : AppColors.surfaceWhite,
+      systemNavigationBarIconBrightness: isDarkInitial ? Brightness.light : Brightness.dark,
     ),
   );
 

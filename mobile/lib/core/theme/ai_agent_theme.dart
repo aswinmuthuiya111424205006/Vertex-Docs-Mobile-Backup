@@ -32,13 +32,13 @@ class AiAgentTheme {
   static const Color accentLimeLight = Color(0xFF39FF00);
 
   // Dark Theme Specification Constants
-  static const Color backgroundDark = Color(0xFF050B08);
-  static const Color cardSurfaceDark = Color(0xFF101A14);
-  static const Color borderDark = Color(0xFF003B20);
+  static const Color backgroundDark = Color(0xFF020B09);
+  static const Color cardSurfaceDark = Color(0xFF0C201A);
+  static const Color borderDark = Color(0xFF087A43);
   static const Color primaryTextDark = Color(0xFFFFFFFF);
-  static const Color secondaryTextDark = Color(0xFF8B9E93);
-  static const Color primaryGreenDark = Color(0xFF00C853);
-  static const Color accentLimeDark = Color(0xFF39FF00);
+  static const Color secondaryTextDark = Color(0xFFAAB8B2);
+  static const Color primaryGreenDark = Color(0xFF00E676);
+  static const Color accentLimeDark = Color(0xFF00C853);
 
   // Backwards-compatible aliases
   static const Color deepEmerald = Color(0xFF003B20);
@@ -73,51 +73,52 @@ class AiAgentTheme {
   // Dynamic Theme-Aware Helpers
   static Color background(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? backgroundDark
-          : backgroundLight;
+      ? backgroundDark
+      : backgroundLight;
 
   static Color cardSurface(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? cardSurfaceDark
-          : cardSurfaceLight;
+      ? cardSurfaceDark
+      : cardSurfaceLight;
 
   static Color border(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? borderDark
-          : borderLight;
+      ? borderDark
+      : borderLight;
 
   static Color primaryText(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? primaryTextDark
-          : primaryTextLight;
+      ? primaryTextDark
+      : primaryTextLight;
 
   static Color secondaryTextColor(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? secondaryTextDark
-          : secondaryTextLight;
+      ? secondaryTextDark
+      : secondaryTextLight;
 
   // For compatibility with previous calls
-  static Color secondaryText(BuildContext context) => secondaryTextColor(context);
+  static Color secondaryText(BuildContext context) =>
+      secondaryTextColor(context);
 
   static Color primaryGreenColor(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? primaryGreenDark
-          : primaryGreenLight;
+      ? primaryGreenDark
+      : primaryGreenLight;
 
   static Color accentLime(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? accentLimeDark
-          : accentLimeLight;
+      ? accentLimeDark
+      : accentLimeLight;
 
   static List<BoxShadow> softShadow(BuildContext context) => [
-        BoxShadow(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.black.withValues(alpha: 0.5)
-              : const Color(0x0C003B20),
-          blurRadius: 16,
-          offset: const Offset(0, 4),
-        ),
-      ];
+    BoxShadow(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? Colors.black.withValues(alpha: 0.5)
+          : const Color(0x0C003B20),
+      blurRadius: 16,
+      offset: const Offset(0, 4),
+    ),
+  ];
 
   static List<BoxShadow> heroShadow = [
     BoxShadow(

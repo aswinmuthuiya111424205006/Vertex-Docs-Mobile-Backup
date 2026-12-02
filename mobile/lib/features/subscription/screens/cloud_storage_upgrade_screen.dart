@@ -16,7 +16,8 @@ class CloudStorageUpgradeScreen extends StatefulWidget {
   const CloudStorageUpgradeScreen({super.key});
 
   @override
-  State<CloudStorageUpgradeScreen> createState() => _CloudStorageUpgradeScreenState();
+  State<CloudStorageUpgradeScreen> createState() =>
+      _CloudStorageUpgradeScreenState();
 }
 
 class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
@@ -63,7 +64,7 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text('Cloud Storage Upgrade'),
         leading: IconButton(
@@ -93,7 +94,9 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: JmEditorTheme.forestGreen.withValues(alpha: 0.1),
+                            color: JmEditorTheme.forestGreen.withValues(
+                              alpha: 0.1,
+                            ),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Icon(
@@ -118,7 +121,9 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: usagePercent >= 90 ? AppColors.error : JmEditorTheme.emerald,
+                            color: usagePercent >= 90
+                                ? AppColors.error
+                                : JmEditorTheme.emerald,
                           ),
                         ),
                       ],
@@ -133,7 +138,9 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                         valueColor: AlwaysStoppedAnimation<Color>(
                           usagePercent >= 90
                               ? AppColors.error
-                              : (usagePercent >= 80 ? Colors.amber.shade700 : JmEditorTheme.emerald),
+                              : (usagePercent >= 80
+                                    ? Colors.amber.shade700
+                                    : JmEditorTheme.emerald),
                         ),
                       ),
                     ),
@@ -143,11 +150,17 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                       children: [
                         Text(
                           'Used: ${FileUtils.formatBytes(localUsageBytes)}',
-                          style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: JmEditorTheme.textMuted,
+                          ),
                         ),
                         Text(
                           'Local Allowance: ${FileUtils.formatBytes(localQuotaBytes)}',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -178,7 +191,11 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                             color: Colors.white.withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.cloud_done_rounded, color: Colors.white, size: 24),
+                          child: const Icon(
+                            Icons.cloud_done_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         const Expanded(
@@ -196,7 +213,11 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                     const SizedBox(height: 12),
                     const Text(
                       'Store over 50x more documents, sync automatically across all your devices, and secure your files with private cloud backup.',
-                      style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ),
@@ -204,10 +225,26 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
               const SizedBox(height: 20),
 
               // 3. Feature Bullet Points
-              _buildFeatureRow(Icons.all_inclusive_rounded, '5 GB Secure Cloud Storage', 'Expand from 100 MB device limit'),
-              _buildFeatureRow(Icons.devices_rounded, 'Multi-Device Access', 'Access your documents from phone, tablet, and web'),
-              _buildFeatureRow(Icons.shield_rounded, 'Local Copy Preservation', 'Your local files are never deleted on cloud sync'),
-              _buildFeatureRow(Icons.sync_rounded, 'Optional Move-to-Cloud', 'Full control: choose exactly which files to upload'),
+              _buildFeatureRow(
+                Icons.all_inclusive_rounded,
+                '5 GB Secure Cloud Storage',
+                'Expand from 100 MB device limit',
+              ),
+              _buildFeatureRow(
+                Icons.devices_rounded,
+                'Multi-Device Access',
+                'Access your documents from phone, tablet, and web',
+              ),
+              _buildFeatureRow(
+                Icons.shield_rounded,
+                'Local Copy Preservation',
+                'Your local files are never deleted on cloud sync',
+              ),
+              _buildFeatureRow(
+                Icons.sync_rounded,
+                'Optional Move-to-Cloud',
+                'Full control: choose exactly which files to upload',
+              ),
               const SizedBox(height: 24),
 
               // 4. Subscription Plan Selector (Fetched from backend)
@@ -246,7 +283,9 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                               : JmEditorTheme.surfaceMuted,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isSelected ? JmEditorTheme.emerald : JmEditorTheme.border,
+                            color: isSelected
+                                ? JmEditorTheme.emerald
+                                : JmEditorTheme.border,
                             width: isSelected ? 2 : 1,
                           ),
                         ),
@@ -281,10 +320,15 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                                       if (plan.isYearly) ...[
                                         const SizedBox(width: 8),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
                                           decoration: BoxDecoration(
                                             color: JmEditorTheme.forestGreen,
-                                            borderRadius: BorderRadius.circular(6),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
                                           ),
                                           child: const Text(
                                             'BEST VALUE',
@@ -323,7 +367,10 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                                 ),
                                 Text(
                                   plan.isYearly ? '/year' : '/month',
-                                  style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: JmEditorTheme.textMuted,
+                                  ),
                                 ),
                               ],
                             ),
@@ -342,19 +389,30 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
                   subProvider.selectPlan(selectedPlan);
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => RazorpayPaymentScreen(selectedPlan: selectedPlan),
+                      builder: (_) =>
+                          RazorpayPaymentScreen(selectedPlan: selectedPlan),
                     ),
                   );
                 },
-                icon: const Icon(Icons.payment_rounded, size: 20, color: Colors.white),
+                icon: const Icon(
+                  Icons.payment_rounded,
+                  size: 20,
+                  color: Colors.white,
+                ),
                 label: Text(
                   'Upgrade Now • ${selectedPlan.formattedPrice}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: Colors.white,
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: JmEditorTheme.forestGreen,
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   elevation: 0,
                 ),
               ),
@@ -362,7 +420,10 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
               const Center(
                 child: Text(
                   'Secure payment verified via backend • Cancel anytime',
-                  style: TextStyle(fontSize: 11, color: JmEditorTheme.textMuted),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: JmEditorTheme.textMuted,
+                  ),
                 ),
               ),
             ],
@@ -393,11 +454,17 @@ class _CloudStorageUpgradeScreenState extends State<CloudStorageUpgradeScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: JmEditorTheme.textMuted,
+                  ),
                 ),
               ],
             ),

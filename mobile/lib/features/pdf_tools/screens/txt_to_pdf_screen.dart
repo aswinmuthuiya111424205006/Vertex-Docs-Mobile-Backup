@@ -20,11 +20,7 @@ class TxtToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const TxtToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const TxtToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<TxtToPdfScreen> createState() => _TxtToPdfScreenState();
@@ -76,9 +72,9 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to pick text file: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to pick text file: $e')));
       }
     }
   }
@@ -121,7 +117,8 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
           document: result.document,
           operationName: 'TXT to PDF',
           successTitle: 'TXT Converted to PDF!',
-          successDescription: 'Text document formatted and saved to your Local Vault.',
+          successDescription:
+              'Text document formatted and saved to your Local Vault.',
           originalFileName: _fileName,
           pageCount: result.pageCount,
         );
@@ -144,7 +141,7 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'TXT to PDF',
         subtitle: 'Format plain text into paginated PDF',
@@ -152,7 +149,12 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+            padding: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 120,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -174,7 +176,10 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
                     onChangeFile: _pickFile,
                   ),
                   const SizedBox(height: 16),
-                  if (_result != null) _buildResultCard() else _buildSettingsCard(),
+                  if (_result != null)
+                    _buildResultCard()
+                  else
+                    _buildSettingsCard(),
                 ],
               ],
             ),
@@ -202,9 +207,9 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,7 +223,7 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textColor(context),
                 ),
               ),
             ],
@@ -226,21 +231,39 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
           const SizedBox(height: 16),
 
           // Font Family
-          Text('Font Family', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+          Text(
+            'Font Family',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
+          ),
           const SizedBox(height: 6),
           Row(
             children: [
-              _buildChoiceChip('Helvetica', _fontPreset == TxtFontFamilyPreset.helvetica, () {
-                setState(() => _fontPreset = TxtFontFamilyPreset.helvetica);
-              }),
+              _buildChoiceChip(
+                'Helvetica',
+                _fontPreset == TxtFontFamilyPreset.helvetica,
+                () {
+                  setState(() => _fontPreset = TxtFontFamilyPreset.helvetica);
+                },
+              ),
               const SizedBox(width: 8),
-              _buildChoiceChip('Times', _fontPreset == TxtFontFamilyPreset.timesRoman, () {
-                setState(() => _fontPreset = TxtFontFamilyPreset.timesRoman);
-              }),
+              _buildChoiceChip(
+                'Times',
+                _fontPreset == TxtFontFamilyPreset.timesRoman,
+                () {
+                  setState(() => _fontPreset = TxtFontFamilyPreset.timesRoman);
+                },
+              ),
               const SizedBox(width: 8),
-              _buildChoiceChip('Courier', _fontPreset == TxtFontFamilyPreset.courier, () {
-                setState(() => _fontPreset = TxtFontFamilyPreset.courier);
-              }),
+              _buildChoiceChip(
+                'Courier',
+                _fontPreset == TxtFontFamilyPreset.courier,
+                () {
+                  setState(() => _fontPreset = TxtFontFamilyPreset.courier);
+                },
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -249,8 +272,20 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Font Size', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-              Text('${_fontSize.toStringAsFixed(0)} pt', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+              Text(
+                'Font Size',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textColor(context),
+                ),
+              ),
+              Text(
+                '${_fontSize.toStringAsFixed(0)} pt',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
             ],
           ),
           Slider(
@@ -264,37 +299,73 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
           const SizedBox(height: 12),
 
           // Page Size
-          Text('Page Size', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+          Text(
+            'Page Size',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
+          ),
           const SizedBox(height: 6),
           Row(
             children: [
-              _buildChoiceChip('A4', _pageSize == DocumentPageSizePreset.a4, () {
-                setState(() => _pageSize = DocumentPageSizePreset.a4);
-              }),
+              _buildChoiceChip(
+                'A4',
+                _pageSize == DocumentPageSizePreset.a4,
+                () {
+                  setState(() => _pageSize = DocumentPageSizePreset.a4);
+                },
+              ),
               const SizedBox(width: 8),
-              _buildChoiceChip('Letter', _pageSize == DocumentPageSizePreset.letter, () {
-                setState(() => _pageSize = DocumentPageSizePreset.letter);
-              }),
+              _buildChoiceChip(
+                'Letter',
+                _pageSize == DocumentPageSizePreset.letter,
+                () {
+                  setState(() => _pageSize = DocumentPageSizePreset.letter);
+                },
+              ),
               const SizedBox(width: 8),
-              _buildChoiceChip('Legal', _pageSize == DocumentPageSizePreset.legal, () {
-                setState(() => _pageSize = DocumentPageSizePreset.legal);
-              }),
+              _buildChoiceChip(
+                'Legal',
+                _pageSize == DocumentPageSizePreset.legal,
+                () {
+                  setState(() => _pageSize = DocumentPageSizePreset.legal);
+                },
+              ),
             ],
           ),
           const SizedBox(height: 16),
 
           // Orientation
-          Text('Orientation', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+          Text(
+            'Orientation',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
+          ),
           const SizedBox(height: 6),
           Row(
             children: [
-              _buildChoiceChip('Portrait', _orientation == DocumentOrientationPreset.portrait, () {
-                setState(() => _orientation = DocumentOrientationPreset.portrait);
-              }),
+              _buildChoiceChip(
+                'Portrait',
+                _orientation == DocumentOrientationPreset.portrait,
+                () {
+                  setState(
+                    () => _orientation = DocumentOrientationPreset.portrait,
+                  );
+                },
+              ),
               const SizedBox(width: 8),
-              _buildChoiceChip('Landscape', _orientation == DocumentOrientationPreset.landscape, () {
-                setState(() => _orientation = DocumentOrientationPreset.landscape);
-              }),
+              _buildChoiceChip(
+                'Landscape',
+                _orientation == DocumentOrientationPreset.landscape,
+                () {
+                  setState(
+                    () => _orientation = DocumentOrientationPreset.landscape,
+                  );
+                },
+              ),
             ],
           ),
         ],
@@ -307,13 +378,15 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
       label: Text(label),
       selected: isSelected,
       selectedColor: AppColors.primary.withAlpha(40),
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceColor(context),
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : AppColors.textSecondary,
+        color: isSelected
+            ? AppColors.primary
+            : AppColors.textSecondaryColor(context),
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
       ),
       side: BorderSide(
-        color: isSelected ? AppColors.primary : AppColors.border,
+        color: isSelected ? AppColors.primary : AppColors.borderColor(context),
       ),
       onSelected: (_) => onTap(),
     );
@@ -323,26 +396,33 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primary.withAlpha(80)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 48),
+          const Icon(
+            Icons.check_circle_rounded,
+            color: Color(0xFF10B981),
+            size: 48,
+          ),
           const SizedBox(height: 12),
           Text(
             'Conversion Succeeded!',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             '${_result!.pageCount} pages generated • ${(_result!.sizeBytes / 1024).toStringAsFixed(1)} KB',
-            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 20),
           Row(
@@ -360,7 +440,9 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -383,7 +465,9 @@ class _TxtToPdfScreenState extends State<TxtToPdfScreen> {
                     foregroundColor: AppColors.primary,
                     side: BorderSide(color: AppColors.primary),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),

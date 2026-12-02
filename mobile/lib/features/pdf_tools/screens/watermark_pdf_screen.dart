@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -26,17 +27,14 @@ class WatermarkPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const WatermarkPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const WatermarkPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<WatermarkPdfScreen> createState() => _WatermarkPdfScreenState();
 }
 
-class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTickerProviderStateMixin {
+class _WatermarkPdfScreenState extends State<WatermarkPdfScreen>
+    with SingleTickerProviderStateMixin {
   File? _selectedFile;
   String? _fileName;
   int _fileSize = 0;
@@ -48,7 +46,9 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
   int _currentPage = 1;
 
   late TabController _tabController;
-  final TextEditingController _textController = TextEditingController(text: 'CONFIDENTIAL');
+  final TextEditingController _textController = TextEditingController(
+    text: 'CONFIDENTIAL',
+  );
 
   // Text watermark state
   double _fontSize = 36;
@@ -104,7 +104,11 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
     });
 
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -226,15 +230,22 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const Text(
+              Text(
                 'Upload Watermark Logo / Image',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Supports transparent PNG, JPG, JPEG, and WebP (up to 25 MB)',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondaryColor(context),
+                ),
               ),
               const SizedBox(height: 18),
               ListTile(
@@ -244,10 +255,19 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                     color: const Color(0xFF00A844).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.photo_library_rounded, color: Color(0xFF00A844)),
+                  child: const Icon(
+                    Icons.photo_library_rounded,
+                    color: Color(0xFF00A844),
+                  ),
                 ),
-                title: const Text('Choose from Photo Gallery', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                subtitle: const Text('Pick logo from camera roll or albums', style: TextStyle(fontSize: 12)),
+                title: const Text(
+                  'Choose from Photo Gallery',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Pick logo from camera roll or albums',
+                  style: TextStyle(fontSize: 12),
+                ),
                 onTap: () => Navigator.pop(ctx, 'gallery'),
               ),
               const Divider(height: 1),
@@ -258,10 +278,19 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                     color: const Color(0xFF003B20).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.folder_open_rounded, color: Color(0xFF003B20)),
+                  child: const Icon(
+                    Icons.folder_open_rounded,
+                    color: Color(0xFF003B20),
+                  ),
                 ),
-                title: const Text('Browse Device Files', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                subtitle: const Text('Pick PNG, SVG/raster or vector assets', style: TextStyle(fontSize: 12)),
+                title: const Text(
+                  'Browse Device Files',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Pick PNG, SVG/raster or vector assets',
+                  style: TextStyle(fontSize: 12),
+                ),
                 onTap: () => Navigator.pop(ctx, 'files'),
               ),
             ],
@@ -297,7 +326,9 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
       if (selectedImage != null && await selectedImage.exists()) {
         final bytes = await selectedImage.readAsBytes();
         if (bytes.lengthInBytes > 25 * 1024 * 1024) {
-          setState(() => _errorMessage = 'Image exceeds 25 MB maximum allowed limit.');
+          setState(
+            () => _errorMessage = 'Image exceeds 25 MB maximum allowed limit.',
+          );
           return;
         }
 
@@ -311,11 +342,13 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
         setState(() {
           _watermarkImageFile = selectedImage;
           _watermarkImageBytes = bytes;
-          _watermarkImageName = name ?? selectedImage!.path.split(Platform.pathSeparator).last;
+          _watermarkImageName =
+              name ?? selectedImage!.path.split(Platform.pathSeparator).last;
           _watermarkImageSize = bytes.lengthInBytes;
           _imageNaturalAspect = aspect;
 
-          _elementWidth = (_pdfPageWidth * 0.40 * (_scalePercent / 100.0)).clamp(40.0, _pdfPageWidth - 40);
+          _elementWidth = (_pdfPageWidth * 0.40 * (_scalePercent / 100.0))
+              .clamp(40.0, _pdfPageWidth - 40);
           _elementHeight = _elementWidth * aspect;
           _centerElement();
           _errorMessage = null;
@@ -343,8 +376,11 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
     if (_selectedFile == null) return;
 
     final isImage = _tabController.index == 1;
-    if (isImage && (_watermarkImageBytes == null && _watermarkImageFile == null)) {
-      setState(() => _errorMessage = 'Please choose a watermark image or logo stamp.');
+    if (isImage &&
+        (_watermarkImageBytes == null && _watermarkImageFile == null)) {
+      setState(
+        () => _errorMessage = 'Please choose a watermark image or logo stamp.',
+      );
       return;
     }
 
@@ -363,7 +399,10 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
     try {
       List<int>? targetPages;
       if (!_applyToAll && _rangeController.text.trim().isNotEmpty) {
-        targetPages = PageRangeParser.parse(_rangeController.text.trim(), _pageCount);
+        targetPages = PageRangeParser.parse(
+          _rangeController.text.trim(),
+          _pageCount,
+        );
       }
 
       final config = WatermarkConfig(
@@ -386,7 +425,8 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
       );
 
       setState(() {
-        _processingStep = 'Stamping vector watermarks with ${(_opacity * 100).toInt()}% opacity...';
+        _processingStep =
+            'Stamping vector watermarks with ${(_opacity * 100).toInt()}% opacity...';
         _processingProgress = 0.65;
       });
 
@@ -409,11 +449,14 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
         document: result.document,
         pageCount: result.pageCount,
         toolTitle: 'Document Watermarked',
-        customNote: 'Watermark stamped with ${(_opacity * 100).toInt()}% opacity at ${_rotationDegrees.toInt()}° rotation across ${targetPages?.length ?? result.pageCount} pages.',
+        customNote:
+            'Watermark stamped with ${(_opacity * 100).toInt()}% opacity at ${_rotationDegrees.toInt()}° rotation across ${targetPages?.length ?? result.pageCount} pages.',
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -425,7 +468,7 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
     final isImage = _tabController.index == 1;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Add Watermark',
         subtitle: 'Drag, resize and stamp text or image watermarks onto PDF',
@@ -436,7 +479,8 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
               icon: Icons.branding_watermark_rounded,
               onPressed: !_isProcessing ? _executeWatermark : null,
               isLoading: _isProcessing,
-              summaryText: '$_pageCount pages • ${isImage ? "Image" : "Text"} • ${(_opacity * 100).toInt()}% Opacity',
+              summaryText:
+                  '$_pageCount pages • ${isImage ? "Image" : "Text"} • ${(_opacity * 100).toInt()}% Opacity',
             )
           : null,
       body: Stack(
@@ -453,7 +497,12 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                     subtitle: 'Protect your documents with customized text or brand logo watermarks. Drag anywhere on the page, adjust transparency, angle and scale.',
                     primaryButtonLabel: 'Select PDF Document',
                     onSelectPressed: _pickFile,
-                    highlightPills: const ['Interactive Drag & Resize', '0%–100% Real Opacity', 'Logo & Image Upload', 'Preset Grid & Snap Guides'],
+                    highlightPills: const [
+                      'Interactive Drag & Resize',
+                      '0%–100% Real Opacity',
+                      'Logo & Image Upload',
+                      'Preset Grid & Snap Guides',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -496,7 +545,8 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                     pdfFile: _selectedFile,
                     currentPage: _currentPage,
                     totalPages: _pageCount,
-                    onPageChanged: (newPage) => setState(() => _currentPage = newPage),
+                    onPageChanged: (newPage) =>
+                        setState(() => _currentPage = newPage),
                     isImage: isImage,
                     text: _textController.text.trim(),
                     fontSize: _fontSize,
@@ -554,12 +604,19 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            color: AppColors.error,
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               _errorMessage!,
-                              style: const TextStyle(color: AppColors.error, fontSize: 13),
+                              style: const TextStyle(
+                                color: AppColors.error,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ],
@@ -583,7 +640,7 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
   Widget _buildTabSelector() {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.border.withValues(alpha: 0.5),
+        color: AppColors.borderColor(context).withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
       ),
       child: TabBar(
@@ -594,12 +651,21 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         labelColor: Colors.white,
-        unselectedLabelColor: AppColors.text,
+        unselectedLabelColor: AppColors.textColor(context),
         labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        unselectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+        ),
         tabs: const [
-          Tab(icon: Icon(Icons.text_fields_rounded, size: 18), text: 'Text Watermark'),
-          Tab(icon: Icon(Icons.image_outlined, size: 18), text: 'Image Watermark'),
+          Tab(
+            icon: Icon(Icons.text_fields_rounded, size: 18),
+            text: 'Text Watermark',
+          ),
+          Tab(
+            icon: Icon(Icons.image_outlined, size: 18),
+            text: 'Image Watermark',
+          ),
         ],
       ),
     );
@@ -609,9 +675,9 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -619,12 +685,20 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
         children: [
           Row(
             children: [
-              const Icon(Icons.tune_rounded, size: 18, color: Color(0xFF00A844)),
+              const Icon(
+                Icons.tune_rounded,
+                size: 18,
+                color: Color(0xFF00A844),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   isImage ? 'Image & Logo Settings' : 'Text Watermark Content',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: AppColors.textColor(context),
+                  ),
                 ),
               ),
             ],
@@ -633,13 +707,22 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
 
           if (!isImage) ...[
             TextField(
+              style: TextStyle(color: AppColors.textColor(context)),
               controller: _textController,
               decoration: InputDecoration(
                 labelText: 'Watermark Text',
                 hintText: 'e.g. CONFIDENTIAL, DRAFT, INTERNAL USE',
-                prefixIcon: const Icon(Icons.edit_note_rounded, color: Color(0xFF00A844)),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                prefixIcon: const Icon(
+                  Icons.edit_note_rounded,
+                  color: Color(0xFF00A844),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
               ),
               onChanged: (_) => setState(() {}),
             ),
@@ -652,7 +735,11 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                 Expanded(
                   child: Text(
                     'Font Size: ${_fontSize.toInt()} pt',
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.text),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textColor(context),
+                    ),
                   ),
                 ),
                 SingleChildScrollView(
@@ -663,21 +750,33 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                       return Padding(
                         padding: const EdgeInsets.only(left: 4.0),
                         child: InkWell(
-                          onTap: () => setState(() => _fontSize = sz.toDouble()),
+                          onTap: () =>
+                              setState(() => _fontSize = sz.toDouble()),
                           borderRadius: BorderRadius.circular(6),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
-                              color: selected ? const Color(0xFF00A844) : Colors.grey.shade100,
+                              color: selected
+                                  ? const Color(0xFF00A844)
+                                  : Colors.grey.shade100,
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: selected ? const Color(0xFF00A844) : Colors.grey.shade300),
+                              border: Border.all(
+                                color: selected
+                                    ? const Color(0xFF00A844)
+                                    : Colors.grey.shade300,
+                              ),
                             ),
                             child: Text(
                               '$sz',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: selected ? Colors.white : AppColors.text,
+                                color: selected
+                                    ? Colors.white
+                                    : AppColors.textColor(context),
                               ),
                             ),
                           ),
@@ -699,7 +798,14 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
             const SizedBox(height: 10),
 
             // Color Palette Selector
-            const Text('Watermark Color', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.text)),
+            Text(
+              'Watermark Color',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textColor(context),
+              ),
+            ),
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -718,14 +824,28 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                           color: c,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: selected ? const Color(0xFF39FF14) : Colors.grey.shade300,
+                            color: selected
+                                ? const Color(0xFF39FF14)
+                                : Colors.grey.shade300,
                             width: selected ? 3 : 1,
                           ),
                           boxShadow: selected
-                              ? [BoxShadow(color: const Color(0xFF00A844).withValues(alpha: 0.4), blurRadius: 6)]
+                              ? [
+                                  BoxShadow(
+                                    color: const Color(0xFF00A844)
+                                        .withValues(alpha: 0.4),
+                                    blurRadius: 6,
+                                  ),
+                                ]
                               : null,
                         ),
-                        child: selected ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
+                        child: selected
+                            ? const Icon(
+                                Icons.check,
+                                size: 16,
+                                color: Colors.white,
+                              )
+                            : null,
                       ),
                     ),
                   );
@@ -740,31 +860,60 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                 decoration: BoxDecoration(
                   color: Colors.grey.shade50,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade300, style: BorderStyle.solid),
+                  border: Border.all(
+                    color: Colors.grey.shade300,
+                    style: BorderStyle.solid,
+                  ),
                 ),
                 child: Column(
                   children: [
-                    const Icon(Icons.cloud_upload_outlined, size: 40, color: Color(0xFF00A844)),
+                    const Icon(
+                      Icons.cloud_upload_outlined,
+                      size: 40,
+                      color: Color(0xFF00A844),
+                    ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'No Watermark Image Selected',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: AppColors.textColor(context),
+                      ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Select a transparent company logo or stamp image to overlay onto your PDF document.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
                     ),
                     const SizedBox(height: 14),
                     ElevatedButton.icon(
                       onPressed: _pickWatermarkImage,
-                      icon: const Icon(Icons.add_photo_alternate_rounded, size: 18, color: Colors.white),
-                      label: const Text('Choose Image / Logo', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                      icon: const Icon(
+                        Icons.add_photo_alternate_rounded,
+                        size: 18,
+                        color: Colors.white,
+                      ),
+                      label: const Text(
+                        'Choose Image / Logo',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF003B20),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ],
@@ -777,7 +926,9 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                 decoration: BoxDecoration(
                   color: const Color(0xFFF7FAF8),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF00A844).withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: const Color(0xFF00A844).withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -786,15 +937,21 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                       width: 64,
                       height: 64,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.grey.shade300),
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: _watermarkImageBytes != null
-                            ? Image.memory(_watermarkImageBytes!, fit: BoxFit.contain)
-                            : Image.file(_watermarkImageFile!, fit: BoxFit.contain),
+                            ? Image.memory(
+                                _watermarkImageBytes!,
+                                fit: BoxFit.contain,
+                              )
+                            : Image.file(
+                                _watermarkImageFile!,
+                                fit: BoxFit.contain,
+                              ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -806,13 +963,20 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                         children: [
                           Text(
                             _watermarkImageName ?? 'watermark_logo.png',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: AppColors.textColor(context),
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Size: ${((_watermarkImageSize ?? 0) / 1024).toStringAsFixed(1)} KB • Aspect: ${_imageNaturalAspect?.toStringAsFixed(2) ?? "1.00"}',
-                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondaryColor(context),
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Row(
@@ -821,7 +985,11 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                                 onTap: _pickWatermarkImage,
                                 child: const Text(
                                   'Replace Image',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF00A844)),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF00A844),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 16),
@@ -829,7 +997,11 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                                 onTap: _removeWatermarkImage,
                                 child: const Text(
                                   'Remove',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.error),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.error,
+                                  ),
                                 ),
                               ),
                             ],
@@ -850,9 +1022,9 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -860,12 +1032,20 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
         children: [
           Row(
             children: [
-              const Icon(Icons.opacity_rounded, size: 18, color: Color(0xFF00A844)),
+              const Icon(
+                Icons.opacity_rounded,
+                size: 18,
+                color: Color(0xFF00A844),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Transparency & Rotation',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: AppColors.textColor(context),
+                  ),
                 ),
               ),
             ],
@@ -876,9 +1056,13 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Watermark Opacity',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.text),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textColor(context),
+                ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -888,7 +1072,11 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                 ),
                 child: Text(
                   '${(_opacity * 100).toInt()}%',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF003B20)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF003B20),
+                  ),
                 ),
               ),
             ],
@@ -905,25 +1093,37 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [0.0, 0.10, 0.25, 0.30, 0.50, 0.75, 1.0].map((val) {
-                final selected = (_opacity * 100).round() == (val * 100).round();
+                final selected =
+                    (_opacity * 100).round() == (val * 100).round();
                 return Padding(
                   padding: const EdgeInsets.only(right: 6.0),
                   child: InkWell(
                     onTap: () => setState(() => _opacity = val),
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: selected ? const Color(0xFF003B20) : Colors.grey.shade100,
+                        color: selected
+                            ? const Color(0xFF003B20)
+                            : Colors.grey.shade100,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: selected ? const Color(0xFF003B20) : Colors.grey.shade300),
+                        border: Border.all(
+                          color: selected
+                              ? const Color(0xFF003B20)
+                              : Colors.grey.shade300,
+                        ),
                       ),
                       child: Text(
                         '${(val * 100).toInt()}%',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: selected ? Colors.white : AppColors.text,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.textColor(context),
                         ),
                       ),
                     ),
@@ -938,9 +1138,13 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Rotation Angle',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.text),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textColor(context),
+                ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -950,7 +1154,11 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                 ),
                 child: Text(
                   '${_rotationDegrees.toInt()}°',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF003B20)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF003B20),
+                  ),
                 ),
               ),
             ],
@@ -971,21 +1179,33 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                 return Padding(
                   padding: const EdgeInsets.only(right: 6.0),
                   child: InkWell(
-                    onTap: () => setState(() => _rotationDegrees = deg.toDouble()),
+                    onTap: () =>
+                        setState(() => _rotationDegrees = deg.toDouble()),
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: selected ? const Color(0xFF003B20) : Colors.grey.shade100,
+                        color: selected
+                            ? const Color(0xFF003B20)
+                            : Colors.grey.shade100,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: selected ? const Color(0xFF003B20) : Colors.grey.shade300),
+                        border: Border.all(
+                          color: selected
+                              ? const Color(0xFF003B20)
+                              : Colors.grey.shade300,
+                        ),
                       ),
                       child: Text(
                         '$deg°',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: selected ? Colors.white : AppColors.text,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.textColor(context),
                         ),
                       ),
                     ),
@@ -1003,9 +1223,9 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -1017,13 +1237,21 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
               Expanded(
                 child: Row(
                   children: [
-                    const Icon(Icons.open_with_rounded, size: 18, color: Color(0xFF00A844)),
+                    const Icon(
+                      Icons.open_with_rounded,
+                      size: 18,
+                      color: Color(0xFF00A844),
+                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         'Position & Dimensions',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                          color: AppColors.textColor(context),
+                        ),
                       ),
                     ),
                   ],
@@ -1037,11 +1265,19 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                 },
                 child: const Row(
                   children: [
-                    Icon(Icons.center_focus_strong_rounded, size: 14, color: Color(0xFF00A844)),
+                    Icon(
+                      Icons.center_focus_strong_rounded,
+                      size: 14,
+                      color: Color(0xFF00A844),
+                    ),
                     SizedBox(width: 4),
                     Text(
                       'Re-Center',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF00A844)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF00A844),
+                      ),
                     ),
                   ],
                 ),
@@ -1055,7 +1291,10 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
             children: [
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.grey.shade50,
                     borderRadius: BorderRadius.circular(8),
@@ -1064,9 +1303,23 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Position X / Y', style: TextStyle(fontSize: 10, color: AppColors.textSecondary, fontWeight: FontWeight.bold)),
+                      Text(
+                        'Position X / Y',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textSecondaryColor(context),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text('${_elementX.toInt()} pt, ${_elementY.toInt()} pt', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                      Text(
+                        '${_elementX.toInt()} pt, ${_elementY.toInt()} pt',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textColor(context),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1074,7 +1327,10 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
               const SizedBox(width: 8),
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.grey.shade50,
                     borderRadius: BorderRadius.circular(8),
@@ -1083,9 +1339,23 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Width × Height', style: TextStyle(fontSize: 10, color: AppColors.textSecondary, fontWeight: FontWeight.bold)),
+                      Text(
+                        'Width × Height',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textSecondaryColor(context),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text('${_elementWidth.toInt()} × ${_elementHeight.toInt()} pt', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                      Text(
+                        '${_elementWidth.toInt()} × ${_elementHeight.toInt()} pt',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textColor(context),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1098,7 +1368,14 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Watermark Scale', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+              Text(
+                'Watermark Scale',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textColor(context),
+                ),
+              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
@@ -1107,7 +1384,11 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                 ),
                 child: Text(
                   '${_scalePercent.toInt()}%',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF003B20)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF003B20),
+                  ),
                 ),
               ),
             ],
@@ -1141,18 +1422,29 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
                     },
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: selected ? const Color(0xFF003B20) : Colors.grey.shade100,
+                        color: selected
+                            ? const Color(0xFF003B20)
+                            : Colors.grey.shade100,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: selected ? const Color(0xFF003B20) : Colors.grey.shade300),
+                        border: Border.all(
+                          color: selected
+                              ? const Color(0xFF003B20)
+                              : Colors.grey.shade300,
+                        ),
                       ),
                       child: Text(
                         '$sc%',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: selected ? Colors.white : AppColors.text,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.textColor(context),
                         ),
                       ),
                     ),
@@ -1168,7 +1460,14 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                title: const Text('Lock Aspect Ratio for Image', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+                title: Text(
+                  'Lock Aspect Ratio for Image',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textColor(context),
+                  ),
+                ),
                 value: _maintainAspectRatio,
                 activeThumbColor: const Color(0xFF00A844),
                 onChanged: (val) => setState(() => _maintainAspectRatio = val),
@@ -1184,9 +1483,9 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -1194,12 +1493,20 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
         children: [
           Row(
             children: [
-              const Icon(Icons.filter_list_rounded, size: 18, color: Color(0xFF00A844)),
+              const Icon(
+                Icons.filter_list_rounded,
+                size: 18,
+                color: Color(0xFF00A844),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Page Application Scope',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: AppColors.textColor(context),
+                  ),
                 ),
               ),
             ],
@@ -1209,10 +1516,22 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
             color: Colors.transparent,
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Apply to All Document Pages', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.text)),
+              title: Text(
+                'Apply to All Document Pages',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textColor(context),
+                ),
+              ),
               subtitle: Text(
-                _applyToAll ? 'Watermark will be stamped across all $_pageCount pages' : 'Watermark will only be stamped on specific pages',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                _applyToAll
+                    ? 'Watermark will be stamped across all $_pageCount pages'
+                    : 'Watermark will only be stamped on specific pages',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondaryColor(context),
+                ),
               ),
               value: _applyToAll,
               activeThumbColor: const Color(0xFF00A844),
@@ -1222,12 +1541,18 @@ class _WatermarkPdfScreenState extends State<WatermarkPdfScreen> with SingleTick
           if (!_applyToAll) ...[
             const SizedBox(height: 8),
             TextField(
+              style: TextStyle(color: AppColors.textColor(context)),
               controller: _rangeController,
               decoration: InputDecoration(
                 labelText: 'Specific Page Ranges (e.g. 1-2, 4)',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 hintText: '1-3, 5',
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
               ),
             ),
           ],

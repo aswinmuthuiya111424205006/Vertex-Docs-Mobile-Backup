@@ -24,11 +24,7 @@ class GrayscalePdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const GrayscalePdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const GrayscalePdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<GrayscalePdfScreen> createState() => _GrayscalePdfScreenState();
@@ -44,8 +40,9 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
   final TextEditingController _pageRangeController = TextEditingController();
   List<int> _selectedPageNumbers = [];
 
-  final TextEditingController _outputTitleController =
-      TextEditingController(text: 'Grayscale_Document');
+  final TextEditingController _outputTitleController = TextEditingController(
+    text: 'Grayscale_Document',
+  );
 
   GrayscaleQuality _selectedQuality = GrayscaleQuality.medium;
   bool _isProcessing = false;
@@ -57,7 +54,11 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -114,7 +115,10 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
 
   Future<void> _pickFromVault() async {
     final docs = await LocalVaultPdfPickerModal.show(context);
-    if (docs != null && docs.isNotEmpty && docs.first.storagePath != null && mounted) {
+    if (docs != null &&
+        docs.isNotEmpty &&
+        docs.first.storagePath != null &&
+        mounted) {
       final file = File(docs.first.storagePath!);
       if (file.existsSync()) {
         _loadFile(file, docs.first.fileName, 'Local Vault');
@@ -136,14 +140,17 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
       _isCancelled = false;
       _isProcessing = true;
       _processingProgress = 0.05;
-      _processingStep = 'Initializing grayscale engine (${_selectedQuality.dpi} DPI)...';
+      _processingStep =
+          'Initializing grayscale engine (${_selectedQuality.dpi} DPI)...';
     });
 
     try {
       final result = await ExtractionFormatEngine.grayscalePdf(
         file: _selectedFile!,
         dpi: _selectedQuality.dpi,
-        pageNumbers: _selectedPageNumbers.isNotEmpty ? _selectedPageNumbers : null,
+        pageNumbers: _selectedPageNumbers.isNotEmpty
+            ? _selectedPageNumbers
+            : null,
         outputTitle: _outputTitleController.text.trim(),
         isCancelled: () => _isCancelled,
         onProgress: (prog, step) {
@@ -166,7 +173,8 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
       MultiDocumentResultSheet.show(
         context,
         title: 'PDF Converted to Grayscale!',
-        subtitle: 'Converted ${result.pageCount} page(s) to true DeviceGray monochrome at ${_selectedQuality.dpi} DPI.',
+        subtitle:
+            'Converted ${result.pageCount} page(s) to true DeviceGray monochrome at ${_selectedQuality.dpi} DPI.',
         documents: [result.document],
         executionTelemetry:
             'Processed ${result.pageCount} pages (${FileUtils.formatBytes(result.sizeBytes)}) at ${_selectedQuality.dpi} DPI',
@@ -175,11 +183,19 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isProcessing = false);
-      final isCancel = e is GrayscaleCancelledException || e.toString().toLowerCase().contains('cancel');
+      final isCancel =
+          e is GrayscaleCancelledException ||
+          e.toString().toLowerCase().contains('cancel');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isCancel ? 'Grayscale conversion was cancelled.' : 'Grayscale conversion failed: $e'),
-          backgroundColor: isCancel ? AppColors.textSecondary : AppColors.error,
+          content: Text(
+            isCancel
+                ? 'Grayscale conversion was cancelled.'
+                : 'Grayscale conversion failed: $e',
+          ),
+          backgroundColor: isCancel
+              ? AppColors.textSecondaryColor(context)
+              : AppColors.error,
         ),
       );
     }
@@ -188,14 +204,17 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Grayscale PDF',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -205,8 +224,7 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
             DocumentPickerHeroCard(
               icon: Icons.filter_b_and_w_rounded,
               title: 'Convert PDF to Grayscale',
-              subtitle:
-                  'Transform color PDF documents into crisp monochromatic black & white. Eliminates color casts, saves printing ink and toner, and complies with archival standards.',
+              subtitle: 'Transform color PDF documents into crisp monochromatic black & white. Eliminates color casts, saves printing ink and toner, and complies with archival standards.',
               highlightPills: const [
                 'True DeviceGray Monochromatic',
                 'Saves Printer Toner & Ink',
@@ -247,7 +265,8 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
               right: 16,
               bottom: 16,
               child: FixedBottomActionBar(
-                label: 'Convert to Grayscale (${_selectedQuality.dpi} DPI • ${_selectedPageNumbers.isNotEmpty ? "${_selectedPageNumbers.length} pages" : "All pages"})',
+                label:
+                    'Convert to Grayscale (${_selectedQuality.dpi} DPI • ${_selectedPageNumbers.isNotEmpty ? "${_selectedPageNumbers.length} pages" : "All pages"})',
                 icon: Icons.invert_colors_rounded,
                 isLoading: _isProcessing,
                 onPressed: _executeGrayscale,
@@ -271,24 +290,28 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
-      color: AppColors.surface,
+      color: AppColors.surfaceColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.palette_outlined, size: 18, color: AppColors.primary),
+                Icon(
+                  Icons.palette_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
                 SizedBox(width: 8),
                 Text(
                   'Color Transformation Preview',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                   ),
                 ),
               ],
@@ -300,9 +323,9 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceMuted,
+                      color: AppColors.surfaceMutedColor(context),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                     ),
                     child: Column(
                       children: [
@@ -319,17 +342,20 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'RGB Full Color',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.text,
+                            color: AppColors.textColor(context),
                           ),
                         ),
-                        const Text(
+                        Text(
                           'Standard palette',
-                          style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppColors.textSecondaryColor(context),
+                          ),
                         ),
                       ],
                     ),
@@ -337,7 +363,11 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 10),
-                  child: Icon(Icons.arrow_forward_rounded, color: AppColors.primary, size: 20),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
                 ),
                 Expanded(
                   child: Container(
@@ -372,7 +402,10 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                         ),
                         const Text(
                           'Monochrome output',
-                          style: TextStyle(fontSize: 10, color: AppColors.primary),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ],
                     ),
@@ -387,14 +420,18 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                 color: Colors.blue.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.info_outline, size: 16, color: Colors.blue),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Applies standard CIE 1931 Rec. 601 Luminance (Y = 0.299R + 0.587G + 0.114B). Embedded color photos, logos, colored headings, and backgrounds are converted to pure monochromatic grayscale.',
-                      style: TextStyle(fontSize: 11, color: AppColors.text, height: 1.3),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textColor(context),
+                        height: 1.3,
+                      ),
                     ),
                   ),
                 ],
@@ -411,32 +448,40 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
-      color: AppColors.surface,
+      color: AppColors.surfaceColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.high_quality_rounded, size: 20, color: AppColors.primary),
+                Icon(
+                  Icons.high_quality_rounded,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
                 SizedBox(width: 8),
                 Text(
                   'Conversion Resolution',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Select rasterization resolution. Higher DPI yields sharper photographs and fine text with larger output size.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+                height: 1.3,
+              ),
             ),
             const SizedBox(height: 12),
             Column(
@@ -452,14 +497,19 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                           },
                     borderRadius: BorderRadius.circular(10),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? AppColors.primary.withValues(alpha: 0.06)
-                            : AppColors.surfaceMuted,
+                            : AppColors.surfaceMutedColor(context),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : AppColors.border,
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.borderColor(context),
                           width: isSelected ? 1.5 : 1.0,
                         ),
                       ),
@@ -470,7 +520,9 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                                 ? Icons.radio_button_checked
                                 : Icons.radio_button_unchecked,
                             size: 20,
-                            color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                            color: isSelected
+                                ? AppColors.primary
+                                : AppColors.textSecondaryColor(context),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -481,17 +533,22 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
                                   q.label,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    fontWeight:
-                                        isSelected ? FontWeight.bold : FontWeight.w600,
-                                    color: isSelected ? AppColors.primary : AppColors.text,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.w600,
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.textColor(context),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   q.description,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: AppColors.textSecondary,
+                                    color: AppColors.textSecondaryColor(
+                                      context,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -514,10 +571,7 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
     return Container(
       width: 14,
       height: 14,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 
@@ -526,26 +580,29 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
-      color: AppColors.surface,
+      color: AppColors.surfaceColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Page Selection',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Convert entire document to grayscale, or specify target page sequences (e.g. 1, 3-5).',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
             const SizedBox(height: 12),
             PageRangeSelectorWidget(
@@ -608,7 +665,10 @@ class _GrayscalePdfScreenState extends State<GrayscalePdfScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.6),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.6,
+                ),
               ),
             ),
           ),

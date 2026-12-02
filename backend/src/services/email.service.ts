@@ -2,11 +2,24 @@ import nodemailer from "nodemailer";
 
 export interface EmailSendResult {
   delivered: boolean;
+  status?: "PENDING" | "ACCEPTED" | "FAILED";
   messageId?: string;
   reason?: string;
 }
 
 export class EmailService {
+  /**
+   * Optional test hook to intercept invitation emails without sending real SMTP traffic.
+   */
+  public static invitationSendOverride:
+    | ((params: {
+        toEmail: string;
+        recipientName: string;
+        senderName: string;
+        documentTitle: string;
+        signingUrl: string;
+      }) => Promise<EmailSendResult & { signingUrl: string }>)
+    | null = null;
   /**
    * Checks whether SMTP transport is configured via environment variables.
    */
@@ -105,14 +118,25 @@ export class EmailService {
     message?: string,
     expiresAt?: Date
   ): Promise<EmailSendResult & { signingUrl: string }> {
+    if (this.invitationSendOverride) {
+      return this.invitationSendOverride({
+        toEmail,
+        recipientName,
+        senderName,
+        documentTitle,
+        signingUrl,
+      });
+    }
+
     if (!this.isConfigured()) {
       if (process.env.NODE_ENV !== "test") {
         console.warn(
-          `[EmailService] SMTP is not configured. Signature invitation for <${toEmail}> (${recipientName}) to sign "${documentTitle}" from ${senderName}: ${signingUrl}`
+          `[EmailService] SMTP is not configured. Signature invitation link generated for <${toEmail}>.`
         );
       }
       return {
         delivered: false,
+        status: "FAILED",
         reason: "SMTP is not configured in server environment.",
         signingUrl,
       };
@@ -126,6 +150,9 @@ export class EmailService {
         host: process.env.SMTP_HOST,
         port,
         secure,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
         auth: {
           user: process.env.SMTP_USER,
           pass: process.env.SMTP_PASS,
@@ -171,8 +198,21 @@ export class EmailService {
         `,
       });
 
+      const rejected = Array.isArray(info.rejected) ? info.rejected : [];
+      const accepted = Array.isArray(info.accepted) ? info.accepted : [];
+
+      if (rejected.length > 0 && accepted.length === 0) {
+        return {
+          delivered: false,
+          status: "FAILED",
+          reason: `Recipient rejected by SMTP server.`,
+          signingUrl,
+        };
+      }
+
       return {
         delivered: true,
+        status: "ACCEPTED",
         messageId: info.messageId,
         signingUrl,
       };
@@ -180,6 +220,7 @@ export class EmailService {
       console.error("[EmailService] Failed to send signature invitation:", err.message);
       return {
         delivered: false,
+        status: "FAILED",
         reason: `SMTP dispatch error: ${err.message}`,
         signingUrl,
       };

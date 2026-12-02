@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../../core/navigation/universal_document_opener.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/theme/jm_editor_theme.dart';
@@ -75,19 +76,22 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
   void initState() {
     super.initState();
     final doc = widget.initialDocument;
-    _sourceFile = widget.initialFile ??
+    _sourceFile =
+        widget.initialFile ??
         (doc?.storagePath != null && doc!.storagePath!.isNotEmpty
             ? File(doc.storagePath!)
             : null);
 
-    final initTitle = doc?.title ??
+    final initTitle =
+        doc?.title ??
         widget.initialTemplateTitle ??
         (_sourceFile != null
-            ? _sourceFile!.path.split(RegExp(r'[\\/]')).last.replaceAll('.docx', '')
+            ? _sourceFile!.path
+                  .split(RegExp(r'[\\/]'))
+                  .last
+                  .replaceAll('.docx', '')
             : 'Untitled Document');
-    final initContent = doc?.content ??
-        widget.initialTemplateContent ??
-        '';
+    final initContent = doc?.content ?? widget.initialTemplateContent ?? '';
 
     _titleController = TextEditingController(text: initTitle);
     _contentController = TextEditingController(text: initContent);
@@ -111,7 +115,8 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
       final parsed = await DocxImportService.importDocxFile(file);
       if (!mounted) return;
 
-      if (parsed.isValid && (parsed.fullText.isNotEmpty || parsed.primaryTable != null)) {
+      if (parsed.isValid &&
+          (parsed.fullText.isNotEmpty || parsed.primaryTable != null)) {
         setState(() {
           if (needsText && parsed.fullText.isNotEmpty) {
             _contentController.text = parsed.fullText;
@@ -120,20 +125,27 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
           }
 
           if (parsed.title.isNotEmpty &&
-              (_titleController.text.isEmpty || _titleController.text == 'Untitled Document')) {
+              (_titleController.text.isEmpty ||
+                  _titleController.text == 'Untitled Document')) {
             _titleController.text = parsed.title;
           }
 
-          if (parsed.primaryTable != null && parsed.primaryTable!.isNotEmpty && _insertedTable == null) {
+          if (parsed.primaryTable != null &&
+              parsed.primaryTable!.isNotEmpty &&
+              _insertedTable == null) {
             _insertedTable = parsed.primaryTable;
           }
 
-          if (parsed.isBold || parsed.isItalic || parsed.alignment != TextAlign.left) {
+          if (parsed.isBold ||
+              parsed.isItalic ||
+              parsed.alignment != TextAlign.left) {
             _formatting = _formatting.copyWith(
               isBold: parsed.isBold,
               isItalic: parsed.isItalic,
               alignment: parsed.alignment,
-              fontSize: parsed.fontSize > 0 ? parsed.fontSize : _formatting.fontSize,
+              fontSize: parsed.fontSize > 0
+                  ? parsed.fontSize
+                  : _formatting.fontSize,
             );
           }
 
@@ -200,7 +212,9 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
       _redoStack.add(current);
       final prev = _undoStack.last;
       _contentController.text = prev;
-      _contentController.selection = TextSelection.collapsed(offset: prev.length);
+      _contentController.selection = TextSelection.collapsed(
+        offset: prev.length,
+      );
       setState(() {
         _hasUnsavedChanges = true;
         _saveStatus = EditorSaveStatus.unsaved;
@@ -215,7 +229,9 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
       final next = _redoStack.removeLast();
       _undoStack.add(next);
       _contentController.text = next;
-      _contentController.selection = TextSelection.collapsed(offset: next.length);
+      _contentController.selection = TextSelection.collapsed(
+        offset: next.length,
+      );
       setState(() {
         _hasUnsavedChanges = true;
         _saveStatus = EditorSaveStatus.unsaved;
@@ -234,7 +250,9 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
       final effectiveTitle = title.isNotEmpty ? title : 'Untitled Document';
 
       final doc = DocumentModel(
-        id: widget.initialDocument?.id ?? 'draft_${DateTime.now().millisecondsSinceEpoch}',
+        id:
+            widget.initialDocument?.id ??
+            'draft_${DateTime.now().millisecondsSinceEpoch}',
         userId: userId,
         title: effectiveTitle,
         fileName: '$effectiveTitle.docx',
@@ -283,13 +301,20 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceColor(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
-            Icon(Icons.save_rounded, color: JmEditorTheme.forestGreen, size: 24),
+            Icon(
+              Icons.save_rounded,
+              color: JmEditorTheme.forestGreen,
+              size: 24,
+            ),
             SizedBox(width: 8),
-            Text('Save Document', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              'Save Document',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         content: Text(
@@ -299,7 +324,10 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: JmEditorTheme.textMuted)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: JmEditorTheme.textMuted),
+            ),
           ),
           OutlinedButton(
             onPressed: () async {
@@ -342,21 +370,24 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
 
       if (!mounted) return;
       final docProvider = context.read<DocumentProvider>();
-      final updatedDoc = (widget.initialDocument ?? DocumentModel(
-        id: 'docx_${DateTime.now().millisecondsSinceEpoch}',
-        title: _titleController.text.trim(),
-        fileName: _sourceFile!.path.split(RegExp(r'[\\/]')).last,
-        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        storagePath: _sourceFile!.path,
-        fileSizeBytes: _sourceFile!.lengthSync(),
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      )).copyWith(
-        title: _titleController.text.trim(),
-        content: _contentController.text,
-        fileSizeBytes: _sourceFile!.lengthSync(),
-        updatedAt: DateTime.now(),
-      );
+      final updatedDoc =
+          (widget.initialDocument ??
+                  DocumentModel(
+                    id: 'docx_${DateTime.now().millisecondsSinceEpoch}',
+                    title: _titleController.text.trim(),
+                    fileName: _sourceFile!.path.split(RegExp(r'[\\/]')).last,
+                    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    storagePath: _sourceFile!.path,
+                    fileSizeBytes: _sourceFile!.lengthSync(),
+                    createdAt: DateTime.now(),
+                    updatedAt: DateTime.now(),
+                  ))
+              .copyWith(
+                title: _titleController.text.trim(),
+                content: _contentController.text,
+                fileSizeBytes: _sourceFile!.lengthSync(),
+                updatedAt: DateTime.now(),
+              );
 
       await docProvider.addDocument(updatedDoc);
 
@@ -449,8 +480,13 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
       final userId = authProvider.currentUser?.id;
 
       final vaultDir = await LocalStorageService.getLocalVaultDirectory(userId);
-      final sanitizedTitle = _titleController.text.trim().replaceAll(RegExp(r'[^\w\s\.-]'), '_');
-      final targetFile = File('${vaultDir.path}/${sanitizedTitle}_${DateTime.now().millisecondsSinceEpoch}.docx');
+      final sanitizedTitle = _titleController.text.trim().replaceAll(
+        RegExp(r'[^\w\s\.-]'),
+        '_',
+      );
+      final targetFile = File(
+        '${vaultDir.path}/${sanitizedTitle}_${DateTime.now().millisecondsSinceEpoch}.docx',
+      );
 
       final file = await DocxExportService.exportDocx(
         targetFile: targetFile,
@@ -498,13 +534,20 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceColor(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: JmEditorTheme.emerald, size: 24),
+            const Icon(
+              Icons.check_circle_rounded,
+              color: JmEditorTheme.emerald,
+              size: 24,
+            ),
             const SizedBox(width: 8),
-            Text('$format Export Ready', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              '$format Export Ready',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         content: Text(
@@ -514,14 +557,24 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Done', style: TextStyle(color: JmEditorTheme.textMuted)),
+            child: const Text(
+              'Done',
+              style: TextStyle(color: JmEditorTheme.textMuted),
+            ),
           ),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               side: const BorderSide(color: JmEditorTheme.forestGreen),
             ),
-            icon: const Icon(Icons.share_rounded, size: 16, color: JmEditorTheme.forestGreen),
-            label: const Text('Share', style: TextStyle(color: JmEditorTheme.forestGreen)),
+            icon: const Icon(
+              Icons.share_rounded,
+              size: 16,
+              color: JmEditorTheme.forestGreen,
+            ),
+            label: const Text(
+              'Share',
+              style: TextStyle(color: JmEditorTheme.forestGreen),
+            ),
             onPressed: () {
               Navigator.of(ctx).pop();
               SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
@@ -536,7 +589,11 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             label: const Text('Open'),
             onPressed: () {
               Navigator.of(ctx).pop();
-              UniversalDocumentOpener.openInJmDoxs(context, file: file, title: _titleController.text.trim());
+              UniversalDocumentOpener.openInJmDoxs(
+                context,
+                file: file,
+                title: _titleController.text.trim(),
+              );
             },
           ),
         ],
@@ -560,7 +617,9 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
         break;
       case EditorMoreAction.share:
         SharePlus.instance.share(
-          ShareParams(text: '${_titleController.text}\n\n${_contentController.text}'),
+          ShareParams(
+            text: '${_titleController.text}\n\n${_contentController.text}',
+          ),
         );
         break;
       case EditorMoreAction.print:
@@ -590,7 +649,10 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Print failed: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('Print failed: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
@@ -598,20 +660,29 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
 
   void _showDocumentInfoDialog() {
     final text = _contentController.text;
-    final words = text.trim().isEmpty ? 0 : text.trim().split(RegExp(r'\s+')).length;
+    final words = text.trim().isEmpty
+        ? 0
+        : text.trim().split(RegExp(r'\s+')).length;
     final chars = text.length;
     final lines = text.split('\n').length;
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceColor(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
-            Icon(Icons.info_outline_rounded, color: JmEditorTheme.forestGreen, size: 22),
+            Icon(
+              Icons.info_outline_rounded,
+              color: JmEditorTheme.forestGreen,
+              size: 22,
+            ),
             SizedBox(width: 8),
-            Text('Document Information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              'Document Information',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         content: Column(
@@ -645,8 +716,21 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: JmEditorTheme.textMuted)),
-          Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: JmEditorTheme.black)),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: JmEditorTheme.textMuted,
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: JmEditorTheme.black,
+            ),
+          ),
         ],
       ),
     );
@@ -705,7 +789,8 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
               _buildPanelAction(
                 icon: Icons.format_clear_rounded,
                 label: 'Clear Format',
-                onTap: () => setState(() => _formatting = const FormattingState()),
+                onTap: () =>
+                    setState(() => _formatting = const FormattingState()),
               ),
             ],
           ),
@@ -715,7 +800,8 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
         return AdvancedFormattingBar(
           state: _formatting,
           onChanged: (newState) => setState(() => _formatting = newState),
-          onClearFormatting: () => setState(() => _formatting = const FormattingState()),
+          onClearFormatting: () =>
+              setState(() => _formatting = const FormattingState()),
         );
 
       case EditorTab.insert:
@@ -730,7 +816,10 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                 icon: Icons.table_chart_rounded,
                 label: 'Table',
                 onTap: () async {
-                  final table = await DocumentInsertionDialogs.showInsertTableDialog(context);
+                  final table =
+                      await DocumentInsertionDialogs.showInsertTableDialog(
+                        context,
+                      );
                   if (table != null) {
                     setState(() {
                       _insertedTable = table;
@@ -744,7 +833,9 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                 icon: Icons.image_rounded,
                 label: 'Image',
                 onTap: () async {
-                  final path = await DocumentInsertionDialogs.pickImage(context);
+                  final path = await DocumentInsertionDialogs.pickImage(
+                    context,
+                  );
                   if (path != null) {
                     setState(() {
                       _insertedImagePaths.add(path);
@@ -758,9 +849,13 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                 icon: Icons.link_rounded,
                 label: 'Hyperlink',
                 onTap: () async {
-                  final link = await DocumentInsertionDialogs.showInsertLinkDialog(context);
+                  final link =
+                      await DocumentInsertionDialogs.showInsertLinkDialog(
+                        context,
+                      );
                   if (link != null) {
-                    _contentController.text += ' [${link['text']}](${link['url']}) ';
+                    _contentController.text +=
+                        ' [${link['text']}](${link['url']}) ';
                   }
                 },
               ),
@@ -817,7 +912,8 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                 icon: Icons.note_add_rounded,
                 label: 'Sticky Note',
                 onTap: () {
-                  _contentController.text += '\n[NOTE: Add important revision details here]\n';
+                  _contentController.text +=
+                      '\n[NOTE: Add important revision details here]\n';
                 },
               ),
               _buildPanelAction(
@@ -825,7 +921,9 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                 label: 'Underline',
                 onTap: () {
                   setState(() {
-                    _formatting = _formatting.copyWith(isUnderline: !_formatting.isUnderline);
+                    _formatting = _formatting.copyWith(
+                      isUnderline: !_formatting.isUnderline,
+                    );
                   });
                 },
               ),
@@ -856,7 +954,11 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                 label: 'Page Numbers',
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Page numbers are automatically enabled on A4 canvas.')),
+                    const SnackBar(
+                      content: Text(
+                        'Page numbers are automatically enabled on A4 canvas.',
+                      ),
+                    ),
                   );
                 },
               ),
@@ -877,7 +979,8 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                 label: 'Add Signature Stamp',
                 onTap: () {
                   final date = DocumentInsertionDialogs.getFormattedDate();
-                  _contentController.text += '\n\n_______________________\nAuthorized Signature\nDate: $date\n';
+                  _contentController.text +=
+                      '\n\n_______________________\nAuthorized Signature\nDate: $date\n';
                 },
               ),
               _buildPanelAction(
@@ -902,7 +1005,9 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             children: [
               _buildPanelAction(
                 icon: Icons.branding_watermark_rounded,
-                label: _watermarkText != null ? 'Edit Watermark' : 'Add Watermark',
+                label: _watermarkText != null
+                    ? 'Edit Watermark'
+                    : 'Add Watermark',
                 onTap: () async {
                   final wm = await DocumentInsertionDialogs.showWatermarkDialog(
                     context,
@@ -918,7 +1023,11 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                 label: 'Local Vault Protected',
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Document is securely encrypted in your on-device vault.')),
+                    const SnackBar(
+                      content: Text(
+                        'Document is securely encrypted in your on-device vault.',
+                      ),
+                    ),
                   );
                 },
               ),
@@ -987,7 +1096,11 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: JmEditorTheme.forestGreen),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: JmEditorTheme.forestGreen,
+              ),
             ),
           ],
         ),
@@ -1001,7 +1114,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
     final shouldLeave = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceColor(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Unsaved Changes'),
         content: const Text(
@@ -1042,7 +1155,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: JmEditorTheme.lightBg,
+        backgroundColor: AppColors.backgroundColor(context),
         appBar: EditorHeaderBar(
           title: _titleController.text,
           onTitleChanged: (newTitle) {
@@ -1064,7 +1177,9 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
               title: _titleController.text,
               fileSizeBytes: _contentController.text.length,
               pageCount: _pageCount,
-              wordCount: _contentController.text.trim().isEmpty ? 0 : _contentController.text.trim().split(RegExp(r'\s+')).length,
+              wordCount: _contentController.text.trim().isEmpty
+                  ? 0
+                  : _contentController.text.trim().split(RegExp(r'\s+')).length,
               charCount: _contentController.text.length,
               lastModified: DateTime.now(),
               isPdfMode: false,
@@ -1083,7 +1198,9 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
             if (_isLoadingDocument)
               const LinearProgressIndicator(
                 backgroundColor: JmEditorTheme.border,
-                valueColor: AlwaysStoppedAnimation<Color>(JmEditorTheme.forestGreen),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  JmEditorTheme.forestGreen,
+                ),
                 minHeight: 3,
               ),
 

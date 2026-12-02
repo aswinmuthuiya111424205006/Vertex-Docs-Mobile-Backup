@@ -1,5 +1,8 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
+import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/jm_editor_theme.dart';
 
 class PdfPageThumbnailsSheet extends StatelessWidget {
@@ -68,9 +71,9 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceColor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
@@ -96,13 +99,20 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
               Expanded(
                 child: Row(
                   children: [
-                    const Icon(Icons.auto_awesome_mosaic_rounded, color: JmEditorTheme.forestGreen, size: 20),
+                    const Icon(
+                      Icons.auto_awesome_mosaic_rounded,
+                      color: JmEditorTheme.forestGreen,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         'Page Manager ($totalPages Pages)',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
                       ),
                     ),
                   ],
@@ -112,13 +122,21 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: JmEditorTheme.emerald,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Add Page', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                label: const Text(
+                  'Add Page',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
                 onPressed: onAddPage,
               ),
             ],
@@ -152,13 +170,17 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: isCurrent ? JmEditorTheme.emerald : JmEditorTheme.border,
+                        color: isCurrent
+                            ? JmEditorTheme.emerald
+                            : JmEditorTheme.border,
                         width: isCurrent ? 2.5 : 1.0,
                       ),
                       boxShadow: [
                         BoxShadow(
                           color: isCurrent
-                              ? JmEditorTheme.forestGreen.withValues(alpha: 0.15)
+                              ? JmEditorTheme.forestGreen.withValues(
+                                  alpha: 0.15,
+                                )
                               : Colors.black.withValues(alpha: 0.05),
                           blurRadius: 4,
                           offset: const Offset(0, 2),
@@ -171,7 +193,9 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                         // Page preview image
                         Expanded(
                           child: ClipRRect(
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(6),
+                            ),
                             child: Container(
                               color: JmEditorTheme.surfaceMuted,
                               child: rasterBytes != null
@@ -186,9 +210,19 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(Icons.picture_as_pdf_outlined, size: 28, color: JmEditorTheme.textMuted),
+                                          const Icon(
+                                            Icons.picture_as_pdf_outlined,
+                                            size: 28,
+                                            color: JmEditorTheme.textMuted,
+                                          ),
                                           const SizedBox(height: 4),
-                                          Text('Page $pageNum', style: const TextStyle(fontSize: 10, color: JmEditorTheme.textMuted)),
+                                          Text(
+                                            'Page $pageNum',
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              color: JmEditorTheme.textMuted,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -198,8 +232,13 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
 
                         // Action bar under thumbnail
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                          color: isCurrent ? JmEditorTheme.emerald.withValues(alpha: 0.1) : Colors.grey.shade50,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          color: isCurrent
+                              ? JmEditorTheme.emerald.withValues(alpha: 0.1)
+                              : Colors.grey.shade50,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -208,7 +247,9 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: isCurrent ? JmEditorTheme.forestGreen : JmEditorTheme.black,
+                                  color: isCurrent
+                                      ? JmEditorTheme.forestGreen
+                                      : JmEditorTheme.black,
                                 ),
                               ),
                               Row(
@@ -218,7 +259,11 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                                     onTap: () => onRotatePage(pageNum),
                                     child: const Padding(
                                       padding: EdgeInsets.all(2),
-                                      child: Icon(Icons.rotate_right_rounded, size: 16, color: JmEditorTheme.forestGreen),
+                                      child: Icon(
+                                        Icons.rotate_right_rounded,
+                                        size: 16,
+                                        color: JmEditorTheme.forestGreen,
+                                      ),
                                     ),
                                   ),
                                   // Duplicate button
@@ -226,7 +271,11 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                                     onTap: () => onDuplicatePage(pageNum),
                                     child: const Padding(
                                       padding: EdgeInsets.all(2),
-                                      child: Icon(Icons.copy_rounded, size: 14, color: JmEditorTheme.textMuted),
+                                      child: Icon(
+                                        Icons.copy_rounded,
+                                        size: 14,
+                                        color: JmEditorTheme.textMuted,
+                                      ),
                                     ),
                                   ),
                                   // Delete button
@@ -235,7 +284,11 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                                       onTap: () => onDeletePage(pageNum),
                                       child: const Padding(
                                         padding: EdgeInsets.all(2),
-                                        child: Icon(Icons.delete_outline_rounded, size: 16, color: Colors.red),
+                                        child: Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 16,
+                                          color: Colors.red,
+                                        ),
                                       ),
                                     ),
                                 ],

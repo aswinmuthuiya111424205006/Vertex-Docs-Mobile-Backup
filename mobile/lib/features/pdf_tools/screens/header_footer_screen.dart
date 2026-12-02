@@ -23,11 +23,7 @@ class HeaderFooterScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const HeaderFooterScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const HeaderFooterScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<HeaderFooterScreen> createState() => _HeaderFooterScreenState();
@@ -41,11 +37,15 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
   String _sourceLabel = 'Phone Storage';
 
   final TextEditingController _headerLeftController = TextEditingController();
-  final TextEditingController _headerCenterController = TextEditingController(text: 'Document Header');
+  final TextEditingController _headerCenterController = TextEditingController(
+    text: 'Document Header',
+  );
   final TextEditingController _headerRightController = TextEditingController();
 
   final TextEditingController _footerLeftController = TextEditingController();
-  final TextEditingController _footerCenterController = TextEditingController(text: 'Page {page} of {total}');
+  final TextEditingController _footerCenterController = TextEditingController(
+    text: 'Page {page} of {total}',
+  );
   final TextEditingController _footerRightController = TextEditingController();
 
   final double _fontSize = 10.0;
@@ -59,7 +59,11 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -169,7 +173,8 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
         title: 'Header & Footer Applied!',
         subtitle: 'Custom page markings stamped across $_pageCount pages.',
         documents: [result.document],
-        executionTelemetry: 'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
+        executionTelemetry:
+            'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
         onDone: () => Navigator.of(context).pop(),
       );
     } catch (e) {
@@ -187,14 +192,17 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Header & Footer',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -204,8 +212,7 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
             DocumentPickerHeroCard(
               icon: Icons.vertical_align_top_rounded,
               title: 'Add Headers & Footers to PDF',
-              subtitle:
-                  'Stamp customizable running headers, footers, dates, and dynamic page counters ({page} of {total}) across your document with precision alignment.',
+              subtitle: 'Stamp customizable running headers, footers, dates, and dynamic page counters ({page} of {total}) across your document with precision alignment.',
               highlightPills: const [
                 'Dynamic Macros',
                 '3-Zone Alignment',
@@ -215,7 +222,9 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -273,17 +282,21 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Running Header',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           _buildZoneField('Header Left', _headerLeftController),
@@ -300,17 +313,21 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Running Footer',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           _buildZoneField('Footer Left', _footerLeftController),
@@ -335,13 +352,17 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
 
   Widget _buildZoneField(String label, TextEditingController ctrl) {
     return TextField(
+      style: TextStyle(color: AppColors.textColor(context)),
       controller: ctrl,
       decoration: InputDecoration(
         labelText: label,
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: AppColors.inputFillColor(context),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
       ),
       onChanged: (_) => setState(() {}),
     );
@@ -351,7 +372,10 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
     return ActionChip(
       label: Text('$macro ($label)', style: const TextStyle(fontSize: 11)),
       backgroundColor: AppColors.primarySoft,
-      labelStyle: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+      labelStyle: const TextStyle(
+        color: AppColors.primary,
+        fontWeight: FontWeight.bold,
+      ),
       onPressed: () {
         setState(() {
           _footerCenterController.text += ' $macro';
@@ -371,26 +395,30 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Page 1 Live Simulation',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           Container(
             height: 140,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -398,23 +426,65 @@ class _HeaderFooterScreenState extends State<HeaderFooterScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(hL, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                    Text(hC, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                    Text(hR, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    Text(
+                      hL,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
+                    ),
+                    Text(
+                      hC,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    Text(
+                      hR,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
+                    ),
                   ],
                 ),
                 const Center(
                   child: Text(
                     '[Document Page Body Content]',
-                    style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Colors.grey),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
+                      color: Colors.grey,
+                    ),
                   ),
                 ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(fL, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                    Text(fC, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                    Text(fR, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    Text(
+                      fL,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
+                    ),
+                    Text(
+                      fC,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    Text(
+                      fR,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
+                    ),
                   ],
                 ),
               ],

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,11 +17,7 @@ class ProtectPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const ProtectPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const ProtectPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<ProtectPdfScreen> createState() => _ProtectPdfScreenState();
@@ -126,12 +123,18 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
     final ownerPass = _ownerPasswordController.text;
 
     if (userPass.isEmpty) {
-      setState(() => _errorMessage = 'Please enter a user password to encrypt the PDF.');
+      setState(
+        () =>
+            _errorMessage = 'Please enter a user password to encrypt the PDF.',
+      );
       return;
     }
 
     if (userPass != confirmPass) {
-      setState(() => _errorMessage = 'Passwords do not match. Please verify your confirmation password.');
+      setState(
+        () => _errorMessage =
+            'Passwords do not match. Please verify your confirmation password.',
+      );
       return;
     }
 
@@ -141,7 +144,8 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
     });
 
     try {
-      final outName = 'Protected_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
+      final outName =
+          'Protected_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
       final result = await LocalPdfService.protectPdf(
         file: _selectedFile!,
         userPassword: userPass,
@@ -161,11 +165,14 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
         toolTitle: 'Protect PDF',
         document: result.document,
         pageCount: result.pageCount,
-        customNote: '256-bit AES encryption applied. Output saved to Local Vault.',
+        customNote:
+            '256-bit AES encryption applied. Output saved to Local Vault.',
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -175,7 +182,7 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Protect PDF',
         subtitle: 'Encrypt PDF with AES-256 standard encryption',
@@ -204,7 +211,9 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
               decoration: BoxDecoration(
                 color: const Color(0xFF5425E8).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                ),
               ),
               child: Row(
                 children: [
@@ -214,21 +223,32 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                       color: AppColors.primary,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.shield_rounded, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.shield_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'AES-256 Standard Encryption',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: AppColors.textColor(context),
+                          ),
                         ),
                         SizedBox(height: 2),
                         Text(
                           'Military-grade local encryption. Password verified before saving to vault.',
-                          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondaryColor(context),
+                          ),
                         ),
                       ],
                     ),
@@ -242,25 +262,34 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.lock_outline_rounded, color: AppColors.primary, size: 20),
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
                       SizedBox(width: 8),
                       Text(
                         'Document Password Settings',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: AppColors.textColor(context),
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   TextField(
+                    style: TextStyle(color: AppColors.textColor(context)),
                     controller: _userPasswordController,
                     obscureText: _obscureUser,
                     decoration: InputDecoration(
@@ -268,48 +297,82 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                       hintText: 'Enter strong password',
                       prefixIcon: const Icon(Icons.key_rounded, size: 20),
                       suffixIcon: IconButton(
-                        icon: Icon(_obscureUser ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
-                        onPressed: () => setState(() => _obscureUser = !_obscureUser),
+                        icon: Icon(
+                          _obscureUser
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
+                          size: 20,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscureUser = !_obscureUser),
                       ),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    style: TextStyle(color: AppColors.textColor(context)),
                     controller: _confirmPasswordController,
                     obscureText: _obscureConfirm,
                     decoration: InputDecoration(
                       labelText: 'Confirm Password',
                       hintText: 'Re-enter user password',
-                      prefixIcon: const Icon(Icons.check_circle_outline_rounded, size: 20),
-                      suffixIcon: IconButton(
-                        icon: Icon(_obscureConfirm ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
-                        onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                      prefixIcon: const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 20,
                       ),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureConfirm
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
+                          size: 20,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscureConfirm = !_obscureConfirm),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
 
                   // Advanced Owner Password toggle
                   InkWell(
-                    onTap: () => setState(() => _showAdvancedOwner = !_showAdvancedOwner),
+                    onTap: () => setState(
+                      () => _showAdvancedOwner = !_showAdvancedOwner,
+                    ),
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
                         children: [
                           Icon(
-                            _showAdvancedOwner ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                            _showAdvancedOwner
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
                             size: 20,
                             color: AppColors.primary,
                           ),
                           const SizedBox(width: 4),
                           const Text(
                             'Advanced: Set Separate Owner / Admin Password',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
                           ),
                         ],
                       ),
@@ -318,18 +381,33 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                   if (_showAdvancedOwner) ...[
                     const SizedBox(height: 10),
                     TextField(
+                      style: TextStyle(color: AppColors.textColor(context)),
                       controller: _ownerPasswordController,
                       obscureText: _obscureOwner,
                       decoration: InputDecoration(
                         labelText: 'Owner / Permission Password',
                         hintText: 'Master password for permission overrides',
-                        prefixIcon: const Icon(Icons.admin_panel_settings_outlined, size: 20),
-                        suffixIcon: IconButton(
-                          icon: Icon(_obscureOwner ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
-                          onPressed: () => setState(() => _obscureOwner = !_obscureOwner),
+                        prefixIcon: const Icon(
+                          Icons.admin_panel_settings_outlined,
+                          size: 20,
                         ),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscureOwner
+                                ? Icons.visibility_off_rounded
+                                : Icons.visibility_rounded,
+                            size: 20,
+                          ),
+                          onPressed: () =>
+                              setState(() => _obscureOwner = !_obscureOwner),
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -340,24 +418,32 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
 
             // Permissions Restriction Card
             Material(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(16),
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.borderColor(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.rule_rounded, color: AppColors.primary, size: 20),
+                        Icon(
+                          Icons.rule_rounded,
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
                         SizedBox(width: 8),
                         Text(
                           'Document Permissions',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: AppColors.textColor(context),
+                          ),
                         ),
                       ],
                     ),
@@ -366,8 +452,20 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                       value: _allowPrinting,
                       contentPadding: EdgeInsets.zero,
                       activeTrackColor: AppColors.primary,
-                      title: const Text('Allow High-Quality Printing', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Permits printing document pages to physical printers', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                      title: const Text(
+                        'Allow High-Quality Printing',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Permits printing document pages to physical printers',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
+                      ),
                       onChanged: (v) => setState(() => _allowPrinting = v),
                     ),
                     const Divider(height: 12),
@@ -375,8 +473,20 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                       value: _allowCopying,
                       contentPadding: EdgeInsets.zero,
                       activeTrackColor: AppColors.primary,
-                      title: const Text('Allow Text & Graphic Copying', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Enables copy/paste and accessibility screen readers', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                      title: const Text(
+                        'Allow Text & Graphic Copying',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Enables copy/paste and accessibility screen readers',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
+                      ),
                       onChanged: (v) => setState(() => _allowCopying = v),
                     ),
                     const Divider(height: 12),
@@ -384,8 +494,20 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                       value: _allowModifying,
                       contentPadding: EdgeInsets.zero,
                       activeTrackColor: AppColors.primary,
-                      title: const Text('Allow Content Editing & Assembly', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Permits altering page order or modifying document contents', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                      title: const Text(
+                        'Allow Content Editing & Assembly',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Permits altering page order or modifying document contents',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
+                      ),
                       onChanged: (v) => setState(() => _allowModifying = v),
                     ),
                     const Divider(height: 12),
@@ -393,8 +515,20 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                       value: _allowAnnotating,
                       contentPadding: EdgeInsets.zero,
                       activeTrackColor: AppColors.primary,
-                      title: const Text('Allow Annotations & Form Comments', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Permits filling forms and adding comments', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                      title: const Text(
+                        'Allow Annotations & Form Comments',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Permits filling forms and adding comments',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
+                      ),
                       onChanged: (v) => setState(() => _allowAnnotating = v),
                     ),
                   ],
@@ -414,12 +548,20 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -435,7 +577,9 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   elevation: 0,
                 ),
                 child: _isProcessing
@@ -445,10 +589,19 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                           SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           ),
                           SizedBox(width: 12),
-                          Text('Encrypting with AES-256...', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'Encrypting with AES-256...',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       )
                     : const Row(
@@ -456,7 +609,13 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                         children: [
                           Icon(Icons.lock_rounded, size: 20),
                           SizedBox(width: 8),
-                          Text('Encrypt & Protect PDF', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'Encrypt & Protect PDF',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       ),
               ),
@@ -473,9 +632,9 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border, width: 1.5),
+          border: Border.all(color: AppColors.borderColor(context), width: 1.5),
           boxShadow: AppColors.subtleShadow,
         ),
         child: Column(
@@ -486,17 +645,28 @@ class _ProtectPdfScreenState extends State<ProtectPdfScreen> {
                 color: AppColors.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.lock_outline_rounded, size: 36, color: AppColors.primary),
+              child: const Icon(
+                Icons.lock_outline_rounded,
+                size: 36,
+                color: AppColors.primary,
+              ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Select PDF to Protect',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.text),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Choose from Phone Storage or Local Vault',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
           ],
         ),

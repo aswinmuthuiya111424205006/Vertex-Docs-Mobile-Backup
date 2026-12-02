@@ -1,5 +1,7 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
 
@@ -85,8 +87,10 @@ class PdfFilePickerHeader extends StatelessWidget {
                         color: sourceLabel == 'Local Vault'
                             ? AppColors.success.withValues(alpha: 0.12)
                             : (isDark
-                                ? AppColors.neonGreen.withValues(alpha: 0.15)
-                                : AppColors.accentViolet.withValues(alpha: 0.12)),
+                                  ? AppColors.neonGreen.withValues(alpha: 0.15)
+                                  : AppColors.accentViolet.withValues(
+                                      alpha: 0.12,
+                                    )),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -95,8 +99,12 @@ class PdfFilePickerHeader extends StatelessWidget {
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           color: sourceLabel == 'Local Vault'
-                              ? (isDark ? AppColors.neonGreen : AppColors.success)
-                              : (isDark ? AppColors.neonGreen : AppColors.accentViolet),
+                              ? (isDark
+                                    ? AppColors.neonGreen
+                                    : AppColors.success)
+                              : (isDark
+                                    ? AppColors.neonGreen
+                                    : AppColors.accentViolet),
                         ),
                       ),
                     ),

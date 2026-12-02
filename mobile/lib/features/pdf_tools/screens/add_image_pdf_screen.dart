@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -36,13 +37,13 @@ class ImageStampPlacement {
   });
 
   ImageStampPlacement copy() => ImageStampPlacement(
-        x: x,
-        y: y,
-        width: width,
-        height: height,
-        rotation: rotation,
-        opacity: opacity,
-      );
+    x: x,
+    y: y,
+    width: width,
+    height: height,
+    rotation: rotation,
+    opacity: opacity,
+  );
 }
 
 /// Pre-designed stamp definition
@@ -62,11 +63,7 @@ class AddImagePdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const AddImagePdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const AddImagePdfScreen({super.key, this.initialFile, this.initialFileName});
 
   /// Generates a high-resolution transparent vector stamp PNG image
   static Future<Uint8List> generateStampPng({
@@ -166,15 +163,51 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
   String? _errorMessage;
 
   static const List<StampTemplate> _builtInStamps = [
-    StampTemplate(label: 'APPROVED', color: Color(0xFF00A844), subtitle: 'Verified & Accepted'),
-    StampTemplate(label: 'CONFIDENTIAL', color: Color(0xFFDC2626), subtitle: 'Strictly Private'),
-    StampTemplate(label: 'DRAFT', color: Color(0xFFD97706), subtitle: 'Work in Progress'),
-    StampTemplate(label: 'URGENT', color: Color(0xFFEF4444), subtitle: 'Immediate Action Required'),
-    StampTemplate(label: 'COMPLETED', color: Color(0xFF003B20), subtitle: 'Finished & Signed'),
-    StampTemplate(label: 'REJECTED', color: Color(0xFF991B1B), subtitle: 'Not Approved'),
-    StampTemplate(label: 'OFFICIAL', color: Color(0xFF2563EB), subtitle: 'Authenticated Record'),
-    StampTemplate(label: 'VERIFIED', color: Color(0xFF0D9488), subtitle: 'Integrity Confirmed'),
-    StampTemplate(label: 'COPY', color: Color(0xFF475569), subtitle: 'Duplicate Copy'),
+    StampTemplate(
+      label: 'APPROVED',
+      color: Color(0xFF00A844),
+      subtitle: 'Verified & Accepted',
+    ),
+    StampTemplate(
+      label: 'CONFIDENTIAL',
+      color: Color(0xFFDC2626),
+      subtitle: 'Strictly Private',
+    ),
+    StampTemplate(
+      label: 'DRAFT',
+      color: Color(0xFFD97706),
+      subtitle: 'Work in Progress',
+    ),
+    StampTemplate(
+      label: 'URGENT',
+      color: Color(0xFFEF4444),
+      subtitle: 'Immediate Action Required',
+    ),
+    StampTemplate(
+      label: 'COMPLETED',
+      color: Color(0xFF003B20),
+      subtitle: 'Finished & Signed',
+    ),
+    StampTemplate(
+      label: 'REJECTED',
+      color: Color(0xFF991B1B),
+      subtitle: 'Not Approved',
+    ),
+    StampTemplate(
+      label: 'OFFICIAL',
+      color: Color(0xFF2563EB),
+      subtitle: 'Authenticated Record',
+    ),
+    StampTemplate(
+      label: 'VERIFIED',
+      color: Color(0xFF0D9488),
+      subtitle: 'Integrity Confirmed',
+    ),
+    StampTemplate(
+      label: 'COPY',
+      color: Color(0xFF475569),
+      subtitle: 'Duplicate Copy',
+    ),
   ];
 
   @override
@@ -263,13 +296,12 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
     required Color color,
     double width = 320,
     double height = 100,
-  }) =>
-      AddImagePdfScreen.generateStampPng(
-        text: text,
-        color: color,
-        width: width,
-        height: height,
-      );
+  }) => AddImagePdfScreen.generateStampPng(
+    text: text,
+    color: color,
+    width: width,
+    height: height,
+  );
 
   /// Opens the built-in JM Doxs Stamp Picker bottom sheet
   Future<void> _openStampPicker() async {
@@ -278,7 +310,7 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Material(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         clipBehavior: Clip.antiAlias,
         child: Container(
@@ -286,80 +318,114 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
             maxHeight: MediaQuery.of(ctx).size.height * 0.75,
           ),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const Row(
-                children: [
-                  Icon(Icons.verified_rounded, color: JmEditorTheme.emerald, size: 22),
-                  SizedBox(width: 8),
-                  Text(
-                    'Choose a Document Stamp',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: JmEditorTheme.forestGreen),
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.verified_rounded,
+                      color: JmEditorTheme.emerald,
+                      size: 22,
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'Choose a Document Stamp',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: JmEditorTheme.forestGreen,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Select from pre-configured legal and organizational stamps with vector border styling.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: JmEditorTheme.textMuted,
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Select from pre-configured legal and organizational stamps with vector border styling.',
-                style: TextStyle(fontSize: 12, color: JmEditorTheme.textMuted),
-              ),
-              const SizedBox(height: 16),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: _builtInStamps.length,
-                  separatorBuilder: (context, index) => const Divider(height: 1),
-                  itemBuilder: (context, idx) {
-                    final stamp = _builtInStamps[idx];
-                    return ListTile(
-                      key: ValueKey('stamp_${stamp.label}'),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      leading: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: stamp.color.withValues(alpha: 0.12),
-                          border: Border.all(color: stamp.color, width: 2),
-                          borderRadius: BorderRadius.circular(6),
+                ),
+                const SizedBox(height: 16),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _builtInStamps.length,
+                    separatorBuilder: (context, index) =>
+                        const Divider(height: 1),
+                    itemBuilder: (context, idx) {
+                      final stamp = _builtInStamps[idx];
+                      return ListTile(
+                        key: ValueKey('stamp_${stamp.label}'),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
                         ),
-                        child: Text(
-                          stamp.label,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5,
-                            color: stamp.color,
+                        leading: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: stamp.color.withValues(alpha: 0.12),
+                            border: Border.all(color: stamp.color, width: 2),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            stamp.label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.5,
+                              color: stamp.color,
+                            ),
                           ),
                         ),
-                      ),
-                      title: Text(stamp.label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                      subtitle: stamp.subtitle != null
-                          ? Text(stamp.subtitle!, style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted))
-                          : null,
-                      trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: JmEditorTheme.textMuted),
-                      onTap: () => Navigator.of(ctx).pop(stamp),
-                    );
-                  },
+                        title: Text(
+                          stamp.label,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        subtitle: stamp.subtitle != null
+                            ? Text(
+                                stamp.subtitle!,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: JmEditorTheme.textMuted,
+                                ),
+                              )
+                            : null,
+                        trailing: const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 14,
+                          color: JmEditorTheme.textMuted,
+                        ),
+                        onTap: () => Navigator.of(ctx).pop(stamp),
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
 
     if (selectedStamp != null) {
@@ -499,7 +565,8 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
         }
       }
 
-      final outName = 'Stamped_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
+      final outName =
+          'Stamped_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
       final result = await LocalPdfService.addImagesToPdf(
         file: _selectedFile!,
         images: overlays,
@@ -520,7 +587,9 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -530,11 +599,15 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text(
           'Add Images & Stamps',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: Colors.white),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            color: Colors.white,
+          ),
         ),
         backgroundColor: JmEditorTheme.forestGreen,
         elevation: 0,
@@ -579,10 +652,7 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                 label: 'Image / Stamp',
                 overlayChild: Opacity(
                   opacity: _opacity,
-                  child: Image.memory(
-                    _imageBytes!,
-                    fit: BoxFit.contain,
-                  ),
+                  child: Image.memory(_imageBytes!, fit: BoxFit.contain),
                 ),
                 onElementChanged: (rect) {
                   setState(() {
@@ -622,12 +692,20 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -643,7 +721,9 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: JmEditorTheme.forestGreen,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   elevation: 0,
                 ),
                 child: _isProcessing
@@ -653,10 +733,19 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                           SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           ),
                           SizedBox(width: 12),
-                          Text('Embedding Image / Stamp...', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'Embedding Image / Stamp...',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       )
                     : const Row(
@@ -666,7 +755,10 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                           SizedBox(width: 8),
                           Text(
                             'Embed to PDF',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
                           ),
                         ],
                       ),
@@ -684,9 +776,9 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border, width: 1.5),
+          border: Border.all(color: AppColors.borderColor(context), width: 1.5),
           boxShadow: AppColors.subtleShadow,
         ),
         child: Column(
@@ -697,12 +789,20 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                 color: JmEditorTheme.emerald.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.picture_as_pdf_rounded, size: 36, color: JmEditorTheme.forestGreen),
+              child: const Icon(
+                Icons.picture_as_pdf_rounded,
+                size: 36,
+                color: JmEditorTheme.forestGreen,
+              ),
             ),
             const SizedBox(height: 16),
             const Text(
               'Select PDF Document',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: JmEditorTheme.forestGreen),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: JmEditorTheme.forestGreen,
+              ),
             ),
             const SizedBox(height: 6),
             const Text(
@@ -721,9 +821,9 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppColors.borderColor(context)),
           boxShadow: AppColors.subtleShadow,
         ),
         child: Column(
@@ -734,12 +834,20 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                 color: JmEditorTheme.emerald.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.add_photo_alternate_rounded, size: 28, color: JmEditorTheme.emerald),
+              child: const Icon(
+                Icons.add_photo_alternate_rounded,
+                size: 28,
+                color: JmEditorTheme.emerald,
+              ),
             ),
             const SizedBox(height: 10),
             const Text(
               'Select Image or Choose a Stamp',
-              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: JmEditorTheme.forestGreen),
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.bold,
+                color: JmEditorTheme.forestGreen,
+              ),
             ),
             const SizedBox(height: 4),
             const Text(
@@ -758,7 +866,9 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                       foregroundColor: JmEditorTheme.forestGreen,
                       side: const BorderSide(color: JmEditorTheme.forestGreen),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 ),
@@ -766,13 +876,19 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: _openStampPicker,
-                    icon: const Icon(Icons.verified_rounded, size: 18, color: Colors.white),
+                    icon: const Icon(
+                      Icons.verified_rounded,
+                      size: 18,
+                      color: Colors.white,
+                    ),
                     label: const Text('Choose Stamp'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: JmEditorTheme.emerald,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       elevation: 0,
                     ),
                   ),
@@ -787,9 +903,9 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Row(
         children: [
@@ -815,28 +931,47 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                   _imageName ?? 'Stamp Image',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: JmEditorTheme.black),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: JmEditorTheme.black,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${(_imageBytes!.lengthInBytes / 1024).toStringAsFixed(1)} KB • Rotation: ${_rotation.toInt()}°',
-                  style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: JmEditorTheme.textMuted,
+                  ),
                 ),
               ],
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.verified_rounded, color: JmEditorTheme.emerald, size: 20),
+            icon: const Icon(
+              Icons.verified_rounded,
+              color: JmEditorTheme.emerald,
+              size: 20,
+            ),
             tooltip: 'Choose Different Stamp',
             onPressed: _openStampPicker,
           ),
           IconButton(
-            icon: const Icon(Icons.edit_rounded, color: JmEditorTheme.forestGreen, size: 20),
+            icon: const Icon(
+              Icons.edit_rounded,
+              color: JmEditorTheme.forestGreen,
+              size: 20,
+            ),
             tooltip: 'Upload Different Image',
             onPressed: _pickImage,
           ),
           IconButton(
-            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 20),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: AppColors.error,
+              size: 20,
+            ),
             tooltip: 'Remove',
             onPressed: () => setState(() => _imageBytes = null),
           ),
@@ -849,9 +984,9 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -859,12 +994,20 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
           // Section Header: Multi-Page Mode Toggle
           Row(
             children: [
-              const Icon(Icons.tune_rounded, color: JmEditorTheme.forestGreen, size: 20),
+              const Icon(
+                Icons.tune_rounded,
+                color: JmEditorTheme.forestGreen,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
                   'Orientation & Placement Controls',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: JmEditorTheme.forestGreen),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: JmEditorTheme.forestGreen,
+                  ),
                 ),
               ),
               Switch(
@@ -890,7 +1033,10 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                   });
                 },
               ),
-              const Text('All Pages', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const Text(
+                'All Pages',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -911,18 +1057,30 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.rotate_right_rounded, size: 18, color: JmEditorTheme.emerald),
+                        const Icon(
+                          Icons.rotate_right_rounded,
+                          size: 18,
+                          color: JmEditorTheme.emerald,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'Rotation: ${_rotation.toInt()}°',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: JmEditorTheme.forestGreen),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: JmEditorTheme.forestGreen,
+                          ),
                         ),
                       ],
                     ),
                     Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.refresh_rounded, size: 18, color: JmEditorTheme.textMuted),
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            size: 18,
+                            color: JmEditorTheme.textMuted,
+                          ),
                           tooltip: 'Reset Orientation to 0°',
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
@@ -930,7 +1088,11 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                         ),
                         const SizedBox(width: 8),
                         IconButton(
-                          icon: const Icon(Icons.rotate_90_degrees_cw_rounded, size: 18, color: JmEditorTheme.emerald),
+                          icon: const Icon(
+                            Icons.rotate_90_degrees_cw_rounded,
+                            size: 18,
+                            color: JmEditorTheme.emerald,
+                          ),
                           tooltip: 'Rotate +90° Clockwise',
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
@@ -980,8 +1142,22 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Opacity', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: JmEditorTheme.textMuted)),
-                  Text('${(_opacity * 100).toInt()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: JmEditorTheme.emerald)),
+                  const Text(
+                    'Opacity',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: JmEditorTheme.textMuted,
+                    ),
+                  ),
+                  Text(
+                    '${(_opacity * 100).toInt()}%',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: JmEditorTheme.emerald,
+                    ),
+                  ),
                 ],
               ),
               SliderTheme(
@@ -1021,11 +1197,21 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
               children: [
                 Text(
                   'Target Page: $_targetPage of $_pageCount',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: JmEditorTheme.textMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: JmEditorTheme.textMuted,
+                  ),
                 ),
                 Text(
-                  _pagePlacements.containsKey(_targetPage) ? 'Custom Placement Loaded' : 'Default Placement',
-                  style: const TextStyle(fontSize: 10.5, color: JmEditorTheme.emerald, fontWeight: FontWeight.bold),
+                  _pagePlacements.containsKey(_targetPage)
+                      ? 'Custom Placement Loaded'
+                      : 'Default Placement',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: JmEditorTheme.emerald,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -1054,7 +1240,14 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('X: ${_x.toInt()} pt', style: const TextStyle(fontSize: 11.5, color: JmEditorTheme.textMuted, fontWeight: FontWeight.w600)),
+                    Text(
+                      'X: ${_x.toInt()} pt',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: JmEditorTheme.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     Slider(
                       value: _x.clamp(0.0, 500.0),
                       min: 0.0,
@@ -1070,7 +1263,14 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Y: ${_y.toInt()} pt', style: const TextStyle(fontSize: 11.5, color: JmEditorTheme.textMuted, fontWeight: FontWeight.w600)),
+                    Text(
+                      'Y: ${_y.toInt()} pt',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: JmEditorTheme.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     Slider(
                       value: _y.clamp(0.0, 800.0),
                       min: 0.0,
@@ -1099,7 +1299,9 @@ class _AddImagePdfScreenState extends State<AddImagePdfScreen> {
           color: isSelected ? JmEditorTheme.forestGreen : Colors.white,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: isSelected ? JmEditorTheme.forestGreen : JmEditorTheme.border,
+            color: isSelected
+                ? JmEditorTheme.forestGreen
+                : JmEditorTheme.border,
             width: isSelected ? 1.5 : 1.0,
           ),
         ),

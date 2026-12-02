@@ -1,15 +1,145 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { authenticateToken } from "../middlewares/auth.middleware";
-import { requireAdmin, requirePermission } from "../middlewares/role.middleware";
+import { requireAdmin, requirePermission, requireSuperAdmin } from "../middlewares/role.middleware";
 import { validateBody } from "../middlewares/validate.middleware";
 import { AdminActor, AdminService } from "../services/admin.service";
 import { AdminOpsService } from "../services/admin-ops.service";
-import { getPermissionsForRole, normalizeAdminRole } from "../config/admin-rbac";
+import { SseTicketService } from "../services/sse-ticket.service";
+import {
+  getPermissionsForRole,
+  isAdminRole,
+  normalizeAdminRole,
+  resolveEffectivePermissions,
+} from "../config/admin-rbac";
+import { prisma } from "../lib/prisma";
 
 export const adminRouter = Router();
 
-// Every /api/admin/* route requires valid JWT AND an authorized Admin role
+async function hasLiveSseDashboardAccess(userId: string): Promise<boolean> {
+  try {
+    const activeUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        isActive: true,
+        role: true,
+        useCustomPermissions: true,
+        customPermissions: true,
+      },
+    });
+    if (!activeUser || !activeUser.isActive || !isAdminRole(activeUser.role)) {
+      return false;
+    }
+    const effective = resolveEffectivePermissions(
+      activeUser.role,
+      activeUser.useCustomPermissions,
+      activeUser.customPermissions
+    );
+    return effective.includes("DASHBOARD_VIEW");
+  } catch {
+    // Fail closed on database errors
+    return false;
+  }
+}
+
+// ==============================================================================
+// REAL-TIME SSE STREAM (Single-use short-lived ticket auth; no JWT in URL)
+// ==============================================================================
+adminRouter.get("/stream", async (req: Request, res: Response) => {
+  const ticket = typeof req.query.ticket === "string" ? req.query.ticket.trim() : "";
+  const record = await SseTicketService.consumeTicket(ticket);
+
+  if (!record) {
+    res.status(401).json({
+      error: "Unauthorized",
+      message: "Invalid, expired, or already-used SSE stream ticket",
+    });
+    return;
+  }
+
+  const authorized = await hasLiveSseDashboardAccess(record.userId);
+  if (!authorized) {
+    res.status(403).json({
+      error: "Forbidden",
+      message: "Administrator privileges required for SSE stream",
+    });
+    return;
+  }
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders?.();
+
+  let closed = false;
+  let timer: NodeJS.Timeout | null = null;
+
+  const closeWithAuthError = () => {
+    if (closed) return;
+    closed = true;
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    if (!res.writableEnded) {
+      res.write(
+        `event: error\ndata: ${JSON.stringify({
+          error: "Forbidden",
+          message: "Administrator SSE access revoked",
+        })}\n\n`
+      );
+      res.end();
+    }
+  };
+
+  const sendSnapshot = async (skipInitialRevalidate = false) => {
+    if (closed) return;
+    if (!skipInitialRevalidate) {
+      const stillAuthorized = await hasLiveSseDashboardAccess(record.userId);
+      if (!stillAuthorized) {
+        closeWithAuthError();
+        return;
+      }
+    }
+    try {
+      const [overview, health] = await Promise.all([
+        AdminService.getDashboardOverview({ days: 30 }),
+        AdminOpsService.getSystemHealth(),
+      ]);
+      if (!closed && !res.writableEnded) {
+        res.write(`event: snapshot\ndata: ${JSON.stringify({ overview, health })}\n\n`);
+      }
+    } catch {
+      // Ignore transient snapshot query errors while auth remains valid
+    }
+  };
+
+  await sendSnapshot(true);
+  if (closed) return;
+
+  const intervalMs =
+    typeof req.app?.locals?.sseSnapshotIntervalMs === "number"
+      ? Math.max(20, req.app.locals.sseSnapshotIntervalMs)
+      : 15000;
+  timer = setInterval(() => {
+    void sendSnapshot(false);
+  }, intervalMs);
+  timer.unref?.();
+
+  res.on("close", () => {
+    closed = true;
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    if (!res.writableEnded) {
+      res.end();
+    }
+  });
+});
+
+// Every other /api/admin/* route requires valid JWT AND an authorized Admin role
 adminRouter.use(authenticateToken);
 adminRouter.use(requireAdmin);
 
@@ -42,6 +172,19 @@ const userStatusSchema = z.object({
 
 const userRoleSchema = z.object({
   role: z.string().min(2).max(40),
+});
+
+const createAdminSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email(),
+  password: z.string().min(8).max(128),
+  role: z.enum(["OPERATIONS_ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN"]),
+  permissions: z.array(z.string().min(2).max(64)).optional(),
+});
+
+const updateAdminPermissionsSchema = z.object({
+  permissions: z.array(z.string().min(2).max(64)),
+  useCustomPermissions: z.boolean().optional(),
 });
 
 const deletionActionSchema = z.object({
@@ -99,14 +242,34 @@ adminRouter.get("/auth/me", (req: Request, res: Response) => {
       email: req.user!.email,
       role: req.user!.role,
       canonicalRole: normalizeAdminRole(req.user!.role),
-      permissions: getPermissionsForRole(req.user!.role),
+      permissions:
+        req.user!.effectivePermissions ?? [...getPermissionsForRole(req.user!.role)],
     },
   });
 });
 
 // ==============================================================================
-// 2. DASHBOARD OVERVIEW & REAL-TIME SSE STREAM
+// 2. DASHBOARD OVERVIEW & SINGLE-USE SSE STREAM TICKET
 // ==============================================================================
+adminRouter.post(
+  "/stream-ticket",
+  requirePermission("DASHBOARD_VIEW"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const issued = await SseTicketService.issueTicket({
+        userId: req.user!.id,
+        email: req.user!.email,
+        role: req.user!.role,
+        effectivePermissions:
+          req.user!.effectivePermissions ?? [...getPermissionsForRole(req.user!.role)],
+      });
+      res.status(201).json({ data: issued });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 adminRouter.get(
   "/dashboard",
   requirePermission("DASHBOARD_VIEW"),
@@ -120,42 +283,6 @@ adminRouter.get(
     } catch (err) {
       next(err);
     }
-  }
-);
-
-adminRouter.get(
-  "/stream",
-  requirePermission("DASHBOARD_VIEW"),
-  async (req: Request, res: Response) => {
-    res.setHeader("Content-Type", "text/event-stream");
-    res.setHeader("Cache-Control", "no-cache");
-    res.setHeader("Connection", "keep-alive");
-    res.flushHeaders?.();
-
-    let closed = false;
-    const sendSnapshot = async () => {
-      if (closed) return;
-      try {
-        const [overview, health] = await Promise.all([
-          AdminService.getDashboardOverview({ days: 30 }),
-          AdminOpsService.getSystemHealth(),
-        ]);
-        if (!closed) {
-          res.write(`event: snapshot\ndata: ${JSON.stringify({ overview, health })}\n\n`);
-        }
-      } catch {
-        // Ignore transient errors on SSE tick
-      }
-    };
-
-    await sendSnapshot();
-    const timer = setInterval(sendSnapshot, 15000);
-
-    req.on("close", () => {
-      closed = true;
-      clearInterval(timer);
-      res.end();
-    });
   }
 );
 
@@ -211,11 +338,43 @@ adminRouter.patch(
 
 adminRouter.patch(
   "/users/:id/role",
-  requirePermission("ROLES_MANAGE"),
+  requireSuperAdmin,
   validateBody(userRoleSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = await AdminService.updateUserRole(getActor(req), getParamId(req), req.body.role);
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+adminRouter.post(
+  "/admins",
+  requireSuperAdmin,
+  validateBody(createAdminSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await AdminService.createAdmin(getActor(req), req.body);
+      res.status(201).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+adminRouter.patch(
+  "/admins/:id/permissions",
+  requireSuperAdmin,
+  validateBody(updateAdminPermissionsSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await AdminService.updateAdminPermissions(
+        getActor(req),
+        getParamId(req),
+        req.body
+      );
       res.json({ data });
     } catch (err) {
       next(err);

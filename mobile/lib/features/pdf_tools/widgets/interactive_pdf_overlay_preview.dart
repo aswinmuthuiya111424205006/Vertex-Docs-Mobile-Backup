@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
@@ -50,10 +51,12 @@ class InteractivePdfOverlayPreview extends StatefulWidget {
   });
 
   @override
-  State<InteractivePdfOverlayPreview> createState() => _InteractivePdfOverlayPreviewState();
+  State<InteractivePdfOverlayPreview> createState() =>
+      _InteractivePdfOverlayPreviewState();
 }
 
-class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPreview> {
+class _InteractivePdfOverlayPreviewState
+    extends State<InteractivePdfOverlayPreview> {
   Uint8List? _pageImageBytes;
   bool _isLoadingRaster = false;
   double _pdfPageWidth = 595.28; // Default A4
@@ -94,8 +97,14 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
       // 2. Rasterize page preview image
       Uint8List? rasterBytes;
       try {
-        final pageIndex = (widget.currentPage - 1).clamp(0, max(0, widget.totalPages - 1)).toInt();
-        await for (final page in Printing.raster(bytes, pages: [pageIndex], dpi: 100)) {
+        final pageIndex = (widget.currentPage - 1)
+            .clamp(0, max(0, widget.totalPages - 1))
+            .toInt();
+        await for (final page in Printing.raster(
+          bytes,
+          pages: [pageIndex],
+          dpi: 100,
+        )) {
           rasterBytes = await page.toPng();
           break;
         }
@@ -161,11 +170,19 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
           children: [
             Row(
               children: [
-                const Icon(Icons.touch_app_rounded, color: AppColors.primary, size: 18),
+                const Icon(
+                  Icons.touch_app_rounded,
+                  color: AppColors.primary,
+                  size: 18,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   '${widget.label} Placement on Page ${widget.currentPage}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ],
             ),
@@ -181,7 +198,13 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
                         : null,
                   ),
                   const SizedBox(width: 4),
-                  Text('${widget.currentPage}/${widget.totalPages}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  Text(
+                    '${widget.currentPage}/${widget.totalPages}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(width: 4),
                   IconButton(
                     icon: const Icon(Icons.chevron_right_rounded, size: 20),
@@ -202,15 +225,30 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _buildPresetPill('Bottom Right', () => applyPreset(PlacementPreset.bottomRight)),
+              _buildPresetPill(
+                'Bottom Right',
+                () => applyPreset(PlacementPreset.bottomRight),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Bottom Left', () => applyPreset(PlacementPreset.bottomLeft)),
+              _buildPresetPill(
+                'Bottom Left',
+                () => applyPreset(PlacementPreset.bottomLeft),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Center', () => applyPreset(PlacementPreset.center)),
+              _buildPresetPill(
+                'Center',
+                () => applyPreset(PlacementPreset.center),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Top Right', () => applyPreset(PlacementPreset.topRight)),
+              _buildPresetPill(
+                'Top Right',
+                () => applyPreset(PlacementPreset.topRight),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Top Left', () => applyPreset(PlacementPreset.topLeft)),
+              _buildPresetPill(
+                'Top Left',
+                () => applyPreset(PlacementPreset.topLeft),
+              ),
             ],
           ),
         ),
@@ -238,8 +276,14 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
               final renderH = _pdfPageHeight * scale;
 
               // Screen coordinates for element
-              final elemScreenX = (widget.elementX * scale).clamp(0.0, renderW - (widget.elementWidth * scale));
-              final elemScreenY = (widget.elementY * scale).clamp(0.0, renderH - (widget.elementHeight * scale));
+              final elemScreenX = (widget.elementX * scale).clamp(
+                0.0,
+                renderW - (widget.elementWidth * scale),
+              );
+              final elemScreenY = (widget.elementY * scale).clamp(
+                0.0,
+                renderH - (widget.elementHeight * scale),
+              );
               final elemScreenW = max(30.0, widget.elementWidth * scale);
               final elemScreenH = max(20.0, widget.elementHeight * scale);
 
@@ -276,7 +320,10 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
                           child: SizedBox(
                             width: 24,
                             height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary,
+                            ),
                           ),
                         )
                       else
@@ -284,7 +331,10 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
                           child: Text(
                             'Page ${widget.currentPage}\n(${_pdfPageWidth.toInt()} × ${_pdfPageHeight.toInt()} pt)',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
                           ),
                         ),
 
@@ -293,14 +343,21 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
                         top: 6,
                         left: 6,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             '${_pdfPageWidth.toInt()} × ${_pdfPageHeight.toInt()} pt',
-                            style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
@@ -317,19 +374,36 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
                             final deltaPdfY = details.delta.dy / scale;
 
                             final newX = (widget.elementX + deltaPdfX)
-                                .clamp(0.0, max(0.0, _pdfPageWidth - widget.elementWidth))
+                                .clamp(
+                                  0.0,
+                                  max(0.0, _pdfPageWidth - widget.elementWidth),
+                                )
                                 .toDouble();
                             final newY = (widget.elementY + deltaPdfY)
-                                .clamp(0.0, max(0.0, _pdfPageHeight - widget.elementHeight))
+                                .clamp(
+                                  0.0,
+                                  max(
+                                    0.0,
+                                    _pdfPageHeight - widget.elementHeight,
+                                  ),
+                                )
                                 .toDouble();
 
                             widget.onElementChanged(
-                              Rect.fromLTWH(newX, newY, widget.elementWidth, widget.elementHeight),
+                              Rect.fromLTWH(
+                                newX,
+                                newY,
+                                widget.elementWidth,
+                                widget.elementHeight,
+                              ),
                             );
                           },
                           child: Container(
                             decoration: BoxDecoration(
-                              border: Border.all(color: AppColors.primary, width: 1.5),
+                              border: Border.all(
+                                color: AppColors.primary,
+                                width: 1.5,
+                              ),
                               borderRadius: BorderRadius.circular(4),
                               color: AppColors.primary.withValues(alpha: 0.12),
                             ),
@@ -341,7 +415,9 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
                                     child: Padding(
                                       padding: const EdgeInsets.all(2.0),
                                       child: Transform.rotate(
-                                        angle: widget.elementRotation * (pi / 180.0),
+                                        angle:
+                                            widget.elementRotation *
+                                            (pi / 180.0),
                                         alignment: Alignment.center,
                                         child: widget.overlayChild!,
                                       ),
@@ -350,7 +426,8 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
                                 else
                                   Center(
                                     child: Transform.rotate(
-                                      angle: widget.elementRotation * (pi / 180.0),
+                                      angle:
+                                          widget.elementRotation * (pi / 180.0),
                                       alignment: Alignment.center,
                                       child: Text(
                                         widget.label,
@@ -372,13 +449,24 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
                                       final deltaW = details.delta.dx / scale;
                                       final deltaH = details.delta.dy / scale;
 
-                                      final newW = (widget.elementWidth + deltaW)
-                                          .clamp(40.0, _pdfPageWidth - widget.elementX);
-                                      final newH = (widget.elementHeight + deltaH)
-                                          .clamp(20.0, _pdfPageHeight - widget.elementY);
+                                      final newW =
+                                          (widget.elementWidth + deltaW).clamp(
+                                            40.0,
+                                            _pdfPageWidth - widget.elementX,
+                                          );
+                                      final newH =
+                                          (widget.elementHeight + deltaH).clamp(
+                                            20.0,
+                                            _pdfPageHeight - widget.elementY,
+                                          );
 
                                       widget.onElementChanged(
-                                        Rect.fromLTWH(widget.elementX, widget.elementY, newW, newH),
+                                        Rect.fromLTWH(
+                                          widget.elementX,
+                                          widget.elementY,
+                                          newW,
+                                          newH,
+                                        ),
                                       );
                                     },
                                     child: Container(
@@ -428,7 +516,11 @@ class _InteractivePdfOverlayPreviewState extends State<InteractivePdfOverlayPrev
         ),
         child: Text(
           title,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
         ),
       ),
     );

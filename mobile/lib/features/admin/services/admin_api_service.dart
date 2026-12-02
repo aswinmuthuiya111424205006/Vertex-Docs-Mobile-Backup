@@ -9,6 +9,8 @@ class AdminDashboardStats {
   final int newRegistrations;
   final int freeUsers;
   final int premiumUsers;
+  final int proUsers;
+  final int enterpriseUsers;
   final int verifiedRevenuePaise;
   final int successfulPayments;
   final int failedPayments;
@@ -23,6 +25,7 @@ class AdminDashboardStats {
   final int uptimeSeconds;
   final String nodeVersion;
   final String? generatedAt;
+  final List<AdminUserItem> recentUsers;
   final List<Map<String, dynamic>> recentActivity;
 
   AdminDashboardStats({
@@ -32,6 +35,8 @@ class AdminDashboardStats {
     required this.newRegistrations,
     required this.freeUsers,
     required this.premiumUsers,
+    this.proUsers = 0,
+    this.enterpriseUsers = 0,
     required this.verifiedRevenuePaise,
     required this.successfulPayments,
     required this.failedPayments,
@@ -46,28 +51,41 @@ class AdminDashboardStats {
     required this.uptimeSeconds,
     required this.nodeVersion,
     this.generatedAt,
+    this.recentUsers = const [],
     required this.recentActivity,
   });
 
   factory AdminDashboardStats.fromJson(Map<String, dynamic> json) {
     final kpis = json['kpis'] as Map<String, dynamic>? ?? json;
+    final plan = json['planBreakdown'] as Map<String, dynamic>? ?? {};
     final sys = json['system'] as Map<String, dynamic>? ?? {};
+    final recentUsersList = (json['recentUsers'] as List<dynamic>? ?? [])
+        .map((u) => AdminUserItem.fromJson(Map<String, dynamic>.from(u as Map)))
+        .toList();
     final recent = (json['recentActivity'] as List<dynamic>? ?? [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
+
+    final premium = (kpis['premiumSubscriptions'] as num?)?.toInt() ?? 0;
+    final pro = (plan['pro'] as num?)?.toInt() ?? premium;
 
     return AdminDashboardStats(
       totalUsers: (kpis['totalUsers'] as num?)?.toInt() ?? 0,
       activeUsers: (kpis['activeUsers'] as num?)?.toInt() ?? 0,
       suspendedUsers: (kpis['suspendedUsers'] as num?)?.toInt() ?? 0,
       newRegistrations: (kpis['newRegistrations'] as num?)?.toInt() ?? 0,
-      freeUsers: (kpis['freeSubscriptions'] as num?)?.toInt() ?? 0,
-      premiumUsers: (kpis['premiumSubscriptions'] as num?)?.toInt() ?? 0,
+      freeUsers: (kpis['freeSubscriptions'] as num?)?.toInt() ??
+          (plan['free'] as num?)?.toInt() ??
+          0,
+      premiumUsers: premium,
+      proUsers: pro,
+      enterpriseUsers: (plan['enterprise'] as num?)?.toInt() ?? 0,
       verifiedRevenuePaise: (kpis['verifiedRevenuePaise'] as num?)?.toInt() ?? 0,
       successfulPayments: (kpis['successfulPayments'] as num?)?.toInt() ?? 0,
       failedPayments: (kpis['failedPayments'] as num?)?.toInt() ?? 0,
       totalDocuments: (kpis['totalDocuments'] as num?)?.toInt() ?? 0,
-      totalStorageBytes: (kpis['totalStorageBytes'] as num?)?.toInt() ?? 0,
+      totalStorageBytes:
+          int.tryParse((kpis['totalStorageBytes'] ?? '0').toString()) ?? 0,
       completedDocumentOps: (kpis['completedDocumentOps'] as num?)?.toInt() ?? 0,
       failedDocumentOps: (kpis['failedDocumentOps'] as num?)?.toInt() ?? 0,
       aiRequests: (kpis['aiRequests'] as num?)?.toInt() ?? 0,
@@ -77,6 +95,7 @@ class AdminDashboardStats {
       uptimeSeconds: (sys['uptimeSeconds'] as num?)?.toInt() ?? 0,
       nodeVersion: sys['nodeVersion']?.toString() ?? 'N/A',
       generatedAt: json['generatedAt']?.toString(),
+      recentUsers: recentUsersList,
       recentActivity: recent,
     );
   }
@@ -93,6 +112,8 @@ class AdminUserItem {
   final String storageUsedBytes;
   final int documentsCount;
   final DateTime? createdAt;
+  final bool useCustomPermissions;
+  final List<String> customPermissions;
 
   AdminUserItem({
     required this.id,
@@ -105,6 +126,8 @@ class AdminUserItem {
     required this.storageUsedBytes,
     this.documentsCount = 0,
     this.createdAt,
+    this.useCustomPermissions = false,
+    this.customPermissions = const [],
   });
 
   factory AdminUserItem.fromJson(Map<String, dynamic> json) {
@@ -121,6 +144,11 @@ class AdminUserItem {
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,
+      useCustomPermissions: json['useCustomPermissions'] == true,
+      customPermissions: (json['customPermissions'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
     );
   }
 }
@@ -297,6 +325,50 @@ class AdminApiService {
     return items
         .map((item) => AdminAuditLogItem.fromJson(Map<String, dynamic>.from(item as Map)))
         .toList();
+  }
+
+  Future<Map<String, dynamic>> getRolesMatrix() =>
+      _getDataMap(ApiEndpoints.adminRoles);
+
+  Future<Map<String, dynamic>> createAdmin({
+    required String fullName,
+    required String email,
+    required String password,
+    required String role,
+    List<String>? permissions,
+  }) async {
+    final res = await ApiClient.post(
+      ApiEndpoints.adminAdmins,
+      body: {
+        'fullName': fullName.trim(),
+        'email': email.trim(),
+        'password': password,
+        'role': role,
+        if (permissions != null) 'permissions': permissions,
+      },
+    );
+    if (res is Map && res['data'] is Map) {
+      return Map<String, dynamic>.from(res['data']);
+    }
+    return {};
+  }
+
+  Future<Map<String, dynamic>> updateAdminPermissions(
+    String userId, {
+    required List<String> permissions,
+    bool useCustomPermissions = true,
+  }) async {
+    final res = await ApiClient.patch(
+      ApiEndpoints.adminPermissions(userId),
+      body: {
+        'permissions': permissions,
+        'useCustomPermissions': useCustomPermissions,
+      },
+    );
+    if (res is Map && res['data'] is Map) {
+      return Map<String, dynamic>.from(res['data']);
+    }
+    return {};
   }
 
   Future<void> updateOwnEmail(String newEmail, String currentPassword) async {

@@ -23,11 +23,7 @@ class ResizePdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const ResizePdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const ResizePdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<ResizePdfScreen> createState() => _ResizePdfScreenState();
@@ -47,21 +43,30 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
   double _originalWidth = 0;
   double _originalHeight = 0;
 
-  final TextEditingController _customWidthController = TextEditingController(text: '595');
-  final TextEditingController _customHeightController = TextEditingController(text: '842');
+  final TextEditingController _customWidthController = TextEditingController(
+    text: '595',
+  );
+  final TextEditingController _customHeightController = TextEditingController(
+    text: '842',
+  );
 
   bool _isProcessing = false;
   double _processingProgress = 0.0;
   String _processingStep = '';
 
-  final TextEditingController _outputTitleController =
-      TextEditingController(text: 'Resized_Document');
+  final TextEditingController _outputTitleController = TextEditingController(
+    text: 'Resized_Document',
+  );
 
   @override
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -200,14 +205,17 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Resize PDF',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -217,8 +225,7 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
             DocumentPickerHeroCard(
               icon: Icons.aspect_ratio_rounded,
               title: 'Resize PDF Page Dimensions',
-              subtitle:
-                  'Change page formats between A4, US Letter, US Legal, A3, A5, and custom canvas dimensions with fit, stretch, or canvas-only scaling options.',
+              subtitle: 'Change page formats between A4, US Letter, US Legal, A3, A5, and custom canvas dimensions with fit, stretch, or canvas-only scaling options.',
               highlightPills: const [
                 'A4 / Letter / Legal / A3',
                 'Custom mm / pt Sizing',
@@ -228,7 +235,9 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -288,9 +297,9 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Row(
         children: [
@@ -298,20 +307,28 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Current Page Size',
-                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                Text(
+                  'Current Page Size',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   '${_originalWidth.toInt()} × ${_originalHeight.toInt()} pt',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: AppColors.textColor(context),
                   ),
                 ),
                 Text(
                   '${(_originalWidth * 0.3528).toStringAsFixed(0)} × ${(_originalHeight * 0.3528).toStringAsFixed(0)} mm',
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
                 ),
               ],
             ),
@@ -321,8 +338,13 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                const Text('Target Page Size',
-                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                Text(
+                  'Target Page Size',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   _getTargetDimensionsString(),
@@ -368,29 +390,41 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
   Widget _buildStandardSelectorCard() {
     final standards = [
       {'std': PageResizeStandard.a4, 'label': 'A4', 'desc': '210 × 297 mm'},
-      {'std': PageResizeStandard.letter, 'label': 'Letter', 'desc': '8.5 × 11 in'},
-      {'std': PageResizeStandard.legal, 'label': 'Legal', 'desc': '8.5 × 14 in'},
+      {
+        'std': PageResizeStandard.letter,
+        'label': 'Letter',
+        'desc': '8.5 × 11 in',
+      },
+      {
+        'std': PageResizeStandard.legal,
+        'label': 'Legal',
+        'desc': '8.5 × 14 in',
+      },
       {'std': PageResizeStandard.a3, 'label': 'A3', 'desc': '297 × 420 mm'},
       {'std': PageResizeStandard.a5, 'label': 'A5', 'desc': '148 × 210 mm'},
-      {'std': PageResizeStandard.custom, 'label': 'Custom', 'desc': 'User Defined'},
+      {
+        'std': PageResizeStandard.custom,
+        'label': 'Custom',
+        'desc': 'User Defined',
+      },
     ];
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Target Paper Format',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -421,10 +455,14 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: isSelected ? AppColors.primarySoft : AppColors.surfaceMuted,
+                    color: isSelected
+                        ? AppColors.primarySoft
+                        : AppColors.surfaceMutedColor(context),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isSelected ? AppColors.primary : Colors.transparent,
+                      color: isSelected
+                          ? AppColors.primary
+                          : Colors.transparent,
                       width: 2,
                     ),
                   ),
@@ -436,7 +474,9 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.textColor(context),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -444,7 +484,9 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
                         item['desc'] as String,
                         style: TextStyle(
                           fontSize: 10,
-                          color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.textSecondaryColor(context),
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -460,15 +502,18 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
               children: [
                 Expanded(
                   child: TextField(
+                    style: TextStyle(color: AppColors.textColor(context)),
                     controller: _customWidthController,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: 'Width (pt)',
                       filled: true,
-                      fillColor: AppColors.surfaceMuted,
+                      fillColor: AppColors.inputFillColor(context),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(
+                          color: AppColors.borderColor(context),
+                        ),
                       ),
                     ),
                     onChanged: (_) => setState(() {}),
@@ -477,15 +522,18 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextField(
+                    style: TextStyle(color: AppColors.textColor(context)),
                     controller: _customHeightController,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: 'Height (pt)',
                       filled: true,
-                      fillColor: AppColors.surfaceMuted,
+                      fillColor: AppColors.inputFillColor(context),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(
+                          color: AppColors.borderColor(context),
+                        ),
                       ),
                     ),
                     onChanged: (_) => setState(() {}),
@@ -497,10 +545,20 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
           const SizedBox(height: 12),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Preserve Landscape / Portrait',
-                style: TextStyle(fontSize: 14, color: AppColors.textPrimary)),
-            subtitle: const Text('Keeps existing page orientations automatically',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            title: Text(
+              'Preserve Landscape / Portrait',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textColor(context),
+              ),
+            ),
+            subtitle: Text(
+              'Keeps existing page orientations automatically',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
+            ),
             value: _preserveOrientation,
             activeThumbColor: AppColors.primary,
             onChanged: (val) => setState(() => _preserveOrientation = val),
@@ -532,19 +590,19 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Content Scaling Mode',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -560,10 +618,14 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primarySoft : AppColors.surfaceMuted,
+                      color: isSelected
+                          ? AppColors.primarySoft
+                          : AppColors.surfaceMutedColor(context),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isSelected ? AppColors.primary : Colors.transparent,
+                        color: isSelected
+                            ? AppColors.primary
+                            : Colors.transparent,
                         width: 1.5,
                       ),
                     ),
@@ -571,8 +633,12 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(
-                          isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                          color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                          isSelected
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_off,
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.textSecondaryColor(context),
                           size: 20,
                         ),
                         const SizedBox(width: 10),
@@ -585,13 +651,18 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.textColor(context),
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 item['desc'] as String,
-                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondaryColor(context),
+                                ),
                               ),
                             ],
                           ),
@@ -653,7 +724,10 @@ class _ResizePdfScreenState extends State<ResizePdfScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.6),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.6,
+                ),
               ),
             ),
           ),

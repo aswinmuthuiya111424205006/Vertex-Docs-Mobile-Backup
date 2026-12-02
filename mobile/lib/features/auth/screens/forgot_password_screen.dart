@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -62,10 +62,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         // Transition to ResetPasswordScreen with email and optional devCode prefilled
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (ctx) => ResetPasswordScreen(
-              email: email,
-              initialCode: devCode,
-            ),
+            builder: (ctx) =>
+                ResetPasswordScreen(email: email, initialCode: devCode),
           ),
         );
       } else {
@@ -87,14 +85,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: AppColors.primary,
+            color: AppColors.primaryColor(context),
             size: 20,
           ),
           onPressed: () => Navigator.of(context).pop(),
@@ -103,14 +101,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20.0,
+              vertical: 16.0,
+            ),
             child: Container(
               constraints: const BoxConstraints(maxWidth: 440),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x0E081B3A),
@@ -128,24 +129,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     const VertexLogo(size: 60, showText: false),
                     const SizedBox(height: 20),
 
-                    const Text(
+                    Text(
                       'Reset Your Password',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                        color: AppColors.primaryColor(context),
                         letterSpacing: -0.5,
                       ),
                     ),
                     const SizedBox(height: 8),
 
-                    const Text(
+                    Text(
                       'Enter your registered email address and we will dispatch a secure single-use verification code.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                         height: 1.45,
                       ),
                     ),
@@ -180,31 +181,32 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
                     // Direct shortcut to code entry if user already has code
                     OutlinedButton.icon(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.key_rounded,
                         size: 16,
-                        color: AppColors.accentViolet,
+                        color: AppColors.primaryColor(context),
                       ),
-                      label: const Text(
+                      label: Text(
                         'Already Have a Code? Enter Here',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.accentViolet,
+                          color: AppColors.primaryColor(context),
                         ),
                       ),
                       onPressed: () {
-                        final currentEmail = _emailController.text.trim().toLowerCase();
+                        final currentEmail = _emailController.text
+                            .trim()
+                            .toLowerCase();
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (ctx) => ResetPasswordScreen(
-                              email: currentEmail,
-                            ),
+                            builder: (ctx) =>
+                                ResetPasswordScreen(email: currentEmail),
                           ),
                         );
                       },
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide(color: AppColors.borderColor(context)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -216,17 +218,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     // Return to Login Link
                     Center(
                       child: TextButton.icon(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.arrow_back_rounded,
                           size: 16,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryColor(context),
                         ),
-                        label: const Text(
+                        label: Text(
                           'Back to Sign In',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                         onPressed: () => Navigator.of(context).pop(),

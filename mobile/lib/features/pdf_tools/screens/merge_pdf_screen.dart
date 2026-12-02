@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -32,6 +34,7 @@ class _SelectedPdfItem {
   final int pageCount;
   final String sourceLabel; // 'Local Vault' or 'Phone Storage'
   final bool isEncrypted;
+  final String sourceIdentifier;
   String? password;
 
   _SelectedPdfItem({
@@ -41,8 +44,9 @@ class _SelectedPdfItem {
     required this.pageCount,
     this.sourceLabel = 'Phone Storage',
     this.isEncrypted = false,
+    String? sourceIdentifier,
     this.password,
-  });
+  }) : sourceIdentifier = sourceIdentifier ?? file.path;
 
   _SelectedPdfItem copyWith({
     String? password,
@@ -56,6 +60,7 @@ class _SelectedPdfItem {
       pageCount: pageCount ?? this.pageCount,
       sourceLabel: sourceLabel,
       isEncrypted: isEncrypted ?? this.isEncrypted,
+      sourceIdentifier: sourceIdentifier,
       password: password ?? this.password,
     );
   }
@@ -64,6 +69,9 @@ class _SelectedPdfItem {
 class MergePdfScreen extends StatefulWidget {
   final List<File>? initialFiles;
   const MergePdfScreen({super.key, this.initialFiles});
+
+  @visibleForTesting
+  static Future<List<PlatformFile>> Function()? pickPhoneFilesOverride;
 
   @override
   State<MergePdfScreen> createState() => _MergePdfScreenState();
@@ -85,8 +93,16 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
   // Intelligent analysis state
   ComprehensiveMergeAnalysis? _analysis;
   bool _isAnalyzing = false;
-  final Set<String> _excludedDuplicateKeys = {}; // Keys of "$targetFileIndex-$targetPageIndex"
-  bool _showAnalysisDetails = true;
+  final Set<String> _excludedDuplicateKeys =
+      {}; // Keys of "$targetFileIndex-$targetPageIndex"
+  bool _showAnalysisDetails = false;
+  int _rebuildCount = 0;
+
+  void _logDebug(String message) {
+    if (kDebugMode) {
+      debugPrint('[MergePdfDebug] $message');
+    }
+  }
 
   @override
   void initState() {
@@ -172,7 +188,9 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
             final docAnalysis = analysis.documentAnalyses[i];
             if (i < _selectedFiles.length) {
               if (docAnalysis.isEncrypted && !_selectedFiles[i].isEncrypted) {
-                _selectedFiles[i] = _selectedFiles[i].copyWith(isEncrypted: true);
+                _selectedFiles[i] = _selectedFiles[i].copyWith(
+                  isEncrypted: true,
+                );
               }
               if (docAnalysis.isValid && docAnalysis.pageCount > 0) {
                 _selectedFiles[i] = _selectedFiles[i].copyWith(
@@ -215,18 +233,28 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
       alreadySelectedPaths: alreadyPaths,
     );
 
+    _logDebug('LocalVault picker returned ${selectedDocs?.length ?? 0} doc(s)');
     if (selectedDocs == null || selectedDocs.isEmpty || !mounted) return;
 
     final newItems = <_SelectedPdfItem>[];
     for (final doc in selectedDocs) {
       if (doc.storagePath == null) continue;
       final file = File(doc.storagePath!);
-      if (!await file.exists()) continue;
+      final exists = await file.exists();
+      if (!exists) {
+        _logDebug('LocalVault file missing on disk: name=${doc.fileName}');
+        continue;
+      }
 
       if (_selectedFiles.any((item) => item.file.path == file.path)) continue;
 
       final singleAnalysis = await MergePdfEngine.analyzeSingleDocument(file);
       final size = await file.length();
+
+      _logDebug(
+        'LocalVault accepted: name=${doc.fileName}, valid=${singleAnalysis.isValid}, '
+        'encrypted=${singleAnalysis.isEncrypted}, pages=${singleAnalysis.pageCount}, size=$size',
+      );
 
       newItems.add(
         _SelectedPdfItem(
@@ -245,61 +273,176 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
         _selectedFiles.addAll(newItems);
         _screenState = MergeScreenState.filesSelected;
       });
+      _logDebug(
+        'LocalVault state updated: added=${newItems.length}, totalSelected=${_selectedFiles.length}',
+      );
       _refreshDocumentAnalysis();
     }
+  }
+
+  /// Copies a picked [PlatformFile] (including Android content:// URIs with null path)
+  /// into an app-accessible temporary directory, preserving the filename.
+  Future<File> _materializePickedPdf(
+    PlatformFile platformFile,
+    int batchIndex,
+  ) async {
+    final directPath = platformFile.path;
+    if (directPath != null && directPath.isNotEmpty) {
+      final directFile = File(directPath);
+      if (await directFile.exists() && await directFile.length() > 0) {
+        _logDebug(
+          'URI/path handling: using accessible direct path for ${platformFile.name}',
+        );
+        return directFile;
+      }
+    }
+
+    // Copy via PlatformFile stream/bytes (handles Android content:// URIs where path is null)
+    final tempRoot = await getTemporaryDirectory();
+    final cacheDir = Directory('${tempRoot.path}/merge_pdf_cache');
+    if (!await cacheDir.exists()) {
+      await cacheDir.create(recursive: true);
+    }
+
+    final safeName = platformFile.name.replaceAll(
+      RegExp(r'[^a-zA-Z0-9._-]'),
+      '_',
+    );
+    final ensuredPdfName = safeName.toLowerCase().endsWith('.pdf')
+        ? safeName
+        : '$safeName.pdf';
+    final destFile = File(
+      '${cacheDir.path}/${DateTime.now().millisecondsSinceEpoch}_${batchIndex}_$ensuredPdfName',
+    );
+
+    final sink = destFile.openWrite();
+    int copiedBytes = 0;
+    try {
+      await for (final chunk in platformFile.readAsByteStream()) {
+        sink.add(chunk);
+        copiedBytes += chunk.length;
+      }
+      await sink.flush();
+    } catch (streamErr) {
+      await sink.close();
+      _logDebug(
+        'ByteStream copy failed for ${platformFile.name}, trying readAsBytes: $streamErr',
+      );
+      final bytes = await platformFile.readAsBytes();
+      await destFile.writeAsBytes(bytes, flush: true);
+      copiedBytes = bytes.length;
+    } finally {
+      try {
+        await sink.close();
+      } catch (_) {}
+    }
+
+    if (!await destFile.exists() || await destFile.length() == 0) {
+      throw FileSystemException(
+        'Copied PDF file is empty or missing',
+        destFile.path,
+      );
+    }
+
+    _logDebug('Copied ${platformFile.name} to temp cache ($copiedBytes bytes)');
+    return destFile;
   }
 
   /// Selects PDFs from device storage using native file picker
   Future<void> _pickFromPhoneStorage() async {
     try {
-      final pickedFiles = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
+      _logDebug(
+        'Launching phone file picker (current selected=${_selectedFiles.length})',
       );
+      final pickedFiles = MergePdfScreen.pickPhoneFilesOverride != null
+          ? await MergePdfScreen.pickPhoneFilesOverride!()
+          : await FilePicker.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: ['pdf'],
+            );
 
-      if (pickedFiles.isEmpty || !mounted) return;
+      _logDebug('Phone picker returned ${pickedFiles.length} file(s)');
+      if (pickedFiles.isEmpty || !mounted) {
+        _logDebug(
+          'Phone picker cancelled or widget unmounted; keeping ${_selectedFiles.length} file(s)',
+        );
+        return;
+      }
 
       final newItems = <_SelectedPdfItem>[];
       final invalidFiles = <String>[];
+      final beforeCount = _selectedFiles.length;
 
-      for (final platformFile in pickedFiles) {
-        if (platformFile.path == null) continue;
-        final file = File(platformFile.path!);
+      for (int i = 0; i < pickedFiles.length; i++) {
+        final platformFile = pickedFiles[i];
+        try {
+          final ext = platformFile.extension?.toLowerCase();
+          final hasPath =
+              platformFile.path != null && platformFile.path!.isNotEmpty;
+          final reportedSize = platformFile.lengthSync();
+          _logDebug(
+            'Picked[$i]: name=${platformFile.name}, ext=$ext, scheme=${platformFile.uri.scheme}, '
+            'hasPath=$hasPath, reportedSize=$reportedSize',
+          );
 
-        if (!await file.exists()) {
-          invalidFiles.add(platformFile.name);
-          continue;
+          // Validate extension (allow .pdf name or pdf extension metadata; engine verifies %PDF- header)
+          if (!platformFile.name.toLowerCase().endsWith('.pdf') &&
+              ext != 'pdf') {
+            invalidFiles.add('${platformFile.name} (not a PDF)');
+            continue;
+          }
+
+          final sourceId = platformFile.uri.toString().isNotEmpty
+              ? platformFile.uri.toString()
+              : (platformFile.path ?? platformFile.name);
+
+          // Avoid duplicates in file list
+          if (_selectedFiles.any((item) => item.sourceIdentifier == sourceId) ||
+              newItems.any((item) => item.sourceIdentifier == sourceId)) {
+            _logDebug('Skipped duplicate file: ${platformFile.name}');
+            continue;
+          }
+
+          final file = await _materializePickedPdf(platformFile, i);
+          final int fileSize = await file.length();
+          final singleAnalysis = await MergePdfEngine.analyzeSingleDocument(
+            file,
+          );
+
+          if (!singleAnalysis.isValid && !singleAnalysis.isEncrypted) {
+            _logDebug(
+              'Phone picker rejected invalid PDF: name=${platformFile.name}, error=${singleAnalysis.validationError}',
+            );
+            invalidFiles.add(
+              '${platformFile.name} (${singleAnalysis.validationError ?? "invalid"})',
+            );
+            continue;
+          }
+
+          _logDebug(
+            'Phone picker accepted: name=${platformFile.name}, pages=${singleAnalysis.pageCount}, size=$fileSize',
+          );
+
+          newItems.add(
+            _SelectedPdfItem(
+              file: file,
+              name: platformFile.name,
+              sizeBytes: fileSize,
+              pageCount: singleAnalysis.isValid ? singleAnalysis.pageCount : 1,
+              sourceLabel: 'Phone Storage',
+              isEncrypted: singleAnalysis.isEncrypted,
+              sourceIdentifier: sourceId,
+            ),
+          );
+        } catch (fileErr, st) {
+          _logDebug(
+            'Error processing picked file ${platformFile.name}: $fileErr\n$st',
+          );
+          invalidFiles.add('${platformFile.name} (unreadable)');
         }
-
-        // Validate extension
-        if (!platformFile.name.toLowerCase().endsWith('.pdf')) {
-          invalidFiles.add('${platformFile.name} (not a PDF)');
-          continue;
-        }
-
-        // Avoid duplicates in file list
-        if (_selectedFiles.any((item) => item.file.path == file.path)) continue;
-
-        int fileSize = await file.length();
-        final singleAnalysis = await MergePdfEngine.analyzeSingleDocument(file);
-
-        if (!singleAnalysis.isValid && !singleAnalysis.isEncrypted) {
-          invalidFiles.add('${platformFile.name} (${singleAnalysis.validationError ?? "invalid"})');
-          continue;
-        }
-
-        newItems.add(
-          _SelectedPdfItem(
-            file: file,
-            name: platformFile.name,
-            sizeBytes: fileSize,
-            pageCount: singleAnalysis.isValid ? singleAnalysis.pageCount : 1,
-            sourceLabel: 'Phone Storage',
-            isEncrypted: singleAnalysis.isEncrypted,
-          ),
-        );
       }
 
+      if (!mounted) return;
       setState(() {
         if (invalidFiles.isNotEmpty) {
           _errorMessage =
@@ -311,11 +454,21 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
         }
       });
 
-      _refreshDocumentAnalysis();
-    } catch (e) {
-      setState(() {
-        _errorMessage = 'Could not access device storage: $e';
-      });
+      _logDebug(
+        'Phone picker state updated: before=$beforeCount, added=${newItems.length}, '
+        'invalid=${invalidFiles.length}, after=${_selectedFiles.length}',
+      );
+
+      if (newItems.isNotEmpty) {
+        _refreshDocumentAnalysis();
+      }
+    } catch (e, st) {
+      _logDebug('Phone picker exception: $e\n$st');
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Could not access device storage: $e';
+        });
+      }
     }
   }
 
@@ -371,9 +524,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
         syncStatus: SyncStatus.localOnly,
       );
       Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PdfPreviewScreen(document: doc),
-        ),
+        MaterialPageRoute(builder: (_) => PdfPreviewScreen(document: doc)),
       );
     }
   }
@@ -493,7 +644,10 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                     const SizedBox(height: 6),
                     const Text(
                       'The following pages share identical dimensions and text fingerprints. Check the box to omit duplicates from the merged output.',
-                      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Flexible(
@@ -503,8 +657,9 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                         separatorBuilder: (_, _) => const Divider(),
                         itemBuilder: (c, idx) {
                           final cand = candidates[idx];
-                          final isExcluded =
-                              _excludedDuplicateKeys.contains(cand.uniqueKey);
+                          final isExcluded = _excludedDuplicateKeys.contains(
+                            cand.uniqueKey,
+                          );
                           return CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
                             title: Text(
@@ -573,10 +728,13 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
     }
 
     // Check for any unresolved password-protected files
-    final locked = _selectedFiles.where((f) => f.isEncrypted && (f.password == null || f.password!.isEmpty));
+    final locked = _selectedFiles.where(
+      (f) => f.isEncrypted && (f.password == null || f.password!.isEmpty),
+    );
     if (locked.isNotEmpty) {
       setState(() {
-        _errorMessage = 'File "${locked.first.name}" is password protected. Please tap the lock icon to supply the password.';
+        _errorMessage =
+            'File "${locked.first.name}" is password protected. Please tap the lock icon to supply the password.';
       });
       return;
     }
@@ -650,7 +808,8 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
       document: result.document,
       operationName: 'Merge PDF',
       successTitle: 'PDFs Merged Successfully!',
-      successDescription: 'Saved privately to your Local Vault. No cloud quota was used.',
+      successDescription:
+          'Saved privately to your Local Vault. No cloud quota was used.',
       pageCount: result.telemetry.outputPageCount,
       customMetrics: {
         'Merged Files': '${result.telemetry.inputFilesCount} PDFs',
@@ -663,8 +822,14 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _rebuildCount++;
+    _logDebug(
+      'build #$_rebuildCount: screenState=$_screenState, selectedCount=${_selectedFiles.length}, '
+      'isProcessing=$_isProcessing, showEmpty=${_selectedFiles.isEmpty}, viewportHeight=${MediaQuery.of(context).size.height}',
+    );
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text('Merge PDF'),
         actions: [
@@ -800,10 +965,17 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                             _processingStep = 'Cancelling merge operation...';
                           });
                         },
-                        icon: const Icon(Icons.cancel_outlined, size: 16, color: AppColors.error),
+                        icon: const Icon(
+                          Icons.cancel_outlined,
+                          size: 16,
+                          color: AppColors.error,
+                        ),
                         label: const Text(
                           'Cancel Merge',
-                          style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            color: AppColors.error,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -846,12 +1018,12 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Select at least 2 PDF documents to merge them into a single consolidated file.\nFast, 100% private, and processed locally on your phone.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryColor(context),
                 height: 1.5,
               ),
             ),
@@ -863,7 +1035,10 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
               runSpacing: 8,
               alignment: WrapAlignment.center,
               children: [
-                _buildPill(Icons.drag_indicator_rounded, 'Drag & Drop Ordering'),
+                _buildPill(
+                  Icons.drag_indicator_rounded,
+                  'Drag & Drop Ordering',
+                ),
                 _buildPill(Icons.find_replace_rounded, 'Duplicate Detection'),
                 _buildPill(Icons.crop_rotate_rounded, 'Mixed Page Formats'),
                 _buildPill(Icons.lock_outline_rounded, 'Zero Cloud Upload'),
@@ -876,7 +1051,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
               icon: const Icon(Icons.add_rounded),
               label: const Text('Add PDF Files'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: AppColors.primaryColor(context),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 28,
@@ -892,24 +1067,24 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.surfaceMuted,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(
                     Icons.offline_pin_rounded,
-                    color: AppColors.success,
+                    color: AppColors.primaryColor(context),
                     size: 20,
                   ),
-                  SizedBox(width: 12),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'Local document processing: Works offline without subscription or cloud quota.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                   ),
@@ -926,21 +1101,21 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.lightPurple,
+        color: AppColors.primaryColor(context).withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppColors.primary),
+          Icon(icon, size: 14, color: AppColors.primaryColor(context)),
           const SizedBox(width: 6),
           Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: AppColors.primary,
+              color: AppColors.primaryColor(context),
             ),
           ),
         ],
@@ -949,209 +1124,241 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
   }
 
   Widget _buildFileListAndConfig() {
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Title Configuration Card
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _logDebug(
+          'listConstraints: maxW=${constraints.maxWidth.toStringAsFixed(1)}, '
+          'maxH=${constraints.maxHeight.toStringAsFixed(1)}, '
+          'selectedCount=${_selectedFiles.length}',
+        );
+
+        final primaryColor = AppColors.primaryColor(context);
+        final cardColor = AppColors.surfaceCardColor(context);
+        final borderColor = AppColors.borderColor(context);
+        final textSecondary = AppColors.textSecondaryColor(context);
+        final mutedSurface = AppColors.surfaceMutedColor(context);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Files Header & Add More (always visible at the top)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Output Document Title',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Files to Merge (${_selectedFiles.length})',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: primaryColor,
+                              ),
+                            ),
+                            Text(
+                              '${FileUtils.formatBytes(_totalSizeBytes)}  •  ~$_totalEstimatedPages total pages',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _titleController,
-                        decoration: InputDecoration(
-                          hintText: 'Enter merged document title',
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.surfaceMuted,
-                          border: OutlineInputBorder(
+                      const SizedBox(width: 8),
+                      ElevatedButton.icon(
+                        onPressed: _showFileSourceChooser,
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Add More'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: mutedSurface,
+                          foregroundColor: primaryColor,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide.none,
+                            side: BorderSide(color: borderColor),
                           ),
-                          suffixText: '.pdf',
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 16),
-
-                // Intelligent Analysis Card (When available)
-                if (_analysis != null) ...[
-                  _buildIntelligentAnalysisCard(),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.touch_app_outlined,
+                        size: 14,
+                        color: primaryColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Drag items or use arrows to reorder merge sequence',
+                          style: TextStyle(fontSize: 12, color: textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
+              ),
+            ),
 
-                // Files Header
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // Reorderable List of Selected PDF File Cards
+            Expanded(
+              child: ReorderableListView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                buildDefaultDragHandles: false,
+                itemCount: _selectedFiles.length,
+                proxyDecorator: (child, index, animation) {
+                  return Material(
+                    elevation: 6,
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    child: child,
+                  );
+                },
+                onReorderItem: (oldIndex, newIndex) {
+                  setState(() {
+                    final item = _selectedFiles.removeAt(oldIndex);
+                    _selectedFiles.insert(newIndex, item);
+                  });
+                  _refreshDocumentAnalysis();
+                },
+                itemBuilder: (context, index) {
+                  final item = _selectedFiles[index];
+                  return _buildFileCard(item, index);
+                },
+                footer: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
+                    if (_selectedFiles.length < 2)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 12),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.info_outline_rounded,
+                                color: Color(0xFFD97706),
+                                size: 20,
+                              ),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Select at least 1 more PDF file to enable merging.',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF92400E),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: borderColor),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Files to Merge (${_selectedFiles.length})',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
+                            'Output Document Title',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: primaryColor,
                             ),
                           ),
-                          Text(
-                            '${FileUtils.formatBytes(_totalSizeBytes)}  •  ~$_totalEstimatedPages total pages',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _titleController,
+                            style: TextStyle(
+                              color: AppColors.textColor(context),
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Enter merged document title',
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              filled: true,
+                              fillColor: mutedSurface,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide.none,
+                              ),
+                              suffixText: '.pdf',
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      onPressed: _showFileSourceChooser,
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Add More'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.surfaceMuted,
-                        foregroundColor: AppColors.primary,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: const BorderSide(color: AppColors.border),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // Drag to reorder hint
-                const Row(
-                  children: [
-                    Icon(Icons.touch_app_outlined, size: 14, color: AppColors.accentViolet),
-                    SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Drag items or use arrows to reorder merge sequence',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-              ],
-            ),
-          ),
-        ),
-
-        // Reorderable List of Files rendered via first-class SliverReorderableList
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverReorderableList(
-            itemCount: _selectedFiles.length,
-            onReorderItem: (oldIndex, newIndex) {
-              setState(() {
-                final item = _selectedFiles.removeAt(oldIndex);
-                _selectedFiles.insert(newIndex, item);
-              });
-              _refreshDocumentAnalysis();
-            },
-            itemBuilder: (context, index) {
-              final item = _selectedFiles[index];
-              return _buildFileCard(item, index);
-            },
-          ),
-        ),
-
-        if (_selectedFiles.length < 2)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            sliver: SliverToBoxAdapter(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      color: Color(0xFFD97706),
-                      size: 20,
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Select at least 1 more PDF file to enable merging.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF92400E),
-                        ),
-                      ),
-                    ),
+                    if (_analysis != null) ...[
+                      const SizedBox(height: 16),
+                      _buildIntelligentAnalysisCard(),
+                    ],
                   ],
                 ),
               ),
             ),
-          ),
-
-        const SliverPadding(
-          padding: EdgeInsets.only(bottom: 24),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 
   Widget _buildFileCard(_SelectedPdfItem item, int index) {
+    _logDebug(
+      'constructing file card index=$index name=${item.name} size=${item.sizeBytes} pages=${item.pageCount}',
+    );
     final isFirst = index == 0;
     final isLast = index == _selectedFiles.length - 1;
+    final isDark = AppColors.isDarkMode(context);
+    final primaryColor = AppColors.primaryColor(context);
+    final cardColor = AppColors.surfaceCardColor(context);
+    final borderColor = AppColors.borderColor(context);
+    final textSecondary = AppColors.textSecondaryColor(context);
+    final mutedSurface = AppColors.surfaceMutedColor(context);
 
     return Container(
       key: ValueKey(item.file.path),
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: borderColor),
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x06000000),
+                  blurRadius: 6,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -1167,15 +1374,15 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                   height: 24,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
+                    color: primaryColor.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: Text(
                     '${index + 1}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
+                      color: primaryColor,
                     ),
                   ),
                 ),
@@ -1204,12 +1411,12 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                 children: [
                   Text(
                     item.name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: AppColors.textColor(context),
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -1220,24 +1427,24 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                     children: [
                       Text(
                         FileUtils.formatBytes(item.sizeBytes),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const Text(
+                      Text(
                         '•',
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textMuted,
+                          color: AppColors.textMutedColor(context),
                         ),
                       ),
                       Text(
                         '${item.pageCount} ${item.pageCount == 1 ? "page" : "pages"}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -1248,13 +1455,13 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: item.sourceLabel == 'Local Vault'
-                              ? const Color(0xFFEFF6FF)
-                              : AppColors.surfaceMuted,
+                              ? primaryColor.withValues(alpha: 0.12)
+                              : mutedSurface,
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(
                             color: item.sourceLabel == 'Local Vault'
-                                ? const Color(0xFFBFDBFE)
-                                : AppColors.border,
+                                ? primaryColor.withValues(alpha: 0.3)
+                                : borderColor,
                             width: 0.5,
                           ),
                         ),
@@ -1264,8 +1471,8 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
                             color: item.sourceLabel == 'Local Vault'
-                                ? AppColors.accentViolet
-                                : AppColors.textSecondary,
+                                ? primaryColor
+                                : textSecondary,
                           ),
                         ),
                       ),
@@ -1276,9 +1483,13 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                     GestureDetector(
                       onTap: () => _promptPasswordForFile(index),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
-                          color: item.password != null && item.password!.isNotEmpty
+                          color:
+                              item.password != null && item.password!.isNotEmpty
                               ? const Color(0xFFDEF7EC)
                               : const Color(0xFFFDF6B2),
                           borderRadius: BorderRadius.circular(4),
@@ -1291,7 +1502,9 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                                   ? Icons.lock_open_rounded
                                   : Icons.lock_rounded,
                               size: 11,
-                              color: item.password != null && item.password!.isNotEmpty
+                              color:
+                                  item.password != null &&
+                                      item.password!.isNotEmpty
                                   ? AppColors.success
                                   : const Color(0xFF9F580A),
                             ),
@@ -1303,7 +1516,9 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: item.password != null && item.password!.isNotEmpty
+                                color:
+                                    item.password != null &&
+                                        item.password!.isNotEmpty
                                     ? AppColors.success
                                     : const Color(0xFF9F580A),
                               ),
@@ -1332,7 +1547,10 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                         color: AppColors.accentViolet,
                       ),
                       tooltip: 'Preview PDF',
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
                       padding: EdgeInsets.zero,
                       onPressed: () => _previewItem(item),
                     ),
@@ -1343,7 +1561,10 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                         color: AppColors.error,
                       ),
                       tooltip: 'Remove',
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
                       padding: EdgeInsets.zero,
                       onPressed: () => _removeFile(index),
                     ),
@@ -1356,17 +1577,30 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                       IconButton(
                         icon: const Icon(Icons.arrow_upward_rounded, size: 18),
                         tooltip: 'Move Up',
-                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                        constraints: const BoxConstraints(
+                          minWidth: 26,
+                          minHeight: 26,
+                        ),
                         padding: EdgeInsets.zero,
-                        color: !isFirst ? AppColors.primary : AppColors.disabledForeground,
+                        color: !isFirst
+                            ? AppColors.primary
+                            : AppColors.disabledForeground,
                         onPressed: !isFirst ? () => _moveFileUp(index) : null,
                       ),
                       IconButton(
-                        icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                        icon: const Icon(
+                          Icons.arrow_downward_rounded,
+                          size: 18,
+                        ),
                         tooltip: 'Move Down',
-                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                        constraints: const BoxConstraints(
+                          minWidth: 26,
+                          minHeight: 26,
+                        ),
                         padding: EdgeInsets.zero,
-                        color: !isLast ? AppColors.primary : AppColors.disabledForeground,
+                        color: !isLast
+                            ? AppColors.primary
+                            : AppColors.disabledForeground,
                         onPressed: !isLast ? () => _moveFileDown(index) : null,
                       ),
                     ],
@@ -1399,15 +1633,16 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
-            onTap: () => setState(() => _showAnalysisDetails = !_showAnalysisDetails),
+            onTap: () =>
+                setState(() => _showAnalysisDetails = !_showAnalysisDetails),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -1419,7 +1654,11 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                       color: AppColors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.primary),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   const Expanded(
@@ -1436,11 +1675,16 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                     const SizedBox(
                       width: 14,
                       height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primary,
+                      ),
                     )
                   else
                     Icon(
-                      _showAnalysisDetails ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                      _showAnalysisDetails
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
                       color: AppColors.textSecondary,
                     ),
                 ],
@@ -1460,16 +1704,30 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                     runSpacing: 8,
                     children: [
                       _buildAnalysisBadge(
-                        a.hasMixedOrientations ? Icons.crop_rotate_rounded : Icons.portrait_rounded,
-                        a.hasMixedOrientations ? 'Mixed Orientations' : 'Uniform Orientation',
-                        a.hasMixedOrientations ? const Color(0xFFFDF6B2) : AppColors.surfaceMuted,
-                        a.hasMixedOrientations ? const Color(0xFF9F580A) : AppColors.primary,
+                        a.hasMixedOrientations
+                            ? Icons.crop_rotate_rounded
+                            : Icons.portrait_rounded,
+                        a.hasMixedOrientations
+                            ? 'Mixed Orientations'
+                            : 'Uniform Orientation',
+                        a.hasMixedOrientations
+                            ? const Color(0xFFFDF6B2)
+                            : AppColors.surfaceMuted,
+                        a.hasMixedOrientations
+                            ? const Color(0xFF9F580A)
+                            : AppColors.primary,
                       ),
                       _buildAnalysisBadge(
-                        a.hasMixedSizes ? Icons.aspect_ratio_rounded : Icons.straighten_rounded,
+                        a.hasMixedSizes
+                            ? Icons.aspect_ratio_rounded
+                            : Icons.straighten_rounded,
                         a.hasMixedSizes ? 'Mixed Formats' : 'Uniform Page Size',
-                        a.hasMixedSizes ? const Color(0xFFFDF6B2) : AppColors.surfaceMuted,
-                        a.hasMixedSizes ? const Color(0xFF9F580A) : AppColors.primary,
+                        a.hasMixedSizes
+                            ? const Color(0xFFFDF6B2)
+                            : AppColors.surfaceMuted,
+                        a.hasMixedSizes
+                            ? const Color(0xFF9F580A)
+                            : AppColors.primary,
                       ),
                       if (a.potentialBlankPagesCount > 0)
                         _buildAnalysisBadge(
@@ -1493,12 +1751,19 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFD97706)),
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            size: 18,
+                            color: Color(0xFFD97706),
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               '${a.duplicateCandidates.length} duplicate page candidate(s) found across files.',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF92400E),
+                              ),
                             ),
                           ),
                           TextButton(
@@ -1507,7 +1772,13 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                               visualDensity: VisualDensity.compact,
                               foregroundColor: AppColors.primary,
                             ),
-                            child: const Text('Review', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                            child: const Text(
+                              'Review',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -1526,7 +1797,11 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.sort_by_alpha_rounded, size: 18, color: AppColors.primary),
+                          const Icon(
+                            Icons.sort_by_alpha_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -1534,25 +1809,44 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                               children: [
                                 Text(
                                   a.recommendation!.title,
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
                                 Text(
                                   a.recommendation!.reason,
-                                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                           ElevatedButton(
-                            onPressed: () => _applyRecommendation(a.recommendation!),
+                            onPressed: () =>
+                                _applyRecommendation(a.recommendation!),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
                               visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
-                            child: const Text('Apply', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                            child: const Text(
+                              'Apply',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -1598,19 +1892,19 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        border: Border(top: BorderSide(color: AppColors.borderColor(context))),
       ),
       child: SafeArea(
         top: false,
         child: ElevatedButton(
           onPressed: canMerge ? _executeMerge : null,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            disabledBackgroundColor: AppColors.disabledBackground,
+            backgroundColor: AppColors.primaryColor(context),
+            disabledBackgroundColor: AppColors.disabledBackgroundColor(context),
             foregroundColor: Colors.white,
-            disabledForegroundColor: AppColors.disabledForeground,
+            disabledForegroundColor: AppColors.disabledForegroundColor(context),
             minimumSize: const Size.fromHeight(52),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -1643,14 +1937,20 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                   color: canMerge ? Colors.white : AppColors.disabledForeground,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  hasEnoughFiles
-                      ? 'Merge ${_selectedFiles.length} PDF Files'
-                      : 'Select at least 2 files',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: canMerge ? Colors.white : AppColors.disabledForeground,
+                Flexible(
+                  child: Text(
+                    hasEnoughFiles
+                        ? 'Merge ${_selectedFiles.length} PDF Files'
+                        : 'Select at least 2 files',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: canMerge
+                          ? Colors.white
+                          : AppColors.disabledForeground,
+                    ),
                   ),
                 ),
               ],

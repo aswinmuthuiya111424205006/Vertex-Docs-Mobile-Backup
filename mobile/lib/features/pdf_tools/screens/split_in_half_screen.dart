@@ -29,11 +29,7 @@ class SplitInHalfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const SplitInHalfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const SplitInHalfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<SplitInHalfScreen> createState() => _SplitInHalfScreenState();
@@ -55,7 +51,11 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -80,7 +80,8 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
     final choice = await PdfSourceSelectionSheet.show(
       context,
       title: 'Select PDF to Split in Half',
-      subtitle: 'Divide large documents or bisect scanned two-page booklet spreads.',
+      subtitle:
+          'Divide large documents or bisect scanned two-page booklet spreads.',
     );
     if (choice == null || !mounted) return;
 
@@ -128,7 +129,10 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
         );
 
         if (!mounted) return;
-        final docProvider = Provider.of<DocumentProvider>(context, listen: false);
+        final docProvider = Provider.of<DocumentProvider>(
+          context,
+          listen: false,
+        );
         await docProvider.loadDocuments();
 
         setState(() => _isProcessing = false);
@@ -139,7 +143,8 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
           title: 'Split in Half Complete!',
           subtitle: 'Generated Part 1 and Part 2 saved to Local Vault.',
           documents: result.documents,
-          executionTelemetry: 'Generated in ${result.telemetry.formattedDuration}',
+          executionTelemetry:
+              'Generated in ${result.telemetry.formattedDuration}',
           onDone: () => Navigator.of(context).pop(),
         );
       } else {
@@ -158,7 +163,10 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
         );
 
         if (!mounted) return;
-        final docProvider = Provider.of<DocumentProvider>(context, listen: false);
+        final docProvider = Provider.of<DocumentProvider>(
+          context,
+          listen: false,
+        );
         await docProvider.loadDocuments();
 
         setState(() => _isProcessing = false);
@@ -167,9 +175,11 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
         MultiDocumentResultSheet.show(
           context,
           title: 'Physical Page Split Complete!',
-          subtitle: 'Each page sliced in half (${result.pageCount} total single pages created).',
+          subtitle:
+              'Each page sliced in half (${result.pageCount} total single pages created).',
           documents: [result.document],
-          executionTelemetry: 'Saved in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
+          executionTelemetry:
+              'Saved in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
           onDone: () => Navigator.of(context).pop(),
         );
       }
@@ -190,14 +200,17 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
     final midpoint = (_pageCount / 2).ceil();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Split in Half',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -207,8 +220,7 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
             DocumentPickerHeroCard(
               icon: Icons.safety_divider_rounded,
               title: 'Split PDF in Half',
-              subtitle:
-                  'Divide a PDF evenly into Part 1 and Part 2, or physically bisect 2-page scanned book spreads into individual single pages.',
+              subtitle: 'Divide a PDF evenly into Part 1 and Part 2, or physically bisect 2-page scanned book spreads into individual single pages.',
               highlightPills: const [
                 'Even Half Partition',
                 'Booklet Left/Right Cut',
@@ -218,7 +230,9 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -246,7 +260,9 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
                   if (_mode == SplitHalfMode.documentParts)
                     _buildDocumentPartsPreview(midpoint)
                   else
-                    _buildCanvasCutPreview(_mode == SplitHalfMode.pageCanvasVertical),
+                    _buildCanvasCutPreview(
+                      _mode == SplitHalfMode.pageCanvasVertical,
+                    ),
                 ],
               ),
             ),
@@ -279,30 +295,36 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Half Splitting Method',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           _buildModeTile(
             mode: SplitHalfMode.documentParts,
             title: 'Document Partition (2 Files)',
-            subtitle: 'Split page count evenly: Pages 1–$halfPageCount vs ${halfPageCount + 1}–$_pageCount',
+            subtitle:
+                'Split page count evenly: Pages 1–$halfPageCount vs ${halfPageCount + 1}–$_pageCount',
             icon: Icons.file_copy_rounded,
           ),
           const SizedBox(height: 8),
           _buildModeTile(
             mode: SplitHalfMode.pageCanvasVertical,
             title: 'Booklet Cut: Left & Right (Vertical)',
-            subtitle: 'Cut each 2-up scanned page vertically into 2 individual pages',
+            subtitle:
+                'Cut each 2-up scanned page vertically into 2 individual pages',
             icon: Icons.vertical_split_rounded,
           ),
           const SizedBox(height: 8),
@@ -332,10 +354,14 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primarySoft : AppColors.surface,
+          color: isSelected
+              ? AppColors.primarySoft
+              : AppColors.surfaceColor(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
+            color: isSelected
+                ? AppColors.primary
+                : AppColors.borderColor(context),
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
@@ -359,20 +385,29 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                      color: isSelected
+                          ? AppColors.primary
+                          : AppColors.textColor(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
                   ),
                 ],
               ),
             ),
             Icon(
-              isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              isSelected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              color: isSelected
+                  ? AppColors.primary
+                  : AppColors.textSecondaryColor(context),
               size: 20,
             ),
           ],
@@ -388,17 +423,21 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Generated Parts Plan',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -409,20 +448,33 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.primarySoft,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.picture_as_pdf_rounded, color: AppColors.primary, size: 32),
+                      const Icon(
+                        Icons.picture_as_pdf_rounded,
+                        color: AppColors.primary,
+                        size: 32,
+                      ),
                       const SizedBox(height: 6),
                       const Text(
                         'Part 1',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
                       ),
                       Text(
                         'Pages 1–$midpoint\n($part1Pages pages)',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
                       ),
                     ],
                   ),
@@ -430,7 +482,11 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 12),
-                child: Icon(Icons.compare_arrows_rounded, color: AppColors.primary, size: 28),
+                child: Icon(
+                  Icons.compare_arrows_rounded,
+                  color: AppColors.primary,
+                  size: 28,
+                ),
               ),
               Expanded(
                 child: Container(
@@ -438,20 +494,33 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.deepPurple.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.deepPurple.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.deepPurple.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.picture_as_pdf_rounded, color: AppColors.deepPurple, size: 32),
+                      const Icon(
+                        Icons.picture_as_pdf_rounded,
+                        color: AppColors.deepPurple,
+                        size: 32,
+                      ),
                       const SizedBox(height: 6),
                       const Text(
                         'Part 2',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.deepPurple),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.deepPurple,
+                        ),
                       ),
                       Text(
                         'Pages ${midpoint + 1}–$_pageCount\n($part2Pages pages)',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
                       ),
                     ],
                   ),
@@ -468,9 +537,9 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -479,8 +548,14 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
           Row(
             children: [
               Text(
-                isVertical ? 'Vertical Centerline Cut' : 'Horizontal Centerline Cut',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                isVertical
+                    ? 'Vertical Centerline Cut'
+                    : 'Horizontal Centerline Cut',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const Spacer(),
               Container(
@@ -491,7 +566,11 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
                 ),
                 child: Text(
                   '${_pageCount * 2} Pages Output',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.success),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.success,
+                  ),
                 ),
               ),
             ],
@@ -502,11 +581,14 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
               width: 180,
               height: 120,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppColors.primary, width: 2),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 8,
+                  ),
                 ],
               ),
               child: Stack(
@@ -514,39 +596,77 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
                   if (isVertical) ...[
                     Align(
                       alignment: Alignment.center,
-                      child: Container(width: 2, height: double.infinity, color: AppColors.error),
+                      child: Container(
+                        width: 2,
+                        height: double.infinity,
+                        color: AppColors.error,
+                      ),
                     ),
                     const Align(
                       alignment: Alignment.centerLeft,
                       child: Padding(
                         padding: EdgeInsets.only(left: 20),
-                        child: Text('Left Page\n(Odd)', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                        child: Text(
+                          'Left Page\n(Odd)',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
                       ),
                     ),
                     const Align(
                       alignment: Alignment.centerRight,
                       child: Padding(
                         padding: EdgeInsets.only(right: 20),
-                        child: Text('Right Page\n(Even)', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.deepPurple)),
+                        child: Text(
+                          'Right Page\n(Even)',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.deepPurple,
+                          ),
+                        ),
                       ),
                     ),
                   ] else ...[
                     Align(
                       alignment: Alignment.center,
-                      child: Container(width: double.infinity, height: 2, color: AppColors.error),
+                      child: Container(
+                        width: double.infinity,
+                        height: 2,
+                        color: AppColors.error,
+                      ),
                     ),
                     const Align(
                       alignment: Alignment.topCenter,
                       child: Padding(
                         padding: EdgeInsets.only(top: 14),
-                        child: Text('Top Page (Slide 1)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                        child: Text(
+                          'Top Page (Slide 1)',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
                       ),
                     ),
                     const Align(
                       alignment: Alignment.bottomCenter,
                       child: Padding(
                         padding: EdgeInsets.only(bottom: 14),
-                        child: Text('Bottom Page (Slide 2)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.deepPurple)),
+                        child: Text(
+                          'Bottom Page (Slide 2)',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.deepPurple,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -559,7 +679,11 @@ class _SplitInHalfScreenState extends State<SplitInHalfScreen> {
             isVertical
                 ? 'Each page will be cut down the center. The left side becomes page 2N-1 and the right side becomes page 2N in the output PDF.'
                 : 'Each page will be cut across the middle. The top half becomes page 2N-1 and the bottom half becomes page 2N in the output PDF.',
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondaryColor(context),
+              height: 1.35,
+            ),
             textAlign: TextAlign.center,
           ),
         ],

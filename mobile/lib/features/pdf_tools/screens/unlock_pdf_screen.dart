@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,11 +17,7 @@ class UnlockPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const UnlockPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const UnlockPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<UnlockPdfScreen> createState() => _UnlockPdfScreenState();
@@ -103,7 +100,9 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
 
   Future<void> _handleUnlock() async {
     if (_selectedFile == null) {
-      setState(() => _errorMessage = 'Please select a protected PDF file first.');
+      setState(
+        () => _errorMessage = 'Please select a protected PDF file first.',
+      );
       return;
     }
 
@@ -119,7 +118,8 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
     });
 
     try {
-      final outName = 'Unlocked_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
+      final outName =
+          'Unlocked_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
       final result = await LocalPdfService.unlockPdf(
         file: _selectedFile!,
         password: pass,
@@ -149,7 +149,7 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Unlock PDF',
         subtitle: 'Remove password and decrypt document',
@@ -178,7 +178,9 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
               decoration: BoxDecoration(
                 color: const Color(0xFF16A36A).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.success.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: AppColors.success.withValues(alpha: 0.2),
+                ),
               ),
               child: Row(
                 children: [
@@ -188,21 +190,32 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
                       color: AppColors.success,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.lock_open_rounded, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.lock_open_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Authorized PDF Decryption',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: AppColors.textColor(context),
+                          ),
                         ),
                         SizedBox(height: 2),
                         Text(
                           'Decrypts AES and RC4 ciphers using authorized document credentials. Never attempts brute-force bypass.',
-                          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondaryColor(context),
+                          ),
                         ),
                       ],
                     ),
@@ -216,25 +229,34 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.key_rounded, color: AppColors.primary, size: 20),
+                      Icon(
+                        Icons.key_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
                       SizedBox(width: 8),
                       Text(
                         'Enter Document Password',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: AppColors.textColor(context),
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
                   TextField(
+                    style: TextStyle(color: AppColors.textColor(context)),
                     controller: _passwordController,
                     obscureText: _obscurePassword,
                     decoration: InputDecoration(
@@ -242,11 +264,23 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
                       hintText: 'Enter user or owner password',
                       prefixIcon: const Icon(Icons.password_rounded, size: 20),
                       suffixIcon: IconButton(
-                        icon: Icon(_obscurePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
-                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
+                          size: 20,
+                        ),
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
                       ),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                     ),
                   ),
                 ],
@@ -265,12 +299,20 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -286,7 +328,9 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.success,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   elevation: 0,
                 ),
                 child: _isProcessing
@@ -296,10 +340,19 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
                           SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           ),
                           SizedBox(width: 12),
-                          Text('Decrypting PDF...', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'Decrypting PDF...',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       )
                     : const Row(
@@ -307,7 +360,13 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
                         children: [
                           Icon(Icons.lock_open_rounded, size: 20),
                           SizedBox(width: 8),
-                          Text('Unlock & Save Unencrypted Copy', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'Unlock & Save Unencrypted Copy',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       ),
               ),
@@ -324,9 +383,9 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border, width: 1.5),
+          border: Border.all(color: AppColors.borderColor(context), width: 1.5),
           boxShadow: AppColors.subtleShadow,
         ),
         child: Column(
@@ -337,17 +396,28 @@ class _UnlockPdfScreenState extends State<UnlockPdfScreen> {
                 color: AppColors.success.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.lock_open_rounded, size: 36, color: AppColors.success),
+              child: const Icon(
+                Icons.lock_open_rounded,
+                size: 36,
+                color: AppColors.success,
+              ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Select Protected PDF to Unlock',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.text),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Choose from Phone Storage or Local Vault',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
           ],
         ),

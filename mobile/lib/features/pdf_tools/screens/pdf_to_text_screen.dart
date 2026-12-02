@@ -25,11 +25,7 @@ class PdfToTextScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const PdfToTextScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const PdfToTextScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<PdfToTextScreen> createState() => _PdfToTextScreenState();
@@ -45,8 +41,9 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
   final TextEditingController _pageRangeController = TextEditingController();
   List<int> _selectedPageNumbers = [];
 
-  final TextEditingController _outputTitleController =
-      TextEditingController(text: 'Extracted_Text');
+  final TextEditingController _outputTitleController = TextEditingController(
+    text: 'Extracted_Text',
+  );
 
   bool _isProcessing = false;
   double _processingProgress = 0.0;
@@ -59,7 +56,11 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -118,7 +119,10 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
 
   Future<void> _pickFromVault() async {
     final docs = await LocalVaultPdfPickerModal.show(context);
-    if (docs != null && docs.isNotEmpty && docs.first.storagePath != null && mounted) {
+    if (docs != null &&
+        docs.isNotEmpty &&
+        docs.first.storagePath != null &&
+        mounted) {
       final file = File(docs.first.storagePath!);
       if (file.existsSync()) {
         _loadFile(file, docs.first.fileName, 'Local Vault');
@@ -138,7 +142,9 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
     try {
       final res = await ExtractionFormatEngine.pdfToText(
         file: _selectedFile!,
-        pageNumbers: _selectedPageNumbers.isNotEmpty ? _selectedPageNumbers : null,
+        pageNumbers: _selectedPageNumbers.isNotEmpty
+            ? _selectedPageNumbers
+            : null,
         outputTitle: _outputTitleController.text.trim(),
         onProgress: (prog, step) {
           if (mounted) {
@@ -162,7 +168,8 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
             document: res.document!,
             operationName: 'PDF to Text',
             successTitle: 'Text Extraction Complete!',
-            successDescription: 'Extracted ${res.totalWords} words into text document.',
+            successDescription:
+                'Extracted ${res.totalWords} words into text document.',
             originalFileName: _fileName,
             customMetrics: {
               'Total Words': '${res.totalWords}',
@@ -200,11 +207,7 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
   }
 
   Future<void> _shareText(String text) async {
-    await SharePlus.instance.share(
-      ShareParams(
-        text: text,
-      ),
-    );
+    await SharePlus.instance.share(ShareParams(text: text));
   }
 
   Future<void> _openTxtFile() async {
@@ -230,7 +233,7 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'PDF to Text',
         actions: [
@@ -240,7 +243,10 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
                 _selectedFile = null;
                 _result = null;
               }),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -250,8 +256,7 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
             DocumentPickerHeroCard(
               icon: Icons.text_snippet_rounded,
               title: 'Extract Text from PDF',
-              subtitle:
-                  'Extract selectable paragraphs, lines, and structured content from PDF files into plain text (.txt). Automatically detects scanned files and routes to Intelligent OCR.',
+              subtitle: 'Extract selectable paragraphs, lines, and structured content from PDF files into plain text (.txt). Automatically detects scanned files and routes to Intelligent OCR.',
               highlightPills: const [
                 'Line & Paragraph Structure',
                 'Page-by-Page Text Inspector',
@@ -316,26 +321,29 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
-      color: AppColors.surface,
+      color: AppColors.surfaceColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Page Range Options',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Extract all pages or specify page numbers (e.g. 1, 3-5).',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
             const SizedBox(height: 12),
             PageRangeSelectorWidget(
@@ -382,7 +390,10 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
             ),
             decoration: InputDecoration(
               suffixText: '.txt',
-              suffixStyle: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.neonGreen),
+              suffixStyle: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.neonGreen,
+              ),
               filled: true,
               fillColor: AppColors.surfaceMutedColor(context),
               border: OutlineInputBorder(
@@ -395,7 +406,10 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.6),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.6,
+                ),
               ),
             ),
           ),
@@ -425,7 +439,11 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.warning_amber_rounded, color: Colors.amber.shade900, size: 24),
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: Colors.amber.shade900,
+                      size: 24,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -442,7 +460,11 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'This document contains scanned images or photos with no selectable digital text layer. To extract text from scanned documents, run our Intelligent OCR Engine.',
-                  style: TextStyle(fontSize: 12, color: Colors.brown.shade800, height: 1.35),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.brown.shade800,
+                    height: 1.35,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -462,9 +484,9 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: AppColors.border),
+            side: BorderSide(color: AppColors.borderColor(context)),
           ),
-          color: AppColors.surface,
+          color: AppColors.surfaceColor(context),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -478,18 +500,18 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
                       children: [
                         Text(
                           '${res.totalWords} Words Extracted',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
-                            color: AppColors.text,
+                            color: AppColors.textColor(context),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${res.totalCharacters} characters across ${res.pages.length} pages',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                       ],
@@ -556,11 +578,13 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
                 index: 0,
                 countBadge: '${res.pages.length}p',
               ),
-              ...res.pages.map((p) => _buildTabPill(
-                    label: 'Page ${p.pageNumber}',
-                    index: p.pageNumber,
-                    countBadge: '${p.wordCount}w',
-                  )),
+              ...res.pages.map(
+                (p) => _buildTabPill(
+                  label: 'Page ${p.pageNumber}',
+                  index: p.pageNumber,
+                  countBadge: '${p.wordCount}w',
+                ),
+              ),
             ],
           ),
         ),
@@ -571,18 +595,18 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
           padding: const EdgeInsets.all(16),
           constraints: const BoxConstraints(minHeight: 180),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
           child: SelectableText(
             _getCurrentDisplayText().isEmpty
                 ? '(No text extracted on this page)'
                 : _getCurrentDisplayText(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               height: 1.5,
-              color: AppColors.text,
+              color: AppColors.textColor(context),
               fontFamily: 'monospace',
             ),
           ),
@@ -624,10 +648,14 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.primary : AppColors.surface,
+              color: isSelected
+                  ? AppColors.primary
+                  : AppColors.surfaceColor(context),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: isSelected ? AppColors.primary : AppColors.border,
+                color: isSelected
+                    ? AppColors.primary
+                    : AppColors.borderColor(context),
               ),
             ),
             child: Row(
@@ -638,16 +666,21 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? Colors.white : AppColors.text,
+                    color: isSelected
+                        ? Colors.white
+                        : AppColors.textColor(context),
                   ),
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? Colors.white.withValues(alpha: 0.25)
-                        : AppColors.surfaceMuted,
+                        : AppColors.surfaceMutedColor(context),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -655,7 +688,9 @@ class _PdfToTextScreenState extends State<PdfToTextScreen> {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: isSelected ? Colors.white : AppColors.textSecondary,
+                      color: isSelected
+                          ? Colors.white
+                          : AppColors.textSecondaryColor(context),
                     ),
                   ),
                 ),

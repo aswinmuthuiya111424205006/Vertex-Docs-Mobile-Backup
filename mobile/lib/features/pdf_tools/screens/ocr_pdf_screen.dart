@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,17 +30,14 @@ class OcrPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const OcrPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const OcrPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<OcrPdfScreen> createState() => _OcrPdfScreenState();
 }
 
-class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderStateMixin {
+class _OcrPdfScreenState extends State<OcrPdfScreen>
+    with SingleTickerProviderStateMixin {
   // Mode: Single File or Batch
   int _tabIndex = 0; // 0 = Single Document, 1 = Batch OCR
 
@@ -96,7 +94,11 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -111,7 +113,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
   // ==========================================
 
   Future<void> _loadFile(File file, String name, String source) async {
-    final hasPro = mounted ? context.read<SubscriptionProvider>().hasActivePro : false;
+    final hasPro = mounted
+        ? context.read<SubscriptionProvider>().hasActivePro
+        : false;
 
     setState(() {
       _selectedFile = file;
@@ -208,7 +212,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
   }
 
   Future<void> _pickBatchFiles() async {
-    final hasPro = mounted ? context.read<SubscriptionProvider>().hasActivePro : false;
+    final hasPro = mounted
+        ? context.read<SubscriptionProvider>().hasActivePro
+        : false;
     if (!hasPro) {
       _showProGateDialog(
         featureTitle: 'Batch OCR Engine',
@@ -225,12 +231,24 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
     if (files.isNotEmpty) {
       if (files.length > 10 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Batch limit is 10 documents at once. Taking first 10.')),
+          const SnackBar(
+            content: Text(
+              'Batch limit is 10 documents at once. Taking first 10.',
+            ),
+          ),
         );
       }
 
-      final validFiles = files.take(10).where((f) => f.path != null).map((f) => File(f.path!)).toList();
-      final validNames = files.take(10).where((f) => f.path != null).map((f) => f.name).toList();
+      final validFiles = files
+          .take(10)
+          .where((f) => f.path != null)
+          .map((f) => File(f.path!))
+          .toList();
+      final validNames = files
+          .take(10)
+          .where((f) => f.path != null)
+          .map((f) => f.name)
+          .toList();
 
       setState(() {
         _batchFiles.clear();
@@ -318,12 +336,15 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
           document: result.document,
           operationName: 'OCR PDF',
           successTitle: 'OCR Complete!',
-          successDescription: '${result.totalWords} words recognized across ${result.pages.length} pages.',
+          successDescription:
+              '${result.totalWords} words recognized across ${result.pages.length} pages.',
           originalFileName: _selectedFile?.path.split(RegExp(r'[\\/]')).last,
           pageCount: result.pages.length,
           customMetrics: {
             'Recognized Words': '${result.totalWords}',
-            'OCR Mode': _selectedMode == OcrMode.advanced ? 'Advanced (Pro)' : 'Standard',
+            'OCR Mode': _selectedMode == OcrMode.advanced
+                ? 'Advanced (Pro)'
+                : 'Standard',
             'Recognized Pages': '${result.pages.length}',
           },
         );
@@ -404,7 +425,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Batch complete: $completedCount of $total documents processed successfully.'),
+          content: Text(
+            'Batch complete: $completedCount of $total documents processed successfully.',
+          ),
         ),
       );
     }
@@ -414,7 +437,10 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
   // PRO GATE MODAL
   // ==========================================
 
-  void _showProGateDialog({required String featureTitle, required String description}) {
+  void _showProGateDialog({
+    required String featureTitle,
+    required String description,
+  }) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -428,13 +454,20 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 color: AppColors.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.workspace_premium_rounded, color: AppColors.primary, size: 24),
+              child: const Icon(
+                Icons.workspace_premium_rounded,
+                color: AppColors.primary,
+                size: 24,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 featureTitle,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
             ),
           ],
@@ -445,7 +478,11 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
           children: [
             Text(
               description,
-              style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.4),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textSecondaryColor(context),
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 16),
             Container(
@@ -453,31 +490,63 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
               decoration: BoxDecoration(
                 color: AppColors.lightPurple,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                ),
               ),
               child: const Column(
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 16),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.primary,
+                        size: 16,
+                      ),
                       SizedBox(width: 8),
-                      Text('Up to 100 pages & 100MB per document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text(
+                        'Up to 100 pages & 100MB per document',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 16),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.primary,
+                        size: 16,
+                      ),
                       SizedBox(width: 8),
-                      Text('300 DPI Deskew & Table Extraction', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text(
+                        '300 DPI Deskew & Table Extraction',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 16),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.primary,
+                        size: 16,
+                      ),
                       SizedBox(width: 8),
-                      Text('Multi-file Batch OCR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text(
+                        'Multi-file Batch OCR',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -488,13 +557,18 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+            child: Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textSecondaryColor(context)),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             onPressed: () {
               Navigator.pop(ctx);
@@ -518,7 +592,7 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceColor(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -534,9 +608,13 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'Select OCR Languages',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.text),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          color: AppColors.textColor(context),
+                        ),
                       ),
                       IconButton(
                         icon: const Icon(Icons.close_rounded),
@@ -545,9 +623,12 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Multi-language documents (e.g. English + Tamil or English + Hindi) are recognized seamlessly by selecting both languages.',
-                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Wrap(
@@ -561,8 +642,12 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                         selectedColor: AppColors.primary,
                         checkmarkColor: Colors.white,
                         labelStyle: TextStyle(
-                          color: isSelected ? Colors.white : AppColors.text,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                          color: isSelected
+                              ? Colors.white
+                              : AppColors.textColor(context),
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w500,
                         ),
                         backgroundColor: AppColors.background,
                         onSelected: (selected) {
@@ -588,10 +673,15 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Confirm Selection', style: TextStyle(fontWeight: FontWeight.bold)),
+                      child: const Text(
+                        'Confirm Selection',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                 ],
@@ -612,7 +702,7 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
     final hasActivePro = context.watch<SubscriptionProvider>().hasActivePro;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Intelligent OCR PDF',
         subtitle: 'Auto-detect languages, deskew, and generate Searchable PDFs',
@@ -638,7 +728,11 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                       subtitle: 'Extract text, detect multiple languages, correct skew, and generate 100% searchable PDFs with invisible selectable text layers.',
                       primaryButtonLabel: 'Select PDF Document',
                       onSelectPressed: _pickSingleFile,
-                      highlightPills: const ['Auto Language Detection', 'Deskew & Noise Filter', 'Word DOCX & Searchable PDF'],
+                      highlightPills: const [
+                        'Auto Language Detection',
+                        'Deskew & Noise Filter',
+                        'Word DOCX & Searchable PDF',
+                      ],
                     ),
                   if (_selectedFile != null) ...[
                     PdfFilePickerHeader(
@@ -699,9 +793,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
   Widget _buildModeTabs(bool hasPro) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       padding: const EdgeInsets.all(4),
       child: Row(
@@ -713,7 +807,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: _tabIndex == 0 ? AppColors.primary : Colors.transparent,
+                  color: _tabIndex == 0
+                      ? AppColors.primaryColor(context)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 alignment: Alignment.center,
@@ -722,7 +818,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
-                    color: _tabIndex == 0 ? Colors.white : AppColors.text,
+                    color: _tabIndex == 0
+                        ? Colors.white
+                        : AppColors.textColor(context),
                   ),
                 ),
               ),
@@ -744,7 +842,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: _tabIndex == 1 ? AppColors.primary : Colors.transparent,
+                  color: _tabIndex == 1
+                      ? AppColors.primaryColor(context)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 alignment: Alignment.center,
@@ -756,14 +856,21 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
-                        color: _tabIndex == 1 ? Colors.white : AppColors.text,
+                        color: _tabIndex == 1
+                            ? Colors.white
+                            : AppColors.textColor(context),
                       ),
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: _tabIndex == 1 ? Colors.white.withValues(alpha: 0.25) : AppColors.primary.withValues(alpha: 0.1),
+                        color: _tabIndex == 1
+                            ? Colors.white.withValues(alpha: 0.25)
+                            : AppColors.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -771,7 +878,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: _tabIndex == 1 ? Colors.white : AppColors.primary,
+                          color: _tabIndex == 1
+                              ? Colors.white
+                              : AppColors.primary,
                         ),
                       ),
                     ),
@@ -794,15 +903,25 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppColors.borderColor(context)),
         ),
         child: const Row(
           children: [
-            SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
+            SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.primary,
+              ),
+            ),
             SizedBox(width: 14),
-            Text('Analyzing document structure & scan quality...', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            Text(
+              'Analyzing document structure & scan quality...',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
           ],
         ),
       );
@@ -818,9 +937,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -829,11 +948,22 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.analytics_rounded, size: 18, color: AppColors.primary),
+                  Icon(
+                    Icons.analytics_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
                   SizedBox(width: 8),
-                  Text('Document Analysis', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.text)),
+                  Text(
+                    'Document Analysis',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: AppColors.textColor(context),
+                    ),
+                  ),
                 ],
               ),
               Container(
@@ -841,11 +971,15 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 decoration: BoxDecoration(
                   color: a.isMixedPdf
                       ? Colors.orange.withValues(alpha: 0.15)
-                      : (scanned > 0 ? AppColors.warningSoft : AppColors.lightPurple),
+                      : (scanned > 0
+                            ? AppColors.warningSoft
+                            : AppColors.lightPurple),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  a.isMixedPdf ? 'Mixed PDF' : (scanned > 0 ? 'Scanned PDF' : 'Digital PDF'),
+                  a.isMixedPdf
+                      ? 'Mixed PDF'
+                      : (scanned > 0 ? 'Scanned PDF' : 'Digital PDF'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -865,7 +999,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                   icon: Icons.image_rounded,
                   label: 'Scanned Pages',
                   value: '$scanned / $total',
-                  color: scanned > 0 ? AppColors.warning : AppColors.textSecondary,
+                  color: scanned > 0
+                      ? AppColors.warning
+                      : AppColors.textSecondaryColor(context),
                 ),
               ),
               const SizedBox(width: 8),
@@ -874,7 +1010,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                   icon: Icons.text_snippet_rounded,
                   label: 'Digital Pages',
                   value: '$digital / $total',
-                  color: digital > 0 ? AppColors.primary : AppColors.textSecondary,
+                  color: digital > 0
+                      ? AppColors.primary
+                      : AppColors.textSecondaryColor(context),
                 ),
               ),
             ],
@@ -892,12 +1030,20 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
               ),
               child: Row(
                 children: [
-                  Icon(Icons.screen_rotation_rounded, size: 16, color: Colors.amber.shade800),
+                  Icon(
+                    Icons.screen_rotation_rounded,
+                    size: 16,
+                    color: Colors.amber.shade800,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Pages ${a.rotatedPages.keys.join(", ")} appear rotated. Auto-rotation will correct orientation.',
-                      style: TextStyle(fontSize: 12, color: Colors.amber.shade900, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.amber.shade900,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -916,19 +1062,33 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: a.recommendations.map((r) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.lightbulb_outline_rounded, size: 14, color: AppColors.primary),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(r, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                children: a.recommendations
+                    .map(
+                      (r) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.lightbulb_outline_rounded,
+                              size: 14,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                r,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.textSecondaryColor(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                )).toList(),
+                    )
+                    .toList(),
               ),
             ),
           ],
@@ -956,8 +1116,21 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-              Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color)),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondaryColor(context),
+                ),
+              ),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
             ],
           ),
         ],
@@ -973,9 +1146,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -984,16 +1157,34 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.translate_rounded, size: 18, color: AppColors.primary),
+                  Icon(
+                    Icons.translate_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
                   SizedBox(width: 8),
-                  Text('Language Detection', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.text)),
+                  Text(
+                    'Language Detection',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: AppColors.textColor(context),
+                    ),
+                  ),
                 ],
               ),
               Row(
                 children: [
-                  const Text('Auto', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                  Text(
+                    'Auto',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
+                  ),
                   Switch(
                     value: _autoDetectLanguage,
                     activeTrackColor: AppColors.primary,
@@ -1017,12 +1208,20 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.auto_awesome_rounded, size: 14, color: AppColors.primary),
+                  const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 14,
+                    color: AppColors.primary,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'Detected: ${_languageDetectionResult!.summaryLabel} (${(_languageDetectionResult!.confidence * 100).toInt()}% confidence)',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                 ],
@@ -1030,26 +1229,56 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
             ),
           ],
           const SizedBox(height: 12),
-          const Text('Active OCR Languages:', style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+          Text(
+            'Active OCR Languages:',
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondaryColor(context),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
-              ..._selectedLanguages.map((lang) => Chip(
-                backgroundColor: AppColors.background,
-                label: Text('${lang.name} (${lang.nativeName})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                deleteIcon: _selectedLanguages.length > 1 ? const Icon(Icons.close, size: 14) : null,
-                onDeleted: _selectedLanguages.length > 1 ? () {
-                  setState(() {
-                    _selectedLanguages.remove(lang);
-                  });
-                } : null,
-              )),
+              ..._selectedLanguages.map(
+                (lang) => Chip(
+                  backgroundColor: AppColors.background,
+                  label: Text(
+                    '${lang.name} (${lang.nativeName})',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  deleteIcon: _selectedLanguages.length > 1
+                      ? const Icon(Icons.close, size: 14)
+                      : null,
+                  onDeleted: _selectedLanguages.length > 1
+                      ? () {
+                          setState(() {
+                            _selectedLanguages.remove(lang);
+                          });
+                        }
+                      : null,
+                ),
+              ),
               ActionChip(
                 backgroundColor: AppColors.lightPurple,
-                avatar: const Icon(Icons.add, size: 16, color: AppColors.primary),
-                label: const Text('Add / Change', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold)),
+                avatar: const Icon(
+                  Icons.add,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
+                label: const Text(
+                  'Add / Change',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 onPressed: _showLanguageSelectionSheet,
               ),
             ],
@@ -1067,19 +1296,26 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.tune_rounded, size: 18, color: AppColors.primary),
               SizedBox(width: 8),
-              Text('OCR Processing Mode', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.text)),
+              Text(
+                'OCR Processing Mode',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  color: AppColors.textColor(context),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1093,10 +1329,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: _selectedMode == OcrMode.standard ? AppColors.lightPurple : AppColors.background,
+                      color: _selectedMode == OcrMode.standard
+                          ? AppColors.lightPurple
+                          : AppColors.background,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: _selectedMode == OcrMode.standard ? AppColors.primary : AppColors.border,
+                        color: _selectedMode == OcrMode.standard
+                            ? AppColors.primary
+                            : AppColors.borderColor(context),
                         width: _selectedMode == OcrMode.standard ? 2 : 1,
                       ),
                     ),
@@ -1106,18 +1346,41 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Standard', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.text)),
+                            Text(
+                              'Standard',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: AppColors.textColor(context),
+                              ),
+                            ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                              decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)),
-                              child: const Text('FREE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.black87)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade300,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'FREE',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'Fast text recognition, standard PDF layout',
-                          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondaryColor(context),
+                          ),
                         ),
                       ],
                     ),
@@ -1142,10 +1405,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: _selectedMode == OcrMode.advanced ? AppColors.lightPurple : AppColors.background,
+                      color: _selectedMode == OcrMode.advanced
+                          ? AppColors.lightPurple
+                          : AppColors.background,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: _selectedMode == OcrMode.advanced ? AppColors.primary : AppColors.border,
+                        color: _selectedMode == OcrMode.advanced
+                            ? AppColors.primary
+                            : AppColors.borderColor(context),
                         width: _selectedMode == OcrMode.advanced ? 2 : 1,
                       ),
                     ),
@@ -1155,18 +1422,41 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Advanced', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.text)),
+                            Text(
+                              'Advanced',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: AppColors.textColor(context),
+                              ),
+                            ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)),
-                              child: const Text('PRO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'PRO',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'Deskew, 300 DPI, Noise Filter, Table detection',
-                          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondaryColor(context),
+                          ),
                         ),
                       ],
                     ),
@@ -1187,18 +1477,34 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
   Widget _buildAdvancedOptionsAccordion(bool hasPro) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: ExpansionTile(
         initiallyExpanded: false,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
-        collapsedShape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
-        leading: const Icon(Icons.settings_suggest_rounded, color: AppColors.primary),
-        title: const Text('Advanced Preprocessing Settings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        subtitle: const Text('Auto-rotation, deskew, noise filter & DPI', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+        collapsedShape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+        leading: const Icon(
+          Icons.settings_suggest_rounded,
+          color: AppColors.primary,
+        ),
+        title: const Text(
+          'Advanced Preprocessing Settings',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        ),
+        subtitle: Text(
+          'Auto-rotation, deskew, noise filter & DPI',
+          style: TextStyle(
+            fontSize: 12,
+            color: AppColors.textSecondaryColor(context),
+          ),
+        ),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -1208,8 +1514,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Auto-Rotate Pages', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Automatically corrects upside-down or sideways pages', style: TextStyle(fontSize: 11)),
+                  title: const Text(
+                    'Auto-Rotate Pages',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Automatically corrects upside-down or sideways pages',
+                    style: TextStyle(fontSize: 11),
+                  ),
                   value: _autoRotate,
                   activeTrackColor: AppColors.primary,
                   onChanged: (val) => setState(() => _autoRotate = val),
@@ -1217,8 +1529,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Deskew & Alignment Correction', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Straightens tilted or crooked scan angles', style: TextStyle(fontSize: 11)),
+                  title: const Text(
+                    'Deskew & Alignment Correction',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Straightens tilted or crooked scan angles',
+                    style: TextStyle(fontSize: 11),
+                  ),
                   value: _deskew,
                   activeTrackColor: AppColors.primary,
                   onChanged: (val) => setState(() => _deskew = val),
@@ -1226,8 +1544,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Background Noise Filter', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Removes scan artifacts, shadows, and paper grain', style: TextStyle(fontSize: 11)),
+                  title: const Text(
+                    'Background Noise Filter',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Removes scan artifacts, shadows, and paper grain',
+                    style: TextStyle(fontSize: 11),
+                  ),
                   value: _noiseFilter,
                   activeTrackColor: AppColors.primary,
                   onChanged: (val) => setState(() => _noiseFilter = val),
@@ -1235,8 +1559,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Contrast & Sharpness Enhancement', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Improves character boundary detection for faded text', style: TextStyle(fontSize: 11)),
+                  title: const Text(
+                    'Contrast & Sharpness Enhancement',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Improves character boundary detection for faded text',
+                    style: TextStyle(fontSize: 11),
+                  ),
                   value: _contrastEnhance,
                   activeTrackColor: AppColors.primary,
                   onChanged: (val) => setState(() => _contrastEnhance = val),
@@ -1244,8 +1574,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Table & Grid Structure Detection', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Identifies tabular rows and columns in the output', style: TextStyle(fontSize: 11)),
+                  title: const Text(
+                    'Table & Grid Structure Detection',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Identifies tabular rows and columns in the output',
+                    style: TextStyle(fontSize: 11),
+                  ),
                   value: _tableDetection,
                   activeTrackColor: AppColors.primary,
                   onChanged: (val) => setState(() => _tableDetection = val),
@@ -1254,22 +1590,47 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Raster Resolution (DPI):', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const Text(
+                      'Raster Resolution (DPI):',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     DropdownButton<int>(
                       value: _rasterDpi,
                       underline: const SizedBox(),
                       items: [
-                        const DropdownMenuItem(value: 150, child: Text('150 DPI (Fast)')),
-                        const DropdownMenuItem(value: 200, child: Text('200 DPI (High)')),
+                        const DropdownMenuItem(
+                          value: 150,
+                          child: Text('150 DPI (Fast)'),
+                        ),
+                        const DropdownMenuItem(
+                          value: 200,
+                          child: Text('200 DPI (High)'),
+                        ),
                         DropdownMenuItem(
                           value: 300,
                           child: Row(
                             children: [
                               const Text('300 DPI (Ultra) '),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)),
-                                child: const Text('PRO', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text(
+                                  'PRO',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -1304,9 +1665,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Material(
@@ -1314,19 +1675,32 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(Icons.output_rounded, size: 18, color: AppColors.primary),
                 SizedBox(width: 8),
-                Text('Export Formats', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.text)),
+                Text(
+                  'Export Formats',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: AppColors.textColor(context),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Searchable PDF (.pdf)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text('Preserves original visual appearance with invisible selectable text overlay', style: TextStyle(fontSize: 11)),
+              title: const Text(
+                'Searchable PDF (.pdf)',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              subtitle: const Text(
+                'Preserves original visual appearance with invisible selectable text overlay',
+                style: TextStyle(fontSize: 11),
+              ),
               value: _outputPdf,
               activeColor: AppColors.primary,
               onChanged: (val) => setState(() => _outputPdf = val ?? true),
@@ -1334,8 +1708,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Word Document (.docx)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text('Formatted OpenXML Word file editable in Microsoft Word & Docs', style: TextStyle(fontSize: 11)),
+              title: const Text(
+                'Word Document (.docx)',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              subtitle: const Text(
+                'Formatted OpenXML Word file editable in Microsoft Word & Docs',
+                style: TextStyle(fontSize: 11),
+              ),
               value: _outputDocx,
               activeColor: AppColors.primary,
               onChanged: (val) => setState(() => _outputDocx = val ?? true),
@@ -1343,8 +1723,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Plain Text (.txt)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text('Raw UTF-8 text file for notes, search, and lightweight sharing', style: TextStyle(fontSize: 11)),
+              title: const Text(
+                'Plain Text (.txt)',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              subtitle: const Text(
+                'Raw UTF-8 text file for notes, search, and lightweight sharing',
+                style: TextStyle(fontSize: 11),
+              ),
               value: _outputTxt,
               activeColor: AppColors.primary,
               onChanged: (val) => setState(() => _outputTxt = val ?? true),
@@ -1363,13 +1749,18 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
     final res = _ocrResult!;
     final filteredPages = _searchQuery.isEmpty
         ? res.pages
-        : res.pages.where((p) => p.text.toLowerCase().contains(_searchQuery.toLowerCase())).toList();
+        : res.pages
+              .where(
+                (p) =>
+                    p.text.toLowerCase().contains(_searchQuery.toLowerCase()),
+              )
+              .toList();
 
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
         boxShadow: AppColors.subtleShadow,
@@ -1381,19 +1772,37 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.check_circle_rounded, color: Colors.green, size: 20),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: Colors.green,
+                    size: 20,
+                  ),
                   SizedBox(width: 8),
-                  Text('OCR Completed', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.text)),
+                  Text(
+                    'OCR Completed',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: AppColors.textColor(context),
+                    ),
+                  ),
                 ],
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: AppColors.lightPurple, borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(
+                  color: AppColors.lightPurple,
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Text(
                   '${res.totalWords} Words • ${res.pages.length} Pages',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 11.5),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                    fontSize: 11.5,
+                  ),
                 ),
               ),
             ],
@@ -1408,16 +1817,22 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                  label: const Text('Open PDF', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  label: const Text(
+                    'Open PDF',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
                   onPressed: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => PdfPreviewScreen(document: res.document),
+                        builder: (_) =>
+                            PdfPreviewScreen(document: res.document),
                       ),
                     );
                   },
@@ -1430,11 +1845,19 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primary,
                       side: const BorderSide(color: AppColors.primary),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                     icon: const Icon(Icons.description_rounded, size: 16),
-                    label: const Text('Open Word', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: const Text(
+                      'Open Word',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     onPressed: () {
                       OpenFilex.open(res.docxFilePath!);
                     },
@@ -1445,18 +1868,28 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
               IconButton(
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.background,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-                icon: const Icon(Icons.share_rounded, size: 18, color: AppColors.primary),
+                icon: const Icon(
+                  Icons.share_rounded,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
                 tooltip: 'Share Searchable PDF & Word',
                 onPressed: () {
                   final files = <XFile>[XFile(res.searchablePdfPath)];
-                  if (res.docxFilePath != null) files.add(XFile(res.docxFilePath!));
-                  if (res.txtFilePath != null) files.add(XFile(res.txtFilePath!));
-                  SharePlus.instance.share(ShareParams(
-                    files: files,
-                    text: 'Extracted text & Searchable PDF generated with Vertex Docs',
-                  ));
+                  if (res.docxFilePath != null)
+                    files.add(XFile(res.docxFilePath!));
+                  if (res.txtFilePath != null)
+                    files.add(XFile(res.txtFilePath!));
+                  SharePlus.instance.share(
+                    ShareParams(
+                      files: files,
+                      text: 'Extracted text & Searchable PDF generated with Vertex Docs',
+                    ),
+                  );
                 },
               ),
             ],
@@ -1470,16 +1903,27 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
             decoration: BoxDecoration(
               color: AppColors.background,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.auto_awesome_rounded, size: 15, color: AppColors.primary),
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 15,
+                      color: AppColors.primary,
+                    ),
                     SizedBox(width: 6),
-                    Text('AI Document Intelligence', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    Text(
+                      'AI Document Intelligence',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -1491,19 +1935,30 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => AiPdfSummarizerScreen(initialDocument: res.document),
+                              builder: (_) => AiPdfSummarizerScreen(
+                                initialDocument: res.document,
+                              ),
                             ),
                           );
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.surfaceCardColor(context),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(
+                              color: AppColors.borderColor(context),
+                            ),
                           ),
                           alignment: Alignment.center,
-                          child: const Text('AI Summarize', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.text)),
+                          child: Text(
+                            'AI Summarize',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textColor(context),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1514,19 +1969,30 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => PdfTranslatorScreen(initialDocument: res.document),
+                              builder: (_) => PdfTranslatorScreen(
+                                initialDocument: res.document,
+                              ),
                             ),
                           );
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.surfaceCardColor(context),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(
+                              color: AppColors.borderColor(context),
+                            ),
                           ),
                           alignment: Alignment.center,
-                          child: const Text('AI Translate', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.text)),
+                          child: Text(
+                            'AI Translate',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textColor(context),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1534,20 +2000,35 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                     Expanded(
                       child: InkWell(
                         onTap: () {
-                          Clipboard.setData(ClipboardData(text: res.fullExtractedText));
+                          Clipboard.setData(
+                            ClipboardData(text: res.fullExtractedText),
+                          );
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('All recognized text copied to clipboard!')),
+                            const SnackBar(
+                              content: Text(
+                                'All recognized text copied to clipboard!',
+                              ),
+                            ),
                           );
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.surfaceCardColor(context),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(
+                              color: AppColors.borderColor(context),
+                            ),
                           ),
                           alignment: Alignment.center,
-                          child: const Text('Copy All', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.text)),
+                          child: Text(
+                            'Copy All',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textColor(context),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1561,10 +2042,15 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
 
           // In-Document Search Bar
           TextField(
+            style: TextStyle(color: AppColors.textColor(context)),
             controller: _searchController,
             decoration: InputDecoration(
               hintText: 'Search recognized text across pages...',
-              prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.textSecondary),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: AppColors.textSecondaryColor(context),
+              ),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear, size: 16),
@@ -1578,10 +2064,13 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                   : null,
               filled: true,
               fillColor: AppColors.background,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.border),
+                borderSide: BorderSide(color: AppColors.borderColor(context)),
               ),
             ),
             onChanged: (val) {
@@ -1608,8 +2097,12 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                       selected: isSelected,
                       selectedColor: AppColors.primary,
                       labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : AppColors.text,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected
+                            ? Colors.white
+                            : AppColors.textColor(context),
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w500,
                         fontSize: 12,
                       ),
                       onSelected: (selected) {
@@ -1626,10 +2119,15 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
             if (_selectedResultPage < filteredPages.length)
               _buildPageTextCard(filteredPages[_selectedResultPage]),
           ] else ...[
-            const Center(
+            Center(
               child: Padding(
                 padding: EdgeInsets.all(20),
-                child: Text('No matching text found in document.', style: TextStyle(color: AppColors.textSecondary)),
+                child: Text(
+                  'No matching text found in document.',
+                  style: TextStyle(
+                    color: AppColors.textSecondaryColor(context),
+                  ),
+                ),
               ),
             ),
           ],
@@ -1644,7 +2142,7 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1656,13 +2154,22 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 children: [
                   Text(
                     'Page ${page.pageNumber}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.text),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: AppColors.textColor(context),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
-                      color: page.isScanned ? AppColors.warningSoft : AppColors.lightPurple,
+                      color: page.isScanned
+                          ? AppColors.warningSoft
+                          : AppColors.lightPurple,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -1670,21 +2177,29 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: page.isScanned ? AppColors.warning : AppColors.primary,
+                        color: page.isScanned
+                            ? AppColors.warning
+                            : AppColors.primary,
                       ),
                     ),
                   ),
                 ],
               ),
               IconButton(
-                icon: const Icon(Icons.copy_rounded, size: 16, color: AppColors.primary),
+                icon: const Icon(
+                  Icons.copy_rounded,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
                 tooltip: 'Copy Page Text',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: page.text));
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Page ${page.pageNumber} text copied!')),
+                    SnackBar(
+                      content: Text('Page ${page.pageNumber} text copied!'),
+                    ),
                   );
                 },
               ),
@@ -1692,8 +2207,14 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
           ),
           const SizedBox(height: 8),
           SelectableText(
-            page.text.isNotEmpty ? page.text : '[No extractable text recognized on this page]',
-            style: const TextStyle(fontSize: 12.5, color: AppColors.text, height: 1.4),
+            page.text.isNotEmpty
+                ? page.text
+                : '[No extractable text recognized on this page]',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textColor(context),
+              height: 1.4,
+            ),
           ),
         ],
       ),
@@ -1711,9 +2232,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
             boxShadow: AppColors.subtleShadow,
           ),
           child: Column(
@@ -1722,24 +2243,41 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Batch OCR Queue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text(
+                    'Batch OCR Queue',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                     ),
                     icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('Add PDFs', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: const Text(
+                      'Add PDFs',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     onPressed: _pickBatchFiles,
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Select up to 10 scanned PDF files for batch OCR processing and searchable PDF generation.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondaryColor(context),
+                ),
               ),
               const SizedBox(height: 14),
               if (_batchFiles.isEmpty)
@@ -1749,13 +2287,26 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                   decoration: BoxDecoration(
                     color: AppColors.background,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border, style: BorderStyle.solid),
+                    border: Border.all(
+                      color: AppColors.borderColor(context),
+                      style: BorderStyle.solid,
+                    ),
                   ),
-                  child: const Column(
+                  child: Column(
                     children: [
-                      Icon(Icons.folder_open_rounded, size: 36, color: AppColors.textSecondary),
+                      Icon(
+                        Icons.folder_open_rounded,
+                        size: 36,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
                       SizedBox(height: 8),
-                      Text('No files added yet.', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                      Text(
+                        'No files added yet.',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
+                      ),
                     ],
                   ),
                 )
@@ -1770,11 +2321,33 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                     return ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.primary, size: 22),
-                      title: Text(_batchFileNames[i], style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                      subtitle: Text(status, style: TextStyle(fontSize: 11, color: status.startsWith('Done') ? Colors.green : AppColors.textSecondary)),
+                      leading: const Icon(
+                        Icons.picture_as_pdf_rounded,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+                      title: Text(
+                        _batchFileNames[i],
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                      subtitle: Text(
+                        status,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: status.startsWith('Done')
+                              ? Colors.green
+                              : AppColors.textSecondaryColor(context),
+                        ),
+                      ),
                       trailing: IconButton(
-                        icon: const Icon(Icons.remove_circle_outline, size: 18, color: Colors.red),
+                        icon: const Icon(
+                          Icons.remove_circle_outline,
+                          size: 18,
+                          color: Colors.red,
+                        ),
                         onPressed: () {
                           setState(() {
                             _batchFiles.removeAt(i);
@@ -1805,7 +2378,7 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(20),
           boxShadow: AppColors.cardShadow,
         ),
@@ -1824,13 +2397,20 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
             Text(
               _currentStage.displayTitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.text),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               _processingStageText,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
             const SizedBox(height: 12),
             ClipRRect(
@@ -1849,13 +2429,27 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
                 if (_processingTotalPages > 0)
                   Text(
                     'Page $_processingCurrentPage of $_processingTotalPages',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondaryColor(context),
+                      fontWeight: FontWeight.w500,
+                    ),
                   )
                 else
-                  const Text('Initializing...', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  Text(
+                    'Initializing...',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
+                  ),
                 Text(
                   '${(_processingProgress * 100).toInt()}%',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
                 ),
               ],
             ),
@@ -1864,7 +2458,9 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.red,
                 side: const BorderSide(color: Colors.red),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               onPressed: () {
                 setState(() {
@@ -1895,12 +2491,20 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.error,
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               _errorMessage!,
-              style: const TextStyle(color: AppColors.error, fontSize: 13, height: 1.35),
+              style: const TextStyle(
+                color: AppColors.error,
+                fontSize: 13,
+                height: 1.35,
+              ),
             ),
           ),
         ],
@@ -1920,7 +2524,8 @@ class _OcrPdfScreenState extends State<OcrPdfScreen> with SingleTickerProviderSt
         icon: Icons.document_scanner_rounded,
         onPressed: !_isProcessing ? _executeSingleOcr : null,
         isLoading: _isProcessing,
-        summaryText: '$_pageCount pages • ${_selectedLanguages.map((l) => l.name).join(", ")}',
+        summaryText:
+            '$_pageCount pages • ${_selectedLanguages.map((l) => l.name).join(", ")}',
       );
     } else {
       if (_batchFiles.isEmpty) return null;

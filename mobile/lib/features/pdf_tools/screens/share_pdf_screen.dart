@@ -17,21 +17,14 @@ import '../widgets/pdf_success_result_sheet.dart';
 import '../widgets/processing_progress_overlay.dart';
 import '../widgets/tool_app_bar.dart';
 
-enum ShareMode {
-  entireDocument,
-  selectedPages,
-}
+enum ShareMode { entireDocument, selectedPages }
 
 /// Screen providing secure Android native PDF sharing and selective page extraction.
 class SharePdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const SharePdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const SharePdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<SharePdfScreen> createState() => _SharePdfScreenState();
@@ -47,8 +40,9 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
   ShareMode _shareMode = ShareMode.entireDocument;
   final TextEditingController _pageRangeController = TextEditingController();
   List<int> _selectedPageNumbers = [];
-  final TextEditingController _messageController =
-      TextEditingController(text: 'Sharing secure PDF via Vertex Docs Mobile.');
+  final TextEditingController _messageController = TextEditingController(
+    text: 'Sharing secure PDF via Vertex Docs Mobile.',
+  );
 
   bool _saveCopyInVault = false;
   bool _isProcessing = false;
@@ -61,7 +55,11 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
     PdfShareEngine.cleanupTemporarySharedFiles();
 
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -178,7 +176,8 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
             document: export.document!,
             pageCount: export.pageCount,
             toolTitle: 'Share PDF',
-            customNote: 'Extracted ${export.pageCount} pages and saved copy to Vault.',
+            customNote:
+                'Extracted ${export.pageCount} pages and saved copy to Vault.',
           );
         }
       }
@@ -197,7 +196,7 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceColor(context),
       appBar: ToolAppBar(
         title: 'Share PDF',
         subtitle: 'Secure native Android sharing & page extraction',
@@ -217,8 +216,7 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
               child: DocumentPickerHeroCard(
                 icon: Icons.share_rounded,
                 title: 'Select PDF to Share',
-                subtitle:
-                    'Share full documents or extract specific page ranges securely through the native Android system share sheet with complete privacy.',
+                subtitle: 'Share full documents or extract specific page ranges securely through the native Android system share sheet with complete privacy.',
                 onSelectPressed: _chooseFileSource,
               ),
             )
@@ -263,7 +261,8 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
                     ? 'Share Document Now'
                     : 'Share Selected Pages (${_selectedPageNumbers.length})',
                 icon: Icons.share_rounded,
-                onPressed: (_shareMode == ShareMode.entireDocument ||
+                onPressed:
+                    (_shareMode == ShareMode.entireDocument ||
                         _selectedPageNumbers.isNotEmpty)
                     ? _executeShare
                     : null,
@@ -310,10 +309,10 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
   Widget _buildShareModeSelector() {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: AppColors.surfaceCardColor(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -326,7 +325,8 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
             ),
             const SizedBox(height: 12),
             InkWell(
-              onTap: () => setState(() => _shareMode = ShareMode.entireDocument),
+              onTap: () =>
+                  setState(() => _shareMode = ShareMode.entireDocument),
               borderRadius: BorderRadius.circular(8),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -345,8 +345,17 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Entire Document', style: TextStyle(fontWeight: FontWeight.w600)),
-                          Text('Share all $_pageCount pages in their original format', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                          const Text(
+                            'Entire Document',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            'Share all $_pageCount pages in their original format',
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -375,8 +384,17 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Extract & Share Selected Pages', style: TextStyle(fontWeight: FontWeight.w600)),
-                          Text('Create a temporary lightweight PDF containing only chosen pages', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                          const Text(
+                            'Extract & Share Selected Pages',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            'Create a temporary lightweight PDF containing only chosen pages',
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -393,10 +411,10 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
   Widget _buildPageSelectorCard() {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: AppColors.surfaceCardColor(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -420,7 +438,9 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
               contentPadding: EdgeInsets.zero,
               activeThumbColor: AppColors.primary,
               title: const Text('Save extracted pages into Vault'),
-              subtitle: const Text('Keep a permanent copy of the extracted sub-document'),
+              subtitle: const Text(
+                'Keep a permanent copy of the extracted sub-document',
+              ),
               value: _saveCopyInVault,
               onChanged: (v) => setState(() => _saveCopyInVault = v),
             ),
@@ -433,10 +453,10 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
   Widget _buildMessageCard() {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: AppColors.surfaceCardColor(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -449,6 +469,7 @@ class _SharePdfScreenState extends State<SharePdfScreen> {
             ),
             const SizedBox(height: 8),
             TextField(
+              style: TextStyle(color: AppColors.textColor(context)),
               controller: _messageController,
               maxLines: 2,
               decoration: const InputDecoration(

@@ -54,7 +54,11 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -111,7 +115,10 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
 
   Future<void> _pickFromVault() async {
     final docs = await LocalVaultPdfPickerModal.show(context);
-    if (docs != null && docs.isNotEmpty && docs.first.storagePath != null && mounted) {
+    if (docs != null &&
+        docs.isNotEmpty &&
+        docs.first.storagePath != null &&
+        mounted) {
       final file = File(docs.first.storagePath!);
       if (file.existsSync()) {
         _loadFile(file, docs.first.fileName, 'Local Vault');
@@ -133,7 +140,9 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
     try {
       final res = await ExtractionFormatEngine.extractImages(
         file: _selectedFile!,
-        pageNumbers: _selectedPageNumbers.isNotEmpty ? _selectedPageNumbers : null,
+        pageNumbers: _selectedPageNumbers.isNotEmpty
+            ? _selectedPageNumbers
+            : null,
         createZip: _createZip,
         onProgress: (p, s) {
           if (mounted) {
@@ -195,7 +204,9 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
   Future<void> _shareSelectedImages() async {
     if (_result == null || _selectedImageIndices.isEmpty) return;
     final selectedFiles = _result!.images
-        .where((i) => _selectedImageIndices.contains(i.index) && i.savedFile != null)
+        .where(
+          (i) => _selectedImageIndices.contains(i.index) && i.savedFile != null,
+        )
         .map((i) => XFile(i.savedFile!.path))
         .toList();
 
@@ -223,7 +234,7 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
         insetPadding: const EdgeInsets.all(16),
         child: Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -231,15 +242,18 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     Text(
                       'Image #${image.index} (Page ${image.pageNumber})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        color: AppColors.text,
+                        color: AppColors.textColor(context),
                       ),
                     ),
                     const Spacer(),
@@ -255,10 +269,7 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Center(
-                    child: Image.memory(
-                      image.bytes,
-                      fit: BoxFit.contain,
-                    ),
+                    child: Image.memory(image.bytes, fit: BoxFit.contain),
                   ),
                 ),
               ),
@@ -269,9 +280,9 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                   children: [
                     Text(
                       '${image.dimensionsLabel} • ${image.sizeLabel} • ${image.format}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                     if (image.savedFile != null)
@@ -304,7 +315,7 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Extract Images from PDF',
         actions: [
@@ -314,7 +325,10 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                 _selectedFile = null;
                 _result = null;
               }),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -324,8 +338,7 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
             DocumentPickerHeroCard(
               icon: Icons.image_search_rounded,
               title: 'Extract Images from PDF',
-              subtitle:
-                  'Extract embedded photos, raster figures, and lossless graphics from any PDF document with dimension and format detection.',
+              subtitle: 'Extract embedded photos, raster figures, and lossless graphics from any PDF document with dimension and format detection.',
               highlightPills: const [
                 'JPEG & PNG Extraction',
                 'Lossless Original Bitstream',
@@ -364,7 +377,9 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
               right: 16,
               bottom: 16,
               child: FixedBottomActionBar(
-                label: _result == null ? 'Extract Images' : 'Extract Another Range / Re-run',
+                label: _result == null
+                    ? 'Extract Images'
+                    : 'Extract Another Range / Re-run',
                 icon: Icons.photo_library_outlined,
                 isLoading: _isProcessing,
                 onPressed: _processExtraction,
@@ -386,20 +401,20 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.borderColor(context)),
       ),
-      color: AppColors.surface,
+      color: AppColors.surfaceColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Extraction Options',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
               ),
             ),
             const SizedBox(height: 12),
@@ -418,17 +433,20 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               activeTrackColor: AppColors.primary,
-              title: const Text(
+              title: Text(
                 'Bundle All as ZIP Archive',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
-                  color: AppColors.text,
+                  color: AppColors.textColor(context),
                 ),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Compresses all extracted images into a single downloadable .zip archive in your Local Vault.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondaryColor(context),
+                ),
               ),
               value: _createZip,
               onChanged: (val) {
@@ -450,10 +468,10 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: AppColors.borderColor(context)),
         ),
-        color: AppColors.surface,
-        child: const Padding(
+        color: AppColors.surfaceColor(context),
+        child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 20, vertical: 32),
           child: Column(
             children: [
@@ -464,14 +482,18 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 17,
-                  color: AppColors.text,
+                  color: AppColors.textColor(context),
                 ),
               ),
               SizedBox(height: 8),
               Text(
                 'This PDF appears to consist solely of digital text, vector glyphs, and geometrical shapes. If you need raster versions of these pages, use the PDF to PNG or PDF to JPG tool.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondaryColor(context),
+                  height: 1.4,
+                ),
               ),
             ],
           ),
@@ -489,9 +511,9 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: AppColors.border),
+            side: BorderSide(color: AppColors.borderColor(context)),
           ),
-          color: AppColors.surface,
+          color: AppColors.surfaceColor(context),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -505,18 +527,18 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                       children: [
                         Text(
                           '${res.totalFound} Images Extracted',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
-                            color: AppColors.text,
+                            color: AppColors.textColor(context),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Total size: ${(res.totalSizeBytes / 1024).toStringAsFixed(1)} KB',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                       ],
@@ -537,7 +559,9 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                 Row(
                   children: [
                     TextButton.icon(
-                      onPressed: allSelected ? _deselectAllImages : _selectAllImages,
+                      onPressed: allSelected
+                          ? _deselectAllImages
+                          : _selectAllImages,
                       icon: Icon(
                         allSelected ? Icons.deselect : Icons.select_all,
                         size: 16,
@@ -546,9 +570,13 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                     ),
                     const Spacer(),
                     FilledButton.icon(
-                      onPressed: _selectedImageIndices.isEmpty ? null : _shareSelectedImages,
+                      onPressed: _selectedImageIndices.isEmpty
+                          ? null
+                          : _shareSelectedImages,
                       icon: const Icon(Icons.share, size: 16),
-                      label: Text('Share Selected (${_selectedImageIndices.length})'),
+                      label: Text(
+                        'Share Selected (${_selectedImageIndices.length})',
+                      ),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primary,
                       ),
@@ -581,10 +609,12 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: AppColors.surfaceCardColor(context),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.border,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.borderColor(context),
                     width: isSelected ? 2.0 : 1.0,
                   ),
                 ),
@@ -596,9 +626,11 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                         fit: StackFit.expand,
                         children: [
                           ClipRRect(
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(11),
+                            ),
                             child: Container(
-                              color: AppColors.surfaceMuted,
+                              color: AppColors.surfaceMutedColor(context),
                               child: Image.memory(
                                 imgItem.bytes,
                                 fit: BoxFit.cover,
@@ -609,7 +641,10 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                             top: 6,
                             left: 6,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.black.withValues(alpha: 0.65),
                                 borderRadius: BorderRadius.circular(6),
@@ -630,7 +665,8 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                             child: Checkbox(
                               value: isSelected,
                               activeColor: AppColors.primary,
-                              onChanged: (_) => _toggleImageSelection(imgItem.index),
+                              onChanged: (_) =>
+                                  _toggleImageSelection(imgItem.index),
                             ),
                           ),
                         ],
@@ -643,10 +679,10 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                         children: [
                           Text(
                             '#${imgItem.index} • ${imgItem.dimensionsLabel}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.text,
+                              color: AppColors.textColor(context),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -657,15 +693,20 @@ class _ExtractImagesPdfScreenState extends State<ExtractImagesPdfScreen> {
                             children: [
                               Text(
                                 imgItem.sizeLabel,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryColor(context),
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 1,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.1),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(

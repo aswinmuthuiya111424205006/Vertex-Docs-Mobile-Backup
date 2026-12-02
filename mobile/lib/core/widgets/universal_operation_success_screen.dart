@@ -648,13 +648,13 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                 if (!isFullScreen) Navigator.of(context).pop();
                 CloudMigrationSheet.show(context, documents: allDocs);
               },
-              icon: const Icon(Icons.cloud_upload_outlined, size: 16, color: JmEditorTheme.forestGreen),
-              label: const Text(
+              icon: Icon(Icons.cloud_upload_outlined, size: 16, color: AppColors.primaryColor(context)),
+              label: Text(
                 'Move / Back Up to Cloud Vault',
-                style: TextStyle(color: JmEditorTheme.forestGreen, fontWeight: FontWeight.w600, fontSize: 12),
+                style: TextStyle(color: AppColors.primaryColor(context), fontWeight: FontWeight.w600, fontSize: 12),
               ),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: JmEditorTheme.border),
+                side: BorderSide(color: AppColors.borderColor(context)),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -673,10 +673,10 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                   Navigator.of(context).pop();
                 }
               },
-              child: const Text(
+              child: Text(
                 'Return to Tools',
                 style: TextStyle(
-                  color: JmEditorTheme.textMuted,
+                  color: AppColors.textSecondaryColor(context),
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
@@ -730,16 +730,17 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
   }
 
   Widget _buildMetaRow(String label, String value, {bool isStatus = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
+    return Builder(
+      builder: (context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: 95,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondaryColor(context), fontWeight: FontWeight.w600),
             ),
           ),
           Expanded(
@@ -749,16 +750,16 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                       Container(
                         width: 6,
                         height: 6,
-                        decoration: const BoxDecoration(color: JmEditorTheme.emerald, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: AppColors.primaryColor(context), shape: BoxShape.circle),
                       ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           value,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: JmEditorTheme.emerald,
+                            color: AppColors.primaryColor(context),
                           ),
                         ),
                       ),
@@ -766,10 +767,11 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                   )
                 : Text(
                     value,
-                    style: const TextStyle(fontSize: 11.5, color: JmEditorTheme.black, fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 11.5, color: AppColors.textColor(context), fontWeight: FontWeight.w500),
                   ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/jm_editor_theme.dart';
 import '../../../core/utils/file_utils.dart';
@@ -44,7 +45,9 @@ class StorageLimitDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currentUsageMb = (currentUsageBytes / (1024 * 1024)).toStringAsFixed(1);
+    final currentUsageMb = (currentUsageBytes / (1024 * 1024)).toStringAsFixed(
+      1,
+    );
     final quotaMb = (quotaBytes / (1024 * 1024)).toStringAsFixed(0);
     final requiredFormatted = FileUtils.formatBytes(requiredBytes);
     final usagePercent = quotaBytes > 0
@@ -53,7 +56,7 @@ class StorageLimitDialog extends StatelessWidget {
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceColor(context),
       titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
       contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -127,7 +130,9 @@ class StorageLimitDialog extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: usagePercent >= 90 ? AppColors.error : AppColors.primary,
+                        color: usagePercent >= 90
+                            ? AppColors.error
+                            : AppColors.primary,
                       ),
                     ),
                   ],
@@ -142,7 +147,9 @@ class StorageLimitDialog extends StatelessWidget {
                     valueColor: AlwaysStoppedAnimation<Color>(
                       usagePercent >= 90
                           ? AppColors.error
-                          : (usagePercent >= 80 ? Colors.amber.shade700 : JmEditorTheme.emerald),
+                          : (usagePercent >= 80
+                                ? Colors.amber.shade700
+                                : JmEditorTheme.emerald),
                     ),
                   ),
                 ),
@@ -157,11 +164,17 @@ class StorageLimitDialog extends StatelessWidget {
             decoration: BoxDecoration(
               color: JmEditorTheme.emerald.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: JmEditorTheme.emerald.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: JmEditorTheme.emerald.withValues(alpha: 0.3),
+              ),
             ),
             child: const Row(
               children: [
-                Icon(Icons.shield_outlined, size: 16, color: JmEditorTheme.emerald),
+                Icon(
+                  Icons.shield_outlined,
+                  size: 16,
+                  color: JmEditorTheme.emerald,
+                ),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -192,7 +205,11 @@ class StorageLimitDialog extends StatelessWidget {
                   ),
                 );
               },
-              icon: const Icon(Icons.cloud_upload_rounded, size: 18, color: Colors.white),
+              icon: const Icon(
+                Icons.cloud_upload_rounded,
+                size: 18,
+                color: Colors.white,
+              ),
               label: const Text(
                 'Upgrade to 5 GB Cloud Vault',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
@@ -201,7 +218,9 @@ class StorageLimitDialog extends StatelessWidget {
                 backgroundColor: JmEditorTheme.forestGreen,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 elevation: 0,
               ),
             ),
@@ -213,15 +232,25 @@ class StorageLimitDialog extends StatelessWidget {
                 Navigator.of(context).pop(false);
                 Navigator.of(context).pushNamed('/documents');
               },
-              icon: const Icon(Icons.delete_sweep_outlined, size: 18, color: JmEditorTheme.forestGreen),
+              icon: const Icon(
+                Icons.delete_sweep_outlined,
+                size: 18,
+                color: JmEditorTheme.forestGreen,
+              ),
               label: const Text(
                 'Clean Up Local Documents',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: JmEditorTheme.forestGreen),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                  color: JmEditorTheme.forestGreen,
+                ),
               ),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: JmEditorTheme.border),
                 padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
             const SizedBox(height: 4),

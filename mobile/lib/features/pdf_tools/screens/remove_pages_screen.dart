@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -18,11 +19,7 @@ class RemovePagesScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const RemovePagesScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const RemovePagesScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<RemovePagesScreen> createState() => _RemovePagesScreenState();
@@ -45,7 +42,11 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -180,18 +181,15 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
   }
 
   void _syncCards() {
-    _pageCards = List.generate(
-      _pageCount,
-      (i) {
-        final pageNum = i + 1;
-        final isMarked = _pagesToRemove.contains(pageNum);
-        return PageCardItem(
-          pageNumber: pageNum,
-          badgeType: isMarked ? PageBadgeType.remove : PageBadgeType.none,
-          isDeleted: isMarked,
-        );
-      },
-    );
+    _pageCards = List.generate(_pageCount, (i) {
+      final pageNum = i + 1;
+      final isMarked = _pagesToRemove.contains(pageNum);
+      return PageCardItem(
+        pageNumber: pageNum,
+        badgeType: isMarked ? PageBadgeType.remove : PageBadgeType.none,
+        isDeleted: isMarked,
+      );
+    });
   }
 
   Future<void> _confirmAndExecute() async {
@@ -210,7 +208,9 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
     if (_pagesToRemove.length >= _pageCount) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Cannot delete all pages. At least 1 page must remain in the document.'),
+          content: Text(
+            'Cannot delete all pages. At least 1 page must remain in the document.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -237,29 +237,29 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
               ),
             ),
             const SizedBox(width: 12),
-            const Text(
+            Text(
               'Confirm Page Deletion',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: AppColors.text,
+                color: AppColors.textColor(context),
               ),
             ),
           ],
         ),
         content: Text(
           'Are you sure you want to permanently remove ${_pagesToRemove.length} page(s) from "$_fileName"?\n\nThe resulting document will retain $remainingCount page(s) in their original sequence.',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             height: 1.4,
-            color: AppColors.textSecondary,
+            color: AppColors.textSecondaryColor(context),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.textSecondary,
+              foregroundColor: AppColors.textSecondaryColor(context),
             ),
             child: const Text('Cancel'),
           ),
@@ -304,7 +304,8 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Remove Pages',
-          customNote: 'Permanently removed ${sortedList.length} page(s). Retained ${result.pageCount} page(s).',
+          customNote:
+              'Permanently removed ${sortedList.length} page(s). Retained ${result.pageCount} page(s).',
         );
       }
     } catch (e) {
@@ -320,12 +321,13 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
   @override
   Widget build(BuildContext context) {
     final remainingCount = _pageCount - _pagesToRemove.length;
-    final canRemove = _selectedFile != null &&
+    final canRemove =
+        _selectedFile != null &&
         _pagesToRemove.isNotEmpty &&
         _pagesToRemove.length < _pageCount;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Remove Pages',
         actions: [
@@ -386,12 +388,12 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
                         color: AppColors.error,
                       ),
                       const SizedBox(width: 8),
-                      const Text(
+                      Text(
                         'Select Pages to Delete',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.text,
+                          color: AppColors.textColor(context),
                         ),
                       ),
                       const Spacer(),
@@ -399,7 +401,7 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
                         'Tap to toggle deletion',
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryColor(context),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -484,20 +486,20 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
                       children: [
                         const CircularProgressIndicator(color: AppColors.error),
                         const SizedBox(height: 18),
-                        const Text(
+                        Text(
                           'Removing Pages and Optimizing...',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.text,
+                            color: AppColors.textColor(context),
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           'Deleting ${_pagesToRemove.length} page(s) on-device',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                       ],
@@ -515,9 +517,9 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -537,20 +539,20 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Remove Pages from PDF',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppColors.text,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Permanently delete unwanted, blank, or duplicate pages while retaining the exact original page order.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryColor(context),
               fontSize: 14,
               height: 1.4,
             ),
@@ -563,9 +565,18 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
             runSpacing: 8,
             alignment: WrapAlignment.center,
             children: [
-              _buildFeaturePill(Icons.delete_forever_rounded, 'Individual & Batch Deletion'),
-              _buildFeaturePill(Icons.sort_rounded, 'Original Sequence Preserved'),
-              _buildFeaturePill(Icons.lock_outline_rounded, '100% Private Offline'),
+              _buildFeaturePill(
+                Icons.delete_forever_rounded,
+                'Individual & Batch Deletion',
+              ),
+              _buildFeaturePill(
+                Icons.sort_rounded,
+                'Original Sequence Preserved',
+              ),
+              _buildFeaturePill(
+                Icons.lock_outline_rounded,
+                '100% Private Offline',
+              ),
             ],
           ),
           const SizedBox(height: 22),
@@ -593,9 +604,9 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
+        color: AppColors.surfaceMutedColor(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -604,10 +615,10 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
           const SizedBox(width: 5),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppColors.text,
+              color: AppColors.textColor(context),
             ),
           ),
         ],
@@ -625,9 +636,9 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
       return Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppColors.borderColor(context)),
         ),
         child: Row(
           children: [
@@ -640,9 +651,9 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
             Expanded(
               child: Text(
                 'No PDFs in Local Vault yet. Tap "Choose PDF Document" to browse device files.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryColor(context),
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -655,9 +666,9 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -670,20 +681,20 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
                 color: AppColors.primary,
               ),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Or Pick from Local Vault',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+                  color: AppColors.textColor(context),
                 ),
               ),
               const Spacer(),
               Text(
                 '${localPdfs.length} available',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryColor(context),
                 ),
               ),
             ],
@@ -703,7 +714,10 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
                 },
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 4,
+                  ),
                   child: Row(
                     children: [
                       Container(
@@ -727,26 +741,26 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
                               doc.fileName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.text,
+                                color: AppColors.textColor(context),
                               ),
                             ),
                             Text(
                               FileUtils.formatBytes(doc.fileSizeBytes),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: AppColors.textSecondary,
+                                color: AppColors.textSecondaryColor(context),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
                         size: 20,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ],
                   ),
@@ -765,9 +779,9 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -780,15 +794,15 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
               color: isAllSelected
                   ? AppColors.error.withValues(alpha: 0.1)
                   : (_pagesToRemove.isNotEmpty
-                      ? AppColors.error.withValues(alpha: 0.08)
-                      : AppColors.surfaceMuted),
+                        ? AppColors.error.withValues(alpha: 0.08)
+                        : AppColors.surfaceMutedColor(context)),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isAllSelected
                     ? AppColors.error
                     : (_pagesToRemove.isNotEmpty
-                        ? AppColors.error.withValues(alpha: 0.3)
-                        : AppColors.border),
+                          ? AppColors.error.withValues(alpha: 0.3)
+                          : AppColors.borderColor(context)),
               ),
             ),
             child: Row(
@@ -797,12 +811,12 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
                   isAllSelected
                       ? Icons.warning_amber_rounded
                       : (_pagesToRemove.isNotEmpty
-                          ? Icons.delete_sweep_rounded
-                          : Icons.info_outline_rounded),
+                            ? Icons.delete_sweep_rounded
+                            : Icons.info_outline_rounded),
                   size: 18,
                   color: isAllSelected || _pagesToRemove.isNotEmpty
                       ? AppColors.error
-                      : AppColors.textSecondary,
+                      : AppColors.textSecondaryColor(context),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -810,14 +824,14 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
                     isAllSelected
                         ? 'Cannot delete all pages (0 will remain).'
                         : (_pagesToRemove.isNotEmpty
-                            ? '${_pagesToRemove.length} marked for removal • $remainingCount will remain'
-                            : 'Tap pages below to select which to permanently delete'),
+                              ? '${_pagesToRemove.length} marked for removal • $remainingCount will remain'
+                              : 'Tap pages below to select which to permanently delete'),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: isAllSelected || _pagesToRemove.isNotEmpty
                           ? AppColors.error
-                          : AppColors.textSecondary,
+                          : AppColors.textSecondaryColor(context),
                     ),
                   ),
                 ),
@@ -855,16 +869,16 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: AppColors.surfaceMuted,
+          color: AppColors.surfaceMutedColor(context),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppColors.borderColor(context)),
         ),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: AppColors.text,
+            color: AppColors.textColor(context),
           ),
         ),
       ),
@@ -875,8 +889,8 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: AppColors.border)),
+        color: AppColors.surfaceCardColor(context),
+        border: Border(top: BorderSide(color: AppColors.borderColor(context))),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0F000000),
@@ -897,8 +911,8 @@ class _RemovePagesScreenState extends State<RemovePagesScreen> {
             canRemove
                 ? 'Remove ${_pagesToRemove.length} Page(s) & Save ($remainingCount Remain)'
                 : (_pagesToRemove.length >= _pageCount
-                    ? 'Cannot remove all pages'
-                    : 'Select pages to remove'),
+                      ? 'Cannot remove all pages'
+                      : 'Select pages to remove'),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,

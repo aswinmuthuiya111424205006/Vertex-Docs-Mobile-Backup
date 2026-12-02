@@ -1,3 +1,35 @@
+import 'package:google_mlkit_translation/google_mlkit_translation.dart';
+
+enum HybridTranslationMode {
+  automatic,
+  online,
+  offline,
+}
+
+extension HybridTranslationModeExt on HybridTranslationMode {
+  String get label {
+    switch (this) {
+      case HybridTranslationMode.automatic:
+        return 'Automatic';
+      case HybridTranslationMode.online:
+        return 'Online';
+      case HybridTranslationMode.offline:
+        return 'Offline';
+    }
+  }
+
+  String get description {
+    switch (this) {
+      case HybridTranslationMode.automatic:
+        return 'Uses Cloud AI when online; falls back to installed ML Kit model offline.';
+      case HybridTranslationMode.online:
+        return 'Uses Cloud AI translation on the backend (requires internet & sign-in).';
+      case HybridTranslationMode.offline:
+        return 'Uses on-device ML Kit models without internet after download.';
+    }
+  }
+}
+
 enum TranslationMode {
   full,
   selectedPages,
@@ -65,12 +97,16 @@ class SupportedLanguage {
   final String name;
   final String nativeName;
   final bool isRtl;
+  final bool cloudSupported;
+  final bool offlineSupported;
 
   const SupportedLanguage({
     required this.code,
     required this.name,
     required this.nativeName,
     this.isRtl = false,
+    this.cloudSupported = true,
+    this.offlineSupported = true,
   });
 
   @override
@@ -82,6 +118,41 @@ class SupportedLanguage {
 
   @override
   int get hashCode => code.hashCode;
+
+  TranslateLanguage? get mlKitLanguage {
+    switch (code.toLowerCase()) {
+      case 'en':
+        return TranslateLanguage.english;
+      case 'ta':
+        return TranslateLanguage.tamil;
+      case 'hi':
+        return TranslateLanguage.hindi;
+      case 'te':
+        return TranslateLanguage.telugu;
+      case 'kn':
+        return TranslateLanguage.kannada;
+      case 'bn':
+        return TranslateLanguage.bengali;
+      case 'mr':
+        return TranslateLanguage.marathi;
+      case 'ar':
+        return TranslateLanguage.arabic;
+      case 'fr':
+        return TranslateLanguage.french;
+      case 'gu':
+        return TranslateLanguage.gujarati;
+      case 'es':
+        return TranslateLanguage.spanish;
+      case 'de':
+        return TranslateLanguage.german;
+      case 'zh':
+        return TranslateLanguage.chinese;
+      case 'ja':
+        return TranslateLanguage.japanese;
+      default:
+        return null;
+    }
+  }
 }
 
 const List<SupportedLanguage> kSupportedLanguages = [
@@ -89,7 +160,12 @@ const List<SupportedLanguage> kSupportedLanguages = [
   SupportedLanguage(code: 'ta', name: 'Tamil', nativeName: 'தமிழ்'),
   SupportedLanguage(code: 'hi', name: 'Hindi', nativeName: 'हिन्दी'),
   SupportedLanguage(code: 'te', name: 'Telugu', nativeName: 'తెలుగు'),
-  SupportedLanguage(code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം'),
+  SupportedLanguage(
+    code: 'ml',
+    name: 'Malayalam',
+    nativeName: 'മലയാളം',
+    offlineSupported: false, // Not supported by google_mlkit_translation 0.13.1
+  ),
   SupportedLanguage(code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ'),
   SupportedLanguage(code: 'bn', name: 'Bengali', nativeName: 'বাংলা'),
   SupportedLanguage(code: 'mr', name: 'Marathi', nativeName: 'मराठी'),
@@ -101,6 +177,21 @@ const List<SupportedLanguage> kSupportedLanguages = [
   SupportedLanguage(code: 'zh', name: 'Chinese', nativeName: '中文'),
   SupportedLanguage(code: 'ja', name: 'Japanese', nativeName: '日本語'),
 ];
+
+class TranslationLanguageRegistry {
+  static List<SupportedLanguage> get all => kSupportedLanguages;
+
+  static List<SupportedLanguage> forMode(HybridTranslationMode mode) {
+    switch (mode) {
+      case HybridTranslationMode.online:
+        return kSupportedLanguages.where((l) => l.cloudSupported).toList();
+      case HybridTranslationMode.offline:
+        return kSupportedLanguages.where((l) => l.offlineSupported).toList();
+      case HybridTranslationMode.automatic:
+        return kSupportedLanguages;
+    }
+  }
+}
 
 SupportedLanguage findLanguageByCode(String code) {
   final clean = code.trim().toLowerCase();
@@ -115,6 +206,17 @@ SupportedLanguage findLanguageByName(String name) {
   return kSupportedLanguages.firstWhere(
     (l) => l.name.toLowerCase() == clean || l.nativeName.toLowerCase() == clean,
     orElse: () => kSupportedLanguages.first,
+  );
+}
+
+bool isSupportedLanguage(String nameOrCode) {
+  final clean = nameOrCode.trim().toLowerCase();
+  if (clean.isEmpty) return false;
+  return kSupportedLanguages.any(
+    (l) =>
+        l.code.toLowerCase() == clean ||
+        l.name.toLowerCase() == clean ||
+        l.nativeName.toLowerCase() == clean,
   );
 }
 
@@ -156,6 +258,7 @@ class PdfTranslationResult {
   final int durationMs;
   final String? jobId;
   final String? outputPdfPath;
+  final String providerUsed;
 
   const PdfTranslationResult({
     required this.documentTitle,
@@ -169,6 +272,7 @@ class PdfTranslationResult {
     required this.durationMs,
     this.jobId,
     this.outputPdfPath,
+    this.providerUsed = 'Cloud AI (Backend)',
   });
 
   factory PdfTranslationResult.fromJson(Map<String, dynamic> json) {
@@ -199,6 +303,7 @@ class PdfTranslationResult {
       durationMs: json['durationMs'] as int? ?? 0,
       jobId: json['jobId'] as String?,
       outputPdfPath: json['outputPdfPath'] as String?,
+      providerUsed: json['providerUsed'] as String? ?? 'Cloud AI (Backend)',
     );
   }
 
@@ -214,6 +319,7 @@ class PdfTranslationResult {
     int? durationMs,
     String? jobId,
     String? outputPdfPath,
+    String? providerUsed,
   }) {
     return PdfTranslationResult(
       documentTitle: documentTitle ?? this.documentTitle,
@@ -227,6 +333,7 @@ class PdfTranslationResult {
       durationMs: durationMs ?? this.durationMs,
       jobId: jobId ?? this.jobId,
       outputPdfPath: outputPdfPath ?? this.outputPdfPath,
+      providerUsed: providerUsed ?? this.providerUsed,
     );
   }
 
@@ -242,5 +349,6 @@ class PdfTranslationResult {
         'durationMs': durationMs,
         'jobId': jobId,
         'outputPdfPath': outputPdfPath,
+        'providerUsed': providerUsed,
       };
 }

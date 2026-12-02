@@ -23,11 +23,7 @@ class DeskewPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const DeskewPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const DeskewPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<DeskewPdfScreen> createState() => _DeskewPdfScreenState();
@@ -48,14 +44,19 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
   double _processingProgress = 0.0;
   String _processingStep = '';
 
-  final TextEditingController _outputTitleController =
-      TextEditingController(text: 'Deskewed_Document');
+  final TextEditingController _outputTitleController = TextEditingController(
+    text: 'Deskewed_Document',
+  );
 
   @override
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -81,7 +82,8 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
       if (mounted) {
         setState(() {
           _pageCount = count;
-          _outputTitleController.text = '${name.replaceAll('.pdf', '')}_deskewed';
+          _outputTitleController.text =
+              '${name.replaceAll('.pdf', '')}_deskewed';
         });
       }
     } catch (_) {}
@@ -188,14 +190,17 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Deskew PDF',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -205,8 +210,7 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
             DocumentPickerHeroCard(
               icon: Icons.straighten_rounded,
               title: 'Correct Scanned Document Skew',
-              subtitle:
-                  'Straighten crooked, slanted, and misaligned scanned PDF pages with automatic baseline detection or precision manual counter-rotation.',
+              subtitle: 'Straighten crooked, slanted, and misaligned scanned PDF pages with automatic baseline detection or precision manual counter-rotation.',
               highlightPills: const [
                 'Automatic Detection',
                 'Precision Angle Slider',
@@ -216,7 +220,9 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -276,9 +282,9 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Row(
         children: [
@@ -288,25 +294,34 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
               color: AppColors.primarySoft,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.auto_fix_high_rounded, color: AppColors.primary, size: 24),
+            child: const Icon(
+              Icons.auto_fix_high_rounded,
+              color: AppColors.primary,
+              size: 24,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Automated Skew Detection',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: AppColors.textColor(context),
                   ),
                 ),
                 const SizedBox(height: 2),
                 if (_isDetectingSkew)
-                  const Text('Analyzing document baseline...',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary))
+                  Text(
+                    'Analyzing document baseline...',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
+                  )
                 else
                   Text(
                     _detectedAngle.abs() < 0.1
@@ -315,7 +330,9 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: _detectedAngle.abs() >= 0.1 ? AppColors.primary : AppColors.success,
+                      color: _detectedAngle.abs() >= 0.1
+                          ? AppColors.primary
+                          : AppColors.success,
                     ),
                   ),
               ],
@@ -324,7 +341,9 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
           OutlinedButton(
             style: OutlinedButton.styleFrom(
               side: const BorderSide(color: AppColors.primary),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
             onPressed: () {
@@ -332,7 +351,10 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
                 _loadFile(_selectedFile!, _fileName ?? 'Doc.pdf', _sourceLabel);
               }
             },
-            child: const Text('Re-Detect', style: TextStyle(color: AppColors.primary, fontSize: 12)),
+            child: const Text(
+              'Re-Detect',
+              style: TextStyle(color: AppColors.primary, fontSize: 12),
+            ),
           ),
         ],
       ),
@@ -343,9 +365,9 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,16 +375,19 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Rotation Angle Correction',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textColor(context),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.primarySoft,
                   borderRadius: BorderRadius.circular(12),
@@ -390,18 +415,37 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('-15.0° (Counter-CW)', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(
+                '-15.0° (Counter-CW)',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondaryColor(context),
+                ),
+              ),
               TextButton(
                 onPressed: () => setState(() => _angleDegrees = 0.0),
-                child: const Text('Reset to 0°', style: TextStyle(fontSize: 12, color: AppColors.primary)),
+                child: const Text(
+                  'Reset to 0°',
+                  style: TextStyle(fontSize: 12, color: AppColors.primary),
+                ),
               ),
-              const Text('+15.0° (Clockwise)', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(
+                '+15.0° (Clockwise)',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondaryColor(context),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Smart Bounding Box Protection: Vertex Docs automatically scales the content so counter-rotation will never clip corners or text off the edge of the page.',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.3),
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondaryColor(context),
+              height: 1.3,
+            ),
           ),
         ],
       ),
@@ -412,19 +456,19 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Live Alignment Simulation',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 16),
@@ -434,15 +478,22 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
               Expanded(
                 child: Column(
                   children: [
-                    const Text('Original Skewed',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text(
+                      'Original Skewed',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Container(
                       height: 100,
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceMuted,
+                        color: AppColors.surfaceMutedColor(context),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                       ),
                       child: Center(
                         child: Transform.rotate(
@@ -451,7 +502,7 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
                             width: 55,
                             height: 75,
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.surfaceCardColor(context),
                               borderRadius: BorderRadius.circular(4),
                               border: Border.all(color: Colors.grey.shade400),
                               boxShadow: [
@@ -462,7 +513,11 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
                               ],
                             ),
                             child: const Center(
-                              child: Icon(Icons.description_outlined, color: Colors.grey, size: 28),
+                              child: Icon(
+                                Icons.description_outlined,
+                                color: Colors.grey,
+                                size: 28,
+                              ),
                             ),
                           ),
                         ),
@@ -478,33 +533,50 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
               Expanded(
                 child: Column(
                   children: [
-                    const Text('Deskewed Result',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    const Text(
+                      'Deskewed Result',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Container(
                       height: 100,
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceMuted,
+                        color: AppColors.surfaceMutedColor(context),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                       ),
                       child: Center(
                         child: Container(
                           width: 55,
                           height: 75,
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.surfaceCardColor(context),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: AppColors.primary, width: 1.5),
+                            border: Border.all(
+                              color: AppColors.primary,
+                              width: 1.5,
+                            ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.12),
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.12,
+                                ),
                                 blurRadius: 6,
                               ),
                             ],
                           ),
                           child: const Center(
-                            child: Icon(Icons.article_rounded, color: AppColors.primary, size: 28),
+                            child: Icon(
+                              Icons.article_rounded,
+                              color: AppColors.primary,
+                              size: 28,
+                            ),
                           ),
                         ),
                       ),
@@ -560,7 +632,10 @@ class _DeskewPdfScreenState extends State<DeskewPdfScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.6),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.6,
+                ),
               ),
             ),
           ),

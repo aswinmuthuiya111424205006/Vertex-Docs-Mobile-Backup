@@ -26,7 +26,10 @@ import {
 } from "../types/auth.types";
 import { EmailService } from "./email.service";
 import { AdminAuditService } from "./admin-audit.service";
-import { getPermissionsForRole, isAdminRole } from "../config/admin-rbac";
+import {
+  isAdminRole,
+  resolveEffectivePermissions,
+} from "../config/admin-rbac";
 
 // Precomputed valid bcrypt hash for constant-time comparison when email is not found
 // Prevents user enumeration via timing attack
@@ -352,7 +355,13 @@ export class AuthService {
       (status === "CANCELLED" && (user.subscriptionExpiresAt === null || hasPastExpiry));
     const hasCloudAccess = isPaidPlan && !isExpired && status !== "FREE";
     const adminPermissions = isAdminRole(user.role)
-      ? [...getPermissionsForRole(user.role)]
+      ? [
+          ...resolveEffectivePermissions(
+            user.role,
+            user.useCustomPermissions,
+            user.customPermissions
+          ),
+        ]
       : undefined;
 
     return {
@@ -677,6 +686,8 @@ export class AuthService {
         email: true,
         fullName: true,
         role: true,
+        useCustomPermissions: true,
+        customPermissions: true,
         isActive: true,
         avatarUrl: true,
         preferences: true,
@@ -723,7 +734,15 @@ export class AuthService {
       fullName: user.fullName,
       role: user.role,
       ...(isAdminRole(user.role)
-        ? { adminPermissions: [...getPermissionsForRole(user.role)] }
+        ? {
+            adminPermissions: [
+              ...resolveEffectivePermissions(
+                user.role,
+                user.useCustomPermissions,
+                user.customPermissions
+              ),
+            ],
+          }
         : {}),
       isActive: user.isActive,
       avatarUrl: user.avatarUrl,

@@ -34,6 +34,7 @@ class DocumentFilterChips extends StatelessWidget {
       child: Row(
         children: [
           _buildChip(
+            context,
             label: 'All Files',
             count: totalCount,
             isSelected: activeFilter == DocumentFilter.all,
@@ -42,25 +43,28 @@ class DocumentFilterChips extends StatelessWidget {
           if (showCloudFilter) ...[
             const SizedBox(width: 8),
             _buildChip(
+              context,
               label: 'Cloud Vault',
               count: cloudCount,
               isSelected: activeFilter == DocumentFilter.cloudOnly,
-              badgeColor: AppColors.cloudAccent,
+              badgeColor: AppColors.primaryColor(context),
               icon: Icons.cloud_done_rounded,
               onTap: () => onFilterChanged(DocumentFilter.cloudOnly),
             ),
           ],
           const SizedBox(width: 8),
           _buildChip(
+            context,
             label: 'Local Device',
             count: localCount,
             isSelected: activeFilter == DocumentFilter.localOnly,
-            badgeColor: AppColors.textSecondary,
+            badgeColor: AppColors.textSecondaryColor(context),
             icon: Icons.phone_android_rounded,
             onTap: () => onFilterChanged(DocumentFilter.localOnly),
           ),
           const SizedBox(width: 8),
           _buildChip(
+            context,
             label: 'PDF Documents',
             count: pdfCount,
             isSelected: activeFilter == DocumentFilter.pdf,
@@ -69,10 +73,11 @@ class DocumentFilterChips extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           _buildChip(
+            context,
             label: 'Word Documents',
             count: wordCount,
             isSelected: activeFilter == DocumentFilter.word,
-            badgeColor: AppColors.cloudAccent,
+            badgeColor: AppColors.primaryColor(context),
             onTap: () => onFilterChanged(DocumentFilter.word),
           ),
         ],
@@ -80,7 +85,8 @@ class DocumentFilterChips extends StatelessWidget {
     );
   }
 
-  Widget _buildChip({
+  Widget _buildChip(
+    BuildContext context, {
     required String label,
     required int count,
     required bool isSelected,
@@ -88,18 +94,23 @@ class DocumentFilterChips extends StatelessWidget {
     Color? badgeColor,
     IconData? icon,
   }) {
+    final isDark = AppColors.isDarkMode(context);
+    final primary = AppColors.primaryColor(context);
+    final selectedFg = isDark ? AppColors.darkBackground : Colors.white;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.input),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.surface,
+          color: isSelected ? primary : AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(AppRadius.input),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
+            color: isSelected ? primary : AppColors.borderColor(context),
           ),
-          boxShadow: isSelected ? AppColors.primaryGlow : AppColors.subtleShadow,
+          boxShadow: isSelected
+              ? AppColors.primaryGlow
+              : AppColors.subtleShadow,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -109,8 +120,8 @@ class DocumentFilterChips extends StatelessWidget {
                 icon,
                 size: 14,
                 color: isSelected
-                    ? Colors.white
-                    : (badgeColor ?? AppColors.textSecondary),
+                    ? selectedFg
+                    : (badgeColor ?? AppColors.textSecondaryColor(context)),
               ),
               const SizedBox(width: 6),
             ] else if (badgeColor != null) ...[
@@ -118,7 +129,7 @@ class DocumentFilterChips extends StatelessWidget {
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
-                  color: isSelected ? Colors.white : badgeColor,
+                  color: isSelected ? selectedFg : badgeColor,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -129,14 +140,20 @@ class DocumentFilterChips extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? Colors.white : AppColors.text,
+                color: isSelected ? selectedFg : AppColors.textColor(context),
               ),
             ),
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.white24 : AppColors.lightPurple,
+                color: isSelected
+                    ? (isDark
+                          ? AppColors.darkBackground.withValues(alpha: 0.2)
+                          : Colors.white24)
+                    : (isDark
+                          ? AppColors.darkSecondaryCard
+                          : AppColors.lightPurple),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -144,7 +161,7 @@ class DocumentFilterChips extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: isSelected ? Colors.white : AppColors.primary,
+                  color: isSelected ? selectedFg : primary,
                 ),
               ),
             ),

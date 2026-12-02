@@ -51,7 +51,11 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -144,9 +148,11 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
       MultiDocumentResultSheet.show(
         context,
         title: 'Bookmark Split Complete!',
-        subtitle: '${result.documents.length} chapter files saved to Local Vault.',
+        subtitle:
+            '${result.documents.length} chapter files saved to Local Vault.',
         documents: result.documents,
-        executionTelemetry: 'Generated in ${result.telemetry.formattedDuration}',
+        executionTelemetry:
+            'Generated in ${result.telemetry.formattedDuration}',
         onDone: () => Navigator.of(context).pop(),
       );
     } catch (e) {
@@ -169,7 +175,7 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Split by Bookmarks',
         actions: [
@@ -181,7 +187,10 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
                   _allBookmarks = [];
                 });
               },
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -191,8 +200,7 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
             DocumentPickerHeroCard(
               icon: Icons.bookmarks_rounded,
               title: 'Split PDF by Chapters & Bookmarks',
-              subtitle:
-                  'Automatically break large books, annual reports, and technical manuals into individual chapters based on their embedded outline.',
+              subtitle: 'Automatically break large books, annual reports, and technical manuals into individual chapters based on their embedded outline.',
               highlightPills: const [
                 'Chapter Separation',
                 'Title-Based Filenames',
@@ -202,7 +210,9 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -226,14 +236,19 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
                   ),
                   const SizedBox(height: 16),
                   if (_isLoadingBookmarks)
-                    const Center(
+                    Center(
                       child: Padding(
                         padding: EdgeInsets.all(32),
                         child: Column(
                           children: [
                             CircularProgressIndicator(color: AppColors.primary),
                             SizedBox(height: 12),
-                            Text('Scanning document outlines...', style: TextStyle(color: AppColors.textSecondary)),
+                            Text(
+                              'Scanning document outlines...',
+                              style: TextStyle(
+                                color: AppColors.textSecondaryColor(context),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -284,7 +299,11 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.warning_amber_rounded, color: Colors.amber.shade800, size: 28),
+              Icon(
+                Icons.warning_amber_rounded,
+                color: Colors.amber.shade800,
+                size: 28,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -306,7 +325,11 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
             '• Split in Half (Part 1 / Part 2)\n'
             '• Split by Size (MB chunking)\n'
             '• Split by Text pattern detection',
-            style: TextStyle(fontSize: 13, color: Colors.amber.shade900, height: 1.4),
+            style: TextStyle(
+              fontSize: 13,
+              color: Colors.amber.shade900,
+              height: 1.4,
+            ),
           ),
         ],
       ),
@@ -317,22 +340,29 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Outline Depth Selection',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Choose whether to split only at major chapter headers or down into sub-sections.',
-            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 14),
           SegmentedButton<int>(
@@ -353,7 +383,8 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
               ),
             ],
             selected: {_targetLevel},
-            onSelectionChanged: (set) => setState(() => _targetLevel = set.first),
+            onSelectionChanged: (set) =>
+                setState(() => _targetLevel = set.first),
           ),
         ],
       ),
@@ -365,9 +396,9 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -375,14 +406,22 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Detected Sections',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const Spacer(),
               Text(
                 '${items.length} Files will be created',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
               ),
             ],
           ),
@@ -395,7 +434,9 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
             itemBuilder: (ctx, idx) {
               final bm = items[idx];
               final startP = bm.pageNumber;
-              final endP = (idx + 1 < items.length) ? items[idx + 1].pageNumber - 1 : _pageCount;
+              final endP = (idx + 1 < items.length)
+                  ? items[idx + 1].pageNumber - 1
+                  : _pageCount;
               final pCount = (endP >= startP) ? (endP - startP + 1) : 1;
 
               return Padding(
@@ -427,17 +468,20 @@ class _SplitByBookmarksScreenState extends State<SplitByBookmarksScreen> {
                         children: [
                           Text(
                             bm.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                              color: AppColors.textColor(context),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
                             'Starts at page $startP • $pCount ${pCount == 1 ? "page" : "pages"}',
-                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondaryColor(context),
+                            ),
                           ),
                         ],
                       ),

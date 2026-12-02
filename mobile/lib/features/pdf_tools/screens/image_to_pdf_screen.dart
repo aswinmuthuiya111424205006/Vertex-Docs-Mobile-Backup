@@ -78,8 +78,12 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
     try {
       final pdf = pw.Document();
       final pageFormat = _pageSize == 'letter'
-          ? (_orientation == 'landscape' ? PdfPageFormat.letter.landscape : PdfPageFormat.letter)
-          : (_orientation == 'landscape' ? PdfPageFormat.a4.landscape : PdfPageFormat.a4);
+          ? (_orientation == 'landscape'
+                ? PdfPageFormat.letter.landscape
+                : PdfPageFormat.letter)
+          : (_orientation == 'landscape'
+                ? PdfPageFormat.a4.landscape
+                : PdfPageFormat.a4);
 
       for (final imgFile in _selectedImages) {
         if (await imgFile.exists()) {
@@ -104,7 +108,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
       final title = _pdfTitleController.text.trim().isEmpty
           ? 'Image_Document'
           : _pdfTitleController.text.trim();
-      final fileName = '${title.replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final fileName =
+          '${title.replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
       final file = File('${dir.path}/$fileName');
       await file.writeAsBytes(await pdf.save());
 
@@ -119,7 +124,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
         isLocalDraft: false,
-        content: 'Compiled image PDF document with ${_selectedImages.length} page(s).',
+        content:
+            'Compiled image PDF document with ${_selectedImages.length} page(s).',
       );
 
       if (mounted) {
@@ -132,7 +138,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
           document: newDoc,
           pageCount: _selectedImages.length,
           toolTitle: 'Images to PDF Complete',
-          customNote: '${_selectedImages.length} photos converted into a ${_pageSize.toUpperCase()} document',
+          customNote:
+              '${_selectedImages.length} photos converted into a ${_pageSize.toUpperCase()} document',
         );
       }
     } catch (e) {
@@ -148,18 +155,18 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Image to PDF',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: AppColors.text,
+            color: AppColors.textColor(context),
           ),
         ),
         backgroundColor: Colors.white,
-        foregroundColor: AppColors.text,
+        foregroundColor: AppColors.textColor(context),
         elevation: 0.5,
       ),
       body: SingleChildScrollView(
@@ -171,9 +178,9 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
                 boxShadow: AppColors.subtleShadow,
               ),
               child: Row(
@@ -191,7 +198,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -208,7 +215,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                           'Converts device photos and scans into a clean multi-page PDF on your phone.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                       ],
@@ -223,23 +230,24 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Resulting PDF Title',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryColor(context),
                     ),
                   ),
                   const SizedBox(height: 8),
                   TextField(
+                    style: TextStyle(color: AppColors.textColor(context)),
                     controller: _pdfTitleController,
                     decoration: InputDecoration(
                       hintText: 'e.g. Scanned_Receipts_Oct',
@@ -249,12 +257,15 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         size: 22,
                       ),
                       filled: true,
-                      fillColor: AppColors.surfaceMuted,
+                      fillColor: AppColors.inputFillColor(context),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                     ),
                   ),
                 ],
@@ -266,19 +277,19 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Page Setup',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryColor(context),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -308,7 +319,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         child: _buildChoiceChip(
                           label: 'Portrait',
                           isSelected: _orientation == 'portrait',
-                          onTap: () => setState(() => _orientation = 'portrait'),
+                          onTap: () =>
+                              setState(() => _orientation = 'portrait'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -316,7 +328,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         child: _buildChoiceChip(
                           label: 'Landscape',
                           isSelected: _orientation == 'landscape',
-                          onTap: () => setState(() => _orientation = 'landscape'),
+                          onTap: () =>
+                              setState(() => _orientation = 'landscape'),
                         ),
                       ),
                     ],
@@ -342,7 +355,9 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                 elevation: 0,
                 side: const BorderSide(color: AppColors.primary),
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -351,10 +366,10 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
             if (_selectedImages.isNotEmpty) ...[
               Text(
                 'Selected Pages (${_selectedImages.length}):',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryColor(context),
                 ),
               ),
               const SizedBox(height: 8),
@@ -369,9 +384,9 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                   return Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceCardColor(context),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                     ),
                     child: Row(
                       children: [
@@ -397,10 +412,10 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.text,
+                              color: AppColors.textColor(context),
                             ),
                           ),
                         ),
@@ -434,12 +449,19 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   ],
@@ -465,13 +487,18 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                   : const Icon(Icons.picture_as_pdf_rounded, size: 20),
               label: Text(
                 _isGenerating ? 'Compiling PDF...' : 'Convert to PDF Now',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
               ),
             ),
           ],
@@ -492,7 +519,9 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
         padding: const EdgeInsets.symmetric(vertical: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.surfaceMuted,
+          color: isSelected
+              ? AppColors.primary
+              : AppColors.surfaceMutedColor(context),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
@@ -500,7 +529,9 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Colors.white : AppColors.textSecondary,
+            color: isSelected
+                ? Colors.white
+                : AppColors.textSecondaryColor(context),
           ),
         ),
       ),

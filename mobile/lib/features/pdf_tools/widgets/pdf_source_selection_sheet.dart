@@ -4,10 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../documents/providers/document_provider.dart';
 
-enum PdfSourceChoice {
-  localVault,
-  deviceStorage,
-}
+enum PdfSourceChoice { localVault, deviceStorage }
 
 /// Redesigned premium bottom sheet for selecting PDF document source.
 /// Conforms to Vertex Docs design system with zero text clipping or overflow.
@@ -30,10 +27,7 @@ class PdfSourceSelectionSheet extends StatelessWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => PdfSourceSelectionSheet(
-        title: title,
-        subtitle: subtitle,
-      ),
+      builder: (_) => PdfSourceSelectionSheet(title: title, subtitle: subtitle),
     );
   }
 
@@ -96,7 +90,8 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(18),
-                  onTap: () => Navigator.of(context).pop(PdfSourceChoice.localVault),
+                  onTap: () =>
+                      Navigator.of(context).pop(PdfSourceChoice.localVault),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -109,7 +104,8 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryColor(context).withValues(alpha: 0.14),
+                            color: AppColors.primaryColor(context)
+                                .withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Icon(
@@ -144,7 +140,8 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                                       vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppColors.primaryColor(context).withValues(alpha: 0.14),
+                                      color: AppColors.primaryColor(context)
+                                          .withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
@@ -187,7 +184,8 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(18),
-                  onTap: () => Navigator.of(context).pop(PdfSourceChoice.deviceStorage),
+                  onTap: () =>
+                      Navigator.of(context).pop(PdfSourceChoice.deviceStorage),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -200,7 +198,8 @@ class PdfSourceSelectionSheet extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryColor(context).withValues(alpha: 0.14),
+                            color: AppColors.primaryColor(context)
+                                .withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Icon(

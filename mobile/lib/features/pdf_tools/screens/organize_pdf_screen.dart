@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -26,11 +27,7 @@ class OrganizePdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const OrganizePdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const OrganizePdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<OrganizePdfScreen> createState() => _OrganizePdfScreenState();
@@ -68,7 +65,9 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
           final size = file.lengthSync();
           final bytes = file.readAsBytesSync();
           final headerLength = bytes.length < 1024 ? bytes.length : 1024;
-          final headerSnippet = String.fromCharCodes(bytes.sublist(0, headerLength));
+          final headerSnippet = String.fromCharCodes(
+            bytes.sublist(0, headerLength),
+          );
           if (headerSnippet.contains('%PDF-')) {
             final doc = sf.PdfDocument(inputBytes: bytes);
             final count = doc.pages.count;
@@ -88,7 +87,8 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
                 ),
               );
               _historySnapshot = _items.map((e) => e.copy()).toList();
-              _titleController.text = '${name.replaceAll('.pdf', '')}_organized';
+              _titleController.text =
+                  '${name.replaceAll('.pdf', '')}_organized';
               initializedSync = true;
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) _loadThumbnails(file);
@@ -198,7 +198,10 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
       if (_items[i].thumbnailBytes != null) continue;
       final item = _items[i];
       final srcFile = item.sourceFile ?? currentFile;
-      final thumb = await OrganizePdfEngine.renderPageThumbnail(srcFile, item.originalPageIndex);
+      final thumb = await OrganizePdfEngine.renderPageThumbnail(
+        srcFile,
+        item.originalPageIndex,
+      );
       if (thumb != null && mounted && _selectedFile == currentFile) {
         setState(() {
           item.thumbnailBytes = thumb;
@@ -235,8 +238,11 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
   }
 
   void _movePage(int fromIndex, int toIndex) {
-    if (fromIndex == toIndex || fromIndex < 0 || toIndex < 0 ||
-        fromIndex >= _items.length || toIndex >= _items.length) {
+    if (fromIndex == toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= _items.length ||
+        toIndex >= _items.length) {
       return;
     }
     _recordUndo();
@@ -317,13 +323,17 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
   }
 
   Future<void> _confirmDeletePages({int? singleIndex}) async {
-    final count = singleIndex != null ? 1 : _items.where((p) => p.isSelected).length;
+    final count = singleIndex != null
+        ? 1
+        : _items.where((p) => p.isSelected).length;
     if (count == 0) return;
 
     if (_items.length - count <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Cannot delete all pages. At least 1 page must remain in the document.'),
+          content: Text(
+            'Cannot delete all pages. At least 1 page must remain in the document.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -439,11 +449,14 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
             Text('Extract ${selected.length} pages into a separate PDF:'),
             const SizedBox(height: 12),
             TextField(
+              style: TextStyle(color: AppColors.textColor(context)),
               controller: titleCtrl,
               decoration: InputDecoration(
                 labelText: 'Document Title',
                 suffixText: '.pdf',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ),
           ],
@@ -477,7 +490,9 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
       final result = await OrganizePdfEngine.extractPages(
         file: _selectedFile!,
         selectedPages: selected,
-        outputTitle: titleCtrl.text.trim().isNotEmpty ? titleCtrl.text.trim() : null,
+        outputTitle: titleCtrl.text.trim().isNotEmpty
+            ? titleCtrl.text.trim()
+            : null,
       );
 
       if (mounted) {
@@ -493,7 +508,8 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Extract Pages',
-          customNote: 'Extracted ${result.pageCount} pages into a standalone PDF document.',
+          customNote:
+              'Extracted ${result.pageCount} pages into a standalone PDF document.',
         );
       }
     } catch (e) {
@@ -541,7 +557,9 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
     if (!validation.isValid) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(validation.errorMessage ?? 'Cannot insert pages from invalid PDF.'),
+          content: Text(
+            validation.errorMessage ?? 'Cannot insert pages from invalid PDF.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -556,7 +574,9 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Row(
             children: [
               const Icon(Icons.add_to_photos_rounded, color: AppColors.primary),
@@ -577,14 +597,20 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
               Text('Available pages in source: $totalPages'),
               const SizedBox(height: 12),
               TextField(
+                style: TextStyle(color: AppColors.textColor(context)),
                 controller: rangeCtrl,
                 decoration: InputDecoration(
                   labelText: 'Page Selection (e.g. 1-$totalPages or 1, 3)',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Insert Position:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              const Text(
+                'Insert Position:',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
               const SizedBox(height: 8),
               _buildPositionOption(
                 label: 'At the end of document',
@@ -627,7 +653,10 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
 
     if (confirmed != true || !mounted) return;
 
-    final targetPageNumbers = PageRangeParser.parse(rangeCtrl.text.trim(), totalPages);
+    final targetPageNumbers = PageRangeParser.parse(
+      rangeCtrl.text.trim(),
+      totalPages,
+    );
     if (targetPageNumbers.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -661,7 +690,10 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
 
     // Start background thumbnail loading for newly inserted pages
     for (final item in newItems) {
-      OrganizePdfEngine.renderPageThumbnail(secondFile, item.originalPageIndex).then((thumb) {
+      OrganizePdfEngine.renderPageThumbnail(
+        secondFile,
+        item.originalPageIndex,
+      ).then((thumb) {
         if (thumb != null && mounted) {
           setState(() {
             item.thumbnailBytes = thumb;
@@ -694,9 +726,13 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
         child: Row(
           children: [
             Icon(
-              isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              isSelected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
               size: 18,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              color: isSelected
+                  ? AppColors.primary
+                  : AppColors.textSecondaryColor(context),
             ),
             const SizedBox(width: 8),
             Text(label, style: const TextStyle(fontSize: 13)),
@@ -747,7 +783,9 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
     if (_items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Cannot save document with 0 pages. Insert or keep at least 1 page.'),
+          content: Text(
+            'Cannot save document with 0 pages. Insert or keep at least 1 page.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -793,7 +831,8 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Organize PDF',
-          customNote: 'Document reorganized with ${result.pageCount} pages saved to Local Vault.',
+          customNote:
+              'Document reorganized with ${result.pageCount} pages saved to Local Vault.',
         );
       }
     } catch (e) {
@@ -811,7 +850,8 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
 
     final cards = List.generate(_items.length, (i) {
       final it = _items[i];
-      final isFromOtherFile = it.sourceFileName != null && it.sourceFileName != _fileName;
+      final isFromOtherFile =
+          it.sourceFileName != null && it.sourceFileName != _fileName;
 
       return PageCardItem(
         pageNumber: i + 1,
@@ -821,13 +861,15 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
         isDeleted: false,
         isDuplicate: it.isDuplicate,
         thumbnailBytes: it.thumbnailBytes,
-        subLabel: isFromOtherFile ? it.sourceFileName : 'Orig P${it.originalPageIndex + 1}',
+        subLabel: isFromOtherFile
+            ? it.sourceFileName
+            : 'Orig P${it.originalPageIndex + 1}',
         badgeType: it.isSelected ? PageBadgeType.selected : PageBadgeType.none,
       );
     });
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Organize PDF',
         actions: [
@@ -849,7 +891,13 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
             ),
             TextButton(
               onPressed: _resetToOriginal,
-              child: const Text('Reset', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ],
         ],
@@ -858,9 +906,12 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
           ? FixedBottomActionBar(
               label: 'Save $activeCount Pages as PDF',
               icon: Icons.save_rounded,
-              onPressed: activeCount > 0 && !_isProcessing ? _saveOrganizedPdf : null,
+              onPressed: activeCount > 0 && !_isProcessing
+                  ? _saveOrganizedPdf
+                  : null,
               isLoading: _isProcessing,
-              summaryText: '$activeCount active pages · ${FileUtils.formatBytes(_fileSize)}',
+              summaryText:
+                  '$activeCount active pages · ${FileUtils.formatBytes(_fileSize)}',
             )
           : null,
       body: Stack(
@@ -932,7 +983,8 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
                       onMoveRight: _movePageRight,
                       onRotatePage: _rotatePage,
                       onDuplicatePage: _duplicatePage,
-                      onDeletePage: (idx) => _confirmDeletePages(singleIndex: idx),
+                      onDeletePage: (idx) =>
+                          _confirmDeletePages(singleIndex: idx),
                     ),
 
                   const SizedBox(height: 20),
@@ -953,12 +1005,19 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          color: AppColors.error,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _errorMessage!,
-                            style: const TextStyle(color: AppColors.error, fontSize: 13),
+                            style: const TextStyle(
+                              color: AppColors.error,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ],
@@ -984,9 +1043,9 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -999,10 +1058,10 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
                   selectedCount > 0
                       ? '$selectedCount of ${_items.length} pages selected'
                       : '${_items.length} pages total',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.text,
+                    color: AppColors.textColor(context),
                   ),
                 ),
               ),
@@ -1012,7 +1071,10 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
                 label: const Text('Insert Pages'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: Size.zero,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   textStyle: const TextStyle(fontSize: 12),
                 ),
               ),
@@ -1020,12 +1082,18 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
               if (selectedCount == _items.length)
                 TextButton(
                   onPressed: _deselectAllPages,
-                  child: const Text('Deselect All', style: TextStyle(fontSize: 12)),
+                  child: const Text(
+                    'Deselect All',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 )
               else
                 TextButton(
                   onPressed: _selectAllPages,
-                  child: const Text('Select All', style: TextStyle(fontSize: 12)),
+                  child: const Text(
+                    'Select All',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ),
             ],
           ),
@@ -1037,22 +1105,38 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
               runSpacing: 8,
               children: [
                 ActionChip(
-                  avatar: const Icon(Icons.rotate_right_rounded, size: 16, color: AppColors.accentViolet),
+                  avatar: const Icon(
+                    Icons.rotate_right_rounded,
+                    size: 16,
+                    color: AppColors.accentViolet,
+                  ),
                   label: Text('Rotate ($selectedCount)'),
                   onPressed: _rotateSelectedPages,
                 ),
                 ActionChip(
-                  avatar: const Icon(Icons.copy_rounded, size: 16, color: AppColors.primary),
+                  avatar: const Icon(
+                    Icons.copy_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
                   label: Text('Duplicate ($selectedCount)'),
                   onPressed: _duplicateSelectedPages,
                 ),
                 ActionChip(
-                  avatar: const Icon(Icons.output_rounded, size: 16, color: AppColors.primary),
+                  avatar: const Icon(
+                    Icons.output_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
                   label: Text('Extract ($selectedCount)'),
                   onPressed: _extractSelectedPages,
                 ),
                 ActionChip(
-                  avatar: const Icon(Icons.delete_outline_rounded, size: 16, color: AppColors.error),
+                  avatar: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: AppColors.error,
+                  ),
                   label: Text('Delete ($selectedCount)'),
                   backgroundColor: AppColors.error.withValues(alpha: 0.08),
                   onPressed: () => _confirmDeletePages(),
@@ -1065,18 +1149,27 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
               children: [
                 OutlinedButton.icon(
                   onPressed: _rotateAllPages,
-                  icon: const Icon(Icons.rotate_90_degrees_cw_rounded, size: 15),
+                  icon: const Icon(
+                    Icons.rotate_90_degrees_cw_rounded,
+                    size: 15,
+                  ),
                   label: const Text('Rotate All'),
                   style: OutlinedButton.styleFrom(
                     minimumSize: Size.zero,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     textStyle: const TextStyle(fontSize: 11),
                   ),
                 ),
                 const Spacer(),
-                const Text(
+                Text(
                   'Tap page to select · Long-press to drag',
-                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
                 ),
               ],
             ),
@@ -1090,17 +1183,24 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
+        color: AppColors.surfaceMutedColor(context),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.info_outline_rounded, size: 16, color: AppColors.textSecondary),
+          Icon(
+            Icons.info_outline_rounded,
+            size: 16,
+            color: AppColors.textSecondaryColor(context),
+          ),
           SizedBox(width: 8),
           Expanded(
             child: Text(
               'Long-press any page thumbnail to drag and reorder. Tap to select multiple pages for batch rotate, duplicate, delete, or extract.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
           ),
         ],
@@ -1121,7 +1221,11 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
         children: [
           Text(
             'Organized Document Title',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textColor(context)),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -1133,8 +1237,13 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
             ),
             decoration: InputDecoration(
               hintText: 'Enter title for organized PDF',
-              hintStyle: TextStyle(color: AppColors.textSecondaryColor(context)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              hintStyle: TextStyle(
+                color: AppColors.textSecondaryColor(context),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
               filled: true,
               fillColor: AppColors.surfaceMutedColor(context),
               border: OutlineInputBorder(
@@ -1147,10 +1256,16 @@ class _OrganizePdfScreenState extends State<OrganizePdfScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.5),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.5,
+                ),
               ),
               suffixText: '.pdf',
-              suffixStyle: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.neonGreen),
+              suffixStyle: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.neonGreen,
+              ),
             ),
           ),
         ],

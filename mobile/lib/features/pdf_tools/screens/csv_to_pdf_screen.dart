@@ -20,11 +20,7 @@ class CsvToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const CsvToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const CsvToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<CsvToPdfScreen> createState() => _CsvToPdfScreenState();
@@ -89,9 +85,9 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to pick CSV file: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to pick CSV file: $e')));
       }
     }
   }
@@ -132,7 +128,8 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
           document: result.document,
           operationName: 'CSV to PDF',
           successTitle: 'CSV Converted to PDF!',
-          successDescription: 'Paginated tabular PDF generated and saved to your Local Vault.',
+          successDescription:
+              'Paginated tabular PDF generated and saved to your Local Vault.',
           originalFileName: _fileName,
           pageCount: result.pageCount,
         );
@@ -155,7 +152,7 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'CSV to PDF',
         subtitle: 'Spreadsheet to formatted PDF table',
@@ -163,7 +160,12 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+            padding: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 120,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -185,7 +187,10 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
                     onChangeFile: _pickFile,
                   ),
                   const SizedBox(height: 16),
-                  if (_result != null) _buildResultCard() else _buildSettingsAndPreviewCard(),
+                  if (_result != null)
+                    _buildResultCard()
+                  else
+                    _buildSettingsAndPreviewCard(),
                 ],
               ],
             ),
@@ -216,9 +221,9 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,7 +237,7 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      color: AppColors.textColor(context),
                     ),
                   ),
                 ],
@@ -240,17 +245,36 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
               const SizedBox(height: 16),
 
               // Orientation
-              Text('Page Orientation', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+              Text(
+                'Page Orientation',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textColor(context),
+                ),
+              ),
               const SizedBox(height: 6),
               Row(
                 children: [
-                  _buildChoiceChip('Portrait', _orientation == DocumentOrientationPreset.portrait, () {
-                    setState(() => _orientation = DocumentOrientationPreset.portrait);
-                  }),
+                  _buildChoiceChip(
+                    'Portrait',
+                    _orientation == DocumentOrientationPreset.portrait,
+                    () {
+                      setState(
+                        () => _orientation = DocumentOrientationPreset.portrait,
+                      );
+                    },
+                  ),
                   const SizedBox(width: 8),
-                  _buildChoiceChip('Landscape', _orientation == DocumentOrientationPreset.landscape, () {
-                    setState(() => _orientation = DocumentOrientationPreset.landscape);
-                  }),
+                  _buildChoiceChip(
+                    'Landscape',
+                    _orientation == DocumentOrientationPreset.landscape,
+                    () {
+                      setState(
+                        () =>
+                            _orientation = DocumentOrientationPreset.landscape,
+                      );
+                    },
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -260,8 +284,13 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
                 value: _hasHeaderRow,
                 activeThumbColor: AppColors.primary,
                 contentPadding: EdgeInsets.zero,
-                title: const Text('First Row is Header', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Styles header with primary purple banner & white text'),
+                title: const Text(
+                  'First Row is Header',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Styles header with primary purple banner & white text',
+                ),
                 onChanged: (v) => setState(() => _hasHeaderRow = v),
               ),
             ],
@@ -274,9 +303,9 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,12 +318,15 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                        color: AppColors.textColor(context),
                       ),
                     ),
                     Text(
                       '${_inspection!.totalRows} rows • ${_inspection!.totalColumns} cols',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
                     ),
                   ],
                 ),
@@ -302,18 +334,29 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(AppColors.primary.withAlpha(30)),
+                    headingRowColor: WidgetStateProperty.all(
+                      AppColors.primary.withAlpha(30),
+                    ),
                     columns: _inspection!.headers
-                        .map((h) => DataColumn(
-                              label: Text(h, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            ))
+                        .map(
+                          (h) => DataColumn(
+                            label: Text(
+                              h,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        )
                         .toList(),
                     rows: _inspection!.previewRows
                         .map(
                           (row) => DataRow(
                             cells: List.generate(
                               _inspection!.headers.length,
-                              (idx) => DataCell(Text(idx < row.length ? row[idx] : '')),
+                              (idx) => DataCell(
+                                Text(idx < row.length ? row[idx] : ''),
+                              ),
                             ),
                           ),
                         )
@@ -333,13 +376,15 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
       label: Text(label),
       selected: isSelected,
       selectedColor: AppColors.primary.withAlpha(40),
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceColor(context),
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : AppColors.textSecondary,
+        color: isSelected
+            ? AppColors.primary
+            : AppColors.textSecondaryColor(context),
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
       ),
       side: BorderSide(
-        color: isSelected ? AppColors.primary : AppColors.border,
+        color: isSelected ? AppColors.primary : AppColors.borderColor(context),
       ),
       onSelected: (_) => onTap(),
     );
@@ -349,26 +394,33 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primary.withAlpha(80)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 48),
+          const Icon(
+            Icons.check_circle_rounded,
+            color: Color(0xFF10B981),
+            size: 48,
+          ),
           const SizedBox(height: 12),
           Text(
             'Table Converted Successfully!',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             '${_result!.pageCount} pages generated • ${(_result!.sizeBytes / 1024).toStringAsFixed(1)} KB',
-            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 20),
           Row(
@@ -386,7 +438,9 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -409,7 +463,9 @@ class _CsvToPdfScreenState extends State<CsvToPdfScreen> {
                     foregroundColor: AppColors.primary,
                     side: BorderSide(color: AppColors.primary),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),

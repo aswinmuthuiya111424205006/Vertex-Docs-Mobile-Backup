@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import 'upgrade_to_pro_screen.dart';
 
@@ -11,9 +12,7 @@ class ComparePlansScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.backgroundColor(context),
-      appBar: AppBar(
-        title: const Text('Compare Plans'),
-      ),
+      appBar: AppBar(title: const Text('Compare Plans')),
       body: SafeArea(
         child: Column(
           children: [
@@ -60,7 +59,9 @@ class ComparePlansScreen extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.borderColor(context)),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0610264B),
@@ -74,13 +75,20 @@ class ComparePlansScreen extends StatelessWidget {
                           // Table Header
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 14),
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF2E294E) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? AppColors.darkSecondaryCard
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(16)),
+                                top: Radius.circular(16),
+                              ),
                               border: Border(
-                                bottom: BorderSide(color: AppColors.borderColor(context)),
+                                bottom: BorderSide(
+                                  color: AppColors.borderColor(context),
+                                ),
                               ),
                             ),
                             child: Row(
@@ -104,7 +112,9 @@ class ComparePlansScreen extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: AppColors.textSecondaryColor(context),
+                                      color: AppColors.textSecondaryColor(
+                                        context,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -125,24 +135,72 @@ class ComparePlansScreen extends StatelessWidget {
                           ),
 
                           // Table Rows
-                          _buildTableRow(context, 'Local Vault Storage', 'Yes', 'Yes'),
-                          _buildTableRow(context, 'Cloud Vault Storage', 'No', '5 GB',
-                              proHighlight: true),
-                          _buildTableRow(context, 'Cloud Backup', 'No', 'Yes',
-                              proHighlight: true),
-                          _buildTableRow(context, 'Multi-Device Sync', 'No', 'Yes',
-                              proHighlight: true),
-                          _buildTableRow(context, 'Multiple Devices Access', 'No', 'Yes',
-                              proHighlight: true),
-                          _buildTableRow(context, 
-                              'Word Document Editor', 'Yes', 'Yes'),
-                          _buildTableRow(context, 'PDF Merging & Tools', 'Yes', 'Yes'),
-                          _buildTableRow(context, 'Private File Encryption', 'Yes', 'Yes'),
-                          _buildTableRow(context, 
-                              'Preserve Files On Expiry', 'Yes', 'Yes'),
-                          _buildTableRow(context, 'Priority Customer Support', 'No',
-                              'Yes',
-                              isLast: true, proHighlight: true),
+                          _buildTableRow(
+                            context,
+                            'Local Vault Storage',
+                            'Yes',
+                            'Yes',
+                          ),
+                          _buildTableRow(
+                            context,
+                            'Cloud Vault Storage',
+                            'No',
+                            '5 GB',
+                            proHighlight: true,
+                          ),
+                          _buildTableRow(
+                            context,
+                            'Cloud Backup',
+                            'No',
+                            'Yes',
+                            proHighlight: true,
+                          ),
+                          _buildTableRow(
+                            context,
+                            'Multi-Device Sync',
+                            'No',
+                            'Yes',
+                            proHighlight: true,
+                          ),
+                          _buildTableRow(
+                            context,
+                            'Multiple Devices Access',
+                            'No',
+                            'Yes',
+                            proHighlight: true,
+                          ),
+                          _buildTableRow(
+                            context,
+                            'Word Document Editor',
+                            'Yes',
+                            'Yes',
+                          ),
+                          _buildTableRow(
+                            context,
+                            'PDF Merging & Tools',
+                            'Yes',
+                            'Yes',
+                          ),
+                          _buildTableRow(
+                            context,
+                            'Private File Encryption',
+                            'Yes',
+                            'Yes',
+                          ),
+                          _buildTableRow(
+                            context,
+                            'Preserve Files On Expiry',
+                            'Yes',
+                            'Yes',
+                          ),
+                          _buildTableRow(
+                            context,
+                            'Priority Customer Support',
+                            'No',
+                            'Yes',
+                            isLast: true,
+                            proHighlight: true,
+                          ),
                         ],
                       ),
                     ),
@@ -152,17 +210,24 @@ class ComparePlansScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1B2446) : const Color(0xFFEFF6FF),
+                        color: isDark
+                            ? AppColors.darkSecondaryCard
+                            : const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: isDark ? const Color(0xFF2B3A6C) : const Color(0xFFBFDBFE),
+                          color: isDark
+                              ? const Color(0xFF2B3A6C)
+                              : const Color(0xFFBFDBFE),
                         ),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.verified_user_rounded,
-                              color: AppColors.accentViolet, size: 22),
+                          const Icon(
+                            Icons.verified_user_rounded,
+                            color: AppColors.accentViolet,
+                            size: 22,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -181,7 +246,9 @@ class ComparePlansScreen extends StatelessWidget {
                                   'Your local documents never consume cloud quota. If your Pro subscription expires, all your uploaded cloud files are safely preserved and remain accessible for viewing and downloading.',
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: isDark ? const Color(0xFFBAE6FD) : const Color(0xFF1E3A8A),
+                                    color: isDark
+                                        ? const Color(0xFFBAE6FD)
+                                        : const Color(0xFF1E3A8A),
                                     height: 1.4,
                                   ),
                                 ),
@@ -201,7 +268,9 @@ class ComparePlansScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               decoration: BoxDecoration(
                 color: AppColors.surfaceCardColor(context),
-                border: Border(top: BorderSide(color: AppColors.borderColor(context))),
+                border: Border(
+                  top: BorderSide(color: AppColors.borderColor(context)),
+                ),
               ),
               child: ElevatedButton(
                 onPressed: () {
@@ -222,8 +291,11 @@ class ComparePlansScreen extends StatelessWidget {
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.workspace_premium_rounded,
-                        color: Color(0xFFF59E0B), size: 20),
+                    Icon(
+                      Icons.workspace_premium_rounded,
+                      color: Color(0xFFF59E0B),
+                      size: 20,
+                    ),
                     SizedBox(width: 8),
                     Text(
                       'Upgrade to Vertex Pro',
@@ -279,8 +351,12 @@ class ComparePlansScreen extends StatelessWidget {
           Expanded(
             flex: 3,
             child: Center(
-              child: _buildValueIndicator(context, proValue,
-                  isPro: true, highlight: proHighlight),
+              child: _buildValueIndicator(
+                context,
+                proValue,
+                isPro: true,
+                highlight: proHighlight,
+              ),
             ),
           ),
         ],
@@ -288,22 +364,33 @@ class ComparePlansScreen extends StatelessWidget {
     );
   }
 
-  static Widget _buildValueIndicator(BuildContext context, String val,
-      {required bool isPro, bool highlight = false}) {
+  static Widget _buildValueIndicator(
+    BuildContext context,
+    String val, {
+    required bool isPro,
+    bool highlight = false,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (val == 'Yes') {
       return Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: (isPro ? AppColors.accentViolet : (isDark ? const Color(0xFF8E87A5) : const Color(0xFF64748B)))
-              .withValues(alpha: 0.15),
+          color:
+              (isPro
+                      ? AppColors.accentViolet
+                      : (isDark
+                            ? const Color(0xFF8E87A5)
+                            : const Color(0xFF64748B)))
+                  .withValues(alpha: 0.15),
           shape: BoxShape.circle,
         ),
         child: Icon(
           Icons.check_rounded,
           size: 14,
-          color: isPro ? AppColors.accentViolet : (isDark ? const Color(0xFFB9B3CB) : const Color(0xFF64748B)),
+          color: isPro
+              ? AppColors.accentViolet
+              : (isDark ? const Color(0xFFB9B3CB) : const Color(0xFF64748B)),
         ),
       );
     }
@@ -328,7 +415,9 @@ class ComparePlansScreen extends StatelessWidget {
       child: Text(
         val,
         style: TextStyle(
-          color: highlight ? (isDark ? AppColors.neonGreen : AppColors.primary) : AppColors.textSecondaryColor(context),
+          color: highlight
+              ? (isDark ? AppColors.neonGreen : AppColors.primary)
+              : AppColors.textSecondaryColor(context),
           fontSize: 11,
           fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
         ),

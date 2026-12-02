@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
@@ -25,11 +26,7 @@ class PdfToExcelScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const PdfToExcelScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const PdfToExcelScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<PdfToExcelScreen> createState() => _PdfToExcelScreenState();
@@ -60,7 +57,9 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
         final size = widget.initialFile!.lengthSync();
         int count = 1;
         try {
-          final doc = sf.PdfDocument(inputBytes: widget.initialFile!.readAsBytesSync());
+          final doc = sf.PdfDocument(
+            inputBytes: widget.initialFile!.readAsBytesSync(),
+          );
           count = doc.pages.count;
           doc.dispose();
         } catch (_) {}
@@ -70,7 +69,11 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
         _fileSize = size;
         _pageCount = count;
       } else {
-        _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+        _loadFile(
+          widget.initialFile!,
+          widget.initialFileName ?? 'Document.pdf',
+          'Local Vault',
+        );
       }
     }
   }
@@ -180,15 +183,16 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
         final targetLabel = _selectedFormat == 'docx'
             ? 'Word DOCX'
             : _selectedFormat == 'pptx'
-                ? 'PowerPoint PPTX'
-                : 'Excel XLSX';
+            ? 'PowerPoint PPTX'
+            : 'Excel XLSX';
 
         PdfSuccessResultSheet.show(
           context,
           document: result.document,
           pageCount: _pageCount,
           toolTitle: 'Converted to $targetLabel',
-          customNote: 'Extracted ${result.metricCount} data rows/elements with ${_selectedMode.label} mode',
+          customNote:
+              'Extracted ${result.metricCount} data rows/elements with ${_selectedMode.label} mode',
         );
       }
     } catch (e) {
@@ -207,25 +211,24 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
     final actionLabel = _selectedFormat == 'docx'
         ? 'Convert to Word DOCX'
         : _selectedFormat == 'pptx'
-            ? 'Convert to PowerPoint PPTX'
-            : 'Extract to Excel XLSX';
+        ? 'Convert to PowerPoint PPTX'
+        : 'Extract to Excel XLSX';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: const ToolAppBar(
-        title: 'PDF to Excel & Data',
-      ),
+      backgroundColor: AppColors.backgroundColor(context),
+      appBar: const ToolAppBar(title: 'PDF to Excel & Data'),
       bottomNavigationBar: _selectedFile != null
           ? FixedBottomActionBar(
               label: actionLabel,
               icon: _selectedFormat == 'docx'
                   ? Icons.description_rounded
                   : _selectedFormat == 'pptx'
-                      ? Icons.slideshow_rounded
-                      : Icons.table_chart_rounded,
+                  ? Icons.slideshow_rounded
+                  : Icons.table_chart_rounded,
               onPressed: !_isProcessing ? _executeConversion : null,
               isLoading: _isProcessing,
-              summaryText: '$_pageCount pages • $formatExt (${_selectedMode.label})',
+              summaryText:
+                  '$_pageCount pages • $formatExt (${_selectedMode.label})',
             )
           : null,
       body: Stack(
@@ -258,17 +261,21 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceCardColor(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                       boxShadow: AppColors.subtleShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Target Output Format',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                            color: AppColors.textColor(context),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -304,17 +311,21 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceCardColor(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                       boxShadow: AppColors.subtleShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Conversion Mode',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                            color: AppColors.textColor(context),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         _buildModeOption(
@@ -358,7 +369,8 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                   const SizedBox(height: 16),
 
                   // Warnings card if present
-                  if (_conversionResult != null && _conversionResult!.warnings.isNotEmpty) ...[
+                  if (_conversionResult != null &&
+                      _conversionResult!.warnings.isNotEmpty) ...[
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -371,7 +383,11 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.warning_amber_rounded, color: Colors.amber.shade900, size: 20),
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                color: Colors.amber.shade900,
+                                size: 20,
+                              ),
                               const SizedBox(width: 8),
                               Text(
                                 'Extraction Notes (${_conversionResult!.warnings.length})',
@@ -384,21 +400,32 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          ..._conversionResult!.warnings.map((w) => Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 2),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('• ', style: TextStyle(color: Colors.amber.shade900, fontWeight: FontWeight.bold)),
-                                    Expanded(
-                                      child: Text(
-                                        w,
-                                        style: const TextStyle(fontSize: 12.5, color: AppColors.text),
+                          ..._conversionResult!.warnings.map(
+                            (w) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '• ',
+                                    style: TextStyle(
+                                      color: Colors.amber.shade900,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      w,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppColors.textColor(context),
                                       ),
                                     ),
-                                  ],
-                                ),
-                              )),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -409,9 +436,11 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
+                        border: Border.all(
+                          color: AppColors.success.withValues(alpha: 0.4),
+                        ),
                         boxShadow: AppColors.subtleShadow,
                       ),
                       child: Column(
@@ -419,23 +448,40 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 20),
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                color: AppColors.success,
+                                size: 20,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   '$formatExt Ready (${FileUtils.formatBytes(_conversionResult!.document.fileSizeBytes)})',
-                                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.success, fontSize: 14),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.success,
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.1),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   _conversionResult!.mode.toUpperCase(),
-                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -445,13 +491,22 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                             children: [
                               Expanded(
                                 child: OutlinedButton.icon(
-                                  onPressed: () => OpenFilex.open(_conversionResult!.outputFile.path),
-                                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                                  onPressed: () => OpenFilex.open(
+                                    _conversionResult!.outputFile.path,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.open_in_new_rounded,
+                                    size: 16,
+                                  ),
                                   label: Text('Open $formatExt Workbook'),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: AppColors.primary,
-                                    side: const BorderSide(color: AppColors.primary),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    side: const BorderSide(
+                                      color: AppColors.primary,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -460,12 +515,19 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                                 onPressed: () {
                                   SharePlus.instance.share(
                                     ShareParams(
-                                      files: [XFile(_conversionResult!.outputFile.path)],
+                                      files: [
+                                        XFile(
+                                          _conversionResult!.outputFile.path,
+                                        ),
+                                      ],
                                       text: _conversionResult!.document.title,
                                     ),
                                   );
                                 },
-                                icon: const Icon(Icons.share_outlined, color: AppColors.primary),
+                                icon: const Icon(
+                                  Icons.share_outlined,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ],
                           ),
@@ -485,7 +547,10 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   ],
@@ -525,16 +590,24 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
           decoration: BoxDecoration(
-            color: isSelected ? color.withValues(alpha: 0.12) : AppColors.surfaceMuted,
+            color: isSelected
+                ? color.withValues(alpha: 0.12)
+                : AppColors.surfaceMutedColor(context),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? color : AppColors.border,
+              color: isSelected ? color : AppColors.borderColor(context),
               width: isSelected ? 1.8 : 1.0,
             ),
           ),
           child: Column(
             children: [
-              Icon(icon, color: isSelected ? color : AppColors.textSecondary, size: 22),
+              Icon(
+                icon,
+                color: isSelected
+                    ? color
+                    : AppColors.textSecondaryColor(context),
+                size: 22,
+              ),
               const SizedBox(height: 4),
               Text(
                 label,
@@ -542,7 +615,9 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? color : AppColors.textSecondary,
+                  color: isSelected
+                      ? color
+                      : AppColors.textSecondaryColor(context),
                 ),
               ),
             ],
@@ -570,10 +645,14 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withValues(alpha: 0.06) : AppColors.surfaceMuted,
+          color: isSelected
+              ? AppColors.primary.withValues(alpha: 0.06)
+              : AppColors.surfaceMutedColor(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
+            color: isSelected
+                ? AppColors.primary
+                : AppColors.borderColor(context),
             width: isSelected ? 1.8 : 1.0,
           ),
         ),
@@ -581,8 +660,12 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              isSelected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              color: isSelected
+                  ? AppColors.primary
+                  : AppColors.textSecondaryColor(context),
               size: 20,
             ),
             const SizedBox(width: 10),
@@ -592,14 +675,22 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(icon, size: 16, color: isSelected ? AppColors.primary : AppColors.textSecondary),
+                      Icon(
+                        icon,
+                        size: 16,
+                        color: isSelected
+                            ? AppColors.primary
+                            : AppColors.textSecondaryColor(context),
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         title,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
-                          color: isSelected ? AppColors.primary : AppColors.text,
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.textColor(context),
                         ),
                       ),
                     ],
@@ -607,7 +698,11 @@ class _PdfToExcelScreenState extends State<PdfToExcelScreen> {
                   const SizedBox(height: 3),
                   Text(
                     description,
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.3),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondaryColor(context),
+                      height: 1.3,
+                    ),
                   ),
                 ],
               ),

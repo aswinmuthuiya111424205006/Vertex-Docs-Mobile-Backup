@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 
 /// Reusable modal progress overlay shown during intensive on-device operations.
@@ -49,7 +50,9 @@ class ProcessingProgressOverlay extends StatelessWidget {
                 height: 44,
                 child: CircularProgressIndicator(
                   strokeWidth: 3.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryColor(context)),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    AppColors.primaryColor(context),
+                  ),
                 ),
               ),
               const SizedBox(height: 20),

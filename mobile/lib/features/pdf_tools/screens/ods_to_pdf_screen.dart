@@ -20,11 +20,7 @@ class OdsToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const OdsToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const OdsToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<OdsToPdfScreen> createState() => _OdsToPdfScreenState();
@@ -49,7 +45,10 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'spreadsheet.ods');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'spreadsheet.ods',
+      );
     }
   }
 
@@ -85,9 +84,9 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to pick ODS file: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to pick ODS file: $e')));
       }
     }
   }
@@ -127,7 +126,8 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
           document: result.document,
           operationName: 'ODS to PDF',
           successTitle: 'ODS Converted to PDF!',
-          successDescription: 'OpenDocument Spreadsheet formatted into PDF table.',
+          successDescription:
+              'OpenDocument Spreadsheet formatted into PDF table.',
           originalFileName: _fileName,
           pageCount: result.pageCount,
         );
@@ -150,7 +150,7 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'ODS to PDF',
         subtitle: 'Convert OpenDocument Spreadsheet into PDF',
@@ -158,7 +158,12 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+            padding: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 120,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -180,7 +185,10 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
                     onChangeFile: _pickFile,
                   ),
                   const SizedBox(height: 16),
-                  if (_result != null) _buildResultCard() else _buildSettingsCard(),
+                  if (_result != null)
+                    _buildResultCard()
+                  else
+                    _buildSettingsCard(),
                 ],
               ],
             ),
@@ -208,9 +216,9 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,7 +232,7 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textColor(context),
                 ),
               ),
             ],
@@ -232,17 +240,26 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
           const SizedBox(height: 16),
 
           if (_sheets.isNotEmpty) ...[
-            Text('Target Sheet', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+            Text(
+              'Target Sheet',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textColor(context),
+              ),
+            ),
             const SizedBox(height: 6),
             DropdownButtonFormField<String?>(
               initialValue: _selectedSheetName,
               decoration: InputDecoration(
                 filled: true,
-                fillColor: AppColors.surface,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                fillColor: AppColors.inputFillColor(context),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: AppColors.border),
+                  borderSide: BorderSide(color: AppColors.borderColor(context)),
                 ),
               ),
               items: [
@@ -262,17 +279,35 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
             const SizedBox(height: 16),
           ],
 
-          Text('Page Orientation', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+          Text(
+            'Page Orientation',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
+          ),
           const SizedBox(height: 6),
           Row(
             children: [
-              _buildChoiceChip('Landscape (Recommended)', _orientation == DocumentOrientationPreset.landscape, () {
-                setState(() => _orientation = DocumentOrientationPreset.landscape);
-              }),
+              _buildChoiceChip(
+                'Landscape (Recommended)',
+                _orientation == DocumentOrientationPreset.landscape,
+                () {
+                  setState(
+                    () => _orientation = DocumentOrientationPreset.landscape,
+                  );
+                },
+              ),
               const SizedBox(width: 8),
-              _buildChoiceChip('Portrait', _orientation == DocumentOrientationPreset.portrait, () {
-                setState(() => _orientation = DocumentOrientationPreset.portrait);
-              }),
+              _buildChoiceChip(
+                'Portrait',
+                _orientation == DocumentOrientationPreset.portrait,
+                () {
+                  setState(
+                    () => _orientation = DocumentOrientationPreset.portrait,
+                  );
+                },
+              ),
             ],
           ),
         ],
@@ -285,13 +320,15 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
       label: Text(label),
       selected: isSelected,
       selectedColor: AppColors.primary.withAlpha(40),
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceColor(context),
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : AppColors.textSecondary,
+        color: isSelected
+            ? AppColors.primary
+            : AppColors.textSecondaryColor(context),
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
       ),
       side: BorderSide(
-        color: isSelected ? AppColors.primary : AppColors.border,
+        color: isSelected ? AppColors.primary : AppColors.borderColor(context),
       ),
       onSelected: (_) => onTap(),
     );
@@ -301,26 +338,33 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primary.withAlpha(80)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 48),
+          const Icon(
+            Icons.check_circle_rounded,
+            color: Color(0xFF10B981),
+            size: 48,
+          ),
           const SizedBox(height: 12),
           Text(
             'ODS Converted Successfully!',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             '${_result!.pageCount} pages generated • ${(_result!.sizeBytes / 1024).toStringAsFixed(1)} KB',
-            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 20),
           Row(
@@ -338,7 +382,9 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -361,7 +407,9 @@ class _OdsToPdfScreenState extends State<OdsToPdfScreen> {
                     foregroundColor: AppColors.primary,
                     side: BorderSide(color: AppColors.primary),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),

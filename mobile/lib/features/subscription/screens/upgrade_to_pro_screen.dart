@@ -57,7 +57,7 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0E24),
+      backgroundColor: AppColors.darkBackground,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -67,7 +67,11 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.dns_rounded, color: Colors.white70, size: 20),
+            icon: const Icon(
+              Icons.dns_rounded,
+              color: Colors.white70,
+              size: 20,
+            ),
             tooltip: 'Server Connectivity Settings',
             onPressed: () async {
               final sub = context.read<SubscriptionProvider>();
@@ -81,7 +85,9 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
             onPressed: () async {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Checking Google Play / App Store for active purchases...'),
+                  content: Text(
+                    'Checking Google Play / App Store for active purchases...',
+                  ),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
@@ -99,13 +105,14 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
           TextButton.icon(
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ComparePlansScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const ComparePlansScreen()),
               );
             },
-            icon: const Icon(Icons.compare_arrows_rounded,
-                color: Color(0xFF93C5FD), size: 18),
+            icon: const Icon(
+              Icons.compare_arrows_rounded,
+              color: Color(0xFF93C5FD),
+              size: 18,
+            ),
             label: const Text(
               'Compare Plans',
               style: TextStyle(
@@ -123,7 +130,10 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
                 child: Column(
                   children: [
                     // Glowing Crown Badge
@@ -139,7 +149,8 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                            color: const Color(0xFFF59E0B)
+                                .withValues(alpha: 0.4),
                             blurRadius: 20,
                             spreadRadius: 4,
                           ),
@@ -214,8 +225,9 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
                                   boxShadow: isSelected
                                       ? [
                                           BoxShadow(
-                                            color: AppColors.primary
-                                                .withValues(alpha: 0.35),
+                                            color: AppColors.primary.withValues(
+                                              alpha: 0.35,
+                                            ),
                                             blurRadius: 12,
                                             offset: const Offset(0, 4),
                                           ),
@@ -228,12 +240,17 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
                                     if (plan.savingsBadge != null)
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 3),
-                                        margin: const EdgeInsets.only(bottom: 8),
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        margin: const EdgeInsets.only(
+                                          bottom: 8,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFF59E0B),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
                                         ),
                                         child: Text(
                                           plan.savingsBadge!,
@@ -315,8 +332,11 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.check_circle_rounded,
-                                  color: Color(0xFF38BDF8), size: 20),
+                              Icon(
+                                Icons.check_circle_rounded,
+                                color: Color(0xFF38BDF8),
+                                size: 20,
+                              ),
                               SizedBox(width: 10),
                               Text(
                                 'Pro Plan Features',
@@ -404,8 +424,9 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
                         subProvider.selectPlan(selectedPlan);
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) =>
-                                RazorpayPaymentScreen(selectedPlan: selectedPlan),
+                            builder: (_) => RazorpayPaymentScreen(
+                              selectedPlan: selectedPlan,
+                            ),
                           ),
                         );
                       },
@@ -443,7 +464,11 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
     );
   }
 
-  Widget _buildFeatureItem(String title, String subtitle, {bool isLast = false}) {
+  Widget _buildFeatureItem(
+    String title,
+    String subtitle, {
+    bool isLast = false,
+  }) {
     return Padding(
       padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
       child: Row(
