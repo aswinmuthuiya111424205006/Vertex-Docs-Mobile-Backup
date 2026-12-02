@@ -1,4 +1,6 @@
 import nodemailer from "nodemailer";
+import { Resend } from "resend";
+import { env } from "../config/environment";
 
 export interface EmailSendResult {
   delivered: boolean;
@@ -20,6 +22,21 @@ export class EmailService {
         signingUrl: string;
       }) => Promise<EmailSendResult & { signingUrl: string }>)
     | null = null;
+
+  /**
+   * Optional test hook to intercept password-reset OTP emails without hitting Resend API.
+   */
+  public static passwordResetSendOverride:
+    | ((params: { toEmail: string; otp: string }) => Promise<EmailSendResult>)
+    | null = null;
+
+  /**
+   * Checks whether Resend transactional email is configured.
+   */
+  public static isResendConfigured(): boolean {
+    return Boolean(env.RESEND_API_KEY && env.RESEND_API_KEY.trim().length > 0);
+  }
+
   /**
    * Checks whether SMTP transport is configured via environment variables.
    */
@@ -32,77 +49,98 @@ export class EmailService {
   }
 
   /**
-   * Sends a password reset notification containing the single-use reset code.
-   * If SMTP is not configured, logs the code safely to the development console.
+   * Sends a transactional password-reset OTP email via the official Resend SDK.
+   * Never logs or returns the OTP value.
+   */
+  public static async sendPasswordResetOtpEmail(
+    toEmail: string,
+    otp: string
+  ): Promise<EmailSendResult> {
+    if (this.passwordResetSendOverride) {
+      return this.passwordResetSendOverride({ toEmail, otp });
+    }
+
+    if (!this.isResendConfigured()) {
+      console.warn("[EmailService] RESEND_API_KEY is not configured; cannot send password reset OTP.");
+      return {
+        delivered: false,
+        status: "FAILED",
+        reason: "Email delivery service is not configured.",
+      };
+    }
+
+    try {
+      const resend = new Resend(env.RESEND_API_KEY.trim());
+      const fromAddress =
+        env.EMAIL_FROM?.trim() || "JM Vertex Docs <onboarding@resend.dev>";
+
+      const { data, error } = await resend.emails.send({
+        from: fromAddress,
+        to: [toEmail],
+        subject: "JM Vertex Docs — Password Reset Verification Code",
+        text:
+          `Your JM Vertex Docs password reset verification code is: ${otp}\n\n` +
+          `This single-use code expires in 5 minutes.\n` +
+          `Security notice: Never share this verification code with anyone. JM Vertex Docs support will never ask for this code.\n` +
+          `If you did not request a password reset, you can safely ignore this email.`,
+        html: `
+          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px; border: 1px solid #1E293B; border-radius: 14px; background: #0B1220; color: #F8FAFC;">
+            <div style="text-align: center; margin-bottom: 24px;">
+              <h2 style="color: #F8FAFC; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 0.3px;">JM Vertex Docs</h2>
+              <p style="color: #94A3B8; font-size: 13px; margin-top: 4px;">Account Security &amp; Password Recovery</p>
+            </div>
+            <p style="color: #E2E8F0; font-size: 15px; line-height: 1.55;">Hello,</p>
+            <p style="color: #CBD5E1; font-size: 15px; line-height: 1.55;">Use the six-digit verification code below to reset the password for your JM Vertex Docs account:</p>
+            <div style="margin: 24px 0; padding: 20px; background: #111C33; border: 1px solid #2563EB; border-radius: 12px; text-align: center;">
+              <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #93C5FD; letter-spacing: 1.2px; display: block; margin-bottom: 8px;">6-Digit Verification Code</span>
+              <span style="font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #FFFFFF; font-family: monospace;">${otp}</span>
+            </div>
+            <p style="color: #CBD5E1; font-size: 13px; line-height: 1.55; margin-bottom: 12px;">
+              This code is valid for <strong>5 minutes</strong> and can only be used once.
+            </p>
+            <div style="padding: 12px 14px; background: #1E1B2E; border-left: 3px solid #F59E0B; border-radius: 6px; margin-bottom: 18px;">
+              <p style="color: #FDE68A; font-size: 12px; line-height: 1.5; margin: 0;">
+                <strong>Security Warning:</strong> Never share this code with anyone. JM Vertex Docs will never ask you for your OTP. If you did not request a password reset, please ignore this email.
+              </p>
+            </div>
+            <hr style="border: none; border-top: 1px solid #1E293B; margin: 20px 0;" />
+            <p style="color: #64748B; font-size: 11px; text-align: center; margin: 0;">JM Vertex Docs Mobile • Secure Document Intelligence</p>
+          </div>
+        `,
+      });
+
+      if (error) {
+        console.error("[EmailService] Resend API returned an error:", error.message);
+        return {
+          delivered: false,
+          status: "FAILED",
+          reason: error.message || "Resend API failed to send email.",
+        };
+      }
+
+      return {
+        delivered: true,
+        status: "ACCEPTED",
+        messageId: data?.id,
+      };
+    } catch (err: any) {
+      console.error("[EmailService] Failed to send password reset email via Resend:", err?.message || "Unknown error");
+      return {
+        delivered: false,
+        status: "FAILED",
+        reason: err?.message || "Failed to send verification email.",
+      };
+    }
+  }
+
+  /**
+   * Backwards-compatible alias for password reset OTP email dispatch.
    */
   public static async sendPasswordResetEmail(
     toEmail: string,
     resetCode: string
   ): Promise<EmailSendResult> {
-    if (!this.isConfigured()) {
-      if (process.env.NODE_ENV !== "test") {
-        console.warn(
-          `[EmailService] SMTP is not configured in .env. Password reset code for <${toEmail}> is: [ ${resetCode} ] (Expires in 15 minutes).`
-        );
-      }
-      return {
-        delivered: false,
-        reason: "SMTP is not configured in server environment.",
-      };
-    }
-
-    try {
-      const port = parseInt(process.env.SMTP_PORT || "587", 10);
-      const secure = process.env.SMTP_SECURE === "true" || port === 465;
-
-      const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port,
-        secure,
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
-        },
-      });
-
-      const fromAddress =
-        process.env.EMAIL_FROM || "Vertex Docs <no-reply@vertexdocs.com>";
-
-      const info = await transporter.sendMail({
-        from: fromAddress,
-        to: toEmail,
-        subject: "Vertex Docs — Password Reset Code",
-        text: `Your Vertex Docs password reset code is: ${resetCode}\n\nThis single-use code will expire in 15 minutes.\nIf you did not request this reset, you can safely ignore this email.`,
-        html: `
-          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #E2E8F0; border-radius: 12px; background: #ffffff;">
-            <div style="text-align: center; margin-bottom: 24px;">
-              <h2 style="color: #081B3A; margin: 0; font-size: 24px; font-weight: 800;">Vertex Docs Mobile</h2>
-              <p style="color: #64748B; font-size: 14px; margin-top: 4px;">Document Vault Security</p>
-            </div>
-            <p style="color: #172554; font-size: 15px; line-height: 1.5;">Hello,</p>
-            <p style="color: #172554; font-size: 15px; line-height: 1.5;">We received a request to reset the password for your Vertex Docs account (<strong>${toEmail}</strong>).</p>
-            <div style="margin: 28px 0; padding: 20px; background: #F7F9FC; border: 1px dashed #2563EB; border-radius: 10px; text-align: center;">
-              <span style="font-size: 13px; font-weight: 600; text-transform: uppercase; color: #64748B; letter-spacing: 1px; display: block; margin-bottom: 8px;">Single-Use Reset Code</span>
-              <span style="font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #081B3A; font-family: monospace;">${resetCode}</span>
-            </div>
-            <p style="color: #64748B; font-size: 13px; line-height: 1.5;">This code will expire in <strong>15 minutes</strong> and can only be used once. If you did not request a password reset, no action is required.</p>
-            <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />
-            <p style="color: #94A3B8; font-size: 12px; text-align: center; margin: 0;">Vertex Docs Mobile • End-to-End Document Encryption</p>
-          </div>
-        `,
-      });
-
-      return {
-        delivered: true,
-        messageId: info.messageId,
-      };
-    } catch (err: any) {
-      console.error("[EmailService] Failed to send email via SMTP:", err.message);
-      return {
-        delivered: false,
-        reason: `SMTP dispatch error: ${err.message}`,
-      };
-    }
+    return this.sendPasswordResetOtpEmail(toEmail, resetCode);
   }
 
   /**

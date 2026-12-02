@@ -67,6 +67,15 @@ export class AuthController {
     }
   }
 
+  public static async verifyResetOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await AuthService.verifyResetOtp(req.body);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   public static async resetPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await AuthService.resetPassword(req.body);

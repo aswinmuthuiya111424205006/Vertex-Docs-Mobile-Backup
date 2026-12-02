@@ -160,17 +160,30 @@ class AuthApiService {
     return response as Map<String, dynamic>;
   }
 
-  static Future<Map<String, dynamic>> resetPassword({
+  static Future<Map<String, dynamic>> verifyResetOtp({
     required String email,
-    required String token,
+    required String otp,
+  }) async {
+    final response = await ApiClient.post(
+      ApiEndpoints.verifyResetOtp,
+      requiresAuth: false,
+      body: {
+        'email': email.trim().toLowerCase(),
+        'otp': otp.trim(),
+      },
+    );
+    return response as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> resetPassword({
+    required String resetToken,
     required String newPassword,
   }) async {
     final response = await ApiClient.post(
       ApiEndpoints.resetPassword,
       requiresAuth: false,
       body: {
-        'email': email.trim().toLowerCase(),
-        'token': token.trim(),
+        'resetToken': resetToken.trim(),
         'newPassword': newPassword,
       },
     );

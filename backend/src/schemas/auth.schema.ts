@@ -54,17 +54,24 @@ export const forgotPasswordSchema = z.object({
     .email("Invalid email format"),
 });
 
-export const resetPasswordSchema = z.object({
+export const verifyResetOtpSchema = z.object({
   email: z
     .string()
     .trim()
     .toLowerCase()
     .email("Invalid email format"),
-  token: z
+  otp: z
     .string()
     .trim()
-    .min(6, "Reset code must be at least 6 characters")
-    .max(128, "Reset code must not exceed 128 characters"),
+    .regex(/^\d{6}$/, "Verification code must be a 6-digit number"),
+});
+
+export const resetPasswordSchema = z.object({
+  resetToken: z
+    .string()
+    .trim()
+    .min(32, "Invalid or missing reset token")
+    .max(256, "Invalid reset token"),
   newPassword: z
     .string()
     .min(8, "New password must be at least 8 characters long")
@@ -97,6 +104,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type GoogleAuthInput = z.infer<typeof googleAuthSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type VerifyResetOtpInput = z.infer<typeof verifyResetOtpSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type UpdateCloudAiConsentInput = z.infer<typeof updateCloudAiConsentSchema>;
