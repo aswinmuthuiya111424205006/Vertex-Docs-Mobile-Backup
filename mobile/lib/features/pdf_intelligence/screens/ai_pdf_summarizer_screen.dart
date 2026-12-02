@@ -19,10 +19,7 @@ import 'ai_document_history_screen.dart';
 class AiPdfSummarizerScreen extends StatefulWidget {
   final DocumentModel? initialDocument;
 
-  const AiPdfSummarizerScreen({
-    super.key,
-    this.initialDocument,
-  });
+  const AiPdfSummarizerScreen({super.key, this.initialDocument});
 
   @override
   State<AiPdfSummarizerScreen> createState() => _AiPdfSummarizerScreenState();
@@ -35,7 +32,8 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
   int _fileSizeBytes = 0;
 
   SummaryMode _selectedMode = SummaryMode.executive;
-  final TextEditingController _customInstructionController = TextEditingController();
+  final TextEditingController _customInstructionController =
+      TextEditingController();
 
   bool _isProcessing = false;
   String _processingStep = 'Preparing document...';
@@ -148,8 +146,10 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
     if (_summaryResult == null) return;
     try {
       final docModel = await LocalPdfIntelligenceService.exportTextToPdf(
-        title: '${_summaryResult!.documentTitle} - ${_selectedMode.label} Summary',
-        subtitle: 'Vertex AI Document Intelligence Synthesis • Generated on ${DateTime.now().toLocal()}',
+        title:
+            '${_summaryResult!.documentTitle} - ${_selectedMode.label} Summary',
+        subtitle:
+            'Vertex AI Document Intelligence Synthesis • Generated on ${DateTime.now().toLocal()}',
         textContent: _summaryResult!.summary,
         keyTopics: _summaryResult!.keyTopics,
       );
@@ -186,7 +186,9 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
         context.read<DocumentProvider>().loadDocuments();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Saved Markdown to Local Vault (${file.path.split('/').last})!'),
+            content: Text(
+              'Saved Markdown to Local Vault (${file.path.split('/').last})!',
+            ),
             backgroundColor: AppColors.success,
           ),
         );
@@ -206,9 +208,9 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
     if (_summaryResult == null) return;
     Clipboard.setData(ClipboardData(text: _summaryResult!.summary));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text('Summary copied to clipboard!'),
-        backgroundColor: AppColors.text,
+        backgroundColor: AppColors.textColor(context),
       ),
     );
   }
@@ -217,7 +219,8 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
     if (_summaryResult == null) return;
     SharePlus.instance.share(
       ShareParams(
-        text: '${_summaryResult!.documentTitle} Summary:\n\n${_summaryResult!.summary}',
+        text:
+            '${_summaryResult!.documentTitle} Summary:\n\n${_summaryResult!.summary}',
         subject: '${_summaryResult!.documentTitle} - Summary',
       ),
     );
@@ -226,14 +229,14 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text(
           'AI PDF Summarizer',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.text,
+        backgroundColor: AppColors.surfaceColor(context),
+        foregroundColor: AppColors.textColor(context),
         elevation: 0.5,
         actions: [
           IconButton(
@@ -242,7 +245,9 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (ctx) => const AiDocumentHistoryScreen(initialFilter: 'SUMMARIZATION'),
+                  builder: (ctx) => const AiDocumentHistoryScreen(
+                    initialFilter: 'SUMMARIZATION',
+                  ),
                 ),
               );
             },
@@ -286,7 +291,7 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
     final sizeKb = (_fileSizeBytes / 1024).toStringAsFixed(1);
 
     return Material(
-      color: Colors.white,
+      color: AppColors.surfaceCardColor(context),
       borderRadius: BorderRadius.circular(16),
       elevation: 1,
       shadowColor: Colors.black12,
@@ -303,7 +308,11 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.primary, size: 24),
+                  child: const Icon(
+                    Icons.picture_as_pdf_rounded,
+                    color: AppColors.primary,
+                    size: 24,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -312,21 +321,33 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                     children: [
                       Text(
                         hasFile ? _fileName! : 'Select PDF Document',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.text),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: AppColors.textColor(context),
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        hasFile ? '$sizeKb KB • Ready for AI extraction' : 'From Local Vault or Device Storage',
-                        style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                        hasFile
+                            ? '$sizeKb KB • Ready for AI extraction'
+                            : 'From Local Vault or Device Storage',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 TextButton.icon(
                   onPressed: _pickFile,
-                  icon: Icon(hasFile ? Icons.refresh_rounded : Icons.upload_file_rounded, size: 18),
+                  icon: Icon(
+                    hasFile ? Icons.refresh_rounded : Icons.upload_file_rounded,
+                    size: 18,
+                  ),
                   label: Text(hasFile ? 'Change' : 'Browse'),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.primary,
@@ -345,9 +366,13 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Summarization Mode',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.text),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            color: AppColors.textColor(context),
+          ),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -368,7 +393,7 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
               selectedColor: AppColors.primary,
               backgroundColor: Colors.white,
               labelStyle: TextStyle(
-                color: isSelected ? Colors.white : AppColors.text,
+                color: isSelected ? Colors.white : AppColors.textColor(context),
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 fontSize: 12,
               ),
@@ -384,7 +409,11 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
         const SizedBox(height: 6),
         Text(
           _selectedMode.description,
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey.shade600,
+            fontStyle: FontStyle.italic,
+          ),
         ),
       ],
     );
@@ -392,16 +421,26 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
 
   Widget _buildCustomInstructionField() {
     return TextField(
+      style: TextStyle(color: AppColors.textColor(context)),
       controller: _customInstructionController,
       maxLines: 2,
       decoration: InputDecoration(
         labelText: 'Custom Instruction',
         hintText: 'e.g. Focus on risks and financial liabilities...',
         filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+        fillColor: AppColors.inputFillColor(context),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+        ),
       ),
     );
   }
@@ -413,7 +452,10 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
           ? const SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
             )
           : const Icon(Icons.auto_awesome_rounded, size: 20),
       label: Text(
@@ -432,7 +474,7 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
 
   Widget _buildProcessingIndicator() {
     return Material(
-      color: Colors.white,
+      color: AppColors.surfaceCardColor(context),
       borderRadius: BorderRadius.circular(16),
       elevation: 1,
       child: Padding(
@@ -446,7 +488,11 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
             const SizedBox(height: 16),
             Text(
               _processingStep,
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.text, fontSize: 13),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textColor(context),
+                fontSize: 13,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
@@ -468,12 +514,20 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
         padding: const EdgeInsets.all(12.0),
         child: Row(
           children: [
-            const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+            const Icon(
+              Icons.error_outline_rounded,
+              color: AppColors.error,
+              size: 20,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 _errorMessage!,
-                style: const TextStyle(color: AppColors.error, fontSize: 12, fontWeight: FontWeight.w500),
+                style: const TextStyle(
+                  color: AppColors.error,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -487,7 +541,7 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
     final durationSec = (res.durationMs / 1000).toStringAsFixed(1);
 
     return Material(
-      color: Colors.white,
+      color: AppColors.surfaceCardColor(context),
       borderRadius: BorderRadius.circular(18),
       elevation: 1.5,
       shadowColor: Colors.black12,
@@ -505,27 +559,41 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                     children: [
                       Text(
                         res.documentTitle,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.text),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: AppColors.textColor(context),
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${res.totalPages} pages processed • ${durationSec}s duration',
-                        style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     _selectedMode.label.toUpperCase(),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10, color: AppColors.primary),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 10,
+                      color: AppColors.primary,
+                    ),
                   ),
                 ),
               ],
@@ -534,9 +602,13 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
 
             // Key Topics Chips
             if (res.keyTopics.isNotEmpty) ...[
-              const Text(
+              Text(
                 'Key Topics',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.text),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const SizedBox(height: 6),
               Wrap(
@@ -544,7 +616,14 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                 runSpacing: 6,
                 children: res.keyTopics.map((topic) {
                   return Chip(
-                    label: Text(topic, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                    label: Text(
+                      topic,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
                     backgroundColor: const Color(0xFFF3F0FF),
                     side: const BorderSide(color: Color(0xFFE9D5FF)),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -556,35 +635,59 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
             ],
 
             // Markdown Summary
-            const Text(
+            Text(
               'Summary Overview',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.text),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppColors.elevatedSurfaceColor(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppColors.borderColor(context)),
               ),
               child: MarkdownBody(
                 data: res.summary,
-                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-                  p: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF334155)),
-                  h1: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.text),
-                  h2: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.text),
-                  listBullet: const TextStyle(fontSize: 13, color: AppColors.primary),
-                ),
+                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+                    .copyWith(
+                      p: TextStyle(
+                        fontSize: 13,
+                        height: 1.5,
+                        color: AppColors.textColor(context),
+                      ),
+                      h1: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textColor(context),
+                      ),
+                      h2: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textColor(context),
+                      ),
+                      listBullet: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.primaryColor(context),
+                      ),
+                    ),
               ),
             ),
 
             // Important Findings
             if (res.importantFindings.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Important Findings',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.text),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const SizedBox(height: 8),
               ...res.importantFindings.map((finding) {
@@ -593,12 +696,20 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 16),
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.success,
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           finding,
-                          style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155), height: 1.4),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondaryColor(context),
+                            height: 1.4,
+                          ),
                         ),
                       ),
                     ],
@@ -620,7 +731,11 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.lightbulb_rounded, color: Color(0xFF2563EB), size: 18),
+                    const Icon(
+                      Icons.lightbulb_rounded,
+                      color: Color(0xFF2563EB),
+                      size: 18,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -628,12 +743,20 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                         children: [
                           const Text(
                             'Strategic Conclusion',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E40AF)),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: Color(0xFF1E40AF),
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             res.conclusion,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF1E3A8A), height: 1.4),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF1E3A8A),
+                              height: 1.4,
+                            ),
                           ),
                         ],
                       ),
@@ -651,15 +774,21 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                 runSpacing: 4,
                 children: res.pageReferences.map((ref) {
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.secondaryCardColor(context),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: const Color(0xFFCBD5E1)),
                     ),
                     child: Text(
                       'Page ${ref.page}: ${ref.topic}',
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF475569),
+                      ),
                     ),
                   );
                 }).toList(),
@@ -678,9 +807,11 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                   icon: const Icon(Icons.copy_rounded, size: 16),
                   label: const Text('Copy'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.text,
+                    foregroundColor: AppColors.textColor(context),
                     side: const BorderSide(color: Color(0xFFCBD5E1)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
                 ElevatedButton.icon(
@@ -690,7 +821,9 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
                 OutlinedButton.icon(
@@ -700,12 +833,18 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     side: const BorderSide(color: AppColors.primary),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
                 IconButton(
                   onPressed: _shareSummary,
-                  icon: const Icon(Icons.share_rounded, color: AppColors.text, size: 20),
+                  icon: Icon(
+                    Icons.share_rounded,
+                    color: AppColors.textColor(context),
+                    size: 20,
+                  ),
                   tooltip: 'Share Summary',
                 ),
               ],

@@ -21,11 +21,7 @@ class PdfAnnotatorScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const PdfAnnotatorScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const PdfAnnotatorScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<PdfAnnotatorScreen> createState() => _PdfAnnotatorScreenState();
@@ -71,7 +67,11 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -178,6 +178,7 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
               controller: textController,
               autofocus: true,
               maxLines: 3,
+              style: TextStyle(color: AppColors.textColor(ctx)),
               decoration: const InputDecoration(
                 labelText: 'Note Content',
                 hintText: 'Enter comment or revision feedback...',
@@ -187,6 +188,7 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: authorController,
+              style: TextStyle(color: AppColors.textColor(ctx)),
               decoration: const InputDecoration(
                 labelText: 'Reviewer Name',
                 border: OutlineInputBorder(),
@@ -202,7 +204,10 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Add Note', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Add Note',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -259,7 +264,8 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
         document: res.document,
         pageCount: res.pageCount,
         toolTitle: 'PDF Annotator',
-        customNote: '${res.totalAnnotationsApplied} annotations embedded cleanly into new Vault copy.',
+        customNote:
+            '${res.totalAnnotationsApplied} annotations embedded cleanly into new Vault copy.',
       );
     } catch (e) {
       setState(() {
@@ -277,11 +283,12 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pageAnnotations =
-        _annotations.where((a) => a.pageNumber == _currentPage).toList();
+    final pageAnnotations = _annotations
+        .where((a) => a.pageNumber == _currentPage)
+        .toList();
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'PDF Annotator',
         subtitle: 'Markup, draw, highlight & add sticky notes',
@@ -301,8 +308,7 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
               child: DocumentPickerHeroCard(
                 icon: Icons.edit_note_rounded,
                 title: 'Select PDF to Annotate',
-                subtitle:
-                    'Add highlights, strikethroughs, freehand sketches, geometric shapes, and sticky notes permanently to your PDF.',
+                subtitle: 'Add highlights, strikethroughs, freehand sketches, geometric shapes, and sticky notes permanently to your PDF.',
                 onSelectPressed: _chooseFileSource,
               ),
             )
@@ -351,14 +357,22 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
                           ),
                           child: GestureDetector(
                             onTapUp: (details) {
-                              if (_selectedTool == PdfAnnotationType.stickyNote) {
-                                _promptStickyNote(details.localPosition, canvasSize);
-                              } else if (_selectedTool == PdfAnnotationType.rectangle ||
+                              if (_selectedTool ==
+                                  PdfAnnotationType.stickyNote) {
+                                _promptStickyNote(
+                                  details.localPosition,
+                                  canvasSize,
+                                );
+                              } else if (_selectedTool ==
+                                      PdfAnnotationType.rectangle ||
                                   _selectedTool == PdfAnnotationType.circle) {
                                 _addShapeAt(details.localPosition, canvasSize);
-                              } else if (_selectedTool == PdfAnnotationType.highlight ||
-                                  _selectedTool == PdfAnnotationType.underline ||
-                                  _selectedTool == PdfAnnotationType.strikeOut) {
+                              } else if (_selectedTool ==
+                                      PdfAnnotationType.highlight ||
+                                  _selectedTool ==
+                                      PdfAnnotationType.underline ||
+                                  _selectedTool ==
+                                      PdfAnnotationType.strikeOut) {
                                 _addMarkupAt(details.localPosition, canvasSize);
                               }
                             },
@@ -367,22 +381,30 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
                                   _selectedTool == PdfAnnotationType.arrow ||
                                   _selectedTool == PdfAnnotationType.line) {
                                 setState(() {
-                                  _currentDrawingPoints = [details.localPosition];
+                                  _currentDrawingPoints = [
+                                    details.localPosition,
+                                  ];
                                 });
                               }
                             },
                             onPanUpdate: (details) {
                               if (_selectedTool == PdfAnnotationType.pen) {
                                 setState(() {
-                                  _currentDrawingPoints.add(details.localPosition);
+                                  _currentDrawingPoints.add(
+                                    details.localPosition,
+                                  );
                                 });
-                              } else if (_selectedTool == PdfAnnotationType.arrow ||
+                              } else if (_selectedTool ==
+                                      PdfAnnotationType.arrow ||
                                   _selectedTool == PdfAnnotationType.line) {
                                 setState(() {
                                   if (_currentDrawingPoints.length > 1) {
-                                    _currentDrawingPoints.last = details.localPosition;
+                                    _currentDrawingPoints.last =
+                                        details.localPosition;
                                   } else {
-                                    _currentDrawingPoints.add(details.localPosition);
+                                    _currentDrawingPoints.add(
+                                      details.localPosition,
+                                    );
                                   }
                                 });
                               }
@@ -416,7 +438,9 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
                 FixedBottomActionBar(
                   label: 'Save Annotated Copy (${_annotations.length})',
                   icon: Icons.save_rounded,
-                  onPressed: _annotations.isNotEmpty ? _saveAnnotatedDocument : null,
+                  onPressed: _annotations.isNotEmpty
+                      ? _saveAnnotatedDocument
+                      : null,
                 ),
               ],
             ),
@@ -486,7 +510,7 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
   Widget _buildPageNavigator() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: Colors.white,
+      color: AppColors.surfaceColor(context),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -521,14 +545,46 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildToolButton(PdfAnnotationType.highlight, Icons.highlight_rounded, 'Highlight'),
-                _buildToolButton(PdfAnnotationType.underline, Icons.format_underlined_rounded, 'Underline'),
-                _buildToolButton(PdfAnnotationType.strikeOut, Icons.format_strikethrough_rounded, 'Strikeout'),
-                _buildToolButton(PdfAnnotationType.pen, Icons.edit_rounded, 'Pen'),
-                _buildToolButton(PdfAnnotationType.stickyNote, Icons.sticky_note_2_rounded, 'Note'),
-                _buildToolButton(PdfAnnotationType.rectangle, Icons.crop_square_rounded, 'Rect'),
-                _buildToolButton(PdfAnnotationType.circle, Icons.radio_button_unchecked_rounded, 'Circle'),
-                _buildToolButton(PdfAnnotationType.arrow, Icons.arrow_right_alt_rounded, 'Arrow'),
+                _buildToolButton(
+                  PdfAnnotationType.highlight,
+                  Icons.highlight_rounded,
+                  'Highlight',
+                ),
+                _buildToolButton(
+                  PdfAnnotationType.underline,
+                  Icons.format_underlined_rounded,
+                  'Underline',
+                ),
+                _buildToolButton(
+                  PdfAnnotationType.strikeOut,
+                  Icons.format_strikethrough_rounded,
+                  'Strikeout',
+                ),
+                _buildToolButton(
+                  PdfAnnotationType.pen,
+                  Icons.edit_rounded,
+                  'Pen',
+                ),
+                _buildToolButton(
+                  PdfAnnotationType.stickyNote,
+                  Icons.sticky_note_2_rounded,
+                  'Note',
+                ),
+                _buildToolButton(
+                  PdfAnnotationType.rectangle,
+                  Icons.crop_square_rounded,
+                  'Rect',
+                ),
+                _buildToolButton(
+                  PdfAnnotationType.circle,
+                  Icons.radio_button_unchecked_rounded,
+                  'Circle',
+                ),
+                _buildToolButton(
+                  PdfAnnotationType.arrow,
+                  Icons.arrow_right_alt_rounded,
+                  'Arrow',
+                ),
                 const SizedBox(width: 8),
                 IconButton(
                   icon: const Icon(Icons.undo_rounded, size: 20),
@@ -558,7 +614,9 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
                       color: c,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: isSelected ? AppColors.primary : Colors.grey.shade400,
+                        color: isSelected
+                            ? AppColors.primary
+                            : Colors.grey.shade400,
                         width: isSelected ? 2.5 : 1,
                       ),
                     ),
@@ -599,7 +657,9 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.primary.withValues(alpha: 0.15) : Colors.transparent,
+              color: isSelected
+                  ? AppColors.primary.withValues(alpha: 0.15)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: isSelected ? AppColors.primary : Colors.transparent,
@@ -619,13 +679,16 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
   Widget _buildAnnotationSummaryFooter(List<PdfAnnotationItem> pageItems) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: Colors.white,
+      color: AppColors.surfaceColor(context),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             '${pageItems.length} markups on page $_currentPage (${_annotations.length} total)',
-            style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+            style: TextStyle(
+              color: AppColors.textSecondaryColor(context),
+              fontSize: 12,
+            ),
           ),
           if (pageItems.isNotEmpty)
             Row(
@@ -636,11 +699,20 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
                   onPressed: () => _showAnnotationList(pageItems),
                 ),
                 TextButton.icon(
-                  icon: const Icon(Icons.delete_sweep_rounded, size: 16, color: AppColors.error),
-                  label: const Text('Clear Page', style: TextStyle(fontSize: 12, color: AppColors.error)),
+                  icon: const Icon(
+                    Icons.delete_sweep_rounded,
+                    size: 16,
+                    color: AppColors.error,
+                  ),
+                  label: const Text(
+                    'Clear Page',
+                    style: TextStyle(fontSize: 12, color: AppColors.error),
+                  ),
                   onPressed: () {
                     setState(() {
-                      _annotations.removeWhere((a) => a.pageNumber == _currentPage);
+                      _annotations.removeWhere(
+                        (a) => a.pageNumber == _currentPage,
+                      );
                     });
                   },
                 ),
@@ -680,9 +752,15 @@ class _PdfAnnotatorScreenState extends State<PdfAnnotatorScreen> {
                       child: Icon(Icons.edit_note_rounded, color: item.color),
                     ),
                     title: Text(item.type.name.toUpperCase()),
-                    subtitle: Text(item.text ?? 'Position: (${item.rect.left.toInt()}, ${item.rect.top.toInt()})'),
+                    subtitle: Text(
+                      item.text ??
+                          'Position: (${item.rect.left.toInt()}, ${item.rect.top.toInt()})',
+                    ),
                     trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.error,
+                      ),
                       onPressed: () {
                         _deleteAnnotation(item.id);
                         Navigator.pop(ctx);
@@ -742,7 +820,8 @@ class _AnnotationCanvasPainter extends CustomPainter {
         for (var i = 0; i < activeDrawing.length - 1; i++) {
           canvas.drawLine(activeDrawing[i], activeDrawing[i + 1], activePaint);
         }
-      } else if (activeTool == PdfAnnotationType.arrow || activeTool == PdfAnnotationType.line) {
+      } else if (activeTool == PdfAnnotationType.arrow ||
+          activeTool == PdfAnnotationType.line) {
         if (activeDrawing.length >= 2) {
           canvas.drawLine(activeDrawing.first, activeDrawing.last, activePaint);
         }
@@ -777,12 +856,20 @@ class _AnnotationCanvasPainter extends CustomPainter {
 
       case PdfAnnotationType.underline:
         final lineY = screenRect.bottom;
-        canvas.drawLine(Offset(screenRect.left, lineY), Offset(screenRect.right, lineY), paint);
+        canvas.drawLine(
+          Offset(screenRect.left, lineY),
+          Offset(screenRect.right, lineY),
+          paint,
+        );
         break;
 
       case PdfAnnotationType.strikeOut:
         final midY = screenRect.center.dy;
-        canvas.drawLine(Offset(screenRect.left, midY), Offset(screenRect.right, midY), paint);
+        canvas.drawLine(
+          Offset(screenRect.left, midY),
+          Offset(screenRect.right, midY),
+          paint,
+        );
         break;
 
       case PdfAnnotationType.rectangle:
@@ -796,8 +883,14 @@ class _AnnotationCanvasPainter extends CustomPainter {
       case PdfAnnotationType.line:
       case PdfAnnotationType.arrow:
         if (ann.points.length >= 2) {
-          final p1 = Offset(ann.points.first.dx * scaleX, ann.points.first.dy * scaleY);
-          final p2 = Offset(ann.points.last.dx * scaleX, ann.points.last.dy * scaleY);
+          final p1 = Offset(
+            ann.points.first.dx * scaleX,
+            ann.points.first.dy * scaleY,
+          );
+          final p2 = Offset(
+            ann.points.last.dx * scaleX,
+            ann.points.last.dy * scaleY,
+          );
           canvas.drawLine(p1, p2, paint);
         } else {
           canvas.drawLine(screenRect.topLeft, screenRect.bottomRight, paint);
@@ -826,8 +919,14 @@ class _AnnotationCanvasPainter extends CustomPainter {
       case PdfAnnotationType.pen:
         if (ann.points.length >= 2) {
           for (var i = 0; i < ann.points.length - 1; i++) {
-            final p1 = Offset(ann.points[i].dx * scaleX, ann.points[i].dy * scaleY);
-            final p2 = Offset(ann.points[i + 1].dx * scaleX, ann.points[i + 1].dy * scaleY);
+            final p1 = Offset(
+              ann.points[i].dx * scaleX,
+              ann.points[i].dy * scaleY,
+            );
+            final p2 = Offset(
+              ann.points[i + 1].dx * scaleX,
+              ann.points[i + 1].dy * scaleY,
+            );
             canvas.drawLine(p1, p2, paint);
           }
         }

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,11 +22,7 @@ class PdfToPdfAScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const PdfToPdfAScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const PdfToPdfAScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<PdfToPdfAScreen> createState() => _PdfToPdfAScreenState();
@@ -48,7 +45,11 @@ class _PdfToPdfAScreenState extends State<PdfToPdfAScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -110,7 +111,8 @@ class _PdfToPdfAScreenState extends State<PdfToPdfAScreen> {
 
     try {
       setState(() {
-        _processingStep = 'Embedding sRGB ICC output intent and ISO metadata...';
+        _processingStep =
+            'Embedding sRGB ICC output intent and ISO metadata...';
         _processingProgress = 0.70;
       });
 
@@ -134,7 +136,8 @@ class _PdfToPdfAScreenState extends State<PdfToPdfAScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'PDF/A Conformance Verified',
-          customNote: 'ISO 19005 ($_conformance) archival standard verified with embedded sRGB output intent',
+          customNote:
+              'ISO 19005 ($_conformance) archival standard verified with embedded sRGB output intent',
         );
       }
     } catch (e) {
@@ -150,10 +153,11 @@ class _PdfToPdfAScreenState extends State<PdfToPdfAScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'PDF to PDF/A',
-        subtitle: 'Convert to ISO 19005 long-term preservation archival standard',
+        subtitle:
+            'Convert to ISO 19005 long-term preservation archival standard',
       ),
       bottomNavigationBar: _selectedFile != null
           ? FixedBottomActionBar(
@@ -178,7 +182,11 @@ class _PdfToPdfAScreenState extends State<PdfToPdfAScreen> {
                     subtitle: 'Convert documents into standardized ISO 19005 PDF/A format with full font embedding and device-independent color profiles.',
                     primaryButtonLabel: 'Select PDF Document',
                     onSelectPressed: _pickFile,
-                    highlightPills: const ['ISO 19005-1 Compliant', 'Font Embedding Guarantee', '100% On-Device'],
+                    highlightPills: const [
+                      'ISO 19005-1 Compliant',
+                      'Font Embedding Guarantee',
+                      '100% On-Device',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -214,28 +222,42 @@ class _PdfToPdfAScreenState extends State<PdfToPdfAScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceCardColor(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                       boxShadow: AppColors.subtleShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.tune_rounded, size: 18, color: AppColors.primary),
+                            Icon(
+                              Icons.tune_rounded,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
                             SizedBox(width: 8),
                             Text(
                               'Archival Standard & Conformance Level',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14.5,
+                                color: AppColors.textColor(context),
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 14),
-                        _buildConformanceOption('PDF/A-1b', 'Basic visual conformance for long-term electronic archiving'),
+                        _buildConformanceOption(
+                          'PDF/A-1b',
+                          'Basic visual conformance for long-term electronic archiving',
+                        ),
                         const SizedBox(height: 10),
-                        _buildConformanceOption('PDF/A-2b', 'Advanced ISO standard with embedded font and transparency support'),
+                        _buildConformanceOption(
+                          'PDF/A-2b',
+                          'Advanced ISO standard with embedded font and transparency support',
+                        ),
                       ],
                     ),
                   ),
@@ -250,7 +272,10 @@ class _PdfToPdfAScreenState extends State<PdfToPdfAScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],
@@ -278,15 +303,21 @@ class _PdfToPdfAScreenState extends State<PdfToPdfAScreen> {
           color: isSelected ? AppColors.lightPurple : AppColors.background,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
+            color: isSelected
+                ? AppColors.primary
+                : AppColors.borderColor(context),
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
         child: Row(
           children: [
             Icon(
-              isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              isSelected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              color: isSelected
+                  ? AppColors.primary
+                  : AppColors.textSecondaryColor(context),
               size: 20,
             ),
             const SizedBox(width: 12),
@@ -296,10 +327,22 @@ class _PdfToPdfAScreenState extends State<PdfToPdfAScreen> {
                 children: [
                   Text(
                     value,
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: isSelected ? AppColors.primary : AppColors.text),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: isSelected
+                          ? AppColors.primary
+                          : AppColors.textColor(context),
+                    ),
                   ),
                   const SizedBox(height: 2),
-                  Text(description, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  Text(
+                    description,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
+                  ),
                 ],
               ),
             ),

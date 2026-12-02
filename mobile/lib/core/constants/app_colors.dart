@@ -23,25 +23,40 @@ class AppColors {
   // Core Brand Colors (Light Theme Specification)
   static const Color primary = emeraldGreen; // Vibrant Emerald (#00A844)
   static const Color primaryDark = forestGreen; // Forest Green (#003B20)
-  static const Color deepPurple = forestGreen; // Backwards-compatible alias for primaryDark
+  static const Color deepPurple =
+      forestGreen; // Backwards-compatible alias for primaryDark
   static const Color accent = neonGreen; // Neon Green (#39FF14)
-  static const Color accentViolet = emeraldGreen; // Backwards-compatible alias for primary emerald
+  static const Color accentViolet =
+      emeraldGreen; // Backwards-compatible alias for primary emerald
   static const Color secondary = forestGreen; // Secondary Forest Green
-  static const Color lightPurple = Color(0xFFE8F5EE); // Soft Pastel Green container
-  static const Color primarySoft = Color(0xFFE8F5EE); // Alias for soft green container
-  static const Color background = softWhite; // Clean Canvas Background (#F7FAF8)
+  static const Color lightPurple = Color(
+    0xFFE8F5EE,
+  ); // Soft Pastel Green container
+  static const Color primarySoft = Color(
+    0xFFE8F5EE,
+  ); // Alias for soft green container
+  static const Color background =
+      softWhite; // Clean Canvas Background (#F7FAF8)
   static const Color surface = white; // Pure White Surface (#FFFFFF)
   static const Color text = Color(0xFF102219); // Primary Main Text (#102219)
-  static const Color textSecondary = secondaryTextLight; // Secondary Text (#66736B)
-  static const Color border = Color(0xFFDCE8E0); // Border Soft Green-Grey (#DCE8E0)
+  static const Color textSecondary =
+      secondaryTextLight; // Secondary Text (#66736B)
+  static const Color border = Color(
+    0xFFDCE8E0,
+  ); // Border Soft Green-Grey (#DCE8E0)
   static const Color borderStrong = Color(0xFFB5CCC0); // High-contrast border
-  static const Color disabledBackground = Color(0xFFE2EBE5); // Accessible disabled button background
-  static const Color disabledForeground = Color(0xFF829489); // Accessible disabled button text (WCAG AA)
+  static const Color disabledBackground = Color(
+    0xFFE2EBE5,
+  ); // Accessible disabled button background
+  static const Color disabledForeground = Color(
+    0xFF829489,
+  ); // Accessible disabled button text (WCAG AA)
   static const Color success = Color(0xFF00A844); // Vibrant Emerald Success
   static const Color warning = Color(0xFFF59E0B); // Amber Warning
   static const Color error = Color(0xFFEF4444); // Crimson Error
   static const Color cloudAccent = Color(0xFF00A844); // Brand Accent
-  static const Color selectedNavigation = emeraldGreen; // Selected Navigation in Light Mode (#00A844)
+  static const Color selectedNavigation =
+      emeraldGreen; // Selected Navigation in Light Mode (#00A844)
 
   // Legacy & Dark Navy compatibility
   static const Color darkNavy = Color(0xFF102219); // Primary Dark Text
@@ -58,23 +73,51 @@ class AppColors {
   static const Color surfaceMuted = Color(0xFFF0F5F2);
   static const Color surfaceHighlight = Color(0xFFF5FAF7);
 
-  // Dark Theme Palette (Official Specification)
-  static const Color darkPrimary = Color(0xFF00B85A); // Dark Theme Primary (#00B85A)
-  static const Color darkBackground = Color(0xFF071B14); // Dark Canvas Background (#071B14)
-  static const Color darkSurface = Color(0xFF0D281D); // Dark Surface Card (#0D281D)
-  static const Color darkSurfaceCard = Color(0xFF0D281D); // Dark Card Container (#0D281D)
-  static const Color darkElevatedSurface = Color(0xFF123A29); // Dark Elevated Surface (#123A29)
-  static const Color darkSecondaryCard = Color(0xFF123A29); // Dark Secondary Card (#123A29)
-  static const Color darkSurfaceMuted = Color(0xFF123A29); // Dark Muted / Elevated Surface (#123A29)
-  static const Color darkAccent = neonGreen; // Dark Accent Neon Green (#39FF14)
-  static const Color darkBorder = Color(0xFF28523D); // Dark Border (#28523D)
-  static const Color darkBorderStrong = Color(0xFF346B50); // Dark Strong Border
-  static const Color darkTextPrimary = white; // Dark Primary Main Text (#FFFFFF)
-  static const Color darkTextSecondary = Color(0xFFB8C9BF); // Dark Secondary Text (#B8C9BF)
-  static const Color darkTextMuted = Color(0xFF82998B); // Dark Muted Text (#82998B)
-  static const Color darkDisabledBackground = Color(0xFF0F2D21); // Accessible dark disabled background
-  static const Color darkDisabledForeground = Color(0xFF6B8576); // Accessible dark disabled text
-  static const Color darkSelectedNavigation = Color(0xFF00B85A); // Selected Navigation in Dark Mode (#00B85A)
+  // Dark Theme Palette (Request Signatures Dark Black-Green & Emerald Specification)
+  static const Color darkPrimary = Color(0xFF00E676); // Primary Green (#00E676)
+  static const Color darkSecondary = Color(
+    0xFF00C853,
+  ); // Secondary Green (#00C853)
+  static const Color darkBackground = Color(
+    0xFF020B09,
+  ); // Main Background (#020B09)
+  static const Color darkSurface = Color(
+    0xFF071713,
+  ); // Surface Background (#071713)
+  static const Color darkSurfaceCard = Color(
+    0xFF0C201A,
+  ); // Card Background (#0C201A)
+  static const Color darkElevatedSurface = Color(
+    0xFF10241E,
+  ); // Secondary Surface (#10241E)
+  static const Color darkSecondaryCard = Color(
+    0xFF10241E,
+  ); // Secondary Surface (#10241E)
+  static const Color darkSurfaceMuted = Color(
+    0xFF10241E,
+  ); // Input / Muted Surface (#10241E)
+  static const Color darkAccent = Color(0xFF00E676); // Primary Green (#00E676)
+  static const Color darkBorder = Color(0xFF087A43); // Border (#087A43)
+  static const Color darkBorderStrong = Color(
+    0xFF087A43,
+  ); // Strong Border (#087A43)
+  static const Color darkTextPrimary = white; // Main Text (#FFFFFF)
+  static const Color darkTextSecondary = Color(
+    0xFFAAB8B2,
+  ); // Secondary Text (#AAB8B2)
+  static const Color darkTextMuted = Color(
+    0xFF68756F,
+  ); // Disabled / Muted Text (#68756F)
+  static const Color darkDisabledBackground = Color(
+    0xFF10241E,
+  ); // Dark disabled background (#10241E)
+  static const Color darkDisabledForeground = Color(
+    0xFF68756F,
+  ); // Disabled text (#68756F)
+  static const Color darkSelectedNavigation = Color(
+    0xFF00E676,
+  ); // Selected Navigation (#00E676)
+  static const Color darkError = Color(0xFFFF5252); // Dark Error (#FF5252)
 
   // Theme-Aware Helpers
   static bool isDarkMode(BuildContext context) =>
@@ -110,8 +153,14 @@ class AppColors {
   static Color primaryColor(BuildContext context) =>
       isDarkMode(context) ? darkPrimary : primary;
 
+  static Color secondaryColor(BuildContext context) =>
+      isDarkMode(context) ? darkSecondary : secondary;
+
   static Color accentColor(BuildContext context) =>
       isDarkMode(context) ? darkAccent : accent;
+
+  static Color errorColor(BuildContext context) =>
+      isDarkMode(context) ? darkError : error;
 
   static Color selectedNavigationColor(BuildContext context) =>
       isDarkMode(context) ? darkSelectedNavigation : selectedNavigation;
@@ -188,7 +237,7 @@ class AppColors {
   );
 
   static const LinearGradient darkCardGradient = LinearGradient(
-    colors: [Color(0xFF0D281D), Color(0xFF123A29)],
+    colors: [Color(0xFF071713), Color(0xFF0C201A)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -201,27 +250,15 @@ class AppColors {
 
   // Shadows
   static const List<BoxShadow> subtleShadow = [
-    BoxShadow(
-      color: Color(0x0A020B07),
-      blurRadius: 16,
-      offset: Offset(0, 4),
-    ),
+    BoxShadow(color: Color(0x0A020B07), blurRadius: 16, offset: Offset(0, 4)),
   ];
 
   static const List<BoxShadow> cardShadow = [
-    BoxShadow(
-      color: Color(0x0D020B07),
-      blurRadius: 20,
-      offset: Offset(0, 6),
-    ),
+    BoxShadow(color: Color(0x0D020B07), blurRadius: 20, offset: Offset(0, 6)),
   ];
 
   static const List<BoxShadow> primaryGlow = [
-    BoxShadow(
-      color: Color(0x3300A844),
-      blurRadius: 16,
-      offset: Offset(0, 6),
-    ),
+    BoxShadow(color: Color(0x3300A844), blurRadius: 16, offset: Offset(0, 6)),
   ];
 
   // Editor A4 Page Canvas

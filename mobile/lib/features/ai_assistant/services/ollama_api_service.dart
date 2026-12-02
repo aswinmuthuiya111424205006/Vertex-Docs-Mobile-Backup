@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/api_endpoints.dart';
@@ -27,7 +28,17 @@ class OllamaStreamEvent {
 }
 
 class OllamaApiService {
-  static final http.Client _httpClient = http.Client();
+  static http.Client _httpClient = http.Client();
+
+  @visibleForTesting
+  static void setHttpClientForTesting(http.Client client) {
+    _httpClient = client;
+  }
+
+  @visibleForTesting
+  static void resetHttpClientForTesting() {
+    _httpClient = http.Client();
+  }
 
   static Future<String> _resolveUrl(String path) async {
     final baseUrl = await PreferenceStorage.getBaseUrl();
@@ -41,16 +52,39 @@ class OllamaApiService {
     return '$cleanBase$cleanPath';
   }
 
-  static Future<Map<String, String>> _getAuthHeaders() async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-    final token = await TokenStorage.getAccessToken();
-    if (token != null && token.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $token';
+  static Future<String?> _ensureAccessToken() async {
+    var token = await TokenStorage.getAccessToken();
+    if (token == null || token.isEmpty) {
+      final refreshed = await ApiClient.refreshAccessToken();
+      if (refreshed) {
+        token = await TokenStorage.getAccessToken();
+      }
     }
-    return headers;
+    if (token == null || token.isEmpty) {
+      return null;
+    }
+    return token;
+  }
+
+  static Future<http.StreamedResponse> _sendStreamRequest({
+    required String urlStr,
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) async {
+    final request = http.Request('POST', Uri.parse(urlStr));
+    request.headers.addAll({
+      'Content-Type': 'application/json',
+      'Accept': 'text/event-stream',
+      'Authorization': 'Bearer $accessToken',
+    });
+    request.body = jsonEncode(body);
+
+    final sendFuture = _httpClient.send(request);
+    return sendFuture.timeout(
+      const Duration(seconds: 30),
+      onTimeout: () =>
+          throw TimeoutException('Connection to AI server timed out (30s)'),
+    );
   }
 
   /// Probes Ollama server status and model readiness via backend proxy
@@ -59,17 +93,15 @@ class OllamaApiService {
     String? model,
   }) async {
     final queryParams = <String>[];
-    if (endpointUrl != null) queryParams.add('endpointUrl=${Uri.encodeComponent(endpointUrl)}');
+    if (endpointUrl != null)
+      queryParams.add('endpointUrl=${Uri.encodeComponent(endpointUrl)}');
     if (model != null) queryParams.add('model=${Uri.encodeComponent(model)}');
 
     final endpoint = queryParams.isEmpty
         ? ApiEndpoints.ollamaStatus
         : '${ApiEndpoints.ollamaStatus}?${queryParams.join('&')}';
 
-    final response = await ApiClient.get(
-      endpoint,
-      requiresAuth: true,
-    );
+    final response = await ApiClient.get(endpoint, requiresAuth: true);
 
     return response as Map<String, dynamic>;
   }
@@ -84,9 +116,7 @@ class OllamaApiService {
     Map<String, dynamic>? options,
     Map<String, dynamic>? toolSelection,
   }) async {
-    final body = <String, dynamic>{
-      'messages': messages,
-    };
+    final body = <String, dynamic>{'messages': messages};
     if (model != null) body['model'] = model;
     if (endpointUrl != null) body['endpointUrl'] = endpointUrl;
     if (timeoutMs != null) body['timeoutMs'] = timeoutMs;
@@ -120,29 +150,46 @@ class OllamaApiService {
     Map<String, dynamic>? options,
   }) async* {
     final urlStr = await _resolveUrl(ApiEndpoints.ollamaChatStream);
-    final headers = await _getAuthHeaders();
-    headers['Accept'] = 'text/event-stream';
+    final token = await _ensureAccessToken();
+    if (token == null) {
+      await TokenStorage.clearTokens();
+      ApiClient.onAuthenticationLost?.call();
+      yield OllamaStreamEvent(
+        error: 'Session expired. Please sign in again.',
+        isDone: true,
+      );
+      return;
+    }
 
-    final body = <String, dynamic>{
-      'messages': messages,
-    };
+    final body = <String, dynamic>{'messages': messages};
     if (model != null) body['model'] = model;
     if (endpointUrl != null) body['endpointUrl'] = endpointUrl;
     if (timeoutMs != null) body['timeoutMs'] = timeoutMs;
     if (requireCloud != null) body['requireCloud'] = requireCloud;
     if (options != null) body['options'] = options;
 
-    final request = http.Request('POST', Uri.parse(urlStr));
-    request.headers.addAll(headers);
-    request.body = jsonEncode(body);
-
     http.StreamedResponse streamedResponse;
     try {
-      final sendFuture = _httpClient.send(request);
-      streamedResponse = await sendFuture.timeout(
-        const Duration(seconds: 30),
-        onTimeout: () => throw TimeoutException('Connection to AI server timed out (30s)'),
+      streamedResponse = await _sendStreamRequest(
+        urlStr: urlStr,
+        accessToken: token,
+        body: body,
       );
+
+      if (streamedResponse.statusCode == 401) {
+        await streamedResponse.stream.drain<void>();
+        final refreshed = await ApiClient.refreshAccessToken();
+        if (refreshed) {
+          final freshToken = await TokenStorage.getAccessToken();
+          if (freshToken != null && freshToken.isNotEmpty) {
+            streamedResponse = await _sendStreamRequest(
+              urlStr: urlStr,
+              accessToken: freshToken,
+              body: body,
+            );
+          }
+        }
+      }
     } catch (e) {
       yield OllamaStreamEvent(
         error: 'Failed to connect to AI server: $e',
@@ -161,10 +208,7 @@ class OllamaApiService {
         }
       } catch (_) {}
 
-      yield OllamaStreamEvent(
-        error: errMsg,
-        isDone: true,
-      );
+      yield OllamaStreamEvent(error: errMsg, isDone: true);
       return;
     }
 
@@ -219,10 +263,7 @@ class OllamaApiService {
   ]) async {
     final response = await ApiClient.post(
       ApiEndpoints.ollamaToolsValidate,
-      body: {
-        'toolId': toolId,
-        'params': params ?? {},
-      },
+      body: {'toolId': toolId, 'params': params ?? {}},
       requiresAuth: true,
     );
     return response as Map<String, dynamic>;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 
 /// Reusable Hero onboarding card for document tools empty states.
@@ -37,7 +38,8 @@ class DocumentPickerHeroCard extends StatelessWidget {
 
     return Center(
       child: SingleChildScrollView(
-        padding: padding ?? const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding:
+            padding ?? const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -61,11 +63,7 @@ class DocumentPickerHeroCard extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Icon(
-                icon,
-                size: 42,
-                color: Colors.white,
-              ),
+              child: Icon(icon, size: 42, color: Colors.white),
             ),
             const SizedBox(height: 22),
 
@@ -125,7 +123,9 @@ class DocumentPickerHeroCard extends StatelessWidget {
                       Icon(
                         Icons.check_circle_rounded,
                         size: 13,
-                        color: isDark ? const Color(0xFF4ADE80) : AppColors.primary,
+                        color: isDark
+                            ? AppColors.darkPrimary
+                            : AppColors.primary,
                       ),
                       const SizedBox(width: 5),
                       Text(
@@ -133,7 +133,9 @@ class DocumentPickerHeroCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? const Color(0xFFD1FAE5) : AppColors.deepPurple,
+                          color: isDark
+                              ? const Color(0xFFD1FAE5)
+                              : AppColors.deepPurple,
                         ),
                       ),
                     ],
@@ -160,8 +162,12 @@ class DocumentPickerHeroCard extends StatelessWidget {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: isDark
+                        ? AppColors.darkPrimary
+                        : AppColors.primary,
+                    foregroundColor: isDark
+                        ? AppColors.darkBackground
+                        : Colors.white,
                     elevation: 2,
                     shadowColor: AppColors.primary.withValues(alpha: 0.35),
                     shape: RoundedRectangleBorder(
@@ -179,14 +185,18 @@ class DocumentPickerHeroCard extends StatelessWidget {
                 icon: Icon(
                   Icons.folder_special_rounded,
                   size: 16,
-                  color: isDark ? AppColors.neonGreen : AppColors.accentViolet,
+                  color: isDark
+                      ? AppColors.darkPrimary
+                      : AppColors.accentViolet,
                 ),
                 label: Text(
                   'Browse Local Vault',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? AppColors.neonGreen : AppColors.deepPurple,
+                    color: isDark
+                        ? AppColors.darkPrimary
+                        : AppColors.deepPurple,
                   ),
                 ),
               ),

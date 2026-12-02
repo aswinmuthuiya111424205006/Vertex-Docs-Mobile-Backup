@@ -58,10 +58,7 @@ class VertexLogo extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.text,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white,
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: Colors.white, width: 1.5),
                     ),
                     child: Icon(
                       Icons.shield_rounded,
@@ -91,7 +88,9 @@ class VertexLogo extends StatelessWidget {
             style: TextStyle(
               fontSize: size * 0.18,
               fontWeight: FontWeight.w500,
-              color: isDark ? const Color(0xFFC7CDDE) : AppColors.textSecondary,
+              color: isDark
+                  ? AppColors.darkTextSecondary
+                  : AppColors.textSecondary,
             ),
           ),
         ],

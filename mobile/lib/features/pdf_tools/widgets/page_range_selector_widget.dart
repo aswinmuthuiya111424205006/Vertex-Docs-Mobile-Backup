@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/page_range_parser.dart';
 
@@ -59,40 +60,40 @@ class _PageRangeSelectorWidgetState extends State<PageRangeSelectorWidget> {
   @override
   Widget build(BuildContext context) {
     final half = (widget.totalPages / 2).ceil();
+    final isDark = AppColors.isDarkMode(context);
+    final primary = AppColors.primaryColor(context);
+    final textColor = AppColors.textColor(context);
+    final secondaryText = AppColors.textSecondaryColor(context);
+    final borderColor = AppColors.borderColor(context);
+    final inputFill = AppColors.inputFillColor(context);
+    final errorColor = AppColors.errorColor(context);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.tune_rounded,
-                size: 18,
-                color: AppColors.accentViolet,
-              ),
+              Icon(Icons.tune_rounded, size: 18, color: primary),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Page Selection & Ranges',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+                  color: textColor,
                 ),
               ),
               const Spacer(),
               Text(
                 '${widget.totalPages} pages available',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: secondaryText),
               ),
             ],
           ),
@@ -108,16 +109,18 @@ class _PageRangeSelectorWidgetState extends State<PageRangeSelectorWidget> {
                 }),
                 const SizedBox(width: 8),
                 _buildPresetChip('Odd Pages', () {
-                  final odds = List.generate(widget.totalPages, (i) => i + 1)
-                      .where((p) => p.isOdd)
-                      .toList();
+                  final odds = List.generate(
+                    widget.totalPages,
+                    (i) => i + 1,
+                  ).where((p) => p.isOdd).toList();
                   _applyPreset(odds);
                 }),
                 const SizedBox(width: 8),
                 _buildPresetChip('Even Pages', () {
-                  final evens = List.generate(widget.totalPages, (i) => i + 1)
-                      .where((p) => p.isEven)
-                      .toList();
+                  final evens = List.generate(
+                    widget.totalPages,
+                    (i) => i + 1,
+                  ).where((p) => p.isEven).toList();
                   _applyPreset(evens);
                 }),
                 const SizedBox(width: 8),
@@ -126,13 +129,16 @@ class _PageRangeSelectorWidgetState extends State<PageRangeSelectorWidget> {
                 }),
                 const SizedBox(width: 8),
                 if (half < widget.totalPages)
-                  _buildPresetChip('Pages ${half + 1}-${widget.totalPages}', () {
-                    final secondHalf = <int>[];
-                    for (int i = half + 1; i <= widget.totalPages; i++) {
-                      secondHalf.add(i);
-                    }
-                    _applyPreset(secondHalf);
-                  }),
+                  _buildPresetChip(
+                    'Pages ${half + 1}-${widget.totalPages}',
+                    () {
+                      final secondHalf = <int>[];
+                      for (int i = half + 1; i <= widget.totalPages; i++) {
+                        secondHalf.add(i);
+                      }
+                      _applyPreset(secondHalf);
+                    },
+                  ),
               ],
             ),
           ),
@@ -141,27 +147,51 @@ class _PageRangeSelectorWidgetState extends State<PageRangeSelectorWidget> {
           // Range Text Field
           TextField(
             controller: widget.controller,
+            style: TextStyle(
+              color: textColor,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+            cursorColor: primary,
             decoration: InputDecoration(
               hintText: 'e.g. 1-3, 5, 8-10',
+              hintStyle: TextStyle(color: secondaryText),
               labelText: 'Custom Page Ranges',
+              labelStyle: TextStyle(color: secondaryText),
+              floatingLabelStyle: TextStyle(
+                color: primary,
+                fontWeight: FontWeight.w600,
+              ),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 12,
               ),
               filled: true,
-              fillColor: AppColors.surfaceMuted,
+              fillColor: inputFill,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
+                borderSide: isDark
+                    ? BorderSide(color: borderColor)
+                    : BorderSide.none,
               ),
-              prefixIcon: const Icon(
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: isDark
+                    ? BorderSide(color: borderColor)
+                    : BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: primary, width: 1.5),
+              ),
+              prefixIcon: Icon(
                 Icons.format_list_numbered_rounded,
                 size: 20,
-                color: AppColors.accentViolet,
+                color: primary,
               ),
               suffixIcon: widget.controller.text.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
+                      icon: Icon(Icons.clear, size: 18, color: secondaryText),
                       onPressed: () => widget.controller.clear(),
                     )
                   : null,
@@ -173,18 +203,18 @@ class _PageRangeSelectorWidgetState extends State<PageRangeSelectorWidget> {
               padding: const EdgeInsets.only(top: 8, left: 4),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.warning_amber_rounded,
                     size: 14,
-                    color: AppColors.error,
+                    color: errorColor,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       _validationError!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.error,
+                        color: errorColor,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -204,16 +234,16 @@ class _PageRangeSelectorWidgetState extends State<PageRangeSelectorWidget> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: AppColors.surfaceMuted,
+          color: AppColors.surfaceMutedColor(context),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppColors.borderColor(context)),
         ),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: AppColors.text,
+            color: AppColors.textColor(context),
           ),
         ),
       ),

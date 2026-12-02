@@ -23,11 +23,7 @@ class SplitByTextScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const SplitByTextScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const SplitByTextScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<SplitByTextScreen> createState() => _SplitByTextScreenState();
@@ -40,7 +36,9 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
   int _pageCount = 0;
   String _sourceLabel = 'Phone Storage';
 
-  final TextEditingController _patternController = TextEditingController(text: 'Invoice');
+  final TextEditingController _patternController = TextEditingController(
+    text: 'Invoice',
+  );
   bool _isRegex = false;
   bool _caseSensitive = false;
 
@@ -56,7 +54,11 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -191,9 +193,11 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
       MultiDocumentResultSheet.show(
         context,
         title: 'Text Split Complete!',
-        subtitle: '${result.documents.length} document sections saved to Local Vault.',
+        subtitle:
+            '${result.documents.length} document sections saved to Local Vault.',
         documents: result.documents,
-        executionTelemetry: 'Generated in ${result.telemetry.formattedDuration}',
+        executionTelemetry:
+            'Generated in ${result.telemetry.formattedDuration}',
         onDone: () => Navigator.of(context).pop(),
       );
     } catch (e) {
@@ -211,7 +215,7 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Split by Text',
         actions: [
@@ -223,7 +227,10 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
                   _matches = null;
                 });
               },
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -233,8 +240,7 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
             DocumentPickerHeroCard(
               icon: Icons.find_in_page_rounded,
               title: 'Split PDF by Keyword or Regex',
-              subtitle:
-                  'Divide multi-page batch files (like stacks of invoices, receipts, or contracts) each time a specific text phrase or header occurs.',
+              subtitle: 'Divide multi-page batch files (like stacks of invoices, receipts, or contracts) each time a specific text phrase or header occurs.',
               highlightPills: const [
                 'Keyword Triggered',
                 'Regex Pattern Support',
@@ -244,7 +250,9 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -274,12 +282,17 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
                   ],
                   if (_isScanning) ...[
                     const SizedBox(height: 24),
-                    const Center(
+                    Center(
                       child: Column(
                         children: [
                           CircularProgressIndicator(color: AppColors.primary),
                           SizedBox(height: 12),
-                          Text('Scanning document text layer...', style: TextStyle(color: AppColors.textSecondary)),
+                          Text(
+                            'Scanning document text layer...',
+                            style: TextStyle(
+                              color: AppColors.textSecondaryColor(context),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -317,36 +330,50 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Target Trigger Phrase',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'A new document will begin every time this phrase appears on a page.',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
+            style: TextStyle(color: AppColors.textColor(context)),
             controller: _patternController,
             decoration: InputDecoration(
               hintText: 'e.g. Invoice #, Statement of Account, Chapter',
-              prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppColors.primary,
+              ),
               filled: true,
-              fillColor: AppColors.surface,
+              fillColor: AppColors.inputFillColor(context),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.border),
+                borderSide: BorderSide(color: AppColors.borderColor(context)),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -384,7 +411,9 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ),
@@ -431,12 +460,20 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.search_off_rounded, color: Colors.amber.shade800, size: 24),
+                Icon(
+                  Icons.search_off_rounded,
+                  color: Colors.amber.shade800,
+                  size: 24,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'No Matches Found',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.amber.shade900,
+                    ),
                   ),
                 ),
               ],
@@ -446,7 +483,11 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
               'The phrase "${_patternController.text}" was not detected in this PDF\'s text layer.\n\n'
               '• Check spelling or try a shorter common word.\n'
               '• If this is a scanned document (image-only), run "OCR PDF" first to convert image scans into searchable text.',
-              style: TextStyle(fontSize: 12, color: Colors.amber.shade900, height: 1.35),
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.amber.shade900,
+                height: 1.35,
+              ),
             ),
           ],
         ),
@@ -456,9 +497,9 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -466,9 +507,13 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Detected Split Boundaries',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const Spacer(),
               Container(
@@ -479,7 +524,11 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
                 ),
                 child: Text(
                   '${list.length} Document Parts',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.success),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.success,
+                  ),
                 ),
               ),
             ],
@@ -493,7 +542,9 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
             itemBuilder: (ctx, idx) {
               final m = list[idx];
               final startP = m.pageNumber;
-              final endP = (idx + 1 < list.length) ? list[idx + 1].pageNumber - 1 : _pageCount;
+              final endP = (idx + 1 < list.length)
+                  ? list[idx + 1].pageNumber - 1
+                  : _pageCount;
               final pCount = (endP >= startP) ? (endP - startP + 1) : 1;
 
               return Row(
@@ -524,10 +575,10 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
                       children: [
                         Text(
                           'Part ${idx + 1} • Pages $startP–$endP ($pCount ${pCount == 1 ? "page" : "pages"})',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
+                            color: AppColors.textColor(context),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -543,10 +594,10 @@ class _SplitByTextScreenState extends State<SplitByTextScreen> {
                           const SizedBox(height: 2),
                           Text(
                             '...${m.snippet}...',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontStyle: FontStyle.italic,
-                              color: AppColors.textSecondary,
+                              color: AppColors.textSecondaryColor(context),
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,

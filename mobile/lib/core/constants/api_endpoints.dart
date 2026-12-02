@@ -121,6 +121,8 @@ class ApiEndpoints {
   static String adminUserDetail(String id) => '/admin/users/$id';
   static String adminUserStatus(String id) => '/admin/users/$id/status';
   static String adminUserRole(String id) => '/admin/users/$id/role';
+  static const String adminAdmins = '/admin/admins';
+  static String adminPermissions(String id) => '/admin/admins/$id/permissions';
   static const String adminRoles = '/admin/roles';
   static const String adminSubscriptions = '/admin/subscriptions';
   static const String adminPayments = '/admin/payments';

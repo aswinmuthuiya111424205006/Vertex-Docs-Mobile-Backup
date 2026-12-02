@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 
@@ -28,12 +29,15 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveRadius = borderRadius ?? AppRadius.card;
+    final primary = AppColors.primaryColor(context);
     final decoration = BoxDecoration(
-      color: gradient == null ? (backgroundColor ?? AppColors.surface) : null,
+      color: gradient == null
+          ? (backgroundColor ?? AppColors.surfaceCardColor(context))
+          : null,
       gradient: gradient,
       borderRadius: BorderRadius.circular(effectiveRadius),
       border: Border.all(
-        color: borderColor ?? AppColors.border,
+        color: borderColor ?? AppColors.borderColor(context),
         width: 1.0,
       ),
       boxShadow: boxShadow ?? AppColors.subtleShadow,
@@ -47,21 +51,14 @@ class AppCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(effectiveRadius),
-            splashColor: AppColors.primary.withValues(alpha: 0.08),
-            highlightColor: AppColors.primary.withValues(alpha: 0.04),
-            child: Padding(
-              padding: padding,
-              child: child,
-            ),
+            splashColor: primary.withValues(alpha: 0.08),
+            highlightColor: primary.withValues(alpha: 0.04),
+            child: Padding(padding: padding, child: child),
           ),
         ),
       );
     }
 
-    return Container(
-      decoration: decoration,
-      padding: padding,
-      child: child,
-    );
+    return Container(decoration: decoration, padding: padding, child: child);
   }
 }

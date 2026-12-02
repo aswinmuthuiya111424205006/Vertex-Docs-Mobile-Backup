@@ -94,7 +94,12 @@ export function requirePermission(permission: AdminPermission) {
       return;
     }
 
-    if (!isAdminRole(user.role) || !hasPermission(user.role, permission)) {
+    const allowed =
+      Array.isArray(user.effectivePermissions)
+        ? user.effectivePermissions.includes(permission)
+        : hasPermission(user.role, permission);
+
+    if (!isAdminRole(user.role) || !allowed) {
       void AdminAuditService.log({
         actorId: user.id,
         actorEmail: user.email,

@@ -291,6 +291,65 @@ class SignatureAuditLogItem {
   }
 }
 
+class EmailDeliveryItem {
+  final String recipientId;
+  final String email;
+  final String name;
+  final String status; // PENDING | ACCEPTED | FAILED
+  final bool delivered;
+  final String? messageId;
+  final String? reason;
+  final String? signingUrl;
+
+  EmailDeliveryItem({
+    required this.recipientId,
+    required this.email,
+    required this.name,
+    required this.status,
+    required this.delivered,
+    this.messageId,
+    this.reason,
+    this.signingUrl,
+  });
+
+  factory EmailDeliveryItem.fromJson(Map<String, dynamic> json) {
+    final delivered = json['delivered'] == true;
+    return EmailDeliveryItem(
+      recipientId: json['recipientId'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      status: (json['status'] as String?) ?? (delivered ? 'ACCEPTED' : 'FAILED'),
+      delivered: delivered,
+      messageId: json['messageId'] as String?,
+      reason: json['reason'] as String?,
+      signingUrl: json['signingUrl'] as String?,
+    );
+  }
+}
+
+class EmailDeliverySummary {
+  final int attempted;
+  final int accepted;
+  final int failed;
+  final bool smtpConfigured;
+
+  EmailDeliverySummary({
+    required this.attempted,
+    required this.accepted,
+    required this.failed,
+    required this.smtpConfigured,
+  });
+
+  factory EmailDeliverySummary.fromJson(Map<String, dynamic> json) {
+    return EmailDeliverySummary(
+      attempted: (json['attempted'] as num?)?.toInt() ?? 0,
+      accepted: (json['accepted'] as num?)?.toInt() ?? 0,
+      failed: (json['failed'] as num?)?.toInt() ?? 0,
+      smtpConfigured: json['smtpConfigured'] == true,
+    );
+  }
+}
+
 class SignatureRequestItem {
   final String id;
   final String title;
@@ -301,9 +360,12 @@ class SignatureRequestItem {
   final DateTime? expiresAt;
   final DateTime? completedAt;
   final DateTime createdAt;
+  final DateTime? updatedAt;
   final List<SignatureRecipientItem> recipients;
   final List<SignatureFieldItem> fields;
   final List<SignatureAuditLogItem> auditLogs;
+  final List<EmailDeliveryItem> emailDelivery;
+  final EmailDeliverySummary? emailSummary;
 
   SignatureRequestItem({
     required this.id,
@@ -315,10 +377,30 @@ class SignatureRequestItem {
     this.expiresAt,
     this.completedAt,
     required this.createdAt,
+    this.updatedAt,
     this.recipients = const [],
     this.fields = const [],
     this.auditLogs = const [],
+    this.emailDelivery = const [],
+    this.emailSummary,
   });
+
+  /// Returns 'ACCEPTED', 'FAILED', or 'PENDING' for a given recipient email.
+  String emailStatusFor(String email) {
+    final normalized = email.trim().toLowerCase();
+    for (final item in emailDelivery) {
+      if (item.email.trim().toLowerCase() == normalized) {
+        return item.status;
+      }
+    }
+    for (final log in auditLogs.reversed) {
+      if (log.actorEmail.trim().toLowerCase() == normalized) {
+        if (log.action == 'EMAIL_ACCEPTED') return 'ACCEPTED';
+        if (log.action == 'EMAIL_FAILED') return 'FAILED';
+      }
+    }
+    return 'PENDING';
+  }
 
   factory SignatureRequestItem.fromJson(Map<String, dynamic> json) {
     return SignatureRequestItem(
@@ -333,6 +415,7 @@ class SignatureRequestItem {
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now()
           : DateTime.now(),
+      updatedAt: json['updatedAt'] != null ? DateTime.tryParse(json['updatedAt'] as String) : null,
       recipients: (json['recipients'] as List<dynamic>?)
               ?.map((r) => SignatureRecipientItem.fromJson(r as Map<String, dynamic>))
               .toList() ??
@@ -345,6 +428,13 @@ class SignatureRequestItem {
               ?.map((a) => SignatureAuditLogItem.fromJson(a as Map<String, dynamic>))
               .toList() ??
           [],
+      emailDelivery: (json['emailDelivery'] as List<dynamic>?)
+              ?.map((e) => EmailDeliveryItem.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      emailSummary: json['emailSummary'] is Map<String, dynamic>
+          ? EmailDeliverySummary.fromJson(json['emailSummary'] as Map<String, dynamic>)
+          : null,
     );
   }
 }

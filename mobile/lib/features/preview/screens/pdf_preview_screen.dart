@@ -123,10 +123,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
     final path = _localPath ?? widget.document.storagePath;
     if (path != null && File(path).existsSync()) {
       SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(path)],
-          text: widget.document.title,
-        ),
+        ShareParams(files: [XFile(path)], text: widget.document.title),
       );
     } else {
       SharePlus.instance.share(
@@ -141,7 +138,10 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
   Future<void> _printDocument() async {
     final path = _localPath ?? widget.document.storagePath;
     if (path != null && File(path).existsSync()) {
-      await PrintUtils.printFile(File(path), documentName: widget.document.title);
+      await PrintUtils.printFile(
+        File(path),
+        documentName: widget.document.title,
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -201,15 +201,23 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
             const SizedBox(height: 8),
             _buildInfoRow('MIME Type', doc.mimeType),
             const SizedBox(height: 8),
-            _buildInfoRow('Created', DateFormatter.formatFullDateTime(doc.createdAt)),
+            _buildInfoRow(
+              'Created',
+              DateFormatter.formatFullDateTime(doc.createdAt),
+            ),
             const SizedBox(height: 8),
-            _buildInfoRow('Last Modified', DateFormatter.formatFullDateTime(doc.updatedAt)),
+            _buildInfoRow(
+              'Last Modified',
+              DateFormatter.formatFullDateTime(doc.updatedAt),
+            ),
             const SizedBox(height: 8),
             _buildInfoRow('Storage Path', doc.storagePath ?? 'Sandbox Memory'),
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+              ),
               child: const Text('Close'),
             ),
           ],
@@ -249,7 +257,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
     final doc = widget.document;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
@@ -418,7 +426,11 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
               onPressed: () {
                 Navigator.of(context).pushNamed('/ai_chat');
               },
-              icon: const Icon(Icons.auto_awesome, size: 18, color: AppColors.primary),
+              icon: const Icon(
+                Icons.auto_awesome,
+                size: 18,
+                color: AppColors.primary,
+              ),
               label: const Text('Ask Vertex AI about this PDF'),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(50),
@@ -443,8 +455,8 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                 _isDownloading
                     ? 'Downloading from Cloud Vault...'
                     : _fileExists
-                        ? 'Open in System PDF Viewer'
-                        : 'Download & Read PDF',
+                    ? 'Open in System PDF Viewer'
+                    : 'Download & Read PDF',
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),

@@ -172,9 +172,9 @@ Account: 9482-1049-3820''',
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceColor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -185,24 +185,27 @@ Account: 9482-1049-3820''',
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.border,
+                color: AppColors.borderColor(context),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Choose a Document Template',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: AppColors.primary,
+              color: AppColors.primaryColor(context),
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Select a pre-formatted structure or start with a blank page',
-            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 16),
           Flexible(
@@ -221,7 +224,8 @@ Account: 9482-1049-3820''',
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.border),
+                      color: AppColors.surfaceCardColor(context),
+                      border: Border.all(color: AppColors.borderColor(context)),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -241,27 +245,27 @@ Account: 9482-1049-3820''',
                             children: [
                               Text(
                                 t.title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.textColor(context),
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 t.description,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryColor(context),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.arrow_forward_ios_rounded,
                           size: 14,
-                          color: AppColors.textMuted,
+                          color: AppColors.textMutedColor(context),
                         ),
                       ],
                     ),

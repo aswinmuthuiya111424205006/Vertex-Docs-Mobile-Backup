@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
@@ -71,10 +72,12 @@ class InteractiveWatermarkPreview extends StatefulWidget {
   });
 
   @override
-  State<InteractiveWatermarkPreview> createState() => _InteractiveWatermarkPreviewState();
+  State<InteractiveWatermarkPreview> createState() =>
+      _InteractiveWatermarkPreviewState();
 }
 
-class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPreview> {
+class _InteractiveWatermarkPreviewState
+    extends State<InteractiveWatermarkPreview> {
   Uint8List? _pageImageBytes;
   bool _isLoadingRaster = false;
   double _pdfPageWidth = 595.28; // Standard A4 width
@@ -119,8 +122,14 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
       // Rasterize page preview image if printing service is available
       Uint8List? rasterBytes;
       try {
-        final pageIndex = (widget.currentPage - 1).clamp(0, max(0, widget.totalPages - 1)).toInt();
-        await for (final page in Printing.raster(bytes, pages: [pageIndex], dpi: 100)) {
+        final pageIndex = (widget.currentPage - 1)
+            .clamp(0, max(0, widget.totalPages - 1))
+            .toInt();
+        await for (final page in Printing.raster(
+          bytes,
+          pages: [pageIndex],
+          dpi: 100,
+        )) {
           rasterBytes = await page.toPng();
           break;
         }
@@ -187,8 +196,14 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
     newY = newY.clamp(0.0, max(0.0, _pdfPageHeight - widget.elementHeight));
 
     setState(() {
-      _isSnappedH = (preset == WatermarkPreset.topCenter || preset == WatermarkPreset.center || preset == WatermarkPreset.bottomCenter);
-      _isSnappedV = (preset == WatermarkPreset.centerLeft || preset == WatermarkPreset.center || preset == WatermarkPreset.centerRight);
+      _isSnappedH =
+          (preset == WatermarkPreset.topCenter ||
+          preset == WatermarkPreset.center ||
+          preset == WatermarkPreset.bottomCenter);
+      _isSnappedV =
+          (preset == WatermarkPreset.centerLeft ||
+          preset == WatermarkPreset.center ||
+          preset == WatermarkPreset.centerRight);
     });
 
     widget.onElementChanged(
@@ -208,25 +223,40 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
             Expanded(
               child: Row(
                 children: [
-                  const Icon(Icons.touch_app_rounded, color: AppColors.primary, size: 18),
+                  const Icon(
+                    Icons.touch_app_rounded,
+                    color: AppColors.primary,
+                    size: 18,
+                  ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       'Page ${widget.currentPage} Live Canvas',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: AppColors.textPrimary,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: const Text(
                       'Drag & Resize',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                 ],
@@ -236,7 +266,11 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
               children: [
                 if (widget.onResetPosition != null)
                   IconButton(
-                    icon: const Icon(Icons.restart_alt_rounded, size: 19, color: AppColors.textSecondary),
+                    icon: const Icon(
+                      Icons.restart_alt_rounded,
+                      size: 19,
+                      color: AppColors.textSecondary,
+                    ),
                     tooltip: 'Reset to Center',
                     onPressed: () {
                       applyPreset(WatermarkPreset.center);
@@ -251,18 +285,26 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onPressed: widget.currentPage > 1
-                            ? () => widget.onPageChanged!(widget.currentPage - 1)
+                            ? () =>
+                                  widget.onPageChanged!(widget.currentPage - 1)
                             : null,
                       ),
                       const SizedBox(width: 4),
-                      Text('${widget.currentPage}/${widget.totalPages}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      Text(
+                        '${widget.currentPage}/${widget.totalPages}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(width: 4),
                       IconButton(
                         icon: const Icon(Icons.chevron_right_rounded, size: 20),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onPressed: widget.currentPage < widget.totalPages
-                            ? () => widget.onPageChanged!(widget.currentPage + 1)
+                            ? () =>
+                                  widget.onPageChanged!(widget.currentPage + 1)
                             : null,
                       ),
                     ],
@@ -278,23 +320,50 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _buildPresetPill('Center', () => applyPreset(WatermarkPreset.center)),
+              _buildPresetPill(
+                'Center',
+                () => applyPreset(WatermarkPreset.center),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Top Left', () => applyPreset(WatermarkPreset.topLeft)),
+              _buildPresetPill(
+                'Top Left',
+                () => applyPreset(WatermarkPreset.topLeft),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Top Center', () => applyPreset(WatermarkPreset.topCenter)),
+              _buildPresetPill(
+                'Top Center',
+                () => applyPreset(WatermarkPreset.topCenter),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Top Right', () => applyPreset(WatermarkPreset.topRight)),
+              _buildPresetPill(
+                'Top Right',
+                () => applyPreset(WatermarkPreset.topRight),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Center Left', () => applyPreset(WatermarkPreset.centerLeft)),
+              _buildPresetPill(
+                'Center Left',
+                () => applyPreset(WatermarkPreset.centerLeft),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Center Right', () => applyPreset(WatermarkPreset.centerRight)),
+              _buildPresetPill(
+                'Center Right',
+                () => applyPreset(WatermarkPreset.centerRight),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Bottom Left', () => applyPreset(WatermarkPreset.bottomLeft)),
+              _buildPresetPill(
+                'Bottom Left',
+                () => applyPreset(WatermarkPreset.bottomLeft),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Bottom Center', () => applyPreset(WatermarkPreset.bottomCenter)),
+              _buildPresetPill(
+                'Bottom Center',
+                () => applyPreset(WatermarkPreset.bottomCenter),
+              ),
               const SizedBox(width: 6),
-              _buildPresetPill('Bottom Right', () => applyPreset(WatermarkPreset.bottomRight)),
+              _buildPresetPill(
+                'Bottom Right',
+                () => applyPreset(WatermarkPreset.bottomRight),
+              ),
             ],
           ),
         ),
@@ -305,7 +374,9 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
           height: 380,
           width: double.infinity,
           decoration: BoxDecoration(
-            color: const Color(0xFF0F1E17), // Deep slate-dark background for high contrast
+            color: const Color(
+              0xFF0F1E17,
+            ), // Deep slate-dark background for high contrast
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
           ),
@@ -322,8 +393,15 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
               final renderH = _pdfPageHeight * scale;
 
               // Screen coordinates for element
-              final elemScreenX = (widget.elementX * scale).clamp(0.0, max(0.0, renderW - (widget.elementWidth * scale))).toDouble();
-              final elemScreenY = (widget.elementY * scale).clamp(0.0, max(0.0, renderH - (widget.elementHeight * scale))).toDouble();
+              final elemScreenX = (widget.elementX * scale)
+                  .clamp(0.0, max(0.0, renderW - (widget.elementWidth * scale)))
+                  .toDouble();
+              final elemScreenY = (widget.elementY * scale)
+                  .clamp(
+                    0.0,
+                    max(0.0, renderH - (widget.elementHeight * scale)),
+                  )
+                  .toDouble();
               final elemScreenW = max(30.0, widget.elementWidth * scale);
               final elemScreenH = max(20.0, widget.elementHeight * scale);
 
@@ -361,7 +439,10 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                           child: SizedBox(
                             width: 24,
                             height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary,
+                            ),
                           ),
                         )
                       else
@@ -383,7 +464,9 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                                 const SizedBox(height: 14),
                                 for (int i = 0; i < 7; i++) ...[
                                   Container(
-                                    width: (i % 2 == 0) ? renderW * 0.85 : renderW * 0.70,
+                                    width: (i % 2 == 0)
+                                        ? renderW * 0.85
+                                        : renderW * 0.70,
                                     height: 6,
                                     decoration: BoxDecoration(
                                       color: Colors.grey.shade200,
@@ -402,14 +485,21 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                         top: 6,
                         left: 6,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.6),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             '${_pdfPageWidth.toInt()} × ${_pdfPageHeight.toInt()} pt',
-                            style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
@@ -422,7 +512,8 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                           bottom: 0,
                           child: Container(
                             width: 1,
-                            color: const Color(0xFF39FF14).withValues(alpha: 0.8),
+                            color: const Color(0xFF39FF14)
+                                .withValues(alpha: 0.8),
                           ),
                         ),
 
@@ -434,7 +525,8 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                           right: 0,
                           child: Container(
                             height: 1,
-                            color: const Color(0xFF39FF14).withValues(alpha: 0.8),
+                            color: const Color(0xFF39FF14)
+                                .withValues(alpha: 0.8),
                           ),
                         ),
 
@@ -473,8 +565,14 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                               snappedV = true;
                             }
 
-                            newX = newX.clamp(0.0, max(0.0, _pdfPageWidth - widget.elementWidth));
-                            newY = newY.clamp(0.0, max(0.0, _pdfPageHeight - widget.elementHeight));
+                            newX = newX.clamp(
+                              0.0,
+                              max(0.0, _pdfPageWidth - widget.elementWidth),
+                            );
+                            newY = newY.clamp(
+                              0.0,
+                              max(0.0, _pdfPageHeight - widget.elementHeight),
+                            );
 
                             setState(() {
                               _isSnappedH = snappedH;
@@ -482,7 +580,12 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                             });
 
                             widget.onElementChanged(
-                              Rect.fromLTWH(newX, newY, widget.elementWidth, widget.elementHeight),
+                              Rect.fromLTWH(
+                                newX,
+                                newY,
+                                widget.elementWidth,
+                                widget.elementHeight,
+                              ),
                             );
                           },
                           onPanEnd: (_) {
@@ -494,12 +597,15 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                           child: Container(
                             decoration: BoxDecoration(
                               border: Border.all(
-                                color: _isSelected ? const Color(0xFF00A844) : Colors.transparent,
+                                color: _isSelected
+                                    ? const Color(0xFF00A844)
+                                    : Colors.transparent,
                                 width: _isSelected ? 2.0 : 0.0,
                               ),
                               borderRadius: BorderRadius.circular(4),
                               color: _isSelected
-                                  ? const Color(0xFF00A844).withValues(alpha: 0.08)
+                                  ? const Color(0xFF00A844)
+                                        .withValues(alpha: 0.08)
                                   : Colors.transparent,
                             ),
                             child: Stack(
@@ -509,7 +615,8 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                                 Positioned.fill(
                                   child: Center(
                                     child: Transform.rotate(
-                                      angle: widget.rotationDegrees * (pi / 180.0),
+                                      angle:
+                                          widget.rotationDegrees * (pi / 180.0),
                                       alignment: Alignment.center,
                                       child: Opacity(
                                         opacity: widget.opacity.clamp(0.0, 1.0),
@@ -534,19 +641,40 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                                         final deltaW = details.delta.dx / scale;
                                         final deltaH = details.delta.dy / scale;
 
-                                        double newW = (widget.elementWidth + deltaW)
-                                            .clamp(30.0, _pdfPageWidth - widget.elementX);
+                                        double newW =
+                                            (widget.elementWidth + deltaW)
+                                                .clamp(
+                                                  30.0,
+                                                  _pdfPageWidth -
+                                                      widget.elementX,
+                                                );
                                         double newH;
-                                        if (widget.isImage && widget.maintainAspectRatio) {
-                                          final aspect = widget.elementWidth > 0 ? (widget.elementHeight / widget.elementWidth) : 1.0;
-                                          newH = (newW * aspect).clamp(20.0, _pdfPageHeight - widget.elementY);
+                                        if (widget.isImage &&
+                                            widget.maintainAspectRatio) {
+                                          final aspect = widget.elementWidth > 0
+                                              ? (widget.elementHeight /
+                                                    widget.elementWidth)
+                                              : 1.0;
+                                          newH = (newW * aspect).clamp(
+                                            20.0,
+                                            _pdfPageHeight - widget.elementY,
+                                          );
                                         } else {
                                           newH = (widget.elementHeight + deltaH)
-                                              .clamp(20.0, _pdfPageHeight - widget.elementY);
+                                              .clamp(
+                                                20.0,
+                                                _pdfPageHeight -
+                                                    widget.elementY,
+                                              );
                                         }
 
                                         widget.onElementChanged(
-                                          Rect.fromLTWH(widget.elementX, widget.elementY, newW, newH),
+                                          Rect.fromLTWH(
+                                            widget.elementX,
+                                            widget.elementY,
+                                            newW,
+                                            newH,
+                                          ),
                                         );
                                       },
                                       child: Container(
@@ -557,7 +685,9 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
                                           shape: BoxShape.circle,
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.black.withValues(alpha: 0.3),
+                                              color: Colors.black.withValues(
+                                                alpha: 0.3,
+                                              ),
                                               blurRadius: 4,
                                             ),
                                           ],
@@ -590,20 +720,18 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
   Widget _buildWatermarkInnerChild(double scale) {
     if (widget.isImage) {
       if (widget.imageBytes != null && widget.imageBytes!.isNotEmpty) {
-        return Image.memory(
-          widget.imageBytes!,
-          fit: BoxFit.contain,
-        );
+        return Image.memory(widget.imageBytes!, fit: BoxFit.contain);
       } else if (widget.imageFile != null && widget.imageFile!.existsSync()) {
-        return Image.file(
-          widget.imageFile!,
-          fit: BoxFit.contain,
-        );
+        return Image.file(widget.imageFile!, fit: BoxFit.contain);
       } else {
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.image_outlined, size: 36 * scale, color: const Color(0xFF00A844)),
+            Icon(
+              Icons.image_outlined,
+              size: 36 * scale,
+              color: const Color(0xFF00A844),
+            ),
             const SizedBox(height: 4),
             Text(
               'IMAGE LOGO',
@@ -630,7 +758,12 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
     }
   }
 
-  Widget _buildCornerHandle({double? top, double? bottom, double? left, double? right}) {
+  Widget _buildCornerHandle({
+    double? top,
+    double? bottom,
+    double? left,
+    double? right,
+  }) {
     return Positioned(
       top: top,
       bottom: bottom,
@@ -662,7 +795,11 @@ class _InteractiveWatermarkPreviewState extends State<InteractiveWatermarkPrevie
         ),
         child: Text(
           title,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
         ),
       ),
     );

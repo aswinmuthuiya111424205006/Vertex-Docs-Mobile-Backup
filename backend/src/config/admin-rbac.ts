@@ -169,3 +169,78 @@ export const ASSIGNABLE_ROLES = [
   "FINANCE_ADMIN",
   "SUPPORT_ADMIN",
 ] as const;
+
+export const CREATABLE_ADMIN_ROLES = [
+  "OPERATIONS_ADMIN",
+  "FINANCE_ADMIN",
+  "SUPPORT_ADMIN",
+] as const;
+
+export type CreatableAdminRole = (typeof CREATABLE_ADMIN_ROLES)[number];
+
+/**
+ * Resolves effective admin permissions for a user.
+ * - SUPER_ADMIN always retains full permissions and cannot be restricted/escalated.
+ * - Other admin roles start from their role baseline and, if useCustomPermissions is true,
+ *   are strictly restricted to the intersection of role baseline and customPermissions.
+ */
+export function resolveEffectivePermissions(
+  role?: string | null,
+  useCustomPermissions?: boolean | null,
+  customPermissions?: readonly string[] | null
+): readonly AdminPermission[] {
+  const canonical = normalizeAdminRole(role);
+  if (!canonical) return [];
+  const baseline = ROLE_PERMISSION_MATRIX[canonical];
+  if (canonical === "SUPER_ADMIN") return baseline;
+  if (!useCustomPermissions) return baseline;
+
+  const allowlist = new Set(
+    (customPermissions || []).map((p) => String(p).trim().toUpperCase())
+  );
+  return baseline.filter((p) => allowlist.has(p));
+}
+
+export function validateRestrictedPermissions(
+  role: string,
+  requestedPermissions: readonly string[]
+): {
+  valid: boolean;
+  invalidPermissions: string[];
+  exceedingPermissions: string[];
+  sanitized: AdminPermission[];
+} {
+  const canonical = normalizeAdminRole(role);
+  if (!canonical || canonical === "SUPER_ADMIN") {
+    return {
+      valid: false,
+      invalidPermissions: [],
+      exceedingPermissions: [],
+      sanitized: [],
+    };
+  }
+
+  const allSet = new Set<string>(ALL_ADMIN_PERMISSIONS);
+  const roleSet = new Set<string>(ROLE_PERMISSION_MATRIX[canonical]);
+  const invalidPermissions: string[] = [];
+  const exceedingPermissions: string[] = [];
+  const sanitizedSet = new Set<AdminPermission>();
+
+  for (const raw of requestedPermissions) {
+    const perm = String(raw).trim().toUpperCase();
+    if (!allSet.has(perm)) {
+      invalidPermissions.push(raw);
+    } else if (!roleSet.has(perm)) {
+      exceedingPermissions.push(perm);
+    } else {
+      sanitizedSet.add(perm as AdminPermission);
+    }
+  }
+
+  return {
+    valid: invalidPermissions.length === 0 && exceedingPermissions.length === 0,
+    invalidPermissions,
+    exceedingPermissions,
+    sanitized: Array.from(sanitizedSet),
+  };
+}

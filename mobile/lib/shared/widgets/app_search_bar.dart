@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 
@@ -102,7 +103,7 @@ class AppSearchBar extends StatelessWidget {
             Container(
               height: 24,
               width: 1,
-              color: AppColors.border,
+              color: AppColors.borderColor(context),
             ),
             const SizedBox(width: 8),
             GestureDetector(
@@ -110,13 +111,15 @@ class AppSearchBar extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: AppColors.lightPurple,
+                  color: AppColors.isDarkMode(context)
+                      ? AppColors.darkSecondaryCard
+                      : AppColors.lightPurple,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.tune_rounded,
                   size: 18,
-                  color: AppColors.primary,
+                  color: AppColors.primaryColor(context),
                 ),
               ),
             ),

@@ -20,11 +20,7 @@ class HwpToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const HwpToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const HwpToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<HwpToPdfScreen> createState() => _HwpToPdfScreenState();
@@ -115,7 +111,8 @@ class _HwpToPdfScreenState extends State<HwpToPdfScreen> {
           document: result.document,
           operationName: 'HWP to PDF',
           successTitle: 'HWP Converted to PDF!',
-          successDescription: 'Hangul Word document formatted and saved to your Local Vault.',
+          successDescription:
+              'Hangul Word document formatted and saved to your Local Vault.',
           originalFileName: _fileName,
           pageCount: result.pageCount,
         );
@@ -153,7 +150,7 @@ class _HwpToPdfScreenState extends State<HwpToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'HWP to PDF',
         subtitle: 'Hangul Word Processor conversion',
@@ -161,7 +158,12 @@ class _HwpToPdfScreenState extends State<HwpToPdfScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+            padding: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 120,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -183,7 +185,10 @@ class _HwpToPdfScreenState extends State<HwpToPdfScreen> {
                     onChangeFile: _pickFile,
                   ),
                   const SizedBox(height: 16),
-                  if (_result != null) _buildResultCard() else _buildSettingsCard(),
+                  if (_result != null)
+                    _buildResultCard()
+                  else
+                    _buildSettingsCard(),
                 ],
               ],
             ),
@@ -208,26 +213,29 @@ class _HwpToPdfScreenState extends State<HwpToPdfScreen> {
   }
 
   Widget _buildSettingsCard() {
+    final primaryColor = AppColors.primaryColor(context);
+    final textPrimary = AppColors.textColor(context);
+    final textSecondary = AppColors.textSecondaryColor(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 20),
+              Icon(Icons.info_outline_rounded, color: primaryColor, size: 20),
               const SizedBox(width: 8),
               Text(
                 'Supported Versions',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: textPrimary,
                 ),
               ),
             ],
@@ -238,22 +246,33 @@ class _HwpToPdfScreenState extends State<HwpToPdfScreen> {
             '• HWPX (KS X 6101 Open XML format)\n'
             '• Preserves Korean Hangul typography and paragraphs\n'
             '• Password-encrypted documents are not supported',
-            style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 13, height: 1.5, color: textSecondary),
           ),
           const SizedBox(height: 16),
           const Divider(),
           const SizedBox(height: 8),
-          Text('Page Sizing', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+          Text(
+            'Page Sizing',
+            style: TextStyle(fontWeight: FontWeight.w600, color: textPrimary),
+          ),
           const SizedBox(height: 6),
           Row(
             children: [
-              _buildChoiceChip('A4', _pageSize == DocumentPageSizePreset.a4, () {
-                setState(() => _pageSize = DocumentPageSizePreset.a4);
-              }),
+              _buildChoiceChip(
+                'A4',
+                _pageSize == DocumentPageSizePreset.a4,
+                () {
+                  setState(() => _pageSize = DocumentPageSizePreset.a4);
+                },
+              ),
               const SizedBox(width: 8),
-              _buildChoiceChip('Letter', _pageSize == DocumentPageSizePreset.letter, () {
-                setState(() => _pageSize = DocumentPageSizePreset.letter);
-              }),
+              _buildChoiceChip(
+                'Letter',
+                _pageSize == DocumentPageSizePreset.letter,
+                () {
+                  setState(() => _pageSize = DocumentPageSizePreset.letter);
+                },
+              ),
             ],
           ),
         ],
@@ -262,46 +281,53 @@ class _HwpToPdfScreenState extends State<HwpToPdfScreen> {
   }
 
   Widget _buildChoiceChip(String label, bool isSelected, VoidCallback onTap) {
+    final primaryColor = AppColors.primaryColor(context);
     return ChoiceChip(
       label: Text(label),
       selected: isSelected,
-      selectedColor: AppColors.primary.withAlpha(40),
-      backgroundColor: AppColors.surface,
+      selectedColor: primaryColor.withAlpha(40),
+      backgroundColor: AppColors.surfaceColor(context),
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : AppColors.textSecondary,
+        color: isSelected
+            ? primaryColor
+            : AppColors.textSecondaryColor(context),
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
       ),
       side: BorderSide(
-        color: isSelected ? AppColors.primary : AppColors.border,
+        color: isSelected ? primaryColor : AppColors.borderColor(context),
       ),
       onSelected: (_) => onTap(),
     );
   }
 
   Widget _buildResultCard() {
+    final primaryColor = AppColors.primaryColor(context);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.primary.withAlpha(80)),
+        border: Border.all(color: primaryColor.withAlpha(80)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 48),
+          Icon(Icons.check_circle_rounded, color: primaryColor, size: 48),
           const SizedBox(height: 12),
           Text(
             'Hangul Converted Successfully!',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             '${_result!.pageCount} pages generated • ${(_result!.sizeBytes / 1024).toStringAsFixed(1)} KB',
-            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 20),
           Row(
@@ -316,10 +342,12 @@ class _HwpToPdfScreenState extends State<HwpToPdfScreen> {
                   icon: const Icon(Icons.visibility_rounded),
                   label: const Text('Open PDF'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: primaryColor,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -339,10 +367,12 @@ class _HwpToPdfScreenState extends State<HwpToPdfScreen> {
                   icon: const Icon(Icons.share_rounded),
                   label: const Text('Share'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: BorderSide(color: AppColors.primary),
+                    foregroundColor: primaryColor,
+                    side: BorderSide(color: primaryColor),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),

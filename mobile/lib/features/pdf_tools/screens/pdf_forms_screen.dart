@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -20,11 +21,7 @@ class PdfFormsScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const PdfFormsScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const PdfFormsScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<PdfFormsScreen> createState() => _PdfFormsScreenState();
@@ -52,7 +49,11 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -92,14 +93,19 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
           for (final f in inspectResult.fields) {
             _formValues[f.name] = f.value;
             if (f.type == PdfFormFieldType.text) {
-              _textControllers[f.name] = TextEditingController(text: f.value?.toString() ?? '');
+              _textControllers[f.name] = TextEditingController(
+                text: f.value?.toString() ?? '',
+              );
             }
           }
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = 'Failed to inspect form fields: ${e.toString()}');
+        setState(
+          () =>
+              _errorMessage = 'Failed to inspect form fields: ${e.toString()}',
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoadingFields = false);
@@ -151,7 +157,8 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
     try {
       if (_flatten) {
         setState(() {
-          _processingStep = 'Flattening form into non-editable graphics stream...';
+          _processingStep =
+              'Flattening form into non-editable graphics stream...';
           _processingProgress = 0.7;
         });
       }
@@ -182,7 +189,9 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -192,7 +201,7 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'PDF Forms',
         subtitle: 'Fill, complete, and flatten interactive AcroForms',
@@ -203,7 +212,8 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
               icon: Icons.check_circle_rounded,
               onPressed: !_isProcessing ? _executeFillForm : null,
               isLoading: _isProcessing,
-              summaryText: '$_pageCount pages • ${_fields.length} field${_fields.length == 1 ? '' : 's'} • ${_flatten ? "Flattened" : "Interactive"}',
+              summaryText:
+                  '$_pageCount pages • ${_fields.length} field${_fields.length == 1 ? '' : 's'} • ${_flatten ? "Flattened" : "Interactive"}',
             )
           : null,
       body: Stack(
@@ -220,7 +230,11 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
                     subtitle: 'Auto-detect interactive AcroForm fields, checkboxes, text boxes, and dropdown menus with one-touch flattening.',
                     primaryButtonLabel: 'Select PDF Form to Fill',
                     onSelectPressed: _pickFile,
-                    highlightPills: const ['AcroForm Auto-Detection', 'Flatten to Non-Editable', '100% On-Device'],
+                    highlightPills: const [
+                      'AcroForm Auto-Detection',
+                      'Flatten to Non-Editable',
+                      '100% On-Device',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -236,16 +250,24 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
                     Container(
                       padding: const EdgeInsets.all(32),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                         boxShadow: AppColors.subtleShadow,
                       ),
-                      child: const Column(
+                      child: Column(
                         children: [
                           CircularProgressIndicator(color: AppColors.primary),
                           SizedBox(height: 16),
-                          Text('Inspecting AcroForm fields...', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                          Text(
+                            'Inspecting AcroForm fields...',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondaryColor(context),
+                            ),
+                          ),
                         ],
                       ),
                     )
@@ -288,7 +310,10 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],
@@ -310,24 +335,32 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
-      child: const Column(
+      child: Column(
         children: [
           Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 36),
           SizedBox(height: 12),
           Text(
             'No Interactive Form Fields Found',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.text),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              color: AppColors.textColor(context),
+            ),
           ),
           SizedBox(height: 6),
           Text(
             'This PDF does not contain AcroForm interactive form fields. You can add text, annotations, or stamps using the "Edit PDF" tool instead.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondaryColor(context),
+              height: 1.4,
+            ),
           ),
         ],
       ),
@@ -338,9 +371,9 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -349,13 +382,21 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.dynamic_form_rounded, size: 18, color: AppColors.primary),
+                  Icon(
+                    Icons.dynamic_form_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
                   SizedBox(width: 8),
                   Text(
                     'Detected Form Fields',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                      color: AppColors.textColor(context),
+                    ),
                   ),
                 ],
               ),
@@ -367,7 +408,11 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
                 ),
                 child: Text(
                   '${_fields.length} detected',
-                  style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -389,11 +434,15 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
     switch (field.type) {
       case PdfFormFieldType.text:
         return TextField(
+          style: TextStyle(color: AppColors.textColor(context)),
           controller: _textControllers[field.name],
           decoration: InputDecoration(
             labelText: field.name,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
           ),
         );
 
@@ -402,10 +451,19 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
           color: Colors.transparent,
           child: CheckboxListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(field.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text)),
+            title: Text(
+              field.name,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textColor(context),
+              ),
+            ),
             value: _formValues[field.name] == true,
             activeColor: AppColors.primary,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(4),
+            ),
             onChanged: (val) {
               setState(() => _formValues[field.name] = val ?? false);
             },
@@ -415,14 +473,19 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
       case PdfFormFieldType.dropdown:
         final options = field.options ?? [];
         final currentVal = _formValues[field.name]?.toString();
-        final selectedVal = options.contains(currentVal) ? currentVal : (options.isNotEmpty ? options.first : null);
+        final selectedVal = options.contains(currentVal)
+            ? currentVal
+            : (options.isNotEmpty ? options.first : null);
 
         return DropdownButtonFormField<String>(
           initialValue: selectedVal,
           decoration: InputDecoration(
             labelText: field.name,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
           ),
           items: options
               .map((opt) => DropdownMenuItem(value: opt, child: Text(opt)))
@@ -437,23 +500,43 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(field.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.text)),
+            Text(
+              field.name,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: AppColors.textColor(context),
+              ),
+            ),
             ...options.map((opt) {
               final isSelected = _formValues[field.name]?.toString() == opt;
               return InkWell(
                 onTap: () => setState(() => _formValues[field.name] = opt),
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 4,
+                  ),
                   child: Row(
                     children: [
                       Icon(
-                        isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                        isSelected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
                         size: 20,
-                        color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                        color: isSelected
+                            ? AppColors.primary
+                            : AppColors.textSecondaryColor(context),
                       ),
                       const SizedBox(width: 8),
-                      Text(opt, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                      Text(
+                        opt,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -463,7 +546,13 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
         );
 
       default:
-        return Text('${field.name} (${field.type.name})', style: const TextStyle(fontSize: 13, color: AppColors.textSecondary));
+        return Text(
+          '${field.name} (${field.type.name})',
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondaryColor(context),
+          ),
+        );
     }
   }
 
@@ -471,19 +560,29 @@ class _PdfFormsScreenState extends State<PdfFormsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Material(
         color: Colors.transparent,
         child: SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Flatten Form Fields', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text)),
-          subtitle: const Text(
+          title: Text(
+            'Flatten Form Fields',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14.5,
+              color: AppColors.textColor(context),
+            ),
+          ),
+          subtitle: Text(
             'Makes entered form values permanent and non-editable for official submission & archiving.',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           value: _flatten,
           activeThumbColor: AppColors.primary,

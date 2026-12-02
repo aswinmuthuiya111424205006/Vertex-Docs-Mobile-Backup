@@ -12,8 +12,10 @@ import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../preview/screens/pdf_preview_screen.dart';
 import '../models/pdf_translation_model.dart';
-import '../services/ai_intelligence_api_service.dart';
 import '../services/local_pdf_intelligence_service.dart';
+import '../services/translation/pdf_translation_service.dart';
+import '../services/translation/translation_model_manager.dart';
+import '../services/translation/translation_provider.dart';
 import 'ai_document_history_screen.dart';
 
 class PdfTranslatorScreen extends StatefulWidget {
@@ -35,15 +37,22 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
   String? _fileName;
   int _fileSizeBytes = 0;
 
-  final String _sourceLanguage = 'auto';
   SupportedLanguage _targetLanguage = kSupportedLanguages[1]; // Default to Tamil
   TranslationMode _selectedMode = TranslationMode.full;
+  HybridTranslationMode _hybridMode = HybridTranslationMode.automatic;
+
+  final PdfTranslationService _translationService = PdfTranslationService();
+  final TranslationModelManager _modelManager = TranslationModelManager();
+  Map<String, bool> _modelStatuses = {};
+  bool _isDownloadingModel = false;
+  SupportedLanguage? _missingModelLanguage;
 
   final TextEditingController _selectedPagesController = TextEditingController();
   final TextEditingController _selectedTextController = TextEditingController();
 
   bool _isProcessing = false;
-  String _processingStage = 'Translating document...';
+  double _processingProgress = 0.0;
+  String _processingStage = 'Reading PDF...';
   String? _errorMessage;
   PdfTranslationResult? _translationResult;
   DocumentModel? _translatedDocModel;
@@ -54,8 +63,68 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _refreshModelStatuses();
     if (widget.initialDocument != null) {
       _loadInitialDocument(widget.initialDocument!);
+    }
+  }
+
+  Future<void> _refreshModelStatuses() async {
+    final statuses = await _modelManager.getAllModelStatuses();
+    if (mounted) {
+      setState(() {
+        _modelStatuses = statuses;
+      });
+    }
+  }
+
+  Future<void> _downloadLanguageModel(SupportedLanguage lang) async {
+    if (_isDownloadingModel) return;
+    setState(() {
+      _isDownloadingModel = true;
+      _errorMessage = null;
+      _missingModelLanguage = null;
+    });
+    try {
+      final ok = await _modelManager.downloadModel(lang, isWifiRequired: false);
+      await _refreshModelStatuses();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Offline model for ${lang.name} installed.'
+                : 'Failed to download offline model for ${lang.name}.',
+          ),
+          backgroundColor: ok ? AppColors.emeraldGreen : AppColors.error,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Model download failed: $e';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDownloadingModel = false);
+      }
+    }
+  }
+
+  Future<void> _deleteLanguageModel(SupportedLanguage lang) async {
+    final ok = await _modelManager.deleteModel(lang);
+    await _refreshModelStatuses();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Removed offline model for ${lang.name}.'
+                : 'Could not remove offline model for ${lang.name}.',
+          ),
+        ),
+      );
     }
   }
 
@@ -147,40 +216,34 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
 
     setState(() {
       _isProcessing = true;
-      _processingStage = 'Extracting document text & detecting script...';
+      _processingProgress = 0.05;
+      _processingStage = TranslationProgressStage.readingPdf.message;
       _errorMessage = null;
+      _missingModelLanguage = null;
       _translationResult = null;
       _translatedDocModel = null;
     });
 
     try {
-      setState(() {
-        _processingStage = 'Translating into ${_targetLanguage.name} (${_targetLanguage.nativeName})...';
-      });
-
-      final result = await AiIntelligenceApiService.translate(
+      final output = await _translationService.translateDocument(
         fileBytes: _fileBytes,
-        fileName: _fileName,
+        fileName: _fileName ?? 'document.pdf',
         documentId: _selectedDocument?.id,
-        targetLanguage: _targetLanguage.name,
-        sourceLanguage: _sourceLanguage,
-        mode: _selectedMode,
+        targetLanguage: _targetLanguage,
+        hybridMode: _hybridMode,
+        translationMode: _selectedMode,
         selectedPages: pages,
         selectedText: _selectedMode == TranslationMode.selectedText
             ? _selectedTextController.text.trim()
             : null,
-      );
-
-      setState(() {
-        _processingStage = 'Saving translated PDF into JM Doxs Local Vault...';
-      });
-
-      // Automatically compile and register translated PDF in Local Vault
-      final docModel = await LocalPdfIntelligenceService.exportTextToPdf(
-        title: '${result.documentTitle} - ${result.targetLanguage}',
-        subtitle: 'JM Doxs Multilingual Translation (${result.sourceLanguage} → ${result.targetLanguage})',
-        textContent: result.translatedText,
-        keyTopics: [result.targetLanguage, _selectedMode.label],
+        onProgress: (stage, detail, progress) {
+          if (mounted) {
+            setState(() {
+              _processingStage = detail;
+              _processingProgress = progress;
+            });
+          }
+        },
       );
 
       if (mounted) {
@@ -188,15 +251,26 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
       }
 
       setState(() {
-        _translationResult = result.copyWith(outputPdfPath: docModel.storagePath);
-        _translatedDocModel = docModel;
+        _translationResult = output.result;
+        _translatedDocModel = output.outputDocument;
+        _processingProgress = 1.0;
         _isProcessing = false;
       });
+    } on MissingOfflineModelException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _missingModelLanguage = e.language;
+          _errorMessage = e.message;
+        });
+      }
     } catch (e) {
-      setState(() {
-        _isProcessing = false;
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
-      });
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
     }
   }
 
@@ -283,8 +357,9 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
 
   @override
   Widget build(BuildContext context) {
+    final bgColor = AppColors.backgroundColor(context);
     return Scaffold(
-      backgroundColor: AppColors.softWhite,
+      backgroundColor: bgColor,
       appBar: AppBar(
         title: const Text(
           'PDF Translator',
@@ -313,6 +388,8 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildFileSelectorCard(),
+            const SizedBox(height: 16),
+            _buildHybridModeSelector(),
             const SizedBox(height: 16),
             _buildLanguageSelectorCard(),
             const SizedBox(height: 16),
@@ -348,9 +425,13 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
   Widget _buildFileSelectorCard() {
     final hasFile = _fileName != null;
     final sizeKb = (_fileSizeBytes / 1024).toStringAsFixed(1);
+    final cardColor = AppColors.surfaceCardColor(context);
+    final textColor = AppColors.textColor(context);
+    final secondaryColor = AppColors.textSecondaryColor(context);
+    final primaryColor = AppColors.primaryColor(context);
 
     return Material(
-      color: Colors.white,
+      color: cardColor,
       borderRadius: BorderRadius.circular(16),
       elevation: 1.5,
       child: Padding(
@@ -360,10 +441,10 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.forestGreen.withValues(alpha: 0.1),
+                color: primaryColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.translate_rounded, color: AppColors.forestGreen, size: 26),
+              child: Icon(Icons.translate_rounded, color: primaryColor, size: 26),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -372,14 +453,14 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
                 children: [
                   Text(
                     hasFile ? _fileName! : 'Select PDF to Translate',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.deepBlack),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: textColor),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    hasFile ? '$sizeKb KB • Local JM Doxs Vault' : '10+ Languages • Offline & Cloud Support',
-                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                    hasFile ? '$sizeKb KB • Local JM Doxs Vault' : '15 Languages • Cloud AI Translation',
+                    style: TextStyle(color: secondaryColor, fontSize: 12),
                   ),
                 ],
               ),
@@ -389,7 +470,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
               icon: Icon(hasFile ? Icons.refresh_rounded : Icons.upload_file_rounded, size: 18),
               label: Text(hasFile ? 'Change' : 'Browse'),
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.forestGreen,
+                foregroundColor: primaryColor,
                 textStyle: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -399,9 +480,183 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
     );
   }
 
+  Future<void> _showLanguagePickerSheet() async {
+    final selected = await showModalBottomSheet<SupportedLanguage>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        String query = '';
+        return StatefulBuilder(
+          builder: (modalCtx, setModalState) {
+            final filtered = kSupportedLanguages.where((lang) {
+              if (query.isEmpty) return true;
+              final q = query.toLowerCase();
+              return lang.name.toLowerCase().contains(q) ||
+                  lang.nativeName.toLowerCase().contains(q) ||
+                  lang.code.toLowerCase().contains(q);
+            }).toList();
+
+            final cardColor = AppColors.surfaceCardColor(modalCtx);
+            final textColor = AppColors.textColor(modalCtx);
+            final secondaryColor = AppColors.textSecondaryColor(modalCtx);
+            final borderColor = AppColors.borderColor(modalCtx);
+            final primaryColor = AppColors.primaryColor(modalCtx);
+
+            return Material(
+              color: cardColor,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(modalCtx).size.height * 0.72,
+                ),
+                child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 12, bottom: 8),
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: borderColor,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Select Target Language',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: textColor,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            icon: Icon(Icons.close_rounded, color: secondaryColor),
+                            onPressed: () => Navigator.of(modalCtx).pop(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                      child: TextField(
+                        onChanged: (val) => setModalState(() => query = val.trim()),
+                        style: TextStyle(color: textColor),
+                        decoration: InputDecoration(
+                          hintText: 'Search language (e.g. Tamil, Spanish, Arabic)...',
+                          hintStyle: TextStyle(color: secondaryColor, fontSize: 13),
+                          prefixIcon: Icon(Icons.search_rounded, color: secondaryColor, size: 20),
+                          filled: true,
+                          fillColor: AppColors.surfaceMutedColor(modalCtx),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Flexible(
+                      child: filtered.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                'No languages match "$query"',
+                                style: TextStyle(color: secondaryColor),
+                              ),
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, _) => Divider(height: 1, color: borderColor),
+                              itemBuilder: (itemCtx, index) {
+                                final lang = filtered[index];
+                                final isSelected = lang == _targetLanguage;
+                                return ListTile(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  selected: isSelected,
+                                  selectedTileColor: primaryColor.withValues(alpha: 0.1),
+                                  onTap: () => Navigator.of(modalCtx).pop(lang),
+                                  title: Text(
+                                    '${lang.name} (${lang.nativeName})',
+                                    style: TextStyle(
+                                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                      fontSize: 14,
+                                      color: isSelected ? primaryColor : textColor,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'Code: ${lang.code.toUpperCase()}',
+                                    style: TextStyle(fontSize: 11.5, color: secondaryColor),
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (lang.isRtl)
+                                        Container(
+                                          margin: const EdgeInsets.only(right: 8),
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: primaryColor.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: Text(
+                                            'RTL',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: primaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                      if (isSelected)
+                                        Icon(Icons.check_circle_rounded, color: primaryColor, size: 20),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (selected != null && mounted) {
+      setState(() {
+        _targetLanguage = selected;
+      });
+    }
+  }
+
   Widget _buildLanguageSelectorCard() {
+    final cardColor = AppColors.surfaceCardColor(context);
+    final textColor = AppColors.textColor(context);
+    final secondaryColor = AppColors.textSecondaryColor(context);
+    final borderColor = AppColors.borderColor(context);
+    final primaryColor = AppColors.primaryColor(context);
+
     return Material(
-      color: Colors.white,
+      color: cardColor,
       borderRadius: BorderRadius.circular(16),
       elevation: 1.5,
       child: Padding(
@@ -412,88 +667,76 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Source Language', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey)),
+                  Text('Source Language', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: secondaryColor)),
                   const SizedBox(height: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                     decoration: BoxDecoration(
-                      color: AppColors.softWhite,
+                      color: AppColors.surfaceMutedColor(context),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.grey.shade300),
+                      border: Border.all(color: borderColor),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
                         Expanded(
                           child: Text(
                             'Auto Detect',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.deepBlack),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: textColor),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        SizedBox(width: 4),
-                        Icon(Icons.auto_awesome, size: 16, color: AppColors.emeraldGreen),
+                        const SizedBox(width: 4),
+                        Icon(Icons.auto_awesome, size: 16, color: primaryColor),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10),
-              child: Icon(Icons.arrow_forward_rounded, color: AppColors.emeraldGreen, size: 22),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Icon(Icons.arrow_forward_rounded, color: primaryColor, size: 22),
             ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Target Language', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey)),
+                  Text('Target Language', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: secondaryColor)),
                   const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.emeraldGreen, width: 1.5),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<SupportedLanguage>(
-                        value: _targetLanguage,
-                        isExpanded: true,
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.forestGreen),
-                        items: kSupportedLanguages.map((lang) {
-                          return DropdownMenuItem<SupportedLanguage>(
-                            value: lang,
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${lang.name} (${lang.nativeName})',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.deepBlack),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (lang.isRtl) ...[
-                                  const SizedBox(width: 4),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.forestGreen.withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: const Text('RTL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.forestGreen)),
-                                  ),
-                                ],
-                              ],
+                  InkWell(
+                    key: const Key('target_language_picker_button'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: _showLanguagePickerSheet,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: primaryColor, width: 1.5),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${_targetLanguage.name} (${_targetLanguage.nativeName})',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: textColor),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          );
-                        }).toList(),
-                        onChanged: (lang) {
-                          if (lang != null) {
-                            setState(() {
-                              _targetLanguage = lang;
-                            });
-                          }
-                        },
+                          ),
+                          if (_targetLanguage.isRtl) ...[
+                            const SizedBox(width: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: primaryColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text('RTL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: primaryColor)),
+                            ),
+                          ],
+                          const SizedBox(width: 4),
+                          Icon(Icons.keyboard_arrow_down_rounded, color: primaryColor, size: 20),
+                        ],
                       ),
                     ),
                   ),
@@ -507,12 +750,18 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
   }
 
   Widget _buildModeSelector() {
+    final textColor = AppColors.textColor(context);
+    final secondaryColor = AppColors.textSecondaryColor(context);
+    final cardColor = AppColors.surfaceCardColor(context);
+    final borderColor = AppColors.borderColor(context);
+    final primaryColor = AppColors.primaryColor(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Translation Scope & Mode',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.deepBlack),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: textColor),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -530,16 +779,16 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
                   });
                 }
               },
-              selectedColor: AppColors.emeraldGreen,
-              backgroundColor: Colors.white,
+              selectedColor: primaryColor,
+              backgroundColor: cardColor,
               labelStyle: TextStyle(
-                color: isSelected ? Colors.white : AppColors.deepBlack,
+                color: isSelected ? Colors.white : textColor,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 fontSize: 12,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: isSelected ? AppColors.emeraldGreen : Colors.grey.shade300),
+                side: BorderSide(color: isSelected ? primaryColor : borderColor),
               ),
             );
           }).toList(),
@@ -547,7 +796,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
         const SizedBox(height: 6),
         Text(
           _selectedMode.description,
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontStyle: FontStyle.italic),
+          style: TextStyle(fontSize: 12, color: secondaryColor, fontStyle: FontStyle.italic),
         ),
       ],
     );
@@ -556,11 +805,12 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
   Widget _buildSelectedPagesField() {
     return TextField(
       controller: _selectedPagesController,
+      style: TextStyle(color: AppColors.textColor(context)),
       decoration: InputDecoration(
         labelText: 'Page Numbers to Translate',
         hintText: 'e.g. 1, 2, 4',
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppColors.surfaceCardColor(context),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
@@ -570,11 +820,12 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
     return TextField(
       controller: _selectedTextController,
       maxLines: 3,
+      style: TextStyle(color: AppColors.textColor(context)),
       decoration: InputDecoration(
         labelText: 'Text Excerpt to Translate',
         hintText: 'Paste or enter specific paragraphs...',
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppColors.surfaceCardColor(context),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
@@ -599,26 +850,156 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
     );
   }
 
+  Widget _buildHybridModeSelector() {
+    final cardColor = AppColors.surfaceCardColor(context);
+    final textColor = AppColors.textColor(context);
+    final secondaryColor = AppColors.textSecondaryColor(context);
+    final borderColor = AppColors.borderColor(context);
+    final primaryColor = AppColors.primaryColor(context);
+
+    final isTargetOfflineSupported = _targetLanguage.offlineSupported;
+    final isTargetModelInstalled = _modelStatuses[_targetLanguage.code] == true;
+
+    return Material(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 1.5,
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Translation Engine Mode',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: textColor),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: HybridTranslationMode.values.map((m) {
+                final selected = _hybridMode == m;
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: ChoiceChip(
+                      label: Center(child: Text(m.label)),
+                      selected: selected,
+                      onSelected: (val) {
+                        if (val) {
+                          setState(() => _hybridMode = m);
+                        }
+                      },
+                      selectedColor: primaryColor,
+                      backgroundColor: AppColors.surfaceMutedColor(context),
+                      labelStyle: TextStyle(
+                        color: selected ? Colors.white : textColor,
+                        fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(color: selected ? primaryColor : borderColor),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _hybridMode.description,
+              style: TextStyle(fontSize: 11.5, color: secondaryColor),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  !isTargetOfflineSupported
+                      ? Icons.cloud_outlined
+                      : (isTargetModelInstalled
+                          ? Icons.offline_pin_rounded
+                          : Icons.cloud_download_outlined),
+                  size: 16,
+                  color: !isTargetOfflineSupported
+                      ? AppColors.warning
+                      : (isTargetModelInstalled ? primaryColor : secondaryColor),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    !isTargetOfflineSupported
+                        ? '${_targetLanguage.name}: Cloud only (not supported offline)'
+                        : (isTargetModelInstalled
+                            ? '${_targetLanguage.name}: Offline model installed'
+                            : '${_targetLanguage.name}: Offline model not downloaded'),
+                    style: TextStyle(fontSize: 11.5, color: secondaryColor, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (isTargetOfflineSupported && !isTargetModelInstalled)
+                  TextButton(
+                    onPressed: _isDownloadingModel ? null : () => _downloadLanguageModel(_targetLanguage),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: primaryColor,
+                    ),
+                    child: Text(_isDownloadingModel ? 'Downloading...' : 'Download'),
+                  )
+                else if (isTargetOfflineSupported && isTargetModelInstalled)
+                  TextButton(
+                    onPressed: _isDownloadingModel ? null : () => _deleteLanguageModel(_targetLanguage),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: AppColors.error,
+                    ),
+                    child: const Text('Remove'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildProcessingIndicator() {
+    final primaryColor = AppColors.primaryColor(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.forestGreen.withValues(alpha: 0.08),
+        color: primaryColor.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.emeraldGreen.withValues(alpha: 0.3)),
+        border: Border.all(color: primaryColor.withValues(alpha: 0.3)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.emeraldGreen),
+          Row(
+            children: [
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2.2, color: primaryColor),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _processingStage,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primaryColor),
+                ),
+              ),
+              Text(
+                '${(_processingProgress * 100).round()}%',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primaryColor),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              _processingStage,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.forestGreen),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: _processingProgress,
+              minHeight: 5,
+              backgroundColor: primaryColor.withValues(alpha: 0.15),
+              valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
             ),
           ),
         ],
@@ -629,12 +1010,34 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
   Widget _buildErrorCard() {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(12)),
-      child: Row(
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
-          const SizedBox(width: 8),
-          Expanded(child: Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 12.5))),
+          Row(
+            children: [
+              const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+              const SizedBox(width: 8),
+              Expanded(child: Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 12.5))),
+            ],
+          ),
+          if (_missingModelLanguage != null) ...[
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
+              onPressed: _isDownloadingModel ? null : () => _downloadLanguageModel(_missingModelLanguage!),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: Text('Download ${_missingModelLanguage!.name} Model'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryColor(context),
+                foregroundColor: Colors.white,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -646,7 +1049,7 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
     final isRtl = _targetLanguage.isRtl;
 
     return Material(
-      color: Colors.white,
+      color: AppColors.surfaceCardColor(context),
       borderRadius: BorderRadius.circular(18),
       elevation: 2,
       child: Padding(
@@ -662,12 +1065,21 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
                     children: [
                       Text(
                         '${res.documentTitle} (${res.targetLanguage})',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.deepBlack),
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textColor(context)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      Text('Completed in ${durationSec}s • Script preserved • Local Vault saved',
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${res.sourceLanguage} → ${res.targetLanguage} • ${res.providerUsed} • ${durationSec}s',
+                        style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context)),
+                      ),
+                      Text(
+                        '${res.pageReferences.length} page(s) • ${_translatedDocModel?.fileName ?? "Saved"} • Local Vault',
+                        style: TextStyle(fontSize: 11.5, color: AppColors.primaryColor(context), fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
                 ),
@@ -790,20 +1202,33 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
             Expanded(
               child: Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(8)),
-                child: Text(entry.original, style: const TextStyle(fontSize: 12, color: Color(0xFF334155))),
+                decoration: BoxDecoration(
+                  color: AppColors.elevatedSurfaceColor(context),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  entry.original,
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context)),
+                ),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryColor(context).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Directionality(
                   textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
                   child: Text(
                     entry.translated,
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF003B20), fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.isDarkMode(context) ? AppColors.darkAccent : AppColors.forestGreen,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -818,16 +1243,16 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.elevatedSurfaceColor(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: SingleChildScrollView(
         child: Directionality(
           textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
           child: SelectableText(
             text,
-            style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF020B07)),
+            style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.textColor(context)),
           ),
         ),
       ),

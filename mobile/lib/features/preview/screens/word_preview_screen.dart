@@ -42,8 +42,10 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
   @override
   void initState() {
     super.initState();
-    _file = widget.initialFile ??
-        (widget.document.storagePath != null && widget.document.storagePath!.isNotEmpty
+    _file =
+        widget.initialFile ??
+        (widget.document.storagePath != null &&
+                widget.document.storagePath!.isNotEmpty
             ? File(widget.document.storagePath!)
             : null);
 
@@ -75,7 +77,10 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
       final parsed = await DocxImportService.importDocxFile(file);
       if (!mounted) return;
 
-      if (parsed.isValid && (parsed.fullText.isNotEmpty || (parsed.primaryTable != null && parsed.primaryTable!.isNotEmpty))) {
+      if (parsed.isValid &&
+          (parsed.fullText.isNotEmpty ||
+              (parsed.primaryTable != null &&
+                  parsed.primaryTable!.isNotEmpty))) {
         setState(() {
           _parsedDoc = parsed;
           _displayContent = parsed.fullText;
@@ -86,7 +91,9 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
         setState(() {
           _isLoading = false;
           if (_displayContent.isEmpty) {
-            _errorMessage = parsed.errorMessage ?? 'Document contains no readable text content.';
+            _errorMessage =
+                parsed.errorMessage ??
+                'Document contains no readable text content.';
           }
         });
       }
@@ -103,17 +110,17 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
 
   void _openInEditor() {
     final updatedDoc = widget.document.copyWith(
-      title: _parsedDoc?.title.isNotEmpty == true ? _parsedDoc!.title : widget.document.title,
+      title: _parsedDoc?.title.isNotEmpty == true
+          ? _parsedDoc!.title
+          : widget.document.title,
       content: _displayContent,
       storagePath: _file?.path ?? widget.document.storagePath,
     );
 
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (ctx) => WordEditorScreen(
-          initialDocument: updatedDoc,
-          initialFile: _file,
-        ),
+        builder: (ctx) =>
+            WordEditorScreen(initialDocument: updatedDoc, initialFile: _file),
       ),
     );
   }
@@ -156,22 +163,21 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
   @override
   Widget build(BuildContext context) {
     final doc = widget.document;
-    final title = _parsedDoc?.title.isNotEmpty == true ? _parsedDoc!.title : doc.title;
+    final title = _parsedDoc?.title.isNotEmpty == true
+        ? _parsedDoc!.title
+        : doc.title;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceColor(context),
         foregroundColor: AppColors.textPrimary,
         elevation: 0.5,
         title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
             tooltip: 'Edit in Word-Style Editor',
-            icon: const Icon(
-              Icons.edit_note_rounded,
-              color: AppColors.primary,
-            ),
+            icon: const Icon(Icons.edit_note_rounded, color: AppColors.primary),
             onPressed: _openInEditor,
           ),
           IconButton(
@@ -274,10 +280,19 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
                     children: [
                       _buildChip(Icons.data_usage_rounded, doc.formattedSize),
                       if (_parsedDoc != null) ...[
-                        _buildChip(Icons.auto_stories_rounded, '${_parsedDoc!.pageCount} Page${_parsedDoc!.pageCount > 1 ? "s" : ""}'),
-                        _buildChip(Icons.text_fields_rounded, '${_parsedDoc!.wordCount} Words'),
+                        _buildChip(
+                          Icons.auto_stories_rounded,
+                          '${_parsedDoc!.pageCount} Page${_parsedDoc!.pageCount > 1 ? "s" : ""}',
+                        ),
+                        _buildChip(
+                          Icons.text_fields_rounded,
+                          '${_parsedDoc!.wordCount} Words',
+                        ),
                       ] else ...[
-                        _buildChip(Icons.edit_document, doc.isLocalDraft ? 'Editable Draft' : 'Word Doc'),
+                        _buildChip(
+                          Icons.edit_document,
+                          doc.isLocalDraft ? 'Editable Draft' : 'Word Doc',
+                        ),
                       ],
                       _buildChip(
                         Icons.calendar_today_rounded,
@@ -346,11 +361,17 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
                       child: Center(
                         child: Column(
                           children: const [
-                            CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.primary),
+                            CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: AppColors.primary,
+                            ),
                             SizedBox(height: 14),
                             Text(
                               'Extracting document content...',
-                              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
                           ],
                         ),
@@ -366,12 +387,19 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.info_outline, color: Colors.amber.shade900, size: 20),
+                          Icon(
+                            Icons.info_outline,
+                            color: Colors.amber.shade900,
+                            size: 20,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               _errorMessage!,
-                              style: TextStyle(fontSize: 12, color: Colors.amber.shade900),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.amber.shade900,
+                              ),
                             ),
                           ),
                         ],
@@ -380,7 +408,9 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
                   else ...[
                     // Render Structured Paragraphs if available
                     if (_parsedDoc != null && _parsedDoc!.paragraphs.isNotEmpty)
-                      ..._parsedDoc!.paragraphs.map((p) => _buildParagraphWidget(p))
+                      ..._parsedDoc!.paragraphs.map(
+                        (p) => _buildParagraphWidget(p),
+                      )
                     else
                       SelectableText(
                         _displayContent.isNotEmpty
@@ -394,7 +424,8 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
                       ),
 
                     // Render Embedded Table if present
-                    if (_parsedDoc?.primaryTable != null && _parsedDoc!.primaryTable!.isNotEmpty) ...[
+                    if (_parsedDoc?.primaryTable != null &&
+                        _parsedDoc!.primaryTable!.isNotEmpty) ...[
                       const SizedBox(height: 16),
                       _buildTableWidget(_parsedDoc!.primaryTable!),
                     ],
@@ -408,12 +439,17 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
             ElevatedButton.icon(
               onPressed: _openInEditor,
               icon: const Icon(Icons.edit_note_rounded, size: 22),
-              label: const Text('Open in Word-Style Editor', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              label: const Text(
+                'Open in Word-Style Editor',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 elevation: 0,
               ),
             ),
@@ -428,7 +464,9 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
                 minimumSize: const Size.fromHeight(46),
                 foregroundColor: AppColors.textPrimary,
                 side: const BorderSide(color: AppColors.border),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -454,7 +492,9 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
     }
 
     if (p.isHeading) {
-      final headingSize = p.headingLevel == 1 ? 17.0 : (p.headingLevel == 2 ? 15.5 : 14.5);
+      final headingSize = p.headingLevel == 1
+          ? 17.0
+          : (p.headingLevel == 2 ? 15.5 : 14.5);
       return Padding(
         padding: const EdgeInsets.only(top: 10.0, bottom: 6.0),
         child: Text(
@@ -477,7 +517,11 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
           children: [
             Text(
               p.listMarker ?? '•',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -531,17 +575,24 @@ class _WordPreviewScreenState extends State<WordPreviewScreen> {
 
           return TableRow(
             decoration: BoxDecoration(
-              color: isHeader ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
+              color: isHeader
+                  ? AppColors.primary.withValues(alpha: 0.08)
+                  : Colors.white,
             ),
             children: row.map((cell) {
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 child: Text(
                   cell,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: isHeader ? FontWeight.bold : FontWeight.normal,
-                    color: isHeader ? const Color(0xFF003B20) : AppColors.textPrimary,
+                    color: isHeader
+                        ? const Color(0xFF003B20)
+                        : AppColors.textPrimary,
                   ),
                 ),
               );

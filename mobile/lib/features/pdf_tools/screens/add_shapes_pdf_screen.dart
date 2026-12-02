@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -17,11 +18,7 @@ class AddShapesPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const AddShapesPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const AddShapesPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<AddShapesPdfScreen> createState() => _AddShapesPdfScreenState();
@@ -217,7 +214,9 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
       return;
     }
     if (_shapes.isEmpty) {
-      setState(() => _errorMessage = 'Please add at least one shape to the document.');
+      setState(
+        () => _errorMessage = 'Please add at least one shape to the document.',
+      );
       return;
     }
 
@@ -227,7 +226,8 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
     });
 
     try {
-      final outName = 'Shapes_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
+      final outName =
+          'Shapes_${_fileName?.replaceAll('.pdf', '') ?? 'document'}';
       final result = await LocalPdfService.addShapesToPdf(
         file: _selectedFile!,
         shapes: _shapes,
@@ -242,11 +242,14 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
         toolTitle: 'Add Shapes to PDF',
         document: result.document,
         pageCount: result.pageCount,
-        customNote: 'Rendered ${_shapes.length} vector shape(s) into document stream.',
+        customNote:
+            'Rendered ${_shapes.length} vector shape(s) into document stream.',
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -255,15 +258,20 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasActiveShape = _shapes.isNotEmpty && _selectedShapeIndex < _shapes.length;
+    final hasActiveShape =
+        _shapes.isNotEmpty && _selectedShapeIndex < _shapes.length;
     final activeShape = hasActiveShape ? _shapes[_selectedShapeIndex] : null;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text(
           'Add Shapes',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: Colors.white),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            color: Colors.white,
+          ),
         ),
         backgroundColor: AppColors.darkNavy,
         elevation: 0,
@@ -351,12 +359,20 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -372,7 +388,9 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   elevation: 0,
                 ),
                 child: _isProcessing
@@ -382,20 +400,35 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
                           SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           ),
                           SizedBox(width: 12),
-                          Text('Rendering Vector Shapes...', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'Rendering Vector Shapes...',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       )
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.check_circle_outline_rounded, size: 20),
+                          const Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             'Save Shapes (${_shapes.length}) to PDF',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
                           ),
                         ],
                       ),
@@ -413,9 +446,9 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border, width: 1.5),
+          border: Border.all(color: AppColors.borderColor(context), width: 1.5),
           boxShadow: AppColors.subtleShadow,
         ),
         child: Column(
@@ -426,17 +459,28 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
                 color: const Color(0xFF10B981).withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.category_rounded, size: 36, color: Color(0xFF10B981)),
+              child: const Icon(
+                Icons.category_rounded,
+                size: 36,
+                color: Color(0xFF10B981),
+              ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Select PDF Document',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.text),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Choose from Phone Storage or Local Vault',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
           ],
         ),
@@ -448,9 +492,9 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,14 +502,22 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Shape Type',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textColor(context),
+                ),
               ),
               if (_shapes.isNotEmpty)
                 Text(
                   '${_shapes.length} active',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
                 ),
             ],
           ),
@@ -483,23 +535,37 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
                       margin: const EdgeInsets.symmetric(horizontal: 4),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: _currentShapeType == type ? AppColors.primary.withValues(alpha: 0.1) : AppColors.background,
+                        color: _currentShapeType == type
+                            ? AppColors.primary.withValues(alpha: 0.1)
+                            : AppColors.background,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: _currentShapeType == type ? AppColors.primary : AppColors.border,
+                          color: _currentShapeType == type
+                              ? AppColors.primary
+                              : AppColors.borderColor(context),
                         ),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(type.icon, color: _currentShapeType == type ? AppColors.primary : AppColors.textSecondary, size: 22),
+                          Icon(
+                            type.icon,
+                            color: _currentShapeType == type
+                                ? AppColors.primary
+                                : AppColors.textSecondaryColor(context),
+                            size: 22,
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             type.label,
                             style: TextStyle(
                               fontSize: 10,
-                              fontWeight: _currentShapeType == type ? FontWeight.bold : FontWeight.normal,
-                              color: _currentShapeType == type ? AppColors.primary : AppColors.textSecondary,
+                              fontWeight: _currentShapeType == type
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: _currentShapeType == type
+                                  ? AppColors.primary
+                                  : AppColors.textSecondaryColor(context),
                             ),
                           ),
                         ],
@@ -517,19 +583,35 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
                 OutlinedButton.icon(
                   onPressed: _duplicateSelectedShape,
                   icon: const Icon(Icons.copy_rounded, size: 16),
-                  label: const Text('Duplicate', style: TextStyle(fontSize: 11)),
+                  label: const Text(
+                    'Duplicate',
+                    style: TextStyle(fontSize: 11),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
                   onPressed: _deleteSelectedShape,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AppColors.error),
-                  label: const Text('Delete', style: TextStyle(fontSize: 11, color: AppColors.error)),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: AppColors.error,
+                  ),
+                  label: const Text(
+                    'Delete',
+                    style: TextStyle(fontSize: 11, color: AppColors.error),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     visualDensity: VisualDensity.compact,
                     side: const BorderSide(color: AppColors.error),
                   ),
@@ -546,19 +628,26 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.palette_outlined, color: AppColors.primary, size: 18),
+              const Icon(
+                Icons.palette_outlined,
+                color: AppColors.primary,
+                size: 18,
+              ),
               const SizedBox(width: 8),
               const Expanded(
-                child: Text('Shape Styling & Appearance', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                child: Text(
+                  'Shape Styling & Appearance',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
               ),
               Switch(
                 value: shape.applyToAllPages,
@@ -569,13 +658,23 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
                   _updateSelectedShape(shape.copyWith(applyToAllPages: v));
                 },
               ),
-              const Text('All Pages', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const Text(
+                'All Pages',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
             ],
           ),
           const SizedBox(height: 12),
 
           // Color Palette Row
-          const Text('Stroke Color', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+          Text(
+            'Stroke Color',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondaryColor(context),
+            ),
+          ),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -594,7 +693,9 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
                       color: color,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: shape.strokeColor == color ? AppColors.primary : Colors.transparent,
+                        color: shape.strokeColor == color
+                            ? AppColors.primary
+                            : Colors.transparent,
                         width: 2.5,
                       ),
                       boxShadow: [
@@ -616,8 +717,22 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Stroke Thickness', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
-              Text('${shape.strokeWidth.toStringAsFixed(1)} pt', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
+              Text(
+                'Stroke Thickness',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondaryColor(context),
+                ),
+              ),
+              Text(
+                '${shape.strokeWidth.toStringAsFixed(1)} pt',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
             ],
           ),
           Slider(
@@ -634,8 +749,16 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
           const SizedBox(height: 8),
 
           // Fill Mode Choices (Outline, 25% tint, Solid)
-          if (shape.type == ShapeType.rectangle || shape.type == ShapeType.circle) ...[
-            const Text('Fill Style', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+          if (shape.type == ShapeType.rectangle ||
+              shape.type == ShapeType.circle) ...[
+            Text(
+              'Fill Style',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondaryColor(context),
+              ),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -651,23 +774,31 @@ class _AddShapesPdfScreenState extends State<AddShapesPdfScreen> {
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
-                          color: shape.fillMode == mode ? AppColors.primary.withValues(alpha: 0.1) : AppColors.background,
+                          color: shape.fillMode == mode
+                              ? AppColors.primary.withValues(alpha: 0.1)
+                              : AppColors.background,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: shape.fillMode == mode ? AppColors.primary : AppColors.border,
+                            color: shape.fillMode == mode
+                                ? AppColors.primary
+                                : AppColors.borderColor(context),
                           ),
                         ),
                         child: Text(
                           mode == ShapeFillMode.transparent
                               ? 'Outline'
                               : mode == ShapeFillMode.lightTint
-                                  ? '25% Tint'
-                                  : 'Solid',
+                              ? '25% Tint'
+                              : 'Solid',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: shape.fillMode == mode ? FontWeight.bold : FontWeight.normal,
-                            color: shape.fillMode == mode ? AppColors.primary : AppColors.textSecondary,
+                            fontWeight: shape.fillMode == mode
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: shape.fillMode == mode
+                                ? AppColors.primary
+                                : AppColors.textSecondaryColor(context),
                           ),
                         ),
                       ),
@@ -727,7 +858,11 @@ class _VectorShapeThumbnailPainter extends CustomPainter {
         break;
 
       case ShapeType.line:
-        canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), strokePaint);
+        canvas.drawLine(
+          Offset(0, size.height / 2),
+          Offset(size.width, size.height / 2),
+          strokePaint,
+        );
         break;
 
       case ShapeType.arrow:
@@ -742,11 +877,17 @@ class _VectorShapeThumbnailPainter extends CustomPainter {
           ..lineTo(end.dx - arrowSize, end.dy - (arrowSize / 2))
           ..lineTo(end.dx - arrowSize, end.dy + (arrowSize / 2))
           ..close();
-        canvas.drawPath(path, Paint()..color = shape.strokeColor..style = PaintingStyle.fill);
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = shape.strokeColor
+            ..style = PaintingStyle.fill,
+        );
         break;
     }
   }
 
   @override
-  bool shouldRepaint(covariant _VectorShapeThumbnailPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _VectorShapeThumbnailPainter oldDelegate) =>
+      true;
 }

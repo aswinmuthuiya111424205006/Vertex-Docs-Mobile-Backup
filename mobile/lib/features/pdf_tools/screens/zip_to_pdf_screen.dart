@@ -20,11 +20,7 @@ class ZipToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const ZipToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const ZipToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<ZipToPdfScreen> createState() => _ZipToPdfScreenState();
@@ -106,9 +102,9 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to pick ZIP file: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to pick ZIP file: $e')));
       }
     }
   }
@@ -147,7 +143,8 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
           document: result.document,
           operationName: 'ZIP to PDF',
           successTitle: 'ZIP Converted to PDF!',
-          successDescription: 'Extracted documents unified and saved to your Local Vault.',
+          successDescription:
+              'Extracted documents unified and saved to your Local Vault.',
           originalFileName: _fileName,
           pageCount: result.pageCount,
         );
@@ -170,7 +167,7 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'ZIP to PDF',
         subtitle: 'Secure archive file extraction and combination',
@@ -178,7 +175,12 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+            padding: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 120,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -186,7 +188,8 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
                   DocumentPickerHeroCard(
                     icon: Icons.folder_zip_rounded,
                     title: 'Select ZIP Archive',
-                    subtitle: 'Safely extracts images & documents with bomb defense',
+                    subtitle:
+                        'Safely extracts images & documents with bomb defense',
                     primaryButtonLabel: 'Select ZIP File',
                     onSelectPressed: _pickFile,
                   )
@@ -223,7 +226,8 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
             ),
         ],
       ),
-      bottomNavigationBar: _selectedFile != null && _result == null && _selectedPaths.isNotEmpty
+      bottomNavigationBar:
+          _selectedFile != null && _result == null && _selectedPaths.isNotEmpty
           ? FixedBottomActionBar(
               label: 'Combine ${_selectedPaths.length} Files to PDF',
               icon: Icons.picture_as_pdf_rounded,
@@ -238,9 +242,9 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,13 +257,14 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textColor(context),
                 ),
               ),
               TextButton(
                 onPressed: () {
                   setState(() {
-                    if (_selectedPaths.length == _archiveEntries.where((e) => e.isSupported).length) {
+                    if (_selectedPaths.length ==
+                        _archiveEntries.where((e) => e.isSupported).length) {
                       _selectedPaths.clear();
                     } else {
                       for (final e in _archiveEntries) {
@@ -269,7 +274,8 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
                   });
                 },
                 child: Text(
-                  _selectedPaths.length == _archiveEntries.where((e) => e.isSupported).length
+                  _selectedPaths.length ==
+                          _archiveEntries.where((e) => e.isSupported).length
                       ? 'Deselect All'
                       : 'Select All',
                 ),
@@ -307,7 +313,9 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: entry.isSupported ? AppColors.textPrimary : AppColors.textSecondary,
+                    color: entry.isSupported
+                        ? AppColors.textColor(context)
+                        : AppColors.textSecondaryColor(context),
                   ),
                 ),
                 subtitle: Text(
@@ -315,12 +323,18 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
                   '${entry.isSupported ? '' : ' (Unsupported format)'}',
                   style: TextStyle(
                     fontSize: 12,
-                    color: entry.isSupported ? AppColors.textSecondary : AppColors.error,
+                    color: entry.isSupported
+                        ? AppColors.textSecondaryColor(context)
+                        : AppColors.error,
                   ),
                 ),
                 secondary: Icon(
-                  entry.isSupported ? Icons.insert_drive_file_rounded : Icons.block_rounded,
-                  color: entry.isSupported ? AppColors.primary : AppColors.textSecondary,
+                  entry.isSupported
+                      ? Icons.insert_drive_file_rounded
+                      : Icons.block_rounded,
+                  color: entry.isSupported
+                      ? AppColors.primary
+                      : AppColors.textSecondaryColor(context),
                 ),
               );
             },
@@ -334,26 +348,33 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primary.withAlpha(80)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 48),
+          const Icon(
+            Icons.check_circle_rounded,
+            color: Color(0xFF10B981),
+            size: 48,
+          ),
           const SizedBox(height: 12),
           Text(
             'ZIP Combined Successfully!',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             '${_result!.pageCount} pages generated • ${(_result!.sizeBytes / 1024).toStringAsFixed(1)} KB',
-            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 20),
           Row(
@@ -371,7 +392,9 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -394,7 +417,9 @@ class _ZipToPdfScreenState extends State<ZipToPdfScreen> {
                     foregroundColor: AppColors.primary,
                     side: BorderSide(color: AppColors.primary),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),

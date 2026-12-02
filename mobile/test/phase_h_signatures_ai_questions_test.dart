@@ -197,6 +197,72 @@ void main() {
         ),
       ];
 
+      addTearDown(SignatureRequestService.resetTestOverrides);
+      final store = <SignatureRequestItem>[];
+
+      SignatureRequestService.createRequestOverride = ({
+        required fileBytes,
+        required fileName,
+        required title,
+        message,
+        required signingOrder,
+        required expiresInDays,
+        required recipients,
+        required fields,
+      }) async {
+        final item = SignatureRequestItem(
+          id: 'req_test_1',
+          title: title,
+          message: message,
+          originalFileName: fileName,
+          signingOrder: signingOrder,
+          status: RequestStatus.sent,
+          createdAt: DateTime.now(),
+          recipients: recipients
+              .asMap()
+              .entries
+              .map((e) => SignatureRecipientItem(
+                    id: 'rec_${e.key}',
+                    name: e.value.name,
+                    email: e.value.email,
+                    orderIndex: e.key,
+                    tokenHash: 'tok_test_${e.key}',
+                    status: RecipientStatus.sent,
+                  ))
+              .toList(),
+          fields: fields,
+        );
+        store.add(item);
+        return item;
+      };
+
+      SignatureRequestService.getSigningContextOverride = (tokenHash) async {
+        final req = store.first;
+        final rec = req.recipients.firstWhere((r) => r.tokenHash == tokenHash);
+        return RecipientSigningContext(
+          requestId: req.id,
+          title: req.title,
+          message: req.message,
+          status: req.status,
+          signingOrder: req.signingOrder,
+          expiresAt: req.expiresAt,
+          recipient: rec,
+          fields: req.fields,
+          allRecipients: req.recipients,
+        );
+      };
+
+      SignatureRequestService.submitSignatureOverride = ({
+        required tokenHash,
+        required fieldValues,
+        signatureData,
+      }) async =>
+          true;
+
+      SignatureRequestService.listRequestsOverride = ({statusFilter}) async => List.unmodifiable(store);
+      SignatureRequestService.sendReminderOverride = (id) async => true;
+      SignatureRequestService.cancelRequestOverride = (id) async => true;
+
       // 1. Create request
       final created = await SignatureRequestService.createRequest(
         fileBytes: pdfBytes,

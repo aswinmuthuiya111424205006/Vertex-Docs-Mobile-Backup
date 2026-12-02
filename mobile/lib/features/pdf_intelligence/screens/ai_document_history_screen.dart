@@ -9,13 +9,11 @@ import '../services/ai_intelligence_api_service.dart';
 class AiDocumentHistoryScreen extends StatefulWidget {
   final String? initialFilter;
 
-  const AiDocumentHistoryScreen({
-    super.key,
-    this.initialFilter,
-  });
+  const AiDocumentHistoryScreen({super.key, this.initialFilter});
 
   @override
-  State<AiDocumentHistoryScreen> createState() => _AiDocumentHistoryScreenState();
+  State<AiDocumentHistoryScreen> createState() =>
+      _AiDocumentHistoryScreenState();
 }
 
 class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
@@ -56,7 +54,9 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
     });
 
     try {
-      final list = await AiIntelligenceApiService.getHistory(type: _selectedFilter);
+      final list = await AiIntelligenceApiService.getHistory(
+        type: _selectedFilter,
+      );
       setState(() {
         _historyList = list;
         _isLoading = false;
@@ -74,7 +74,9 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete History Record'),
-        content: Text('Are you sure you want to permanently delete the AI record for "${entry.title}"?'),
+        content: Text(
+          'Are you sure you want to permanently delete the AI record for "${entry.title}"?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -97,9 +99,9 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text('History entry deleted.'),
-              backgroundColor: AppColors.text,
+              backgroundColor: AppColors.textColor(context),
             ),
           );
         }
@@ -126,8 +128,8 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
         maxChildSize: 0.9,
         minChildSize: 0.4,
         builder: (_, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: const EdgeInsets.all(20),
@@ -138,7 +140,10 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                 child: Container(
                   width: 40,
                   height: 4,
-                  decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -147,18 +152,29 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                   Expanded(
                     child: Text(
                       entry.title,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.text),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        color: AppColors.textColor(context),
+                      ),
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       entry.operationLabel.toUpperCase(),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: AppColors.primary),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                 ],
@@ -169,15 +185,19 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
               ),
               const Divider(height: 24),
-              const Text(
+              Text(
                 'Full Output Content',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.text),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: AppColors.surfaceCardColor(context),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.grey.shade200),
                 ),
@@ -187,7 +207,11 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                       entry.metadata['translatedText'] ??
                       entry.metadata['markdown'] ??
                       entry.previewSnippet,
-                  style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF1E293B)),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: Color(0xFF1E293B),
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -196,7 +220,8 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () {
-                        final content = entry.metadata['fullSummary'] ??
+                        final content =
+                            entry.metadata['fullSummary'] ??
                             entry.metadata['summary'] ??
                             entry.metadata['translatedText'] ??
                             entry.metadata['markdown'] ??
@@ -204,7 +229,9 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                         Clipboard.setData(ClipboardData(text: content));
                         Navigator.of(ctx).pop();
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Content copied to clipboard!')),
+                          const SnackBar(
+                            content: Text('Content copied to clipboard!'),
+                          ),
                         );
                       },
                       icon: const Icon(Icons.copy_rounded, size: 16),
@@ -214,13 +241,22 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.error,
+                      ),
                       onPressed: () {
                         Navigator.of(ctx).pop();
                         _deleteEntry(entry);
                       },
-                      icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.white),
-                      label: const Text('Delete', style: TextStyle(color: Colors.white)),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                      label: const Text(
+                        'Delete',
+                        style: TextStyle(color: Colors.white),
+                      ),
                     ),
                   ),
                 ],
@@ -236,25 +272,27 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
   Widget build(BuildContext context) {
     final filtered = _historyList.where((item) {
       if (_searchQuery.trim().isEmpty) return true;
-      return item.title.toLowerCase().contains(_searchQuery.trim().toLowerCase());
+      return item.title.toLowerCase().contains(
+        _searchQuery.trim().toLowerCase(),
+      );
     }).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text(
           'AI Document History',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.text,
+        backgroundColor: AppColors.surfaceColor(context),
+        foregroundColor: AppColors.textColor(context),
         elevation: 0.5,
       ),
       body: Column(
         children: [
           // Filter Tabs Bar
           Container(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -275,10 +313,14 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                         }
                       },
                       selectedColor: AppColors.primary,
-                      backgroundColor: const Color(0xFFF1F5F9),
+                      backgroundColor: AppColors.secondaryCardColor(context),
                       labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : AppColors.text,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected
+                            ? Colors.white
+                            : AppColors.textColor(context),
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w500,
                         fontSize: 12,
                       ),
                     ),
@@ -294,14 +336,28 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
             child: TextField(
               controller: _searchController,
               onChanged: (val) => setState(() => _searchQuery = val),
+              style: TextStyle(color: AppColors.textColor(context)),
               decoration: InputDecoration(
                 hintText: 'Search history by title...',
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: AppColors.textSecondaryColor(context),
+                ),
                 filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+                fillColor: AppColors.inputFillColor(context),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppColors.borderColor(context)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppColors.borderColor(context)),
+                ),
               ),
             ),
           ),
@@ -309,50 +365,78 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
           // Body List
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  )
                 : _errorMessage != null
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.error_outline_rounded, size: 40, color: AppColors.error),
-                            const SizedBox(height: 12),
-                            Text(_errorMessage!, style: const TextStyle(color: AppColors.error)),
-                            const SizedBox(height: 12),
-                            ElevatedButton(onPressed: _loadHistory, child: const Text('Retry')),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          size: 40,
+                          color: AppColors.error,
                         ),
-                      )
-                    : filtered.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.auto_awesome_motion_rounded, size: 48, color: Colors.grey.shade400),
-                                const SizedBox(height: 12),
-                                Text(
-                                  _searchQuery.isNotEmpty ? 'No matches found' : 'No AI tasks in history yet',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.grey.shade600),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Summaries, translations, and markdown files will appear here.',
-                                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                                ),
-                              ],
-                            ),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: _loadHistory,
-                            child: ListView.builder(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              itemCount: filtered.length,
-                              itemBuilder: (ctx, idx) {
-                                final entry = filtered[idx];
-                                return _buildHistoryCard(entry);
-                              },
-                            ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _errorMessage!,
+                          style: const TextStyle(color: AppColors.error),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: _loadHistory,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                : filtered.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.auto_awesome_motion_rounded,
+                          size: 48,
+                          color: Colors.grey.shade400,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _searchQuery.isNotEmpty
+                              ? 'No matches found'
+                              : 'No AI tasks in history yet',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Colors.grey.shade600,
                           ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Summaries, translations, and markdown files will appear here.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadHistory,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      itemCount: filtered.length,
+                      itemBuilder: (ctx, idx) {
+                        final entry = filtered[idx];
+                        return _buildHistoryCard(entry);
+                      },
+                    ),
+                  ),
           ),
         ],
       ),
@@ -366,7 +450,8 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
     if (entry.jobType == 'TRANSLATION') {
       badgeColor = const Color(0xFF059669);
       icon = Icons.translate_rounded;
-    } else if (entry.jobType == 'CONVERSION' || entry.jobType == 'MARKDOWN_CONVERSION') {
+    } else if (entry.jobType == 'CONVERSION' ||
+        entry.jobType == 'MARKDOWN_CONVERSION') {
       badgeColor = const Color(0xFF4F46E5);
       icon = Icons.code_rounded;
     }
@@ -402,27 +487,41 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                       children: [
                         Text(
                           entry.title,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.text),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: AppColors.textColor(context),
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           dateStr,
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade500,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: badgeColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       entry.operationLabel.toUpperCase(),
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, color: badgeColor),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 10,
+                        color: badgeColor,
+                      ),
                     ),
                   ),
                   PopupMenuButton<String>(
@@ -437,9 +536,16 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                         value: 'delete',
                         child: Row(
                           children: [
-                            Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 18),
+                            Icon(
+                              Icons.delete_outline_rounded,
+                              color: AppColors.error,
+                              size: 18,
+                            ),
                             SizedBox(width: 8),
-                            Text('Delete', style: TextStyle(color: AppColors.error)),
+                            Text(
+                              'Delete',
+                              style: TextStyle(color: AppColors.error),
+                            ),
                           ],
                         ),
                       ),
@@ -450,7 +556,11 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
               const SizedBox(height: 10),
               Text(
                 entry.previewSnippet,
-                style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569), height: 1.4),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF475569),
+                  height: 1.4,
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

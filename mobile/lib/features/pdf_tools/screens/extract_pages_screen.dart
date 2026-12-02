@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -20,11 +21,7 @@ class ExtractPagesScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const ExtractPagesScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const ExtractPagesScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<ExtractPagesScreen> createState() => _ExtractPagesScreenState();
@@ -50,7 +47,11 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -172,18 +173,15 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
   }
 
   void _syncCards() {
-    _pageCards = List.generate(
-      _pageCount,
-      (i) {
-        final pageNum = i + 1;
-        final isSelected = _selectedPages.contains(pageNum);
-        return PageCardItem(
-          pageNumber: pageNum,
-          badgeType: isSelected ? PageBadgeType.extract : PageBadgeType.none,
-          isSelected: isSelected,
-        );
-      },
-    );
+    _pageCards = List.generate(_pageCount, (i) {
+      final pageNum = i + 1;
+      final isSelected = _selectedPages.contains(pageNum);
+      return PageCardItem(
+        pageNumber: pageNum,
+        badgeType: isSelected ? PageBadgeType.extract : PageBadgeType.none,
+        isSelected: isSelected,
+      );
+    });
   }
 
   Future<void> _executeExtract() async {
@@ -228,7 +226,8 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Extract Pages',
-          customNote: 'Extracted ${sortedPages.length} pages into a new document.',
+          customNote:
+              'Extracted ${sortedPages.length} pages into a new document.',
         );
       }
     } catch (e) {
@@ -246,7 +245,7 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
     final canExtract = _selectedFile != null && _selectedPages.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Extract Pages',
         actions: [
@@ -262,10 +261,10 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
                   _rangeController.clear();
                 });
               },
-              child: const Text(
+              child: Text(
                 'Reset',
                 style: TextStyle(
-                  color: AppColors.error,
+                  color: AppColors.errorColor(context),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -310,18 +309,18 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
                   // Thumbnails Section Header
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.grid_view_rounded,
                         size: 18,
-                        color: AppColors.primary,
+                        color: AppColors.primaryColor(context),
                       ),
                       const SizedBox(width: 8),
-                      const Text(
+                      Text(
                         'Document Pages Grid',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.text,
+                          color: AppColors.textColor(context),
                         ),
                       ),
                       const Spacer(),
@@ -329,7 +328,7 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
                         'Tap to toggle',
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryColor(context),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -359,23 +358,24 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.08),
+                      color: AppColors.errorColor(context)
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.error),
+                      border: Border.all(color: AppColors.errorColor(context)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline_rounded,
-                          color: AppColors.error,
+                          color: AppColors.errorColor(context),
                           size: 20,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             _errorMessage!,
-                            style: const TextStyle(
-                              color: AppColors.error,
+                            style: TextStyle(
+                              color: AppColors.errorColor(context),
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -413,22 +413,24 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const CircularProgressIndicator(color: AppColors.primary),
+                        CircularProgressIndicator(
+                          color: AppColors.primaryColor(context),
+                        ),
                         const SizedBox(height: 18),
-                        const Text(
+                        Text(
                           'Extracting Pages to New PDF...',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.text,
+                            color: AppColors.textColor(context),
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           'Processing ${_selectedPages.length} pages on-device',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                       ],
@@ -443,13 +445,16 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
   }
 
   Widget _buildEmptyStateHero() {
+    final isDark = AppColors.isDarkMode(context);
+    final primary = AppColors.primaryColor(context);
+
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.subtleShadow,
+        border: Border.all(color: AppColors.borderColor(context)),
+        boxShadow: isDark ? null : AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -468,20 +473,20 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Extract Pages from PDF',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppColors.text,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Select specific pages, odd/even sequences, or custom page ranges to generate a clean new document.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryColor(context),
               fontSize: 14,
               height: 1.4,
             ),
@@ -506,8 +511,8 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
             icon: const Icon(Icons.file_upload_outlined, size: 20),
             label: const Text('Choose PDF Document'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
+              backgroundColor: primary,
+              foregroundColor: isDark ? AppColors.darkBackground : Colors.white,
               minimumSize: const Size.fromHeight(52),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -521,23 +526,25 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
   }
 
   Widget _buildFeaturePill(IconData icon, String label) {
+    final isDark = AppColors.isDarkMode(context);
+    final primary = AppColors.primaryColor(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.lightPurple,
+        color: isDark ? AppColors.darkSecondaryCard : AppColors.lightPurple,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppColors.primary),
+          Icon(icon, size: 14, color: primary),
           const SizedBox(width: 5),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppColors.primary,
+              color: primary,
             ),
           ),
         ],
@@ -550,29 +557,30 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
     final localPdfs = docProvider.documents
         .where((d) => d.isPdf && d.isLocallyAvailable && d.storagePath != null)
         .toList();
+    final isDark = AppColors.isDarkMode(context);
+    final primary = AppColors.primaryColor(context);
+    final textColor = AppColors.textColor(context);
+    final secondaryText = AppColors.textSecondaryColor(context);
+    final borderColor = AppColors.borderColor(context);
 
     if (localPdfs.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: borderColor),
         ),
         child: Row(
           children: [
-            const Icon(
-              Icons.info_outline_rounded,
-              color: AppColors.accentViolet,
-              size: 22,
-            ),
+            Icon(Icons.info_outline_rounded, color: primary, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 'No PDFs in Local Vault yet. Tap "Choose PDF Document" to browse your device.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  color: secondaryText,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -585,36 +593,29 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.folder_shared_rounded,
-                size: 18,
-                color: AppColors.primary,
-              ),
+              Icon(Icons.folder_shared_rounded, size: 18, color: primary),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Or Pick from Local Vault',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+                  color: textColor,
                 ),
               ),
               const Spacer(),
               Text(
                 '${localPdfs.length} available',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: secondaryText),
               ),
             ],
           ),
@@ -633,19 +634,24 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
                 },
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 4,
+                  ),
                   child: Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.lightPurple,
+                          color: isDark
+                              ? AppColors.darkSecondaryCard
+                              : AppColors.lightPurple,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.picture_as_pdf_rounded,
                           size: 18,
-                          color: AppColors.primary,
+                          color: primary,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -657,26 +663,26 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
                               doc.fileName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.text,
+                                color: textColor,
                               ),
                             ),
                             Text(
                               FileUtils.formatBytes(doc.fileSizeBytes),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: AppColors.textSecondary,
+                                color: secondaryText,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
                         size: 20,
-                        color: AppColors.textSecondary,
+                        color: secondaryText,
                       ),
                     ],
                   ),
@@ -690,24 +696,23 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
   }
 
   Widget _buildSelectionBanner() {
+    final isDark = AppColors.isDarkMode(context);
+    final primary = AppColors.primaryColor(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.lightPurple,
+        color: isDark ? AppColors.darkSecondaryCard : AppColors.lightPurple,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+        border: Border.all(color: primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(6),
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
+            decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
+            child: Icon(
               Icons.check_rounded,
-              color: Colors.white,
+              color: isDark ? AppColors.darkBackground : Colors.white,
               size: 14,
             ),
           ),
@@ -715,15 +720,17 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
           Expanded(
             child: Text(
               '${_selectedPages.length} of $_pageCount pages selected',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+                color: primary,
               ),
             ),
           ),
           TextButton(
-            onPressed: _selectedPages.length == _pageCount ? _clearSelection : _selectAllPages,
+            onPressed: _selectedPages.length == _pageCount
+                ? _clearSelection
+                : _selectAllPages,
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               minimumSize: Size.zero,
@@ -731,10 +738,10 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
             ),
             child: Text(
               _selectedPages.length == _pageCount ? 'Clear All' : 'Select All',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+                color: primary,
               ),
             ),
           ),
@@ -765,6 +772,7 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
           const SizedBox(height: 8),
           TextField(
             controller: _titleController,
+            cursorColor: AppColors.primaryColor(context),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -772,10 +780,15 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
             ),
             decoration: InputDecoration(
               hintText: 'Enter title for extracted PDF',
-              hintStyle: TextStyle(color: AppColors.textSecondaryColor(context)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              hintStyle: TextStyle(
+                color: AppColors.textSecondaryColor(context),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               filled: true,
-              fillColor: AppColors.surfaceMutedColor(context),
+              fillColor: AppColors.inputFillColor(context),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide(color: AppColors.borderColor(context)),
@@ -786,12 +799,15 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.5),
+                borderSide: BorderSide(
+                  color: AppColors.primaryColor(context),
+                  width: 1.5,
+                ),
               ),
               suffixText: '.pdf',
-              suffixStyle: const TextStyle(
+              suffixStyle: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: AppColors.neonGreen,
+                color: AppColors.primaryColor(context),
               ),
             ),
           ),
@@ -801,14 +817,18 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
   }
 
   Widget _buildFixedBottomBar(bool canExtract) {
+    final isDark = AppColors.isDarkMode(context);
+    final enabledBg = AppColors.primaryColor(context);
+    final enabledFg = isDark ? AppColors.darkBackground : Colors.white;
+    final disabledBg = AppColors.disabledBackgroundColor(context);
+    final disabledFg = AppColors.disabledForegroundColor(context);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: AppColors.border)),
-        boxShadow: [
-          BoxInsets.subtleBoxShadow,
-        ],
+        color: AppColors.surfaceColor(context),
+        border: Border(top: BorderSide(color: AppColors.borderColor(context))),
+        boxShadow: isDark ? null : [BoxInsets.subtleBoxShadow],
       ),
       child: SafeArea(
         top: false,
@@ -816,7 +836,7 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
           onPressed: canExtract ? _executeExtract : null,
           icon: Icon(
             Icons.unfold_more_rounded,
-            color: canExtract ? Colors.white : AppColors.disabledForeground,
+            color: canExtract ? enabledFg : disabledFg,
           ),
           label: Text(
             canExtract
@@ -825,14 +845,14 @@ class _ExtractPagesScreenState extends State<ExtractPagesScreen> {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: canExtract ? Colors.white : AppColors.disabledForeground,
+              color: canExtract ? enabledFg : disabledFg,
             ),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            disabledBackgroundColor: AppColors.disabledBackground,
-            foregroundColor: Colors.white,
-            disabledForegroundColor: AppColors.disabledForeground,
+            backgroundColor: enabledBg,
+            disabledBackgroundColor: disabledBg,
+            foregroundColor: enabledFg,
+            disabledForegroundColor: disabledFg,
             minimumSize: const Size.fromHeight(52),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),

@@ -139,8 +139,11 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.check_circle_rounded,
-                  color: Colors.white, size: 20),
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -161,12 +164,13 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dialogBg = isDark ? const Color(0xFF17152D) : Colors.white;
-    final cardBg = isDark ? const Color(0xFF1E1B38) : AppColors.surface;
-    final cardBorder = isDark ? const Color(0xFF322E58) : AppColors.border;
-    final textColor = isDark ? const Color(0xFFF8F7FC) : AppColors.text;
-    final secondaryTextColor =
-        isDark ? const Color(0xFFA5A3BE) : AppColors.textSecondary;
+    final dialogBg = isDark ? AppColors.darkSurface : Colors.white;
+    final cardBg = isDark ? AppColors.darkSurfaceCard : AppColors.surface;
+    final cardBorder = isDark ? AppColors.darkBorder : AppColors.border;
+    final textColor = isDark ? AppColors.darkTextPrimary : AppColors.text;
+    final secondaryTextColor = isDark
+        ? AppColors.darkTextSecondary
+        : AppColors.textSecondary;
 
     final targetUrl = _computeTargetUrl();
     final isCurrentlyActive = _currentlyActiveUrl == targetUrl;
@@ -194,11 +198,13 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                           : AppColors.primarySoft,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(Icons.dns_rounded,
-                        color: isDark
-                            ? const Color(0xFFB39DDB)
-                            : AppColors.primary,
-                        size: 22),
+                    child: Icon(
+                      Icons.dns_rounded,
+                      color: isDark
+                          ? const Color(0xFFB39DDB)
+                          : AppColors.primary,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -225,8 +231,11 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close_rounded,
-                        color: secondaryTextColor, size: 20),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: secondaryTextColor,
+                      size: 20,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -235,8 +244,10 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
 
               // Active Mode Indicator
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: cardBg,
                   borderRadius: BorderRadius.circular(12),
@@ -252,8 +263,8 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                       color: isCurrentlyActive
                           ? AppColors.success
                           : (isDark
-                              ? const Color(0xFFB39DDB)
-                              : AppColors.primary),
+                                ? const Color(0xFFB39DDB)
+                                : AppColors.primary),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -270,8 +281,8 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                               color: isCurrentlyActive
                                   ? AppColors.success
                                   : (isDark
-                                      ? const Color(0xFFB39DDB)
-                                      : AppColors.primary),
+                                        ? const Color(0xFFB39DDB)
+                                        : AppColors.primary),
                             ),
                           ),
                           Text(
@@ -346,8 +357,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
               if (_selectedMode == ConnectionMode.production) ...[
                 _buildModeInstructionCard(
                   title: 'Render Cloud Backend (Production)',
-                  description:
-                      'Direct HTTPS connection to the live Render deployment.\nPostgreSQL Database • Multi-User Isolation • Cloud Vault Synchronized.',
+                  description: 'Direct HTTPS connection to the live Render deployment.\nPostgreSQL Database • Multi-User Isolation • Cloud Vault Synchronized.',
                   commandToCopy: null,
                   icon: Icons.cloud_done_rounded,
                   isDark: isDark,
@@ -355,8 +365,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
               ] else if (_selectedMode == ConnectionMode.usb) ...[
                 _buildModeInstructionCard(
                   title: 'USB Cable Connection (Fastest & Most Reliable)',
-                  description:
-                      'Requires USB debugging enabled on your OnePlus phone.\nRun this command once on your PC terminal:',
+                  description: 'Requires USB debugging enabled on your OnePlus phone.\nRun this command once on your PC terminal:',
                   commandToCopy: 'adb reverse tcp:5000 tcp:5000',
                   icon: Icons.cable_rounded,
                   isDark: isDark,
@@ -380,11 +389,13 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.wifi_rounded,
-                              size: 16,
-                              color: isDark
-                                  ? const Color(0xFFB39DDB)
-                                  : AppColors.primary),
+                          Icon(
+                            Icons.wifi_rounded,
+                            size: 16,
+                            color: isDark
+                                ? const Color(0xFFB39DDB)
+                                : AppColors.primary,
+                          ),
                           const SizedBox(width: 6),
                           Text(
                             'Host PC LAN IP Address',
@@ -425,7 +436,10 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                           ),
                           suffixIcon: IconButton(
                             tooltip: 'Reset to default PC IP',
-                            icon: const Icon(Icons.restart_alt_rounded, size: 20),
+                            icon: const Icon(
+                              Icons.restart_alt_rounded,
+                              size: 20,
+                            ),
                             onPressed: () {
                               _wifiIpController.text =
                                   ApiConfig.wifiDefaultHostIp;
@@ -435,7 +449,9 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                             },
                           ),
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 12),
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide(color: cardBorder),
@@ -466,8 +482,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
               ] else if (_selectedMode == ConnectionMode.emulator) ...[
                 _buildModeInstructionCard(
                   title: 'Android Studio Emulator (10.0.2.2)',
-                  description:
-                      'Routes traffic through the Android emulator virtual gateway to port 5000 on your host PC.',
+                  description: 'Routes traffic through the Android emulator virtual gateway to port 5000 on your host PC.',
                   icon: Icons.developer_mode_rounded,
                   isDark: isDark,
                 ),
@@ -502,8 +517,11 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                         fillColor: isDark
                             ? const Color(0xFF141226)
                             : Colors.white,
-                        prefixIcon: Icon(Icons.link_rounded,
-                            size: 18, color: secondaryTextColor),
+                        prefixIcon: Icon(
+                          Icons.link_rounded,
+                          size: 18,
+                          color: secondaryTextColor,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
                           borderSide: BorderSide(color: cardBorder),
@@ -532,11 +550,11 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                   decoration: BoxDecoration(
                     color: _healthResult!.isHealthy
                         ? (isDark
-                            ? const Color(0xFF122E22)
-                            : AppColors.successSoft)
+                              ? const Color(0xFF122E22)
+                              : AppColors.successSoft)
                         : (isDark
-                            ? const Color(0xFF33161C)
-                            : AppColors.errorSoft),
+                              ? const Color(0xFF33161C)
+                              : AppColors.errorSoft),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: _healthResult!.isHealthy
@@ -565,7 +583,8 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                             child: Text(
                               _healthResult!.isHealthy
                                   ? 'Connected Successfully (HTTP 200)'
-                                  : (_healthResult!.failureTitle ?? 'Connection Failed'),
+                                  : (_healthResult!.failureTitle ??
+                                        'Connection Failed'),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -578,7 +597,9 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                           if (_healthResult!.responseTimeMs != null)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(0xFF1E1B38)
@@ -645,11 +666,11 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                           fontSize: 12,
                           color: _healthResult!.isHealthy
                               ? (isDark
-                                  ? const Color(0xFF6EE7B7)
-                                  : AppColors.success)
+                                    ? const Color(0xFF6EE7B7)
+                                    : AppColors.success)
                               : (isDark
-                                  ? const Color(0xFFFCA5A5)
-                                  : AppColors.error),
+                                    ? const Color(0xFFFCA5A5)
+                                    : AppColors.error),
                           height: 1.3,
                         ),
                       ),
@@ -685,11 +706,13 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                             children: [
                               Row(
                                 children: [
-                                  Icon(Icons.build_rounded,
-                                      size: 14,
-                                      color: isDark
-                                          ? const Color(0xFFFCA5A5)
-                                          : const Color(0xFFC2410C)),
+                                  Icon(
+                                    Icons.build_rounded,
+                                    size: 14,
+                                    color: isDark
+                                        ? const Color(0xFFFCA5A5)
+                                        : const Color(0xFFC2410C),
+                                  ),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Troubleshooting & Resolution:',
@@ -767,9 +790,10 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                       label: Text(
                         _testingConnection
                             ? 'Testing...'
-                            : (_healthResult != null && !_healthResult!.isHealthy
-                                ? context.l10n.retryConnection
-                                : context.l10n.testConnection),
+                            : (_healthResult != null &&
+                                      !_healthResult!.isHealthy
+                                  ? context.l10n.retryConnection
+                                  : context.l10n.testConnection),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -810,10 +834,11 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
     required bool isDark,
   }) {
     final isSelected = _selectedMode == mode;
-    final unselectedBg = isDark ? const Color(0xFF242044) : AppColors.surface;
-    final unselectedBorder = isDark ? const Color(0xFF3B3568) : AppColors.border;
-    final unselectedText =
-        isDark ? const Color(0xFFF8F7FC) : AppColors.text;
+    final unselectedBg = isDark
+        ? AppColors.darkSecondaryCard
+        : AppColors.surface;
+    final unselectedBorder = isDark ? AppColors.darkBorder : AppColors.border;
+    final unselectedText = isDark ? AppColors.darkTextPrimary : AppColors.text;
 
     return ChoiceChip(
       selected: isSelected,
@@ -860,8 +885,9 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
         ? const Color(0xFF3B3568)
         : AppColors.primary.withValues(alpha: 0.15);
     final titleColor = isDark ? const Color(0xFFD1C4E9) : AppColors.primary;
-    final descColor =
-        isDark ? const Color(0xFFA5A3BE) : AppColors.textSecondary;
+    final descColor = isDark
+        ? const Color(0xFFA5A3BE)
+        : AppColors.textSecondary;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -892,11 +918,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
           const SizedBox(height: 6),
           Text(
             description,
-            style: TextStyle(
-              fontSize: 11,
-              color: descColor,
-              height: 1.3,
-            ),
+            style: TextStyle(fontSize: 11, color: descColor, height: 1.3),
           ),
           if (commandToCopy != null) ...[
             const SizedBox(height: 8),
@@ -932,8 +954,11 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                         ),
                       );
                     },
-                    child: const Icon(Icons.copy_rounded,
-                        size: 14, color: Colors.white70),
+                    child: const Icon(
+                      Icons.copy_rounded,
+                      size: 14,
+                      color: Colors.white70,
+                    ),
                   ),
                 ],
               ),

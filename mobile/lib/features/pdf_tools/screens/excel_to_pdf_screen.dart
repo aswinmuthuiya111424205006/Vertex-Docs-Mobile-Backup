@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -19,11 +20,7 @@ class ExcelToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const ExcelToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const ExcelToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<ExcelToPdfScreen> createState() => _ExcelToPdfScreenState();
@@ -44,7 +41,10 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Spreadsheet.xlsx');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Spreadsheet.xlsx',
+      );
     }
   }
 
@@ -80,7 +80,12 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
     });
 
     try {
-      final title = _fileName?.replaceAll(RegExp(r'\.(xlsx|xls)$', caseSensitive: false), '') ?? 'Spreadsheet';
+      final title =
+          _fileName?.replaceAll(
+            RegExp(r'\.(xlsx|xls)$', caseSensitive: false),
+            '',
+          ) ??
+          'Spreadsheet';
 
       setState(() {
         _processingStep = 'Formatting spreadsheet rows and columns into PDF...';
@@ -107,7 +112,8 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Excel to PDF Converted',
-          customNote: 'Worksheet tables exported to PDF (${_orientation.toUpperCase()})',
+          customNote:
+              'Worksheet tables exported to PDF (${_orientation.toUpperCase()})',
         );
       }
     } catch (e) {
@@ -123,7 +129,7 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Excel to PDF',
         subtitle: 'Convert XLSX & XLS workbooks into styled PDF',
@@ -134,7 +140,8 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
               icon: Icons.picture_as_pdf_rounded,
               onPressed: !_isProcessing ? _executeConversion : null,
               isLoading: _isProcessing,
-              summaryText: 'Excel Workbook • ${_orientation.toUpperCase()} • ${FileUtils.formatBytes(_fileSize)}',
+              summaryText:
+                  'Excel Workbook • ${_orientation.toUpperCase()} • ${FileUtils.formatBytes(_fileSize)}',
             )
           : null,
       body: Stack(
@@ -151,7 +158,11 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                     subtitle: 'Transform Microsoft Excel workbooks (.xlsx, .xls) into professional PDF reports with formatted data tables.',
                     primaryButtonLabel: 'Select Excel Spreadsheet',
                     onSelectPressed: _pickSpreadsheet,
-                    highlightPills: const ['XLSX & XLS Support', 'Auto-Fit Columns', 'Landscape & Portrait'],
+                    highlightPills: const [
+                      'XLSX & XLS Support',
+                      'Auto-Fit Columns',
+                      'Landscape & Portrait',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -187,21 +198,29 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceCardColor(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                       boxShadow: AppColors.subtleShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.tune_rounded, size: 18, color: AppColors.primary),
+                            Icon(
+                              Icons.tune_rounded,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
                             SizedBox(width: 8),
                             Text(
                               'Sheet Layout Settings',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14.5,
+                                color: AppColors.textColor(context),
+                              ),
                             ),
                           ],
                         ),
@@ -210,27 +229,39 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                           children: [
                             Expanded(
                               child: InkWell(
-                                onTap: () => setState(() => _orientation = 'landscape'),
+                                onTap: () =>
+                                    setState(() => _orientation = 'landscape'),
                                 borderRadius: BorderRadius.circular(12),
                                 child: Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: _orientation == 'landscape' ? AppColors.lightPurple : AppColors.background,
+                                    color: _orientation == 'landscape'
+                                        ? AppColors.lightPurple
+                                        : AppColors.background,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: _orientation == 'landscape' ? AppColors.primary : AppColors.border,
-                                      width: _orientation == 'landscape' ? 1.5 : 1.0,
+                                      color: _orientation == 'landscape'
+                                          ? AppColors.primary
+                                          : AppColors.borderColor(context),
+                                      width: _orientation == 'landscape'
+                                          ? 1.5
+                                          : 1.0,
                                     ),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
                                           Icon(
                                             Icons.crop_landscape_rounded,
                                             size: 18,
-                                            color: _orientation == 'landscape' ? AppColors.primary : AppColors.textSecondary,
+                                            color: _orientation == 'landscape'
+                                                ? AppColors.primary
+                                                : AppColors.textSecondaryColor(
+                                                    context,
+                                                  ),
                                           ),
                                           const SizedBox(width: 6),
                                           Text(
@@ -238,15 +269,24 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
-                                              color: _orientation == 'landscape' ? AppColors.primary : AppColors.text,
+                                              color: _orientation == 'landscape'
+                                                  ? AppColors.primary
+                                                  : AppColors.textColor(
+                                                      context,
+                                                    ),
                                             ),
                                           ),
                                         ],
                                       ),
                                       const SizedBox(height: 4),
-                                      const Text(
+                                      Text(
                                         'Recommended for wide tables',
-                                        style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: AppColors.textSecondaryColor(
+                                            context,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -256,27 +296,39 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: InkWell(
-                                onTap: () => setState(() => _orientation = 'portrait'),
+                                onTap: () =>
+                                    setState(() => _orientation = 'portrait'),
                                 borderRadius: BorderRadius.circular(12),
                                 child: Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: _orientation == 'portrait' ? AppColors.lightPurple : AppColors.background,
+                                    color: _orientation == 'portrait'
+                                        ? AppColors.lightPurple
+                                        : AppColors.background,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: _orientation == 'portrait' ? AppColors.primary : AppColors.border,
-                                      width: _orientation == 'portrait' ? 1.5 : 1.0,
+                                      color: _orientation == 'portrait'
+                                          ? AppColors.primary
+                                          : AppColors.borderColor(context),
+                                      width: _orientation == 'portrait'
+                                          ? 1.5
+                                          : 1.0,
                                     ),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
                                           Icon(
                                             Icons.crop_portrait_rounded,
                                             size: 18,
-                                            color: _orientation == 'portrait' ? AppColors.primary : AppColors.textSecondary,
+                                            color: _orientation == 'portrait'
+                                                ? AppColors.primary
+                                                : AppColors.textSecondaryColor(
+                                                    context,
+                                                  ),
                                           ),
                                           const SizedBox(width: 6),
                                           Text(
@@ -284,15 +336,24 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
-                                              color: _orientation == 'portrait' ? AppColors.primary : AppColors.text,
+                                              color: _orientation == 'portrait'
+                                                  ? AppColors.primary
+                                                  : AppColors.textColor(
+                                                      context,
+                                                    ),
                                             ),
                                           ),
                                         ],
                                       ),
                                       const SizedBox(height: 4),
-                                      const Text(
+                                      Text(
                                         'Best for vertical lists',
-                                        style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: AppColors.textSecondaryColor(
+                                            context,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -304,8 +365,20 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                         const Divider(height: 20),
                         SwitchListTile.adaptive(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Fit Table to Page Width', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                          subtitle: const Text('Scales columns to avoid horizontal clipping', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                          title: const Text(
+                            'Fit Table to Page Width',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Scales columns to avoid horizontal clipping',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondaryColor(context),
+                            ),
+                          ),
                           value: _fitToPage,
                           activeTrackColor: AppColors.primary,
                           onChanged: (v) => setState(() => _fitToPage = v),
@@ -324,7 +397,10 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],

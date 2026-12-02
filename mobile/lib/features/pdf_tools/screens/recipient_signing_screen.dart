@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../models/signature_request_models.dart';
 import '../services/signature_request_service.dart';
@@ -26,7 +27,8 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
   final Map<String, String> _fieldValues = {};
   final List<Offset?> _signaturePoints = [];
   bool _isDeclining = false;
-  final TextEditingController _declineReasonController = TextEditingController();
+  final TextEditingController _declineReasonController =
+      TextEditingController();
   bool _isSubmitting = false;
 
   @override
@@ -42,7 +44,9 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
     });
 
     try {
-      final ctx = await SignatureRequestService.getSigningContext(widget.tokenHash);
+      final ctx = await SignatureRequestService.getSigningContext(
+        widget.tokenHash,
+      );
       setState(() {
         _context = ctx;
         _isLoading = false;
@@ -51,7 +55,11 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
           if (f.fieldType == SignatureFieldType.name) {
             _fieldValues[f.id] = ctx.recipient.name;
           } else if (f.fieldType == SignatureFieldType.date) {
-            _fieldValues[f.id] = DateTime.now().toLocal().toString().split(' ').first;
+            _fieldValues[f.id] = DateTime.now()
+                .toLocal()
+                .toString()
+                .split(' ')
+                .first;
           }
         }
       });
@@ -68,12 +76,18 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
 
     // Check if signature points are drawn if any signature field is present
     final hasSigField = _context!.fields.any(
-      (f) => f.fieldType == SignatureFieldType.signature || f.fieldType == SignatureFieldType.initials,
+      (f) =>
+          f.fieldType == SignatureFieldType.signature ||
+          f.fieldType == SignatureFieldType.initials,
     );
 
     if (hasSigField && _signaturePoints.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please draw your digital signature before submitting.')),
+        const SnackBar(
+          content: Text(
+            'Please draw your digital signature before submitting.',
+          ),
+        ),
       );
       return;
     }
@@ -82,11 +96,14 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
 
     try {
       // Mock / simple base64 PNG data or coordinate record
-      final sigData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      final sigData =
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
       final List<Map<String, String>> fvList = [];
       for (final f in _context!.fields) {
-        final val = _fieldValues[f.id] ?? (f.fieldType == SignatureFieldType.signature ? sigData : '');
+        final val =
+            _fieldValues[f.id] ??
+            (f.fieldType == SignatureFieldType.signature ? sigData : '');
         fvList.add({'fieldId': f.id, 'value': val});
       }
 
@@ -103,7 +120,9 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
             context: context,
             barrierDismissible: false,
             builder: (ctx) => AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: const Row(
                 children: [
                   Icon(Icons.check_circle, color: Color(0xFF10B981), size: 28),
@@ -122,9 +141,14 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  child: const Text('Done', style: TextStyle(color: Colors.white)),
+                  child: const Text(
+                    'Done',
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ],
             ),
@@ -134,9 +158,8 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSubmitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Submission failed: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Submission failed: $e')));
       }
     }
   }
@@ -164,9 +187,8 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSubmitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -174,7 +196,7 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Review & Sign Document',
         subtitle: widget.initialDocumentTitle ?? 'Verified Recipient Signing',
@@ -182,8 +204,8 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? _buildErrorView()
-              : _buildSigningForm(),
+          ? _buildErrorView()
+          : _buildSigningForm(),
     );
   }
 
@@ -196,15 +218,22 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
           children: [
             const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 56),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Signing Link Unavailable',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               _errorMessage ?? 'The document link has expired or was revoked.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: Color(0xFF64748B)),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
             const SizedBox(height: 24),
             OutlinedButton(
@@ -230,9 +259,9 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: AppColors.borderColor(context)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.03),
@@ -249,10 +278,15 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
+                        color: AppColors.primaryColor(context)
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.description, color: AppColors.primary, size: 24),
+                      child: Icon(
+                        Icons.description,
+                        color: AppColors.primaryColor(context),
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -261,11 +295,18 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                         children: [
                           Text(
                             ctx.title,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F172A)),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: AppColors.textColor(context),
+                            ),
                           ),
                           Text(
                             'Recipient: ${ctx.recipient.name} (${ctx.recipient.email})',
-                            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondaryColor(context),
+                            ),
                           ),
                         ],
                       ),
@@ -277,13 +318,17 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.secondaryCardColor(context),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: AppColors.borderColor(context)),
                     ),
                     child: Text(
                       '"${ctx.message}"',
-                      style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: Color(0xFF334155)),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontStyle: FontStyle.italic,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
                     ),
                   ),
                 ],
@@ -307,7 +352,11 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                   Expanded(
                     child: Text(
                       'You have already signed this document. A copy has been dispatched to the document sender.',
-                      style: TextStyle(color: Color(0xFF065F46), fontWeight: FontWeight.w600, fontSize: 13),
+                      style: TextStyle(
+                        color: Color(0xFF065F46),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -315,9 +364,13 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
             ),
           ] else ...[
             // Assigned Fields Form
-            const Text(
+            Text(
               'Assigned Fields',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 10),
 
@@ -326,9 +379,9 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                 margin: const EdgeInsets.only(bottom: 14),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceCardColor(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: AppColors.borderColor(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -339,18 +392,27 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                           field.fieldType == SignatureFieldType.signature
                               ? Icons.draw
                               : field.fieldType == SignatureFieldType.date
-                                  ? Icons.calendar_today
-                                  : Icons.text_fields,
+                              ? Icons.calendar_today
+                              : Icons.text_fields,
                           size: 18,
                           color: AppColors.primary,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           '${field.fieldType.displayName} (Page ${field.pageIndex + 1})',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         if (field.isRequired)
-                          const Text(' *', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                          const Text(
+                            ' *',
+                            style: TextStyle(
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -362,13 +424,17 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                         width: double.infinity,
                         decoration: BoxDecoration(
                           color: const Color(0xFFF8FAFC),
-                          border: Border.all(color: const Color(0xFFCBD5E1), style: BorderStyle.solid),
+                          border: Border.all(
+                            color: const Color(0xFFCBD5E1),
+                            style: BorderStyle.solid,
+                          ),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: GestureDetector(
                           onPanUpdate: (details) {
                             setState(() {
-                              final renderBox = context.findRenderObject() as RenderBox?;
+                              final renderBox =
+                                  context.findRenderObject() as RenderBox?;
                               if (renderBox != null) {
                                 _signaturePoints.add(details.localPosition);
                               }
@@ -376,13 +442,18 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                           },
                           onPanEnd: (_) => _signaturePoints.add(null),
                           child: CustomPaint(
-                            painter: _SignaturePainter(points: _signaturePoints),
+                            painter: _SignaturePainter(
+                              points: _signaturePoints,
+                            ),
                             size: Size.infinite,
                             child: _signaturePoints.isEmpty
                                 ? const Center(
                                     child: Text(
                                       'Draw your signature here',
-                                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                                      style: TextStyle(
+                                        color: Color(0xFF94A3B8),
+                                        fontSize: 13,
+                                      ),
                                     ),
                                   )
                                 : null,
@@ -393,19 +464,30 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton.icon(
-                          onPressed: () => setState(() => _signaturePoints.clear()),
+                          onPressed: () =>
+                              setState(() => _signaturePoints.clear()),
                           icon: const Icon(Icons.clear, size: 16),
-                          label: const Text('Clear Signature', style: TextStyle(fontSize: 12)),
+                          label: const Text(
+                            'Clear Signature',
+                            style: TextStyle(fontSize: 12),
+                          ),
                         ),
                       ),
                     ] else ...[
                       TextField(
-                        controller: TextEditingController(text: _fieldValues[field.id] ?? ''),
+                        controller: TextEditingController(
+                          text: _fieldValues[field.id] ?? '',
+                        ),
                         onChanged: (v) => _fieldValues[field.id] = v,
                         decoration: InputDecoration(
                           hintText: 'Enter ${field.fieldType.displayName}',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
                         ),
                       ),
                     ],
@@ -422,17 +504,26 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               child: _isSubmitting
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
                     )
                   : const Text(
                       'Sign & Complete Document',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
             ),
             const SizedBox(height: 12),
@@ -442,7 +533,10 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
               onPressed: () => setState(() => _isDeclining = !_isDeclining),
               child: Text(
                 _isDeclining ? 'Cancel Decline' : 'Decline to Sign',
-                style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  color: Color(0xFFEF4444),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
 
@@ -460,7 +554,11 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                   children: [
                     const Text(
                       'Reason for declining:',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF991B1B)),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: Color(0xFF991B1B),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     TextField(
@@ -468,7 +566,9 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                       maxLines: 2,
                       decoration: InputDecoration(
                         hintText: 'Provide details why you cannot sign this document...',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         fillColor: Colors.white,
                         filled: true,
                       ),
@@ -478,9 +578,14 @@ class _RecipientSigningScreenState extends State<RecipientSigningScreen> {
                       onPressed: _isSubmitting ? null : _declineSignature,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFEF4444),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
-                      child: const Text('Confirm Decline', style: TextStyle(color: Colors.white)),
+                      child: const Text(
+                        'Confirm Decline',
+                        style: TextStyle(color: Colors.white),
+                      ),
                     ),
                   ],
                 ),

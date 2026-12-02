@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 
 /// Reusable Dark Navy App Bar matching the Vertex Docs design specification.
@@ -20,7 +21,8 @@ class ToolAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => Size.fromHeight(subtitle != null ? 64 : kToolbarHeight);
+  Size get preferredSize =>
+      Size.fromHeight(subtitle != null ? 64 : kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,8 @@ class ToolAppBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: isDark ? AppColors.darkSurface : AppColors.forestGreen,
       elevation: 0,
       iconTheme: const IconThemeData(color: Colors.white),
-      leading: leading ??
+      leading:
+          leading ??
           IconButton(
             icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
             tooltip: 'Back',

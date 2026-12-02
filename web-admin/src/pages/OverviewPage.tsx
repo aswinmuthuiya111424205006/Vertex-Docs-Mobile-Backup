@@ -19,7 +19,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { apiRequest, getApiBase, getStoredTokens } from "../api/client";
+import { apiRequest, getApiBase } from "../api/client";
 import {
   EmptyState,
   ErrorBanner,
@@ -54,25 +54,56 @@ export const OverviewPage: React.FC = () => {
     void load(days);
   }, [days]);
 
-  // Real-time SSE updates when viewing default 30-day window
+  // Real-time SSE updates using single-use short-lived ticket (no JWT in URL)
   useEffect(() => {
-    const { accessToken } = getStoredTokens();
-    if (!accessToken || days !== 30 || typeof EventSource === "undefined") return;
-    const es = new EventSource(`${getApiBase()}/admin/stream?token=${encodeURIComponent(accessToken)}`);
-    es.addEventListener("snapshot", (ev: MessageEvent) => {
+    if (days !== 30 || typeof EventSource === "undefined") return;
+
+    let disposed = false;
+    let es: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const connect = async () => {
+      if (disposed) return;
       try {
-        const parsed = JSON.parse(ev.data);
-        if (parsed?.overview) {
-          setData(parsed.overview);
-          setLiveConnected(true);
-        }
+        const res = await apiRequest<{ data: { ticket: string } }>("/admin/stream-ticket", {
+          method: "POST",
+        });
+        const ticket = res?.data?.ticket;
+        if (disposed || !ticket) return;
+
+        es = new EventSource(`${getApiBase()}/admin/stream?ticket=${encodeURIComponent(ticket)}`);
+        es.addEventListener("snapshot", (ev: MessageEvent) => {
+          try {
+            const parsed = JSON.parse(ev.data);
+            if (parsed?.overview) {
+              setData(parsed.overview);
+              setLiveConnected(true);
+            }
+          } catch {
+            // Ignore malformed tick
+          }
+        });
+        es.onerror = () => {
+          setLiveConnected(false);
+          es?.close();
+          es = null;
+          if (!disposed) {
+            reconnectTimer = setTimeout(() => {
+              void connect();
+            }, 5000);
+          }
+        };
       } catch {
-        // Ignore malformed tick
+        setLiveConnected(false);
       }
-    });
-    es.onerror = () => setLiveConnected(false);
+    };
+
+    void connect();
+
     return () => {
-      es.close();
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      es?.close();
       setLiveConnected(false);
     };
   }, [days]);

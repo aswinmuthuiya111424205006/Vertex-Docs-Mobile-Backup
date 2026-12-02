@@ -41,7 +41,8 @@ class MultiDocumentResultSheet extends StatelessWidget {
       operationName: title,
       successTitle: title,
       successDescription: subtitle,
-      customMetrics: (executionTelemetry != null && executionTelemetry.isNotEmpty)
+      customMetrics:
+          (executionTelemetry != null && executionTelemetry.isNotEmpty)
           ? {'Details': executionTelemetry}
           : null,
       onReturnToTools: onDone,

@@ -26,11 +26,7 @@ class SplitPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const SplitPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const SplitPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<SplitPdfScreen> createState() => _SplitPdfScreenState();
@@ -203,11 +199,15 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
     setState(() {
       _strategy = strategy;
       if (strategy == SplitStrategy.everyPage) {
-        _pageCards = _pageCards.map((c) => c.copyWith(isSelected: true)).toList();
+        _pageCards = _pageCards
+            .map((c) => c.copyWith(isSelected: true))
+            .toList();
       } else if (strategy == SplitStrategy.customRanges) {
         _updateRangeSelection();
       } else if (strategy == SplitStrategy.selectedPages) {
-        _pageCards = _pageCards.map((c) => c.copyWith(isSelected: false)).toList();
+        _pageCards = _pageCards
+            .map((c) => c.copyWith(isSelected: false))
+            .toList();
       }
     });
   }
@@ -260,7 +260,8 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
     if (plannedChunks.isEmpty) {
       setState(() {
         if (_strategy == SplitStrategy.customRanges) {
-          _errorMessage = 'Please specify valid page ranges (e.g. "1-2, 3-$_pageCount").';
+          _errorMessage =
+              'Please specify valid page ranges (e.g. "1-2, 3-$_pageCount").';
         } else if (_strategy == SplitStrategy.selectedPages) {
           _errorMessage = 'Please select at least 1 page to split.';
         } else {
@@ -318,7 +319,8 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
     MultiDocumentResultSheet.show(
       context,
       title: 'Split Complete!',
-      subtitle: '${result.documents.length} parts saved privately to your Local Vault.',
+      subtitle:
+          '${result.documents.length} parts saved privately to your Local Vault.',
       documents: result.documents,
       executionTelemetry: 'Generated in ${result.telemetry.formattedDuration}',
       onDone: () => Navigator.of(context).pop(),
@@ -330,7 +332,7 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
     final plannedChunks = _getPlannedChunks();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Split PDF',
         actions: [
@@ -396,13 +398,13 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
                     ? DocumentPickerHeroCard(
                         icon: Icons.call_split_rounded,
                         title: 'Split PDF Document',
-                        subtitle:
-                            'Separate pages into individual documents, custom page intervals, or specific page ranges.',
+                        subtitle: 'Separate pages into individual documents, custom page intervals, or specific page ranges.',
                         primaryButtonLabel: 'Select PDF Document',
                         onSelectPressed: _pickFile,
                         onVaultPressed: () async {
-                          final docs =
-                              await LocalVaultPdfPickerModal.show(context);
+                          final docs = await LocalVaultPdfPickerModal.show(
+                            context,
+                          );
                           if (docs != null &&
                               docs.isNotEmpty &&
                               docs.first.storagePath != null) {
@@ -529,15 +531,15 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
             boxShadow: AppColors.subtleShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
                   Icon(Icons.tune_rounded, size: 18, color: AppColors.primary),
                   SizedBox(width: 8),
@@ -546,7 +548,7 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.text,
+                      color: AppColors.textColor(context),
                     ),
                   ),
                 ],
@@ -587,52 +589,58 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceMuted,
+                    color: AppColors.surfaceMutedColor(context),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     'Creates $_pageCount single-page PDF files, one for each page of the document.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryColor(context),
                     ),
                   ),
                 )
               else if (_strategy == SplitStrategy.customRanges) ...[
                 TextField(
+                  style: TextStyle(color: AppColors.textColor(context)),
                   controller: _rangesController,
                   onChanged: (_) => _updateRangeSelection(),
                   decoration: InputDecoration(
                     labelText: 'Page Ranges (1-$_pageCount)',
                     hintText: 'e.g. 1-2, 3-$_pageCount',
-                    prefixIcon: const Icon(Icons.edit_calendar_rounded, size: 20),
+                    prefixIcon: const Icon(
+                      Icons.edit_calendar_rounded,
+                      size: 20,
+                    ),
                     filled: true,
-                    fillColor: AppColors.surfaceMuted,
+                    fillColor: AppColors.inputFillColor(context),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: BorderSide(
+                        color: AppColors.borderColor(context),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Separate ranges with commas. Example: "1-2, 3-5, 6".',
                   style: TextStyle(
                     fontSize: 11,
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryColor(context),
                   ),
                 ),
               ] else if (_strategy == SplitStrategy.fixedInterval) ...[
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Split every N pages:',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.text,
+                          color: AppColors.textColor(context),
                         ),
                       ),
                     ),
@@ -685,9 +693,9 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
               boxShadow: AppColors.subtleShadow,
             ),
             child: Column(
@@ -698,10 +706,10 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
                   children: [
                     Text(
                       'Planned Parts (${plannedChunks.length})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.text,
+                        color: AppColors.textColor(context),
                       ),
                     ),
                     const Icon(
@@ -741,18 +749,18 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
                             plan.suggestedFileName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.text,
+                              color: AppColors.textColor(context),
                             ),
                           ),
                         ),
                         Text(
                           plan.pageRangeDescription,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                           ),
                         ),
                       ],
@@ -778,13 +786,14 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
         ],
 
         // Page Thumbnail Grid (if interactive selection mode or preview)
-        if (_strategy == SplitStrategy.selectedPages && _pageCards.isNotEmpty) ...[
+        if (_strategy == SplitStrategy.selectedPages &&
+            _pageCards.isNotEmpty) ...[
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -792,12 +801,12 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Tap Pages to Extract',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.text,
+                        color: AppColors.textColor(context),
                       ),
                     ),
                     TextButton(
@@ -856,15 +865,17 @@ class _SplitPdfScreenState extends State<SplitPdfScreen> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-          color: isSelected ? Colors.white : AppColors.text,
+          color: isSelected ? Colors.white : AppColors.textColor(context),
         ),
       ),
       selectedColor: AppColors.primary,
-      backgroundColor: AppColors.surfaceMuted,
+      backgroundColor: AppColors.surfaceMutedColor(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: isSelected ? AppColors.primary : AppColors.border,
+          color: isSelected
+              ? AppColors.primary
+              : AppColors.borderColor(context),
         ),
       ),
     );

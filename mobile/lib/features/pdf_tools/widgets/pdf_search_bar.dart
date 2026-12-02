@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/jm_editor_theme.dart';
 
@@ -31,7 +32,9 @@ class PdfSearchBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.surfaceColor(context),
-        border: Border(bottom: BorderSide(color: AppColors.borderColor(context))),
+        border: Border(
+          bottom: BorderSide(color: AppColors.borderColor(context)),
+        ),
       ),
       child: Row(
         children: [
@@ -45,7 +48,10 @@ class PdfSearchBar extends StatelessWidget {
             child: TextField(
               controller: controller,
               autofocus: true,
-              style: TextStyle(fontSize: 13, color: AppColors.textColor(context)),
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textColor(context),
+              ),
               decoration: InputDecoration(
                 hintText: 'Search text in document...',
                 hintStyle: TextStyle(
@@ -67,7 +73,11 @@ class PdfSearchBar extends StatelessWidget {
               totalMatches > 0
                   ? '${currentMatchIndex + 1} of $totalMatches'
                   : '0 found',
-              style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 11,
+                color: JmEditorTheme.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(width: 6),
             IconButton(

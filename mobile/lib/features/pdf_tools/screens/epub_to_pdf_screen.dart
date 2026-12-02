@@ -20,11 +20,7 @@ class EpubToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const EpubToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const EpubToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<EpubToPdfScreen> createState() => _EpubToPdfScreenState();
@@ -74,9 +70,9 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to pick EPUB file: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to pick EPUB file: $e')));
       }
     }
   }
@@ -140,7 +136,7 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'EPUB to PDF',
         subtitle: 'Digital book to printable PDF',
@@ -148,7 +144,12 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+            padding: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 120,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -170,7 +171,10 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
                     onChangeFile: _pickFile,
                   ),
                   const SizedBox(height: 16),
-                  if (_result != null) _buildResultCard() else _buildSettingsCard(),
+                  if (_result != null)
+                    _buildResultCard()
+                  else
+                    _buildSettingsCard(),
                 ],
               ],
             ),
@@ -198,9 +202,9 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,7 +218,7 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textColor(context),
                 ),
               ),
             ],
@@ -225,8 +229,20 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Reading Font Size', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-              Text('${_fontSize.toStringAsFixed(0)} pt', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+              Text(
+                'Reading Font Size',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textColor(context),
+                ),
+              ),
+              Text(
+                '${_fontSize.toStringAsFixed(0)} pt',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
             ],
           ),
           Slider(
@@ -239,17 +255,31 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
           ),
           const SizedBox(height: 12),
 
-          Text('Page Sizing', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+          Text(
+            'Page Sizing',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
+          ),
           const SizedBox(height: 6),
           Row(
             children: [
-              _buildChoiceChip('A4 Standard', _pageSize == DocumentPageSizePreset.a4, () {
-                setState(() => _pageSize = DocumentPageSizePreset.a4);
-              }),
+              _buildChoiceChip(
+                'A4 Standard',
+                _pageSize == DocumentPageSizePreset.a4,
+                () {
+                  setState(() => _pageSize = DocumentPageSizePreset.a4);
+                },
+              ),
               const SizedBox(width: 8),
-              _buildChoiceChip('Letter', _pageSize == DocumentPageSizePreset.letter, () {
-                setState(() => _pageSize = DocumentPageSizePreset.letter);
-              }),
+              _buildChoiceChip(
+                'Letter',
+                _pageSize == DocumentPageSizePreset.letter,
+                () {
+                  setState(() => _pageSize = DocumentPageSizePreset.letter);
+                },
+              ),
             ],
           ),
         ],
@@ -262,13 +292,15 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
       label: Text(label),
       selected: isSelected,
       selectedColor: AppColors.primary.withAlpha(40),
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceColor(context),
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : AppColors.textSecondary,
+        color: isSelected
+            ? AppColors.primary
+            : AppColors.textSecondaryColor(context),
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
       ),
       side: BorderSide(
-        color: isSelected ? AppColors.primary : AppColors.border,
+        color: isSelected ? AppColors.primary : AppColors.borderColor(context),
       ),
       onSelected: (_) => onTap(),
     );
@@ -278,26 +310,33 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primary.withAlpha(80)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 48),
+          const Icon(
+            Icons.check_circle_rounded,
+            color: Color(0xFF10B981),
+            size: 48,
+          ),
           const SizedBox(height: 12),
           Text(
             'Book Converted Successfully!',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             '${_result!.pageCount} pages generated • ${(_result!.sizeBytes / 1024).toStringAsFixed(1)} KB',
-            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondaryColor(context),
+            ),
           ),
           const SizedBox(height: 20),
           Row(
@@ -315,7 +354,9 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -338,7 +379,9 @@ class _EpubToPdfScreenState extends State<EpubToPdfScreen> {
                     foregroundColor: AppColors.primary,
                     side: BorderSide(color: AppColors.primary),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),

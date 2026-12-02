@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -53,14 +54,29 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFileA != null) {
-      _loadFile(widget.initialFileA!, widget.initialFileNameA ?? 'DocumentA.pdf', 'Local Vault', isA: true);
+      _loadFile(
+        widget.initialFileA!,
+        widget.initialFileNameA ?? 'DocumentA.pdf',
+        'Local Vault',
+        isA: true,
+      );
     }
     if (widget.initialFileB != null) {
-      _loadFile(widget.initialFileB!, widget.initialFileNameB ?? 'DocumentB.pdf', 'Local Vault', isA: false);
+      _loadFile(
+        widget.initialFileB!,
+        widget.initialFileNameB ?? 'DocumentB.pdf',
+        'Local Vault',
+        isA: false,
+      );
     }
   }
 
-  Future<void> _loadFile(File file, String name, String source, {required bool isA}) async {
+  Future<void> _loadFile(
+    File file,
+    String name,
+    String source, {
+    required bool isA,
+  }) async {
     final size = await file.length();
     final pages = await LocalPdfService.getPageCount(file);
     if (mounted) {
@@ -87,7 +103,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
   Future<void> _pickFile({required bool isA}) async {
     final choice = await PdfSourceSelectionSheet.show(
       context,
-      title: isA ? 'Select Baseline PDF (Doc A)' : 'Select Revision PDF (Doc B)',
+      title: isA
+          ? 'Select Baseline PDF (Doc A)'
+          : 'Select Revision PDF (Doc B)',
     );
     if (choice == null || !mounted) return;
 
@@ -113,7 +131,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
 
   Future<void> _runComparison() async {
     if (_fileA == null || _fileB == null) {
-      setState(() => _errorMessage = 'Please select both Baseline (Doc A) and Revision (Doc B) documents.');
+      setState(
+        () => _errorMessage = 'Please select both Baseline (Doc A) and Revision (Doc B) documents.',
+      );
       return;
     }
 
@@ -136,7 +156,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isComparing = false);
@@ -148,7 +170,8 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
 
     setState(() => _isExporting = true);
     try {
-      final outName = 'ComparisonReport_${DateTime.now().millisecondsSinceEpoch % 10000}';
+      final outName =
+          'ComparisonReport_${DateTime.now().millisecondsSinceEpoch % 10000}';
       final report = await LocalPdfService.generateComparisonReport(
         result: _compareResult!,
         docAName: _fileNameA ?? 'Document_A.pdf',
@@ -164,11 +187,14 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
         toolTitle: 'Comparison Report',
         document: report.document,
         pageCount: report.pageCount,
-        customNote: 'Formal PDF comparison report generated and saved to Local Vault.',
+        customNote:
+            'Formal PDF comparison report generated and saved to Local Vault.',
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isExporting = false);
@@ -178,7 +204,7 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Compare PDF Documents',
         subtitle: 'Diff two documents side-by-side with similarity scoring',
@@ -223,12 +249,20 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -244,7 +278,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   elevation: 0,
                 ),
                 child: _isComparing
@@ -254,10 +290,19 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                           SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           ),
                           SizedBox(width: 12),
-                          Text('Diffing Page Tokens...', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'Diffing Page Tokens...',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       )
                     : const Row(
@@ -265,7 +310,13 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                         children: [
                           Icon(Icons.compare_arrows_rounded, size: 20),
                           SizedBox(width: 8),
-                          Text('Compare Documents', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            'Compare Documents',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       ),
               ),
@@ -292,9 +343,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,14 +360,21 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                 ),
                 child: Text(
                   title,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: badgeColor),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: badgeColor,
+                  ),
                 ),
               ),
               const Spacer(),
               TextButton.icon(
                 onPressed: onTap,
                 icon: const Icon(Icons.file_upload_outlined, size: 16),
-                label: Text(fileName == null ? 'Select PDF' : 'Change', style: const TextStyle(fontSize: 12)),
+                label: Text(
+                  fileName == null ? 'Select PDF' : 'Change',
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -324,7 +382,11 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
           if (fileName != null) ...[
             Text(
               fileName,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: AppColors.textColor(context),
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -333,14 +395,20 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
               children: [
                 Text(
                   '$pageCount ${pageCount == 1 ? "page" : "pages"} • ${(fileSize / 1024).toStringAsFixed(1)} KB • $sourceLabel',
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
                 ),
               ],
             ),
           ] else ...[
-            const Text(
+            Text(
               'No document selected yet',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
           ],
         ],
@@ -357,9 +425,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
           child: Column(
             children: [
@@ -369,9 +437,13 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Content Similarity',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondaryColor(context),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -379,13 +451,18 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
-                          color: res.isIdentical ? AppColors.success : AppColors.primary,
+                          color: res.isIdentical
+                              ? AppColors.success
+                              : AppColors.primary,
                         ),
                       ),
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: res.isIdentical
                           ? AppColors.success.withValues(alpha: 0.12)
@@ -396,9 +473,13 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          res.isIdentical ? Icons.check_circle_rounded : Icons.difference_rounded,
+                          res.isIdentical
+                              ? Icons.check_circle_rounded
+                              : Icons.difference_rounded,
                           size: 16,
-                          color: res.isIdentical ? AppColors.success : const Color(0xFFF59E0B),
+                          color: res.isIdentical
+                              ? AppColors.success
+                              : const Color(0xFFF59E0B),
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -406,7 +487,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: res.isIdentical ? AppColors.success : const Color(0xFFF59E0B),
+                            color: res.isIdentical
+                                ? AppColors.success
+                                : const Color(0xFFF59E0B),
                           ),
                         ),
                       ],
@@ -427,9 +510,22 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Additions (+)', style: TextStyle(fontSize: 11, color: AppColors.success, fontWeight: FontWeight.bold)),
+                          const Text(
+                            'Additions (+)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.success,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           const SizedBox(height: 2),
-                          Text('+${res.totalAdditions} words', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                          Text(
+                            '+${res.totalAdditions} words',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -445,9 +541,22 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Deletions (-)', style: TextStyle(fontSize: 11, color: AppColors.error, fontWeight: FontWeight.bold)),
+                          const Text(
+                            'Deletions (-)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.error,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           const SizedBox(height: 2),
-                          Text('-${res.totalDeletions} words', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                          Text(
+                            '-${res.totalDeletions} words',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -457,7 +566,11 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
               const SizedBox(height: 12),
               Text(
                 res.summary,
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondaryColor(context),
+                  height: 1.3,
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -473,7 +586,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     side: const BorderSide(color: AppColors.primary),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
@@ -483,9 +598,13 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
         const SizedBox(height: 20),
 
         // Page-by-page breakdown
-        const Text(
+        Text(
           'Page-by-Page Breakdown',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            color: AppColors.textColor(context),
+          ),
         ),
         const SizedBox(height: 10),
 
@@ -499,9 +618,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -510,11 +629,17 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                     children: [
                       Text(
                         'Page ${page.pageNumber}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
                       ),
                       const Spacer(),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: page.hasDifferences
                               ? AppColors.error.withValues(alpha: 0.1)
@@ -526,7 +651,9 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: page.hasDifferences ? AppColors.error : AppColors.success,
+                            color: page.hasDifferences
+                                ? AppColors.error
+                                : AppColors.success,
                           ),
                         ),
                       ),
@@ -535,18 +662,29 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                   const SizedBox(height: 6),
                   Text(
                     'Doc A: ${page.docAWordCount} words • Doc B: ${page.docBWordCount} words',
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
                   ),
                   if (page.isScannedA || page.isScannedB) ...[
                     const SizedBox(height: 4),
                     const Row(
                       children: [
-                        Icon(Icons.document_scanner_rounded, size: 14, color: Color(0xFFF59E0B)),
+                        Icon(
+                          Icons.document_scanner_rounded,
+                          size: 14,
+                          color: Color(0xFFF59E0B),
+                        ),
                         SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             'Scanned document page detected. OCR recommended for deep optical diffing.',
-                            style: TextStyle(fontSize: 10, color: Color(0xFFF59E0B), fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Color(0xFFF59E0B),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -559,12 +697,22 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                       runSpacing: 4,
                       children: page.additions.take(6).map((word) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.success.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text('+$word', style: const TextStyle(fontSize: 10, color: AppColors.success, fontWeight: FontWeight.bold)),
+                          child: Text(
+                            '+$word',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.success,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         );
                       }).toList(),
                     ),
@@ -576,12 +724,22 @@ class _ComparePdfScreenState extends State<ComparePdfScreen> {
                       runSpacing: 4,
                       children: page.deletions.take(6).map((word) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.error.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text('-$word', style: const TextStyle(fontSize: 10, color: AppColors.error, fontWeight: FontWeight.bold)),
+                          child: Text(
+                            '-$word',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.error,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         );
                       }).toList(),
                     ),

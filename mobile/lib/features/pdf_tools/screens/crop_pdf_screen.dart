@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,11 +22,7 @@ class CropPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const CropPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const CropPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<CropPdfScreen> createState() => _CropPdfScreenState();
@@ -55,7 +52,11 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -133,7 +134,10 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
     try {
       List<int>? targetPages;
       if (!_applyToAll && _rangeController.text.trim().isNotEmpty) {
-        targetPages = PageRangeParser.parse(_rangeController.text.trim(), _pageCount);
+        targetPages = PageRangeParser.parse(
+          _rangeController.text.trim(),
+          _pageCount,
+        );
       }
 
       final config = CropBoxConfig(
@@ -172,7 +176,9 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -182,7 +188,7 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Crop PDF',
         subtitle: 'Trim margins and crop document boundaries',
@@ -193,7 +199,8 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
               icon: Icons.crop_rounded,
               onPressed: !_isProcessing ? _executeCrop : null,
               isLoading: _isProcessing,
-              summaryText: '$_pageCount pages • Margins: L:${_left.toInt()} R:${_right.toInt()} T:${_top.toInt()} B:${_bottom.toInt()} pt',
+              summaryText:
+                  '$_pageCount pages • Margins: L:${_left.toInt()} R:${_right.toInt()} T:${_top.toInt()} B:${_bottom.toInt()} pt',
             )
           : null,
       body: Stack(
@@ -210,7 +217,11 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
                     subtitle: 'Trim unwanted white space, margins, headers, or footers cleanly using vector re-projection.',
                     primaryButtonLabel: 'Select PDF Document',
                     onSelectPressed: _pickFile,
-                    highlightPills: const ['Pure Vector Reprojection', 'Precise Margins', 'Page Range Control'],
+                    highlightPills: const [
+                      'Pure Vector Reprojection',
+                      'Precise Margins',
+                      'Page Range Control',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -261,7 +272,10 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],
@@ -283,9 +297,9 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
     return Container(
       height: 180,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Center(
@@ -293,8 +307,8 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
           width: 124,
           height: 154,
           decoration: BoxDecoration(
-            color: AppColors.surfaceMuted,
-            border: Border.all(color: AppColors.border),
+            color: AppColors.surfaceMutedColor(context),
+            border: Border.all(color: AppColors.borderColor(context)),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Stack(
@@ -314,7 +328,11 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
                   child: const Center(
                     child: Text(
                       'Crop Area',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.primary),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                 ),
@@ -333,11 +351,20 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
           child: OutlinedButton(
             onPressed: () => _applyPreset(0),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.border),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              side: BorderSide(color: AppColors.borderColor(context)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 10),
             ),
-            child: const Text('None (0pt)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.text)),
+            child: Text(
+              'None (0pt)',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textColor(context),
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 6),
@@ -345,11 +372,20 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
           child: OutlinedButton(
             onPressed: () => _applyPreset(18),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.border),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              side: BorderSide(color: AppColors.borderColor(context)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 10),
             ),
-            child: const Text('Light (18pt)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.text)),
+            child: Text(
+              'Light (18pt)',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textColor(context),
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 6),
@@ -357,11 +393,20 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
           child: OutlinedButton(
             onPressed: () => _applyPreset(36),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.border),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              side: BorderSide(color: AppColors.borderColor(context)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 10),
             ),
-            child: const Text('Medium (36pt)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.text)),
+            child: Text(
+              'Medium (36pt)',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textColor(context),
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 6),
@@ -369,11 +414,20 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
           child: OutlinedButton(
             onPressed: () => _applyPreset(72),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.border),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              side: BorderSide(color: AppColors.borderColor(context)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 10),
             ),
-            child: const Text('Large (72pt)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.text)),
+            child: Text(
+              'Large (72pt)',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textColor(context),
+              ),
+            ),
           ),
         ),
       ],
@@ -384,40 +438,67 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.tune_rounded, size: 18, color: AppColors.primary),
               SizedBox(width: 8),
               Text(
                 'Crop Margins (Points)',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14.5,
+                  color: AppColors.textColor(context),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           _buildSliderRow('Top Margin', _top, (v) => setState(() => _top = v)),
-          _buildSliderRow('Bottom Margin', _bottom, (v) => setState(() => _bottom = v)),
-          _buildSliderRow('Left Margin', _left, (v) => setState(() => _left = v)),
-          _buildSliderRow('Right Margin', _right, (v) => setState(() => _right = v)),
+          _buildSliderRow(
+            'Bottom Margin',
+            _bottom,
+            (v) => setState(() => _bottom = v),
+          ),
+          _buildSliderRow(
+            'Left Margin',
+            _left,
+            (v) => setState(() => _left = v),
+          ),
+          _buildSliderRow(
+            'Right Margin',
+            _right,
+            (v) => setState(() => _right = v),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSliderRow(String label, double value, ValueChanged<double> onChanged) {
+  Widget _buildSliderRow(
+    String label,
+    double value,
+    ValueChanged<double> onChanged,
+  ) {
     return Row(
       children: [
         SizedBox(
           width: 95,
-          child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.text)),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
+          ),
         ),
         Expanded(
           child: Slider(
@@ -431,7 +512,14 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
         ),
         SizedBox(
           width: 45,
-          child: Text('${value.toInt()} pt', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.text)),
+          child: Text(
+            '${value.toInt()} pt',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textColor(context),
+            ),
+          ),
         ),
       ],
     );
@@ -441,21 +529,29 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.filter_list_rounded, size: 18, color: AppColors.primary),
+              Icon(
+                Icons.filter_list_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
               SizedBox(width: 8),
               Text(
                 'Page Application',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14.5,
+                  color: AppColors.textColor(context),
+                ),
               ),
             ],
           ),
@@ -464,7 +560,14 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
             color: Colors.transparent,
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Apply to All Pages', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text)),
+              title: Text(
+                'Apply to All Pages',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textColor(context),
+                ),
+              ),
               value: _applyToAll,
               activeThumbColor: AppColors.primary,
               onChanged: (val) => setState(() => _applyToAll = val),
@@ -473,12 +576,18 @@ class _CropPdfScreenState extends State<CropPdfScreen> {
           if (!_applyToAll) ...[
             const SizedBox(height: 8),
             TextField(
+              style: TextStyle(color: AppColors.textColor(context)),
               controller: _rangeController,
               decoration: InputDecoration(
                 labelText: 'Page Ranges (e.g. 1-2, 5)',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 hintText: '1-3, 5',
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
               ),
             ),
           ],

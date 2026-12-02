@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 
 /// Reusable input field card for customizing the output PDF filename.
@@ -106,7 +107,9 @@ class OutputFilenameField extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? AppColors.neonGreen : AppColors.deepPurple,
+                      color: isDark
+                          ? AppColors.neonGreen
+                          : AppColors.deepPurple,
                     ),
                   ),
                 ),

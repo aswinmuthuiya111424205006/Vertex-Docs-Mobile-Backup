@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 
 /// Reusable Sticky Bottom Action Bar with accessible contrast,
@@ -28,8 +29,15 @@ class FixedBottomActionBar extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isEnabled = onPressed != null && !isLoading;
 
-    final disabledBg = isDark ? AppColors.darkDisabledBackground : AppColors.disabledBackground;
-    final disabledFg = isDark ? AppColors.darkDisabledForeground : AppColors.disabledForeground;
+    final disabledBg = isDark
+        ? AppColors.darkDisabledBackground
+        : AppColors.disabledBackground;
+    final disabledFg = isDark
+        ? AppColors.darkDisabledForeground
+        : AppColors.disabledForeground;
+    final enabledFg = (isDark && buttonColor == null)
+        ? AppColors.darkBackground
+        : Colors.white;
 
     return Container(
       decoration: BoxDecoration(
@@ -83,27 +91,29 @@ class FixedBottomActionBar extends StatelessWidget {
                         onPressed: isEnabled ? onPressed : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: isEnabled
-                              ? (buttonColor ?? (isDark ? AppColors.darkPrimary : AppColors.primary))
+                              ? (buttonColor ??
+                                    (isDark
+                                        ? AppColors.darkPrimary
+                                        : AppColors.primary))
                               : disabledBg,
-                          foregroundColor: isEnabled
-                              ? Colors.white
-                              : disabledFg,
+                          foregroundColor: isEnabled ? enabledFg : disabledFg,
                           disabledBackgroundColor: disabledBg,
                           disabledForegroundColor: disabledFg,
                           elevation: isEnabled ? 2 : 0,
-                          shadowColor: (buttonColor ?? AppColors.primary).withValues(alpha: 0.35),
+                          shadowColor: (buttonColor ?? AppColors.primary)
+                              .withValues(alpha: 0.35),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                         child: isLoading
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 22,
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.5,
                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white,
+                                    enabledFg,
                                   ),
                                 ),
                               )

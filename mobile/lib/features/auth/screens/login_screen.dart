@@ -66,7 +66,9 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         docProvider.loadDocuments(user.id);
       }
-      final targetRoute = (user != null && user.isAdmin) ? '/admin' : '/dashboard';
+      final targetRoute = (user != null && user.isAdmin)
+          ? '/admin'
+          : '/dashboard';
       Navigator.of(context).pushReplacementNamed(targetRoute);
       final pendingExternal = ExternalPdfIntentService.instance
           .consumePendingSaveAfterLogin();
@@ -149,7 +151,9 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         docProvider.loadDocuments(user.id);
       }
-      final targetRoute = (user != null && user.isAdmin) ? '/admin' : '/dashboard';
+      final targetRoute = (user != null && user.isAdmin)
+          ? '/admin'
+          : '/dashboard';
       Navigator.of(context).pushReplacementNamed(targetRoute);
       final pendingExternal = ExternalPdfIntentService.instance
           .consumePendingSaveAfterLogin();
@@ -185,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final isCompact = screenHeight < 720;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -193,9 +197,9 @@ class _LoginScreenState extends State<LoginScreen> {
         actions: [
           IconButton(
             tooltip: 'Server Connectivity Settings',
-            icon: const Icon(
+            icon: Icon(
               Icons.dns_rounded,
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryColor(context),
               size: 20,
             ),
             onPressed: () => ServerConfigDialog.show(context),
@@ -233,7 +237,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(
                         fontSize: isCompact ? 20 : 23,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.text,
+                        color: AppColors.textColor(context),
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -244,7 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(
                         fontSize: isCompact ? 12.5 : 13.5,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryColor(context),
                       ),
                     ),
                     SizedBox(height: isCompact ? 14 : 22),
@@ -256,11 +260,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         vertical: isCompact ? 16.0 : 22.0,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(
                           isCompact ? 20 : 24,
                         ),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0A101638),
@@ -338,12 +344,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 minimumSize: Size.zero,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Forgot Password?',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
+                                  color: AppColors.primaryColor(context),
                                 ),
                               ),
                             ),
@@ -363,9 +369,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           // OR Divider
                           Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Divider(
-                                  color: AppColors.border,
+                                  color: AppColors.borderColor(context),
                                   thickness: 1,
                                 ),
                               ),
@@ -378,16 +384,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textSecondary.withValues(
-                                      alpha: 0.8,
-                                    ),
+                                    color: AppColors.textSecondaryColor(context)
+                                        .withValues(alpha: 0.8),
                                     letterSpacing: 0.8,
                                   ),
                                 ),
                               ),
-                              const Expanded(
+                              Expanded(
                                 child: Divider(
-                                  color: AppColors.border,
+                                  color: AppColors.borderColor(context),
                                   thickness: 1,
                                 ),
                               ),
@@ -407,10 +412,14 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Container(
                                 height: isCompact ? 48 : 52,
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: AppColors.isDarkMode(context)
+                                      ? AppColors.darkSecondaryCard
+                                      : Colors.white,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: const Color(0xFFD3D8E0),
+                                    color: AppColors.isDarkMode(context)
+                                        ? AppColors.darkBorder
+                                        : const Color(0xFFD3D8E0),
                                     width: 1.2,
                                   ),
                                   boxShadow: const [
@@ -429,19 +438,21 @@ class _LoginScreenState extends State<LoginScreen> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       if (_isGoogleSigningIn) ...[
-                                        const SizedBox(
+                                        SizedBox(
                                           width: 18,
                                           height: 18,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2.2,
                                             valueColor:
                                                 AlwaysStoppedAnimation<Color>(
-                                                  AppColors.primary,
+                                                  AppColors.primaryColor(
+                                                    context,
+                                                  ),
                                                 ),
                                           ),
                                         ),
                                         const SizedBox(width: 10),
-                                        const Flexible(
+                                        Flexible(
                                           child: Text(
                                             'Connecting to Google...',
                                             maxLines: 1,
@@ -449,14 +460,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.w600,
-                                              color: AppColors.text,
+                                              color: AppColors.textColor(
+                                                context,
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ] else ...[
                                         const GoogleLogo(size: 20),
                                         const SizedBox(width: 10),
-                                        const Flexible(
+                                        Flexible(
                                           child: Text(
                                             'Continue with Google',
                                             maxLines: 1,
@@ -464,7 +477,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.w600,
-                                              color: Color(0xFF1F1F1F),
+                                              color:
+                                                  AppColors.isDarkMode(context)
+                                                  ? AppColors.darkTextPrimary
+                                                  : const Color(0xFF1F1F1F),
                                               letterSpacing: 0.1,
                                             ),
                                           ),
@@ -486,11 +502,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       alignment: WrapAlignment.center,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text(
+                        Text(
                           "Don't have an account? ",
                           style: TextStyle(
                             fontSize: 14,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryColor(context),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -502,12 +518,12 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             );
                           },
-                          child: const Text(
+                          child: Text(
                             'Create Account',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
+                              color: AppColors.primaryColor(context),
                             ),
                           ),
                         ),

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,10 +18,7 @@ import '../widgets/tool_app_bar.dart';
 class JpgToPdfScreen extends StatefulWidget {
   final List<File>? initialImages;
 
-  const JpgToPdfScreen({
-    super.key,
-    this.initialImages,
-  });
+  const JpgToPdfScreen({super.key, this.initialImages});
 
   @override
   State<JpgToPdfScreen> createState() => _JpgToPdfScreenState();
@@ -64,7 +62,9 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
       );
       if (files.isNotEmpty) {
         setState(() {
-          _images.addAll(files.where((f) => f.path != null).map((f) => File(f.path!)));
+          _images.addAll(
+            files.where((f) => f.path != null).map((f) => File(f.path!)),
+          );
           _errorMessage = null;
         });
       }
@@ -83,7 +83,8 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
 
     try {
       setState(() {
-        _processingStep = 'Applying layout, margins, and raster optimization...';
+        _processingStep =
+            'Applying layout, margins, and raster optimization...';
         _processingProgress = 0.7;
       });
 
@@ -109,7 +110,8 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Images to PDF Converted',
-          customNote: '${_images.length} images converted into an ${_pageSize.toUpperCase()} document',
+          customNote:
+              '${_images.length} images converted into an ${_pageSize.toUpperCase()} document',
         );
       }
     } catch (e) {
@@ -125,7 +127,7 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'JPG to PDF',
         subtitle: 'Convert images to a unified PDF document',
@@ -136,7 +138,8 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
               icon: Icons.picture_as_pdf_rounded,
               onPressed: !_isProcessing ? _executeConversion : null,
               isLoading: _isProcessing,
-              summaryText: '${_images.length} image${_images.length == 1 ? '' : 's'} • ${_pageSize.toUpperCase()} • ${_orientation.toUpperCase()}',
+              summaryText:
+                  '${_images.length} image${_images.length == 1 ? '' : 's'} • ${_pageSize.toUpperCase()} • ${_orientation.toUpperCase()}',
             )
           : null,
       body: Stack(
@@ -153,7 +156,11 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
                     subtitle: 'Convert photos, screenshots, and visual assets into a crystal-clear PDF document with custom margins.',
                     primaryButtonLabel: 'Select Images',
                     onSelectPressed: _pickImages,
-                    highlightPills: const ['A4 & Letter Support', 'Drag & Drop Reorder', 'Lossless Output'],
+                    highlightPills: const [
+                      'A4 & Letter Support',
+                      'Drag & Drop Reorder',
+                      'Lossless Output',
+                    ],
                   ),
                 if (_images.isNotEmpty) ...[
                   _buildImageHeaderCard(),
@@ -193,7 +200,10 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],
@@ -215,9 +225,9 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Row(
@@ -241,14 +251,21 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Selected Images',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.text),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      color: AppColors.textColor(context),
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${_images.length} images queued for PDF',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
                   ),
                 ],
               ),
@@ -256,11 +273,23 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
           ),
           TextButton.icon(
             onPressed: _pickImages,
-            icon: const Icon(Icons.add_photo_alternate_rounded, size: 18, color: AppColors.primary),
-            label: const Text('Add More', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+            icon: const Icon(
+              Icons.add_photo_alternate_rounded,
+              size: 18,
+              color: AppColors.primary,
+            ),
+            label: const Text(
+              'Add More',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
             style: TextButton.styleFrom(
               backgroundColor: AppColors.lightPurple,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
           ),
@@ -273,9 +302,9 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -283,11 +312,19 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.drag_indicator_rounded, size: 18, color: AppColors.primary),
+              const Icon(
+                Icons.drag_indicator_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Reorder Pages (Drag & Drop)',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14.5,
+                  color: AppColors.textColor(context),
+                ),
               ),
             ],
           ),
@@ -308,19 +345,31 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
               return Container(
                 key: ValueKey(img.path),
                 margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.borderColor(context)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.drag_handle_rounded, color: AppColors.textSecondary, size: 20),
+                    Icon(
+                      Icons.drag_handle_rounded,
+                      color: AppColors.textSecondaryColor(context),
+                      size: 20,
+                    ),
                     const SizedBox(width: 10),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: Image.file(img, width: 44, height: 44, fit: BoxFit.cover),
+                      child: Image.file(
+                        img,
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.cover,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -329,18 +378,30 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
                         children: [
                           Text(
                             'Page ${index + 1}',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
                           ),
                           Text(
                             img.path.split(Platform.pathSeparator).last,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textColor(context),
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 20),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.error,
+                        size: 20,
+                      ),
                       onPressed: () => setState(() => _images.removeAt(index)),
                       visualDensity: VisualDensity.compact,
                     ),
@@ -358,17 +419,21 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Page Layout & Fit Settings',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14.5,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 14),
           Row(
@@ -378,12 +443,23 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
                   initialValue: _orientation,
                   decoration: InputDecoration(
                     labelText: 'Orientation',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   items: const [
-                    DropdownMenuItem(value: 'portrait', child: Text('Portrait')),
-                    DropdownMenuItem(value: 'landscape', child: Text('Landscape')),
+                    DropdownMenuItem(
+                      value: 'portrait',
+                      child: Text('Portrait'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'landscape',
+                      child: Text('Landscape'),
+                    ),
                     DropdownMenuItem(value: 'auto', child: Text('Auto Detect')),
                   ],
                   onChanged: (v) => setState(() => _orientation = v!),
@@ -395,8 +471,13 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
                   initialValue: _pageSize,
                   decoration: InputDecoration(
                     labelText: 'Page Size',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   items: const [
                     DropdownMenuItem(value: 'a4', child: Text('A4 Standard')),
@@ -415,13 +496,24 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
                   initialValue: _margins,
                   decoration: InputDecoration(
                     labelText: 'Margins',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   items: const [
                     DropdownMenuItem(value: 'none', child: Text('None (0pt)')),
-                    DropdownMenuItem(value: 'small', child: Text('Small (18pt)')),
-                    DropdownMenuItem(value: 'normal', child: Text('Normal (36pt)')),
+                    DropdownMenuItem(
+                      value: 'small',
+                      child: Text('Small (18pt)'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'normal',
+                      child: Text('Normal (36pt)'),
+                    ),
                   ],
                   onChanged: (v) => setState(() => _margins = v!),
                 ),
@@ -432,11 +524,19 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
                   initialValue: _fit,
                   decoration: InputDecoration(
                     labelText: 'Image Fit',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   items: const [
-                    DropdownMenuItem(value: 'contain', child: Text('Fit to Page')),
+                    DropdownMenuItem(
+                      value: 'contain',
+                      child: Text('Fit to Page'),
+                    ),
                     DropdownMenuItem(value: 'cover', child: Text('Fill Page')),
                   ],
                   onChanged: (v) => setState(() => _fit = v!),

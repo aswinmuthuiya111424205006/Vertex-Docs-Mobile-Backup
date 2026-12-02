@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,17 +17,14 @@ class HtmlToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const HtmlToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const HtmlToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<HtmlToPdfScreen> createState() => _HtmlToPdfScreenState();
 }
 
-class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProviderStateMixin {
+class _HtmlToPdfScreenState extends State<HtmlToPdfScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _htmlInputController = TextEditingController(
     text: '<h1>Document Title</h1>\n<p>Enter your HTML code with headings, paragraphs, and styles here.</p>\n<ul>\n  <li>Standard Typography</li>\n  <li>Page Breaks Supported</li>\n</ul>',
@@ -90,13 +88,21 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
 
     try {
       final isCodeTab = _tabController.index == 1;
-      final htmlContent = isCodeTab ? _htmlInputController.text : (_selectedFile != null ? await _selectedFile!.readAsString() : '');
+      final htmlContent = isCodeTab
+          ? _htmlInputController.text
+          : (_selectedFile != null ? await _selectedFile!.readAsString() : '');
 
       if (htmlContent.trim().isEmpty) {
         throw Exception('Please select an HTML file or enter HTML markup.');
       }
 
-      final title = isCodeTab ? 'Web_Export' : (_fileName?.replaceAll(RegExp(r'\.(html|htm)$', caseSensitive: false), '') ?? 'Web_Document');
+      final title = isCodeTab
+          ? 'Web_Export'
+          : (_fileName?.replaceAll(
+                  RegExp(r'\.(html|htm)$', caseSensitive: false),
+                  '',
+                ) ??
+                'Web_Document');
 
       setState(() {
         _processingStep = 'Rendering DOM elements to PDF page buffers...';
@@ -125,7 +131,8 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'HTML to PDF Converted',
-          customNote: 'Web markup rendered to PDF (${_pageSize.toUpperCase()}, $_orientation)',
+          customNote:
+              'Web markup rendered to PDF (${_pageSize.toUpperCase()}, $_orientation)',
         );
       }
     } catch (e) {
@@ -141,7 +148,7 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         backgroundColor: AppColors.darkNavy,
         elevation: 0,
@@ -155,7 +162,11 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
           children: [
             Text(
               'HTML to PDF',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: Colors.white),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+                color: Colors.white,
+              ),
             ),
             SizedBox(height: 2),
             Text(
@@ -170,9 +181,15 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
           unselectedLabelColor: Colors.white70,
           indicatorColor: AppColors.primary,
           indicatorWeight: 3,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
           tabs: const [
-            Tab(icon: Icon(Icons.upload_file_rounded, size: 18), text: 'Upload File'),
+            Tab(
+              icon: Icon(Icons.upload_file_rounded, size: 18),
+              text: 'Upload File',
+            ),
             Tab(icon: Icon(Icons.code_rounded, size: 18), text: 'Raw HTML'),
           ],
         ),
@@ -182,7 +199,8 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
         icon: Icons.picture_as_pdf_rounded,
         onPressed: !_isProcessing ? _executeConversion : null,
         isLoading: _isProcessing,
-        summaryText: '${_pageSize.toUpperCase()} • ${_orientation.toUpperCase()}',
+        summaryText:
+            '${_pageSize.toUpperCase()} • ${_orientation.toUpperCase()}',
       ),
       body: Stack(
         children: [
@@ -213,16 +231,21 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surfaceCardColor(context),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(
+                            color: AppColors.borderColor(context),
+                          ),
                           boxShadow: AppColors.subtleShadow,
                         ),
                         child: TextField(
                           controller: _htmlInputController,
                           maxLines: null,
                           expands: true,
-                          style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                          ),
                           decoration: const InputDecoration(
                             hintText: 'Paste HTML code here...',
                             border: InputBorder.none,
@@ -257,17 +280,21 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surfaceCardColor(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: AppColors.borderColor(context)),
                     boxShadow: AppColors.subtleShadow,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Page Rendering Options',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                          color: AppColors.textColor(context),
+                        ),
                       ),
                       const SizedBox(height: 14),
                       Row(
@@ -277,12 +304,23 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
                               initialValue: _pageSize,
                               decoration: InputDecoration(
                                 labelText: 'Paper Size',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
                               ),
                               items: const [
-                                DropdownMenuItem(value: 'a4', child: Text('A4 Standard')),
-                                DropdownMenuItem(value: 'letter', child: Text('US Letter')),
+                                DropdownMenuItem(
+                                  value: 'a4',
+                                  child: Text('A4 Standard'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'letter',
+                                  child: Text('US Letter'),
+                                ),
                               ],
                               onChanged: (v) => setState(() => _pageSize = v!),
                             ),
@@ -293,14 +331,26 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
                               initialValue: _orientation,
                               decoration: InputDecoration(
                                 labelText: 'Orientation',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
                               ),
                               items: const [
-                                DropdownMenuItem(value: 'portrait', child: Text('Portrait')),
-                                DropdownMenuItem(value: 'landscape', child: Text('Landscape')),
+                                DropdownMenuItem(
+                                  value: 'portrait',
+                                  child: Text('Portrait'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'landscape',
+                                  child: Text('Landscape'),
+                                ),
                               ],
-                              onChanged: (v) => setState(() => _orientation = v!),
+                              onChanged: (v) =>
+                                  setState(() => _orientation = v!),
                             ),
                           ),
                         ],
@@ -319,7 +369,10 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
                     ),
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(color: AppColors.error, fontSize: 13),
+                      style: const TextStyle(
+                        color: AppColors.error,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
               ],
@@ -342,9 +395,9 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border, width: 1.5),
+          border: Border.all(color: AppColors.borderColor(context), width: 1.5),
           boxShadow: AppColors.subtleShadow,
         ),
         child: Column(
@@ -356,17 +409,28 @@ class _HtmlToPdfScreenState extends State<HtmlToPdfScreen> with SingleTickerProv
                 color: AppColors.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.html_rounded, size: 32, color: AppColors.primary),
+              child: const Icon(
+                Icons.html_rounded,
+                size: 32,
+                color: AppColors.primary,
+              ),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Select HTML File',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textColor(context),
+              ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Tap to select a .html or .htm file',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
           ],
         ),

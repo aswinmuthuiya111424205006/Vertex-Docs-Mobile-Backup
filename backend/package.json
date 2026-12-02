@@ -35,7 +35,12 @@
     "bootstrap:super-admin": "tsx src/scripts/bootstrap-super-admin.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy"
+    "prisma:deploy": "prisma migrate deploy",
+    "staging:migrate": "node scripts/with-staging-env.js npx prisma migrate deploy",
+    "staging:status": "node scripts/with-staging-env.js npx prisma migrate status",
+    "staging:start": "node scripts/with-staging-env.js node dist/server.js",
+    "staging:dev": "node scripts/with-staging-env.js npx tsx watch src/server.ts",
+    "staging:bootstrap": "node scripts/with-staging-env.js npx tsx src/scripts/bootstrap-super-admin.ts"
   },
   "keywords": [],
   "author": "",

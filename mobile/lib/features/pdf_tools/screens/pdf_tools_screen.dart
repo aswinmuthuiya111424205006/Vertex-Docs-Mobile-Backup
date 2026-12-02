@@ -79,7 +79,13 @@ import 'watermark_pdf_screen.dart';
 import 'word_to_pdf_screen.dart';
 import '../models/pdf_tool_registry.dart';
 
-export '../models/pdf_tool_registry.dart' show PdfToolCategory, PdfToolDefinition, PdfToolRegistry, ToolAvailability, ToolTier;
+export '../models/pdf_tool_registry.dart'
+    show
+        PdfToolCategory,
+        PdfToolDefinition,
+        PdfToolRegistry,
+        ToolAvailability,
+        ToolTier;
 
 class PdfToolModel {
   final String title;
@@ -110,10 +116,7 @@ class PdfToolModel {
 class PdfToolsScreen extends StatefulWidget {
   final PdfToolCategory initialCategory;
 
-  const PdfToolsScreen({
-    super.key,
-    this.initialCategory = PdfToolCategory.all,
-  });
+  const PdfToolsScreen({super.key, this.initialCategory = PdfToolCategory.all});
 
   @override
   State<PdfToolsScreen> createState() => _PdfToolsScreenState();
@@ -199,9 +202,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.organize,
         onTap: () {
           _recordToolUsage('Merge PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const MergePdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const MergePdfScreen()));
         },
       ),
       PdfToolModel(
@@ -216,9 +219,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.organize,
         onTap: () {
           _recordToolUsage('Split PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const SplitPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const SplitPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -274,7 +277,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       ),
       PdfToolModel(
         title: 'Scan to PDF',
-        subtitle: 'Capture camera photos or gallery images into a multi-page PDF',
+        subtitle:
+            'Capture camera photos or gallery images into a multi-page PDF',
         categoryName: 'Organize PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -284,9 +288,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.organize,
         onTap: () {
           _recordToolUsage('Scan to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const ScanToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const ScanToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -376,7 +380,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       ),
       PdfToolModel(
         title: 'N-Up PDF',
-        subtitle: 'Combine 2, 4, 6, or 9 pages onto each sheet with custom margins',
+        subtitle:
+            'Combine 2, 4, 6, or 9 pages onto each sheet with custom margins',
         categoryName: 'Organize PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -386,9 +391,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.organize,
         onTap: () {
           _recordToolUsage('N-Up PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const NUpPdfScreen()),
-          );
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (ctx) => const NUpPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -403,9 +407,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.organize,
         onTap: () {
           _recordToolUsage('Booklet Creation');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const BookletScreen()),
-          );
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (ctx) => const BookletScreen()));
         },
       ),
       PdfToolModel(
@@ -456,9 +459,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.optimize,
         onTap: () {
           _recordToolUsage('Repair PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const RepairPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const RepairPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -473,14 +476,14 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.optimize,
         onTap: () {
           _recordToolUsage('OCR PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const OcrPdfScreen()),
-          );
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (ctx) => const OcrPdfScreen()));
         },
       ),
       PdfToolModel(
         title: 'Grayscale PDF',
-        subtitle: 'Convert color PDF to monochromatic black & white to save ink',
+        subtitle:
+            'Convert color PDF to monochromatic black & white to save ink',
         categoryName: 'Optimize PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -499,7 +502,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       // 3. Convert PDF (10 Tools)
       PdfToolModel(
         title: 'JPG to PDF',
-        subtitle: 'Convert JPG/PNG pictures into an A4 or Letter multi-page PDF',
+        subtitle:
+            'Convert JPG/PNG pictures into an A4 or Letter multi-page PDF',
         categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -509,9 +513,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('JPG to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const JpgToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const JpgToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -526,9 +530,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('Word to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const WordToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const WordToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -560,9 +564,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('Excel to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const ExcelToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const ExcelToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -577,9 +581,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('HTML to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const HtmlToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const HtmlToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -594,14 +598,15 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('TXT to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const TxtToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const TxtToPdfScreen()));
         },
       ),
       PdfToolModel(
         title: 'RTF to PDF',
-        subtitle: 'Convert Rich Text Format (.rtf) preserving styling & paragraphs',
+        subtitle:
+            'Convert Rich Text Format (.rtf) preserving styling & paragraphs',
         categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -611,9 +616,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('RTF to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const RtfToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const RtfToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -628,9 +633,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('HWP to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const HwpToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const HwpToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -645,9 +650,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('EPUB to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const EpubToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const EpubToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -662,9 +667,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('ZIP to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const ZipToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const ZipToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -679,14 +684,15 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('CSV to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const CsvToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const CsvToPdfScreen()));
         },
       ),
       PdfToolModel(
         title: 'Pages to PDF',
-        subtitle: 'Convert Apple Pages documents (.pages) using QuickLook previews',
+        subtitle:
+            'Convert Apple Pages documents (.pages) using QuickLook previews',
         categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -696,14 +702,15 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('Pages to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const PagesToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const PagesToPdfScreen()));
         },
       ),
       PdfToolModel(
         title: 'ODT to PDF',
-        subtitle: 'Convert OpenDocument Text (.odt) preserving headings & tables',
+        subtitle:
+            'Convert OpenDocument Text (.odt) preserving headings & tables',
         categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -713,14 +720,15 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('ODT to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const OdtToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const OdtToPdfScreen()));
         },
       ),
       PdfToolModel(
         title: 'ODS to PDF',
-        subtitle: 'Convert OpenDocument Spreadsheet (.ods) with multi-sheet support',
+        subtitle:
+            'Convert OpenDocument Spreadsheet (.ods) with multi-sheet support',
         categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -730,9 +738,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('ODS to PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const OdsToPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const OdsToPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -747,9 +755,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('PDF to JPG');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const PdfToJpgScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const PdfToJpgScreen()));
         },
       ),
       PdfToolModel(
@@ -764,9 +772,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('PDF to Word');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const PdfToWordScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const PdfToWordScreen()));
         },
       ),
       PdfToolModel(
@@ -788,7 +796,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       ),
       PdfToolModel(
         title: 'PDF to Excel',
-        subtitle: 'Detect tabular grids and export to structured XLSX worksheets',
+        subtitle:
+            'Detect tabular grids and export to structured XLSX worksheets',
         categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -798,9 +807,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('PDF to Excel');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const PdfToExcelScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const PdfToExcelScreen()));
         },
       ),
       PdfToolModel(
@@ -815,14 +824,15 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('PDF to PDF/A');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const PdfToPdfAScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const PdfToPdfAScreen()));
         },
       ),
       PdfToolModel(
         title: 'Extract Images',
-        subtitle: 'Extract embedded photos & graphic assets losslessly into JPG/PNG',
+        subtitle:
+            'Extract embedded photos & graphic assets losslessly into JPG/PNG',
         categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -839,7 +849,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       ),
       PdfToolModel(
         title: 'PDF to Text',
-        subtitle: 'Extract selectable text and structured paragraphs into plain .txt',
+        subtitle:
+            'Extract selectable text and structured paragraphs into plain .txt',
         categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -849,14 +860,15 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('PDF to Text');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const PdfToTextScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const PdfToTextScreen()));
         },
       ),
       PdfToolModel(
         title: 'PDF to PNG',
-        subtitle: 'Rasterize pages to transparent, high-res PNG images at 72-300 DPI',
+        subtitle:
+            'Rasterize pages to transparent, high-res PNG images at 72-300 DPI',
         categoryName: 'Convert PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -866,9 +878,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.convert,
         onTap: () {
           _recordToolUsage('PDF to PNG');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const PdfToPngScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const PdfToPngScreen()));
         },
       ),
 
@@ -885,14 +897,15 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.edit,
         onTap: () {
           _recordToolUsage('Rotate PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const RotatePdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const RotatePdfScreen()));
         },
       ),
       PdfToolModel(
         title: 'Add Page Numbers',
-        subtitle: 'Position numbers, configure formatting, styling, and margins',
+        subtitle:
+            'Position numbers, configure formatting, styling, and margins',
         categoryName: 'Edit PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -909,7 +922,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       ),
       PdfToolModel(
         title: 'Add Watermark',
-        subtitle: 'Stamp text or image watermarks with custom rotation & opacity',
+        subtitle:
+            'Stamp text or image watermarks with custom rotation & opacity',
         categoryName: 'Edit PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -936,9 +950,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.edit,
         onTap: () {
           _recordToolUsage('Crop PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const CropPdfScreen()),
-          );
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (ctx) => const CropPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -953,9 +966,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.edit,
         onTap: () {
           _recordToolUsage('Edit PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const EditPdfScreen()),
-          );
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (ctx) => const EditPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -994,7 +1006,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       ),
       PdfToolModel(
         title: 'PDF Forms',
-        subtitle: 'Detect, interactively fill, and flatten interactive AcroForms',
+        subtitle:
+            'Detect, interactively fill, and flatten interactive AcroForms',
         categoryName: 'Edit PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -1004,9 +1017,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.edit,
         onTap: () {
           _recordToolUsage('PDF Forms');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const PdfFormsScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const PdfFormsScreen()));
         },
       ),
       PdfToolModel(
@@ -1021,9 +1034,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.edit,
         onTap: () {
           _recordToolUsage('Flatten PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const FlattenPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const FlattenPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -1062,7 +1075,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       ),
       PdfToolModel(
         title: 'Edit PDF Metadata',
-        subtitle: 'Inspect, customize, or wipe PDF document properties and keywords',
+        subtitle:
+            'Inspect, customize, or wipe PDF document properties and keywords',
         categoryName: 'Edit PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -1107,7 +1121,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         onTap: () {
           _recordToolUsage('Remove Annotations');
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const RemoveAnnotationsScreen()),
+            MaterialPageRoute(
+              builder: (ctx) => const RemoveAnnotationsScreen(),
+            ),
           );
         },
       ),
@@ -1123,9 +1139,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.edit,
         onTap: () {
           _recordToolUsage('Deskew PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const DeskewPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const DeskewPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -1140,9 +1156,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.edit,
         onTap: () {
           _recordToolUsage('Resize PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const ResizePdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const ResizePdfScreen()));
         },
       ),
       PdfToolModel(
@@ -1157,16 +1173,16 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.edit,
         onTap: () {
           _recordToolUsage('Flip PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const FlipPdfScreen()),
-          );
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (ctx) => const FlipPdfScreen()));
         },
       ),
 
       // 5. PDF Security (5 Tools)
       PdfToolModel(
         title: 'Protect PDF',
-        subtitle: 'AES-256 password encryption & granular permission restrictions',
+        subtitle:
+            'AES-256 password encryption & granular permission restrictions',
         categoryName: 'PDF Security',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -1176,9 +1192,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.security,
         onTap: () {
           _recordToolUsage('Protect PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const ProtectPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const ProtectPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -1193,14 +1209,15 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.security,
         onTap: () {
           _recordToolUsage('Unlock PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const UnlockPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const UnlockPdfScreen()));
         },
       ),
       PdfToolModel(
         title: 'Sign PDF',
-        subtitle: 'Draw signatures, upload image stamps or sign with certificates',
+        subtitle:
+            'Draw signatures, upload image stamps or sign with certificates',
         categoryName: 'PDF Security',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -1210,14 +1227,14 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.security,
         onTap: () {
           _recordToolUsage('Sign PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const SignPdfScreen()),
-          );
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (ctx) => const SignPdfScreen()));
         },
       ),
       PdfToolModel(
         title: 'Redact PDF',
-        subtitle: 'Irreversible content sanitization, stream purging & metadata wipe',
+        subtitle:
+            'Irreversible content sanitization, stream purging & metadata wipe',
         categoryName: 'PDF Security',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -1227,9 +1244,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.security,
         onTap: () {
           _recordToolUsage('Redact PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const RedactPdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const RedactPdfScreen()));
         },
       ),
       PdfToolModel(
@@ -1244,9 +1261,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.security,
         onTap: () {
           _recordToolUsage('Compare PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const ComparePdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const ComparePdfScreen()));
         },
       ),
 
@@ -1287,7 +1304,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       ),
       PdfToolModel(
         title: 'PDF to Markdown',
-        subtitle: 'Structure-aware headings, tables, lists & split-screen editor',
+        subtitle:
+            'Structure-aware headings, tables, lists & split-screen editor',
         categoryName: 'AI Tools',
         badge: 'AI ENGINE',
         isActive: true,
@@ -1314,9 +1332,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.aiTools,
         onTap: () {
           _recordToolUsage('Vertex AI Assistant');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const AiChatScreen()),
-          );
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (ctx) => const AiChatScreen()));
         },
       ),
       PdfToolModel(
@@ -1332,7 +1349,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         onTap: () {
           _recordToolUsage('AI Document History');
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const AiDocumentHistoryScreen()),
+            MaterialPageRoute(
+              builder: (ctx) => const AiDocumentHistoryScreen(),
+            ),
           );
         },
       ),
@@ -1340,7 +1359,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       // Additional Productivity Suites
       PdfToolModel(
         title: 'Word & Document Editor',
-        subtitle: 'Draft, format, and design documents on an interactive A4 canvas',
+        subtitle:
+            'Draft, format, and design documents on an interactive A4 canvas',
         categoryName: 'Edit PDF',
         badge: 'ACTIVE LOCAL TOOL',
         isActive: true,
@@ -1350,9 +1370,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.edit,
         onTap: () {
           _recordToolUsage('Word & Document Editor');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const WordEditorScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const WordEditorScreen()));
         },
       ),
       PdfToolModel(
@@ -1384,9 +1404,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.organize,
         onTap: () {
           _recordToolUsage('PDF Reader');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const PdfReaderScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const PdfReaderScreen()));
         },
       ),
       PdfToolModel(
@@ -1401,9 +1421,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         category: PdfToolCategory.organize,
         onTap: () {
           _recordToolUsage('Share PDF');
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const SharePdfScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (ctx) => const SharePdfScreen()));
         },
       ),
       PdfToolModel(
@@ -1419,7 +1439,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         onTap: () {
           _recordToolUsage('Request Signatures');
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const RequestSignaturesScreen()),
+            MaterialPageRoute(
+              builder: (ctx) => const RequestSignaturesScreen(),
+            ),
           );
         },
       ),
@@ -1436,7 +1458,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         onTap: () {
           _recordToolUsage('AI Question Generator');
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const AiQuestionGeneratorScreen()),
+            MaterialPageRoute(
+              builder: (ctx) => const AiQuestionGeneratorScreen(),
+            ),
           );
         },
       ),
@@ -1496,7 +1520,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       final matchesCategory = _isCategoryMatched(tool, _selectedCategory);
 
       final query = _searchQuery.trim().toLowerCase();
-      final matchesQuery = query.isEmpty ||
+      final matchesQuery =
+          query.isEmpty ||
           tool.title.toLowerCase().contains(query) ||
           tool.subtitle.toLowerCase().contains(query) ||
           tool.badge.toLowerCase().contains(query);
@@ -1506,10 +1531,12 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
 
     // Map recent tools
     final recentTools = _recentToolTitles
-        .map((title) => allTools.firstWhere(
-              (t) => t.title == title,
-              orElse: () => allTools.first,
-            ))
+        .map(
+          (title) => allTools.firstWhere(
+            (t) => t.title == title,
+            orElse: () => allTools.first,
+          ),
+        )
         .where((t) => _recentToolTitles.contains(t.title))
         .toList();
 
@@ -1542,7 +1569,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20.0),
                 child: AppSearchBar(
                   controller: _searchController,
-                  hintText: 'Search all ${allTools.length} tools (e.g. merge, compress, protect)...',
+                  hintText:
+                      'Search all ${allTools.length} tools (e.g. merge, compress, protect)...',
                   onChanged: (val) {
                     setState(() {
                       _searchQuery = val;
@@ -1564,7 +1592,11 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
                   child: Row(
                     children: [
-                      Icon(Icons.history_rounded, size: 16, color: AppColors.textSecondaryColor(context)),
+                      Icon(
+                        Icons.history_rounded,
+                        size: 16,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'Recently Used Tools',
@@ -1589,12 +1621,19 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                           onTap: t.onTap,
                           borderRadius: BorderRadius.circular(12),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.surfaceCardColor(context),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.borderColor(context)),
-                              boxShadow: AppColors.isDarkMode(context) ? null : AppColors.subtleShadow,
+                              border: Border.all(
+                                color: AppColors.borderColor(context),
+                              ),
+                              boxShadow: AppColors.isDarkMode(context)
+                                  ? null
+                                  : AppColors.subtleShadow,
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -1639,37 +1678,43 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'Organize (${_categoryCount(allTools, PdfToolCategory.organize)})',
+                      label:
+                          'Organize (${_categoryCount(allTools, PdfToolCategory.organize)})',
                       category: PdfToolCategory.organize,
                       icon: Icons.folder_open_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'Optimize (${_categoryCount(allTools, PdfToolCategory.optimize)})',
+                      label:
+                          'Optimize (${_categoryCount(allTools, PdfToolCategory.optimize)})',
                       category: PdfToolCategory.optimize,
                       icon: Icons.speed_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'Convert (${_categoryCount(allTools, PdfToolCategory.convert)})',
+                      label:
+                          'Convert (${_categoryCount(allTools, PdfToolCategory.convert)})',
                       category: PdfToolCategory.convert,
                       icon: Icons.transform_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'Edit (${_categoryCount(allTools, PdfToolCategory.edit)})',
+                      label:
+                          'Edit (${_categoryCount(allTools, PdfToolCategory.edit)})',
                       category: PdfToolCategory.edit,
                       icon: Icons.edit_note_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'PDF Security (${_categoryCount(allTools, PdfToolCategory.security)})',
+                      label:
+                          'PDF Security (${_categoryCount(allTools, PdfToolCategory.security)})',
                       category: PdfToolCategory.security,
                       icon: Icons.security_rounded,
                     ),
                     const SizedBox(width: 8),
                     _buildCategoryChip(
-                      label: 'AI Tools (${_categoryCount(allTools, PdfToolCategory.aiTools)})',
+                      label:
+                          'AI Tools (${_categoryCount(allTools, PdfToolCategory.aiTools)})',
                       category: PdfToolCategory.aiTools,
                       icon: Icons.auto_awesome,
                     ),
@@ -1681,7 +1726,10 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
               // Empty Search Results State
               if (filteredTools.isEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 40,
+                    horizontal: 20,
+                  ),
                   child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1689,7 +1737,8 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                         Icon(
                           Icons.search_off_rounded,
                           size: 52,
-                          color: AppColors.textMutedColor(context).withValues(alpha: 0.7),
+                          color: AppColors.textMutedColor(context)
+                              .withValues(alpha: 0.7),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -1785,7 +1834,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? activePrimary : AppColors.surfaceCardColor(context),
+          color: isSelected
+              ? activePrimary
+              : AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected ? activePrimary : AppColors.borderColor(context),
@@ -1800,7 +1851,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
             Icon(
               icon,
               size: 15,
-              color: isSelected ? Colors.white : AppColors.textSecondaryColor(context),
+              color: isSelected
+                  ? Colors.white
+                  : AppColors.textSecondaryColor(context),
             ),
             const SizedBox(width: 6),
             Text(
@@ -1844,7 +1897,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: tool.color.withValues(alpha: isDark ? 0.18 : 0.12),
+                        color: tool.color.withValues(
+                          alpha: isDark ? 0.18 : 0.12,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(tool.icon, color: tool.color, size: 22),
@@ -1855,9 +1910,13 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(4.0),
                         child: Icon(
-                          isFav ? Icons.star_rounded : Icons.star_border_rounded,
+                          isFav
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
                           size: 20,
-                          color: isFav ? AppColors.warning : AppColors.textMutedColor(context),
+                          color: isFav
+                              ? AppColors.warning
+                              : AppColors.textMutedColor(context),
                         ),
                       ),
                     ),
@@ -1901,7 +1960,9 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                         borderRadius: BorderRadius.circular(5),
                       ),
                       child: Text(
-                        tool.badge == 'ACTIVE LOCAL TOOL' ? 'LOCAL' : tool.badge,
+                        tool.badge == 'ACTIVE LOCAL TOOL'
+                            ? 'LOCAL'
+                            : tool.badge,
                         style: TextStyle(
                           fontSize: 8.5,
                           fontWeight: FontWeight.w800,
@@ -1931,14 +1992,18 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: tool.isActive ? tool.color : AppColors.textSecondaryColor(context),
+                        color: tool.isActive
+                            ? tool.color
+                            : AppColors.textSecondaryColor(context),
                       ),
                     ),
                     const SizedBox(width: 4),
                     Icon(
                       Icons.arrow_forward_rounded,
                       size: 12,
-                      color: tool.isActive ? tool.color : AppColors.textSecondaryColor(context),
+                      color: tool.isActive
+                          ? tool.color
+                          : AppColors.textSecondaryColor(context),
                     ),
                   ],
                 ),

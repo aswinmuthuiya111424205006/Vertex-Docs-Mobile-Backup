@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 
 /// Single metric badge inside an [OperationInsightCard].
@@ -56,7 +57,9 @@ class OperationInsightCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkElevatedSurface : AppColors.lightPurple,
+                        color: isDark
+                            ? AppColors.darkElevatedSurface
+                            : AppColors.lightPurple,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Icon(
@@ -90,9 +93,7 @@ class OperationInsightCard extends StatelessWidget {
             children: metrics.map((m) {
               return Expanded(
                 child: Container(
-                  margin: EdgeInsets.only(
-                    right: m == metrics.last ? 0 : 8,
-                  ),
+                  margin: EdgeInsets.only(right: m == metrics.last ? 0 : 8),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 10,
@@ -102,7 +103,8 @@ class OperationInsightCard extends StatelessWidget {
                     color: AppColors.surfaceMutedColor(context),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: AppColors.borderColor(context).withValues(alpha: 0.7),
+                      color: AppColors.borderColor(context)
+                          .withValues(alpha: 0.7),
                     ),
                   ),
                   child: Column(

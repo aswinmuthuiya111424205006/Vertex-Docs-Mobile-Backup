@@ -23,11 +23,7 @@ class ReversePagesScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const ReversePagesScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const ReversePagesScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<ReversePagesScreen> createState() => _ReversePagesScreenState();
@@ -46,14 +42,19 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
   double _processingProgress = 0.0;
   String _processingStep = '';
 
-  final TextEditingController _outputTitleController =
-      TextEditingController(text: 'Reversed_Document');
+  final TextEditingController _outputTitleController = TextEditingController(
+    text: 'Reversed_Document',
+  );
 
   @override
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -78,7 +79,8 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
       if (mounted) {
         setState(() {
           _pageCount = count;
-          _outputTitleController.text = '${name.replaceAll('.pdf', '')}_reversed';
+          _outputTitleController.text =
+              '${name.replaceAll('.pdf', '')}_reversed';
         });
       }
     } catch (_) {}
@@ -179,7 +181,10 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -200,7 +205,9 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -258,9 +265,15 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
 
   Widget _buildReversalModeCard() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final selectedSchemeBg = isDark ? AppColors.darkSurfaceMuted : AppColors.primarySoft;
-    final unselectedSchemeBg = isDark ? AppColors.darkSurfaceCard : AppColors.surfaceMuted;
-    final selectedSchemeBorder = isDark ? AppColors.neonGreen : AppColors.primary;
+    final selectedSchemeBg = isDark
+        ? AppColors.darkSurfaceMuted
+        : AppColors.primarySoft;
+    final unselectedSchemeBg = isDark
+        ? AppColors.darkSurfaceCard
+        : AppColors.surfaceMuted;
+    final selectedSchemeBorder = isDark
+        ? AppColors.neonGreen
+        : AppColors.primary;
     final selectedSchemeIcon = isDark ? AppColors.neonGreen : AppColors.primary;
 
     return Container(
@@ -291,15 +304,21 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
                 color: !_reverseInPairs ? selectedSchemeBg : unselectedSchemeBg,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: !_reverseInPairs ? selectedSchemeBorder : AppColors.borderColor(context),
+                  color: !_reverseInPairs
+                      ? selectedSchemeBorder
+                      : AppColors.borderColor(context),
                   width: 1.5,
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    !_reverseInPairs ? Icons.radio_button_checked : Icons.radio_button_off,
-                    color: !_reverseInPairs ? selectedSchemeIcon : AppColors.textSecondaryColor(context),
+                    !_reverseInPairs
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: !_reverseInPairs
+                        ? selectedSchemeIcon
+                        : AppColors.textSecondaryColor(context),
                     size: 20,
                   ),
                   const SizedBox(width: 10),
@@ -307,11 +326,22 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Entire Document (N ... 1)',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textColor(context))),
+                        Text(
+                          'Entire Document (N ... 1)',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textColor(context),
+                          ),
+                        ),
                         const SizedBox(height: 2),
-                        Text('Flips all pages from last to first (e.g., Page 10 becomes Page 1).',
-                            style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context))),
+                        Text(
+                          'Flips all pages from last to first (e.g., Page 10 becomes Page 1).',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondaryColor(context),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -329,15 +359,21 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
                 color: _reverseInPairs ? selectedSchemeBg : unselectedSchemeBg,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: _reverseInPairs ? selectedSchemeBorder : AppColors.borderColor(context),
+                  color: _reverseInPairs
+                      ? selectedSchemeBorder
+                      : AppColors.borderColor(context),
                   width: 1.5,
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    _reverseInPairs ? Icons.radio_button_checked : Icons.radio_button_off,
-                    color: _reverseInPairs ? selectedSchemeIcon : AppColors.textSecondaryColor(context),
+                    _reverseInPairs
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: _reverseInPairs
+                        ? selectedSchemeIcon
+                        : AppColors.textSecondaryColor(context),
                     size: 20,
                   ),
                   const SizedBox(width: 10),
@@ -345,11 +381,22 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Duplex Sheet Pairs ([5, 6], [3, 4], [1, 2])',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textColor(context))),
+                        Text(
+                          'Duplex Sheet Pairs ([5, 6], [3, 4], [1, 2])',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textColor(context),
+                          ),
+                        ),
                         const SizedBox(height: 2),
-                        Text('Preserves sheet front-and-back pairs while reversing sheet stack order from ADF scans.',
-                            style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context))),
+                        Text(
+                          'Preserves sheet front-and-back pairs while reversing sheet stack order from ADF scans.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondaryColor(context),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -403,8 +450,13 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Text('Original Sequence:',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context))),
+          Text(
+            'Original Sequence:',
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondaryColor(context),
+            ),
+          ),
           const SizedBox(height: 6),
           _buildPillRow(displayOriginal, isOriginal: true),
           const SizedBox(height: 12),
@@ -447,7 +499,9 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
             decoration: BoxDecoration(
               color: isPillOriginal
                   ? AppColors.surfaceMutedColor(context)
-                  : (isDark ? AppColors.darkSurfaceMuted : AppColors.primarySoft),
+                  : (isDark
+                        ? AppColors.darkSurfaceMuted
+                        : AppColors.primarySoft),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: isPillOriginal
@@ -459,7 +513,9 @@ class _ReversePagesScreenState extends State<ReversePagesScreen> {
               'Page $p',
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: isPillOriginal ? FontWeight.normal : FontWeight.bold,
+                fontWeight: isPillOriginal
+                    ? FontWeight.normal
+                    : FontWeight.bold,
                 color: isPillOriginal
                     ? AppColors.textColor(context)
                     : (isDark ? AppColors.neonGreen : AppColors.primary),

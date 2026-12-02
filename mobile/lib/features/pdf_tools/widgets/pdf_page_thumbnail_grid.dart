@@ -1,13 +1,10 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 
-enum PageBadgeType {
-  none,
-  selected,
-  remove,
-  extract,
-}
+enum PageBadgeType { none, selected, remove, extract }
 
 class PageCardItem {
   final int pageNumber; // 1-based current sequence number
@@ -97,9 +94,9 @@ class PdfPageThumbnailGrid extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             emptyMessage ?? 'No pages found in this document.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryColor(context),
             ),
           ),
         ),
@@ -127,7 +124,12 @@ class PdfPageThumbnailGrid extends StatelessWidget {
             },
             builder: (context, candidateData, rejectedData) {
               final isHovered = candidateData.isNotEmpty;
-              final cardWidget = _buildPageCard(context, index, page, isHovered: isHovered);
+              final cardWidget = _buildPageCard(
+                context,
+                index,
+                page,
+                isHovered: isHovered,
+              );
 
               return LongPressDraggable<int>(
                 data: index,
@@ -138,16 +140,10 @@ class PdfPageThumbnailGrid extends StatelessWidget {
                   child: SizedBox(
                     width: 105,
                     height: 145,
-                    child: Opacity(
-                      opacity: 0.92,
-                      child: cardWidget,
-                    ),
+                    child: Opacity(opacity: 0.92, child: cardWidget),
                   ),
                 ),
-                childWhenDragging: Opacity(
-                  opacity: 0.25,
-                  child: cardWidget,
-                ),
+                childWhenDragging: Opacity(opacity: 0.25, child: cardWidget),
                 child: cardWidget,
               );
             },
@@ -165,25 +161,29 @@ class PdfPageThumbnailGrid extends StatelessWidget {
     PageCardItem page, {
     bool isHovered = false,
   }) {
-    final bool isRemove = page.badgeType == PageBadgeType.remove || page.isDeleted;
+    final bool isRemove =
+        page.badgeType == PageBadgeType.remove || page.isDeleted;
     final bool isExtract = page.badgeType == PageBadgeType.extract;
     final bool isSelected = page.isSelected || isRemove || isExtract;
+    final primary = AppColors.primaryColor(context);
+    final errorColor = AppColors.errorColor(context);
+    final defaultBorder = AppColors.borderColor(context);
 
-    Color borderColor = isHovered ? AppColors.accentViolet : AppColors.border;
-    Color cardBg = Colors.white;
+    Color borderColor = isHovered ? primary : defaultBorder;
+    Color cardBg = AppColors.surfaceCardColor(context);
 
     if (isRemove) {
-      borderColor = AppColors.error;
-      cardBg = AppColors.error.withValues(alpha: 0.06);
+      borderColor = errorColor;
+      cardBg = errorColor.withValues(alpha: 0.12);
     } else if (isExtract) {
-      borderColor = AppColors.primary;
-      cardBg = AppColors.primary.withValues(alpha: 0.06);
+      borderColor = primary;
+      cardBg = primary.withValues(alpha: 0.12);
     } else if (isSelected) {
-      borderColor = AppColors.primary;
-      cardBg = AppColors.primary.withValues(alpha: 0.06);
+      borderColor = primary;
+      cardBg = primary.withValues(alpha: 0.12);
     } else if (isHovered) {
-      borderColor = AppColors.accentViolet;
-      cardBg = AppColors.accentViolet.withValues(alpha: 0.08);
+      borderColor = primary;
+      cardBg = primary.withValues(alpha: 0.12);
     }
 
     return InkWell(
@@ -198,7 +198,9 @@ class PdfPageThumbnailGrid extends StatelessWidget {
             color: borderColor,
             width: isSelected || isHovered ? 2.0 : 1.0,
           ),
-          boxShadow: isSelected ? AppColors.primaryGlow : AppColors.subtleShadow,
+          boxShadow: isSelected
+              ? AppColors.primaryGlow
+              : AppColors.subtleShadow,
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(13),
@@ -235,9 +237,9 @@ class PdfPageThumbnailGrid extends StatelessWidget {
                             )
                           : Container(
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceMuted,
+                                color: AppColors.surfaceMutedColor(context),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: AppColors.border),
+                                border: Border.all(color: defaultBorder),
                               ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -248,17 +250,19 @@ class PdfPageThumbnailGrid extends StatelessWidget {
                                         : Icons.article_rounded,
                                     size: 26,
                                     color: isRemove
-                                        ? AppColors.error
+                                        ? errorColor
                                         : isExtract
-                                            ? AppColors.primary
-                                            : AppColors.accentViolet,
+                                        ? primary
+                                        : primary,
                                   ),
                                   const SizedBox(height: 6),
                                   Container(
                                     width: 32,
                                     height: 3,
                                     decoration: BoxDecoration(
-                                      color: AppColors.borderStrong,
+                                      color: AppColors.isDarkMode(context)
+                                          ? AppColors.darkTextMuted
+                                          : AppColors.borderStrong,
                                       borderRadius: BorderRadius.circular(2),
                                     ),
                                   ),
@@ -267,7 +271,9 @@ class PdfPageThumbnailGrid extends StatelessWidget {
                                     width: 22,
                                     height: 3,
                                     decoration: BoxDecoration(
-                                      color: AppColors.borderStrong,
+                                      color: AppColors.isDarkMode(context)
+                                          ? AppColors.darkTextMuted
+                                          : AppColors.borderStrong,
                                       borderRadius: BorderRadius.circular(2),
                                     ),
                                   ),
@@ -284,10 +290,18 @@ class PdfPageThumbnailGrid extends StatelessWidget {
                 top: 6,
                 left: 6,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
-                    color: AppColors.text,
+                    color: AppColors.isDarkMode(context)
+                        ? AppColors.darkBackground.withValues(alpha: 0.85)
+                        : AppColors.text,
                     borderRadius: BorderRadius.circular(6),
+                    border: AppColors.isDarkMode(context)
+                        ? Border.all(color: defaultBorder, width: 0.8)
+                        : null,
                   ),
                   child: Text(
                     page.label ?? 'P${page.pageNumber}',
@@ -306,7 +320,10 @@ class PdfPageThumbnailGrid extends StatelessWidget {
                   top: 6,
                   left: 38,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(4),
@@ -329,7 +346,10 @@ class PdfPageThumbnailGrid extends StatelessWidget {
                   top: 6,
                   left: page.subLabel != null ? 82 : 36,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primary,
                       borderRadius: BorderRadius.circular(4),
@@ -349,7 +369,12 @@ class PdfPageThumbnailGrid extends StatelessWidget {
               Positioned(
                 top: 6,
                 right: 6,
-                child: _buildStatusBadge(page, isRemove, isExtract, page.isSelected),
+                child: _buildStatusBadge(
+                  page,
+                  isRemove,
+                  isExtract,
+                  page.isSelected,
+                ),
               ),
 
               // Rotation Tag
@@ -358,7 +383,10 @@ class PdfPageThumbnailGrid extends StatelessWidget {
                   bottom: showActions ? 28 : 6,
                   right: 6,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.accentViolet,
                       borderRadius: BorderRadius.circular(4),
@@ -423,7 +451,9 @@ class PdfPageThumbnailGrid extends StatelessWidget {
                             icon: isRemove
                                 ? Icons.undo_rounded
                                 : Icons.delete_outline_rounded,
-                            color: isRemove ? AppColors.success : AppColors.error,
+                            color: isRemove
+                                ? AppColors.success
+                                : AppColors.error,
                             onPressed: () => onDeletePage!(index),
                             tooltip: isRemove ? 'Restore page' : 'Delete page',
                           ),

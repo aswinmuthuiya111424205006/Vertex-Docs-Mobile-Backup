@@ -23,11 +23,7 @@ class FlattenPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const FlattenPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const FlattenPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<FlattenPdfScreen> createState() => _FlattenPdfScreenState();
@@ -48,14 +44,19 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
   double _processingProgress = 0.0;
   String _processingStep = '';
 
-  final TextEditingController _outputTitleController =
-      TextEditingController(text: 'Flattened_Document');
+  final TextEditingController _outputTitleController = TextEditingController(
+    text: 'Flattened_Document',
+  );
 
   @override
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -98,7 +99,8 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
         _formFieldsCount = fCount;
         _annotationsCount = aCount;
         _isAnalyzing = false;
-        _outputTitleController.text = '${name.replaceAll(".pdf", "")}_flattened';
+        _outputTitleController.text =
+            '${name.replaceAll(".pdf", "")}_flattened';
       });
     }
   }
@@ -168,7 +170,8 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
         title: 'PDF Flattened Successfully!',
         subtitle: 'All forms and annotations are now permanently baked into the document background.',
         documents: [result.document],
-        executionTelemetry: 'Processed $pageCount pages (${FileUtils.formatBytes(result.sizeBytes)})',
+        executionTelemetry:
+            'Processed $pageCount pages (${FileUtils.formatBytes(result.sizeBytes)})',
         onDone: () => Navigator.of(context).pop(),
       );
     } catch (e) {
@@ -188,14 +191,17 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Flatten PDF',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -205,8 +211,7 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
             DocumentPickerHeroCard(
               icon: Icons.layers_clear_rounded,
               title: 'Flatten PDF Forms & Annotations',
-              subtitle:
-                  'Convert fillable form fields, checkboxes, digital signatures, and comments into permanent, non-editable graphics. Essential for legal archiving, insurance submissions, and print readiness.',
+              subtitle: 'Convert fillable form fields, checkboxes, digital signatures, and comments into permanent, non-editable graphics. Essential for legal archiving, insurance submissions, and print readiness.',
               highlightPills: const [
                 'Forms Baked In',
                 'Lock Signatures',
@@ -216,7 +221,9 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -272,17 +279,21 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Interactive Elements Found',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
           if (_isAnalyzing)
@@ -293,9 +304,17 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
               ),
             )
           else ...[
-            _buildRow('Form Fields Detected', '$_formFieldsCount fields', Icons.text_fields_rounded),
+            _buildRow(
+              'Form Fields Detected',
+              '$_formFieldsCount fields',
+              Icons.text_fields_rounded,
+            ),
             const Divider(height: 14),
-            _buildRow('Annotations Detected', '$_annotationsCount annotations', Icons.edit_note_rounded),
+            _buildRow(
+              'Annotations Detected',
+              '$_annotationsCount annotations',
+              Icons.edit_note_rounded,
+            ),
             const Divider(height: 14),
             _buildRow('Page Count', '$_pageCount pages', Icons.pages_rounded),
             const SizedBox(height: 12),
@@ -307,12 +326,20 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.shield_outlined, color: AppColors.primary, size: 20),
+                  Icon(
+                    Icons.shield_outlined,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'All interactive values will be drawn directly onto the page canvas. No form editors or PDF viewers can modify the text after flattening.',
-                      style: TextStyle(fontSize: 12, color: AppColors.primary, height: 1.35),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.primary,
+                        height: 1.35,
+                      ),
                     ),
                   ),
                 ],
@@ -327,11 +354,24 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
   Widget _buildRow(String label, String value, IconData icon) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: AppColors.textSecondary),
+        Icon(icon, size: 18, color: AppColors.textSecondaryColor(context)),
         const SizedBox(width: 8),
-        Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondaryColor(context),
+          ),
+        ),
         const Spacer(),
-        Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textColor(context),
+          ),
+        ),
       ],
     );
   }
@@ -350,7 +390,11 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
         children: [
           Text(
             'Output Filename',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textColor(context)),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -362,7 +406,9 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
             ),
             decoration: InputDecoration(
               hintText: 'Document_flattened',
-              hintStyle: TextStyle(color: AppColors.textSecondaryColor(context)),
+              hintStyle: TextStyle(
+                color: AppColors.textSecondaryColor(context),
+              ),
               suffixText: '.pdf',
               suffixStyle: const TextStyle(
                 fontWeight: FontWeight.w700,
@@ -380,9 +426,15 @@ class _FlattenPdfScreenState extends State<FlattenPdfScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.6),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.6,
+                ),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
             ),
           ),
         ],

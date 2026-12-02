@@ -30,7 +30,8 @@ class AiQuestionGeneratorScreen extends StatefulWidget {
   });
 
   @override
-  State<AiQuestionGeneratorScreen> createState() => _AiQuestionGeneratorScreenState();
+  State<AiQuestionGeneratorScreen> createState() =>
+      _AiQuestionGeneratorScreenState();
 }
 
 class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
@@ -91,9 +92,8 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to read PDF: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Failed to read PDF: $e')));
     }
   }
 
@@ -131,7 +131,9 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
 
     if (_selectedTypes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select at least one question type.')),
+        const SnackBar(
+          content: Text('Please select at least one question type.'),
+        ),
       );
       return;
     }
@@ -151,7 +153,9 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
         questionTypes: _selectedTypes.toList(),
         difficulty: _difficulty,
         count: _questionCount,
-        pageRange: _pageRangeController.text.trim().isNotEmpty ? _pageRangeController.text.trim() : null,
+        pageRange: _pageRangeController.text.trim().isNotEmpty
+            ? _pageRangeController.text.trim()
+            : null,
       );
 
       setState(() {
@@ -171,7 +175,8 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
     try {
       final bytes = AiQuestionService.exportToPdf(_result!);
       final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-      final safeName = 'Questions_${_result!.documentTitle.replaceAll('.pdf', '')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final safeName =
+          'Questions_${_result!.documentTitle.replaceAll('.pdf', '')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
       final file = File('${vaultDir.path}/$safeName');
       await file.writeAsBytes(bytes, flush: true);
 
@@ -200,9 +205,8 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Export failed: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Export failed: $e')));
     }
   }
 
@@ -217,9 +221,8 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Export failed: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Export failed: $e')));
     }
   }
 
@@ -249,7 +252,10 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
         ),
         title: Text(
           'Edit Question ${index + 1}',
-          style: TextStyle(color: AppColors.textColor(ctx), fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: AppColors.textColor(ctx),
+            fontWeight: FontWeight.w700,
+          ),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -263,7 +269,9 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                   labelText: 'Question Text',
                   filled: true,
                   fillColor: AppColors.inputFillColor(ctx),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -275,7 +283,9 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                   labelText: 'Correct Answer',
                   filled: true,
                   fillColor: AppColors.inputFillColor(ctx),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -287,14 +297,19 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                   labelText: 'Explanation',
                   filled: true,
                   fillColor: AppColors.inputFillColor(ctx),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () {
               setState(() {
@@ -304,7 +319,9 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
               });
               Navigator.of(ctx).pop();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryColor(ctx)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryColor(ctx),
+            ),
             child: const Text('Save', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -434,9 +451,14 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: activePrimary.withValues(alpha: isDark ? 0.22 : 0.12),
+                        color: activePrimary.withValues(
+                          alpha: isDark ? 0.22 : 0.12,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: activePrimary.withValues(alpha: 0.4),
@@ -466,7 +488,8 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                     max: 15,
                     divisions: 12,
                     label: '$_questionCount',
-                    onChanged: (v) => setState(() => _questionCount = v.toInt()),
+                    onChanged: (v) =>
+                        setState(() => _questionCount = v.toInt()),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -501,19 +524,27 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                         });
                       },
                       backgroundColor: AppColors.elevatedSurfaceColor(context),
-                      selectedColor: activePrimary.withValues(alpha: isDark ? 0.24 : 0.15),
+                      selectedColor: activePrimary.withValues(
+                        alpha: isDark ? 0.24 : 0.15,
+                      ),
                       checkmarkColor: accentGreen,
                       side: BorderSide(
-                        color: isSelected ? activePrimary : AppColors.borderColor(context),
+                        color: isSelected
+                            ? activePrimary
+                            : AppColors.borderColor(context),
                         width: isSelected ? 1.4 : 1.0,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                       labelStyle: TextStyle(
-                        color: isSelected ? accentGreen : AppColors.textSecondaryColor(context),
+                        color: isSelected
+                            ? accentGreen
+                            : AppColors.textSecondaryColor(context),
                         fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
                     );
                   }).toList(),
@@ -531,19 +562,28 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                   decoration: InputDecoration(
                     labelText: 'Page Range (Optional)',
                     hintText: 'e.g. 1-4 or 2,5,7 (leave empty for all)',
-                    labelStyle: TextStyle(color: AppColors.textSecondaryColor(context)),
-                    hintStyle: TextStyle(color: AppColors.textMutedColor(context)),
+                    labelStyle: TextStyle(
+                      color: AppColors.textSecondaryColor(context),
+                    ),
+                    hintStyle: TextStyle(
+                      color: AppColors.textMutedColor(context),
+                    ),
                     filled: true,
                     fillColor: AppColors.inputFillColor(context),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.borderColor(context)),
+                      borderSide: BorderSide(
+                        color: AppColors.borderColor(context),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide(color: activePrimary, width: 1.8),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 14,
+                    ),
                   ),
                 ),
               ],
@@ -557,19 +597,38 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: activePrimary,
               foregroundColor: Colors.white,
-              disabledBackgroundColor: AppColors.disabledBackgroundColor(context),
-              disabledForegroundColor: AppColors.disabledForegroundColor(context),
+              disabledBackgroundColor: AppColors.disabledBackgroundColor(
+                context,
+              ),
+              disabledForegroundColor: AppColors.disabledForegroundColor(
+                context,
+              ),
               padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
               elevation: 0,
             ),
             child: _isGenerating
                 ? const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)),
+                      SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      ),
                       SizedBox(width: 12),
-                      Text('Extracting & Generating Questions...', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      Text(
+                        'Extracting & Generating Questions...',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ],
                   )
                 : const Row(
@@ -577,7 +636,14 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                     children: [
                       Icon(Icons.psychology, color: Colors.white),
                       SizedBox(width: 8),
-                      Text('Generate Grounded Questions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+                      Text(
+                        'Generate Grounded Questions',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
                     ],
                   ),
           ),
@@ -587,16 +653,22 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF2B1014) : const Color(0xFFFEF2F2),
+                color: isDark
+                    ? const Color(0xFF2B1014)
+                    : const Color(0xFFFEF2F2),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFECACA),
+                  color: isDark
+                      ? const Color(0xFF7F1D1D)
+                      : const Color(0xFFFECACA),
                 ),
               ),
               child: Text(
                 _errorMessage!,
                 style: TextStyle(
-                  color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                  color: isDark
+                      ? const Color(0xFFFCA5A5)
+                      : const Color(0xFF991B1B),
                   fontSize: 13,
                 ),
               ),
@@ -630,7 +702,9 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                 : AppColors.elevatedSurfaceColor(context),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSelected ? activePrimary : AppColors.borderColor(context),
+              color: isSelected
+                  ? activePrimary
+                  : AppColors.borderColor(context),
               width: isSelected ? 1.5 : 1.0,
             ),
           ),
@@ -638,7 +712,9 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
             child: Text(
               label,
               style: TextStyle(
-                color: isSelected ? accentGreen : AppColors.textSecondaryColor(context),
+                color: isSelected
+                    ? accentGreen
+                    : AppColors.textSecondaryColor(context),
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 fontSize: 13,
               ),
@@ -688,12 +764,20 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
             ElevatedButton.icon(
               onPressed: _startQuizMode,
               icon: const Icon(Icons.quiz, size: 16, color: Colors.white),
-              label: const Text('Take Quiz', style: TextStyle(color: Colors.white, fontSize: 13)),
+              label: const Text(
+                'Take Quiz',
+                style: TextStyle(color: Colors.white, fontSize: 13),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: activePrimary,
                 minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ],
@@ -722,19 +806,31 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: activePrimary.withValues(alpha: isDark ? 0.2 : 0.1),
+                        color: activePrimary.withValues(
+                          alpha: isDark ? 0.2 : 0.1,
+                        ),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         'Q${idx + 1} • ${q.type.displayName}',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentGreen),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: accentGreen,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.elevatedSurfaceColor(context),
                         borderRadius: BorderRadius.circular(6),
@@ -750,11 +846,19 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                     ),
                     const Spacer(),
                     IconButton(
-                      icon: Icon(Icons.edit, size: 18, color: AppColors.textSecondaryColor(context)),
+                      icon: Icon(
+                        Icons.edit,
+                        size: 18,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
                       onPressed: () => _editQuestion(idx),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.error),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: AppColors.error,
+                      ),
                       onPressed: () => _deleteQuestion(idx),
                     ),
                   ],
@@ -781,7 +885,10 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Text(
                         '${String.fromCharCode(65 + optIdx)})  $optText',
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondaryColor(context)),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
                       ),
                     );
                   }),
@@ -809,7 +916,11 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                       const SizedBox(width: 6),
                       Text(
                         isRevealed ? 'Hide Answer' : 'Reveal Answer & Source',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentGreen),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: accentGreen,
+                        ),
                       ),
                     ],
                   ),
@@ -820,10 +931,14 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkElevatedSurface : const Color(0xFFF0FDF4),
+                      color: isDark
+                          ? AppColors.darkElevatedSurface
+                          : const Color(0xFFF0FDF4),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: isDark ? AppColors.darkBorder : const Color(0xFFBBF7D0),
+                        color: isDark
+                            ? AppColors.darkBorder
+                            : const Color(0xFFBBF7D0),
                       ),
                     ),
                     child: Column(
@@ -834,7 +949,9 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
-                            color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF166534),
+                            color: isDark
+                                ? const Color(0xFF4ADE80)
+                                : const Color(0xFF166534),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -842,7 +959,9 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                           q.explanation,
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? AppColors.darkTextSecondary : const Color(0xFF15803D),
+                            color: isDark
+                                ? AppColors.darkTextSecondary
+                                : const Color(0xFF15803D),
                           ),
                         ),
                       ],
@@ -855,12 +974,18 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.elevatedSurfaceColor(context),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.borderColor(context)),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.format_quote, size: 16, color: AppColors.textSecondaryColor(context)),
+                          Icon(
+                            Icons.format_quote,
+                            size: 16,
+                            color: AppColors.textSecondaryColor(context),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -939,20 +1064,32 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: activePrimary.withValues(alpha: isDark ? 0.22 : 0.12),
+                        color: activePrimary.withValues(
+                          alpha: isDark ? 0.22 : 0.12,
+                        ),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         currentQ.type.displayName,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentGreen),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: accentGreen,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Text(
                       'Page ${currentQ.pageReference}',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondaryColor(context),
+                      ),
                     ),
                   ],
                 ),
@@ -970,7 +1107,8 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                 // Interactive Choice / Input
                 if (currentQ.options.isNotEmpty) ...[
                   ...currentQ.options.map((opt) {
-                    final isSelected = _quizUserAnswers[_quizCurrentIndex] == opt;
+                    final isSelected =
+                        _quizUserAnswers[_quizCurrentIndex] == opt;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: InkWell(
@@ -981,22 +1119,33 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                         },
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? activePrimary.withValues(alpha: isDark ? 0.22 : 0.1)
+                                ? activePrimary.withValues(
+                                    alpha: isDark ? 0.22 : 0.1,
+                                  )
                                 : AppColors.elevatedSurfaceColor(context),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: isSelected ? activePrimary : AppColors.borderColor(context),
+                              color: isSelected
+                                  ? activePrimary
+                                  : AppColors.borderColor(context),
                               width: isSelected ? 1.5 : 1,
                             ),
                           ),
                           child: Row(
                             children: [
                               Icon(
-                                isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                                color: isSelected ? accentGreen : AppColors.textMutedColor(context),
+                                isSelected
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_off,
+                                color: isSelected
+                                    ? accentGreen
+                                    : AppColors.textMutedColor(context),
                                 size: 20,
                               ),
                               const SizedBox(width: 12),
@@ -1004,9 +1153,13 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                                 child: Text(
                                   opt,
                                   style: TextStyle(
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
                                     fontSize: 14,
-                                    color: isSelected ? accentGreen : AppColors.textColor(context),
+                                    color: isSelected
+                                        ? accentGreen
+                                        : AppColors.textColor(context),
                                   ),
                                 ),
                               ),
@@ -1018,16 +1171,22 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                   }),
                 ] else ...[
                   TextField(
-                    controller: TextEditingController(text: _quizUserAnswers[_quizCurrentIndex] ?? ''),
+                    controller: TextEditingController(
+                      text: _quizUserAnswers[_quizCurrentIndex] ?? '',
+                    ),
                     onChanged: (v) => _quizUserAnswers[_quizCurrentIndex] = v,
                     maxLines: 3,
                     style: TextStyle(color: AppColors.textColor(context)),
                     decoration: InputDecoration(
                       hintText: 'Type your response...',
-                      hintStyle: TextStyle(color: AppColors.textMutedColor(context)),
+                      hintStyle: TextStyle(
+                        color: AppColors.textMutedColor(context),
+                      ),
                       filled: true,
                       fillColor: AppColors.inputFillColor(context),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 ],
@@ -1061,8 +1220,13 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: Text(
-                    _quizCurrentIndex < questions.length - 1 ? 'Next Question' : 'Finish Quiz',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                    _quizCurrentIndex < questions.length - 1
+                        ? 'Next Question'
+                        : 'Finish Quiz',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
@@ -1087,7 +1251,8 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
           if (userAns == correctAns) correctCount++;
         } else {
           // Substring match for short answers
-          if (correctAns.contains(userAns) || userAns.contains(correctAns.split(' ').first)) {
+          if (correctAns.contains(userAns) ||
+              userAns.contains(correctAns.split(' ').first)) {
             correctCount++;
           }
         }
@@ -1109,7 +1274,10 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
           ),
           title: Text(
             'Quiz Assessment Report',
-            style: TextStyle(color: AppColors.textColor(ctx), fontWeight: FontWeight.w700),
+            style: TextStyle(
+              color: AppColors.textColor(ctx),
+              fontWeight: FontWeight.w700,
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1118,8 +1286,12 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: scorePct >= 70
-                      ? (isDark ? AppColors.darkElevatedSurface : const Color(0xFFF0FDF4))
-                      : (isDark ? const Color(0xFF2B1014) : const Color(0xFFFEF2F2)),
+                      ? (isDark
+                            ? AppColors.darkElevatedSurface
+                            : const Color(0xFFF0FDF4))
+                      : (isDark
+                            ? const Color(0xFF2B1014)
+                            : const Color(0xFFFEF2F2)),
                   shape: BoxShape.circle,
                 ),
                 child: Text(
@@ -1128,8 +1300,12 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
                     color: scorePct >= 70
-                        ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF166534))
-                        : (isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B)),
+                        ? (isDark
+                              ? const Color(0xFF4ADE80)
+                              : const Color(0xFF166534))
+                        : (isDark
+                              ? const Color(0xFFFCA5A5)
+                              : const Color(0xFF991B1B)),
                   ),
                 ),
               ),
@@ -1146,7 +1322,10 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
               Text(
                 'You scored $correctCount out of ${questions.length} questions correctly.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textSecondaryColor(ctx), fontSize: 13),
+                style: TextStyle(
+                  color: AppColors.textSecondaryColor(ctx),
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
@@ -1163,8 +1342,13 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
                 Navigator.of(ctx).pop();
                 _startQuizMode();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryColor(ctx)),
-              child: const Text('Retake Quiz', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryColor(ctx),
+              ),
+              child: const Text(
+                'Retake Quiz',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ],
         );

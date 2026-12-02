@@ -23,11 +23,7 @@ class EditMetadataScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const EditMetadataScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const EditMetadataScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<EditMetadataScreen> createState() => _EditMetadataScreenState();
@@ -59,7 +55,11 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -194,7 +194,8 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
         title: 'Metadata Saved!',
         subtitle: 'Document properties updated and saved to Local Vault.',
         documents: [result.document],
-        executionTelemetry: 'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
+        executionTelemetry:
+            'Generated in Local Vault (${FileUtils.formatBytes(result.sizeBytes)})',
         onDone: () => Navigator.of(context).pop(),
       );
     } catch (e) {
@@ -212,14 +213,17 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Edit PDF Metadata',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -229,8 +233,7 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
             DocumentPickerHeroCard(
               icon: Icons.info_outline_rounded,
               title: 'Edit PDF Metadata & Properties',
-              subtitle:
-                  'View, customize, or wipe internal PDF properties including Title, Author, Subject, Keywords, Creator application, and Producer engine.',
+              subtitle: 'View, customize, or wipe internal PDF properties including Title, Author, Subject, Keywords, Creator application, and Producer engine.',
               highlightPills: const [
                 'Full Metadata Editor',
                 'Privacy Stripping',
@@ -240,7 +243,9 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -267,7 +272,9 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
                     const Center(
                       child: Padding(
                         padding: EdgeInsets.all(24),
-                        child: CircularProgressIndicator(color: AppColors.primary),
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                        ),
                       ),
                     )
                   else ...[
@@ -305,9 +312,9 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -315,45 +322,88 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Document Information',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textColor(context),
+                ),
               ),
               const Spacer(),
               TextButton.icon(
                 onPressed: _clearAllFields,
-                icon: const Icon(Icons.clear_all_rounded, size: 16, color: AppColors.error),
-                label: const Text('Wipe All', style: TextStyle(fontSize: 12, color: AppColors.error)),
+                icon: const Icon(
+                  Icons.clear_all_rounded,
+                  size: 16,
+                  color: AppColors.error,
+                ),
+                label: const Text(
+                  'Wipe All',
+                  style: TextStyle(fontSize: 12, color: AppColors.error),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          _buildTextField('Document Title', _titleController, 'e.g. Quarterly Financial Report'),
+          _buildTextField(
+            'Document Title',
+            _titleController,
+            'e.g. Quarterly Financial Report',
+          ),
           const SizedBox(height: 10),
-          _buildTextField('Author / Creator', _authorController, 'e.g. Jane Doe, CPA'),
+          _buildTextField(
+            'Author / Creator',
+            _authorController,
+            'e.g. Jane Doe, CPA',
+          ),
           const SizedBox(height: 10),
-          _buildTextField('Subject / Summary', _subjectController, 'e.g. Q4 2024 Audited Balance Sheet'),
+          _buildTextField(
+            'Subject / Summary',
+            _subjectController,
+            'e.g. Q4 2024 Audited Balance Sheet',
+          ),
           const SizedBox(height: 10),
-          _buildTextField('Keywords (Comma-separated)', _keywordsController, 'e.g. finance, audit, 2024, tax'),
+          _buildTextField(
+            'Keywords (Comma-separated)',
+            _keywordsController,
+            'e.g. finance, audit, 2024, tax',
+          ),
           const SizedBox(height: 10),
-          _buildTextField('Application / Creator', _creatorController, 'e.g. Vertex Docs Mobile'),
+          _buildTextField(
+            'Application / Creator',
+            _creatorController,
+            'e.g. Vertex Docs Mobile',
+          ),
           const SizedBox(height: 10),
-          _buildTextField('PDF Producer', _producerController, 'e.g. Syncfusion PDF Library'),
+          _buildTextField(
+            'PDF Producer',
+            _producerController,
+            'e.g. Syncfusion PDF Library',
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController ctrl, String hint) {
+  Widget _buildTextField(
+    String label,
+    TextEditingController ctrl,
+    String hint,
+  ) {
     return TextField(
+      style: TextStyle(color: AppColors.textColor(context)),
       controller: ctrl,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: AppColors.inputFillColor(context),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
       ),
     );
   }
@@ -362,22 +412,36 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Timestamps & System Properties',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textColor(context),
+            ),
           ),
           const SizedBox(height: 12),
-          _buildInfoRow('Created Date', _creationDate != null ? _creationDate.toString().split('.')[0] : 'Not specified'),
+          _buildInfoRow(
+            'Created Date',
+            _creationDate != null
+                ? _creationDate.toString().split('.')[0]
+                : 'Not specified',
+          ),
           const Divider(height: 12),
-          _buildInfoRow('Modified Date', _modificationDate != null ? _modificationDate.toString().split('.')[0] : 'Not specified'),
+          _buildInfoRow(
+            'Modified Date',
+            _modificationDate != null
+                ? _modificationDate.toString().split('.')[0]
+                : 'Not specified',
+          ),
           const Divider(height: 12),
           _buildInfoRow('Page Count', '$_pageCount pages'),
           const Divider(height: 12),
@@ -391,8 +455,21 @@ class _EditMetadataScreenState extends State<EditMetadataScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-        Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondaryColor(context),
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textColor(context),
+          ),
+        ),
       ],
     );
   }

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,11 +22,7 @@ class PageNumbersScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const PageNumbersScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const PageNumbersScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<PageNumbersScreen> createState() => _PageNumbersScreenState();
@@ -56,7 +53,11 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -125,7 +126,10 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
     try {
       List<int>? targetPages;
       if (!_applyToAll && _rangeController.text.trim().isNotEmpty) {
-        targetPages = PageRangeParser.parse(_rangeController.text.trim(), _pageCount);
+        targetPages = PageRangeParser.parse(
+          _rangeController.text.trim(),
+          _pageCount,
+        );
       }
 
       final config = PageNumberConfig(
@@ -166,7 +170,9 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -175,19 +181,25 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
 
   String _positionLabel(PageNumberPosition pos) {
     switch (pos) {
-      case PageNumberPosition.topLeft: return 'Top Left';
-      case PageNumberPosition.topCenter: return 'Top Center';
-      case PageNumberPosition.topRight: return 'Top Right';
-      case PageNumberPosition.bottomLeft: return 'Bottom Left';
-      case PageNumberPosition.bottomCenter: return 'Bottom Center';
-      case PageNumberPosition.bottomRight: return 'Bottom Right';
+      case PageNumberPosition.topLeft:
+        return 'Top Left';
+      case PageNumberPosition.topCenter:
+        return 'Top Center';
+      case PageNumberPosition.topRight:
+        return 'Top Right';
+      case PageNumberPosition.bottomLeft:
+        return 'Bottom Left';
+      case PageNumberPosition.bottomCenter:
+        return 'Bottom Center';
+      case PageNumberPosition.bottomRight:
+        return 'Bottom Right';
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Add Page Numbers',
         subtitle: 'Insert customizable pagination stamps',
@@ -198,7 +210,8 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
               icon: Icons.format_list_numbered_rounded,
               onPressed: !_isProcessing ? _executePageNumbering : null,
               isLoading: _isProcessing,
-              summaryText: '$_pageCount pages • ${_positionLabel(_position)} • ${_fontSize.toInt()}pt',
+              summaryText:
+                  '$_pageCount pages • ${_positionLabel(_position)} • ${_fontSize.toInt()}pt',
             )
           : null,
       body: Stack(
@@ -215,7 +228,11 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
                     subtitle: 'Stamp professional header/footer page numbers with custom formats, fonts, positions, and page ranges.',
                     primaryButtonLabel: 'Select PDF Document',
                     onSelectPressed: _pickFile,
-                    highlightPills: const ['6 Layout Quadrants', 'Custom Formats', 'Range Filtering'],
+                    highlightPills: const [
+                      '6 Layout Quadrants',
+                      'Custom Formats',
+                      'Range Filtering',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -264,7 +281,10 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],
@@ -286,21 +306,29 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.dashboard_customize_rounded, size: 18, color: AppColors.primary),
+              Icon(
+                Icons.dashboard_customize_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
               SizedBox(width: 8),
               Text(
                 'Position on Page',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14.5,
+                  color: AppColors.textColor(context),
+                ),
               ),
             ],
           ),
@@ -311,7 +339,7 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
             decoration: BoxDecoration(
               color: AppColors.background,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.borderColor(context)),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -327,15 +355,31 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
                 Text(
                   _format
                       .replaceAll('{n}', _startNumber.toString())
-                      .replaceAll('{total}', (_pageCount > 0 ? _pageCount : 10).toString()),
-                  style: TextStyle(fontSize: _fontSize, color: _color, fontWeight: FontWeight.bold),
+                      .replaceAll(
+                        '{total}',
+                        (_pageCount > 0 ? _pageCount : 10).toString(),
+                      ),
+                  style: TextStyle(
+                    fontSize: _fontSize,
+                    color: _color,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildPosButton(PageNumberPosition.bottomLeft, 'Bottom Left'),
-                    _buildPosButton(PageNumberPosition.bottomCenter, 'Bottom Center'),
-                    _buildPosButton(PageNumberPosition.bottomRight, 'Bottom Right'),
+                    _buildPosButton(
+                      PageNumberPosition.bottomLeft,
+                      'Bottom Left',
+                    ),
+                    _buildPosButton(
+                      PageNumberPosition.bottomCenter,
+                      'Bottom Center',
+                    ),
+                    _buildPosButton(
+                      PageNumberPosition.bottomRight,
+                      'Bottom Right',
+                    ),
                   ],
                 ),
               ],
@@ -355,7 +399,11 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primary : Colors.white,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.primary
+                : AppColors.borderColor(context),
+          ),
           boxShadow: isSelected ? AppColors.subtleShadow : null,
         ),
         child: Text(
@@ -363,7 +411,7 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
           style: TextStyle(
             fontSize: 10.5,
             fontWeight: FontWeight.w700,
-            color: isSelected ? Colors.white : AppColors.text,
+            color: isSelected ? Colors.white : AppColors.textColor(context),
           ),
         ),
       ),
@@ -374,21 +422,29 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.text_fields_rounded, size: 18, color: AppColors.primary),
+              Icon(
+                Icons.text_fields_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
               SizedBox(width: 8),
               Text(
                 'Numbering Format & Font',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14.5,
+                  color: AppColors.textColor(context),
+                ),
               ),
             ],
           ),
@@ -397,11 +453,19 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
             initialValue: _format,
             decoration: InputDecoration(
               labelText: 'Format Pattern',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
             ),
             items: const [
-              DropdownMenuItem(value: 'Page {n} of {total}', child: Text('Page 1 of 10')),
+              DropdownMenuItem(
+                value: 'Page {n} of {total}',
+                child: Text('Page 1 of 10'),
+              ),
               DropdownMenuItem(value: '{n} / {total}', child: Text('1 / 10')),
               DropdownMenuItem(value: 'Page {n}', child: Text('Page 1')),
               DropdownMenuItem(value: '{n}', child: Text('1 (Simple Number)')),
@@ -417,14 +481,22 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Start Page: $_startNumber', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.text)),
+                    Text(
+                      'Start Page: $_startNumber',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textColor(context),
+                      ),
+                    ),
                     Slider(
                       value: _startNumber.toDouble(),
                       min: 1,
                       max: 20,
                       divisions: 19,
                       activeColor: AppColors.primary,
-                      onChanged: (v) => setState(() => _startNumber = v.toInt()),
+                      onChanged: (v) =>
+                          setState(() => _startNumber = v.toInt()),
                     ),
                   ],
                 ),
@@ -433,7 +505,14 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Font Size: ${_fontSize.toInt()} pt', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.text)),
+                    Text(
+                      'Font Size: ${_fontSize.toInt()} pt',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textColor(context),
+                      ),
+                    ),
                     Slider(
                       value: _fontSize,
                       min: 8,
@@ -456,21 +535,29 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.filter_list_rounded, size: 18, color: AppColors.primary),
+              Icon(
+                Icons.filter_list_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
               SizedBox(width: 8),
               Text(
                 'Page Application',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14.5,
+                  color: AppColors.textColor(context),
+                ),
               ),
             ],
           ),
@@ -479,7 +566,14 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
             color: Colors.transparent,
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Apply to All Pages', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text)),
+              title: Text(
+                'Apply to All Pages',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textColor(context),
+                ),
+              ),
               value: _applyToAll,
               activeThumbColor: AppColors.primary,
               onChanged: (val) => setState(() => _applyToAll = val),
@@ -488,12 +582,18 @@ class _PageNumbersScreenState extends State<PageNumbersScreen> {
           if (!_applyToAll) ...[
             const SizedBox(height: 8),
             TextField(
+              style: TextStyle(color: AppColors.textColor(context)),
               controller: _rangeController,
               decoration: InputDecoration(
                 labelText: 'Page Ranges (e.g., 1-3, 5, 7-9)',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 hintText: '1-3, 5',
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
               ),
             ),
           ],

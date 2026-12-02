@@ -23,11 +23,7 @@ class NUpPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const NUpPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const NUpPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<NUpPdfScreen> createState() => _NUpPdfScreenState();
@@ -51,14 +47,19 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
   double _processingProgress = 0.0;
   String _processingStep = '';
 
-  final TextEditingController _outputTitleController =
-      TextEditingController(text: 'NUp_Document');
+  final TextEditingController _outputTitleController = TextEditingController(
+    text: 'NUp_Document',
+  );
 
   @override
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -195,14 +196,17 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'N-Up PDF',
         actions: [
           if (_selectedFile != null && !_isProcessing)
             TextButton(
               onPressed: () => setState(() => _selectedFile = null),
-              child: const Text('Reset', style: TextStyle(color: AppColors.error)),
+              child: const Text(
+                'Reset',
+                style: TextStyle(color: AppColors.error),
+              ),
             ),
         ],
       ),
@@ -212,8 +216,7 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
             DocumentPickerHeroCard(
               icon: Icons.grid_view_rounded,
               title: 'Multi-Page N-Up Grid',
-              subtitle:
-                  'Combine 2, 4, 6, or 9 PDF pages onto each output sheet. Ideal for handouts, compact slides, cheatsheets, and printing paper conservation.',
+              subtitle: 'Combine 2, 4, 6, or 9 PDF pages onto each output sheet. Ideal for handouts, compact slides, cheatsheets, and printing paper conservation.',
               highlightPills: const [
                 '2, 4, 6, 9-Up Grids',
                 'Custom Margins',
@@ -223,7 +226,9 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
               onSelectPressed: _pickFile,
               onVaultPressed: () async {
                 final docs = await LocalVaultPdfPickerModal.show(context);
-                if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+                if (docs != null &&
+                    docs.isNotEmpty &&
+                    docs.first.storagePath != null) {
                   final f = File(docs.first.storagePath!);
                   if (f.existsSync()) {
                     _loadFile(f, docs.first.fileName, 'Local Vault');
@@ -290,23 +295,27 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: const [
-              Icon(Icons.dashboard_customize_rounded, color: AppColors.primary, size: 20),
+            children: [
+              Icon(
+                Icons.dashboard_customize_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
               SizedBox(width: 8),
               Text(
                 'Pages Per Sheet',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textColor(context),
                 ),
               ),
             ],
@@ -331,10 +340,14 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primarySoft : AppColors.surfaceMuted,
+                        color: isSelected
+                            ? AppColors.primarySoft
+                            : AppColors.surfaceMutedColor(context),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : Colors.transparent,
+                          color: isSelected
+                              ? AppColors.primary
+                              : Colors.transparent,
                           width: 2,
                         ),
                       ),
@@ -345,7 +358,9 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : AppColors.textColor(context),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -353,7 +368,9 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
                             opt['desc'] as String,
                             style: TextStyle(
                               fontSize: 11,
-                              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : AppColors.textSecondaryColor(context),
                             ),
                           ),
                         ],
@@ -376,9 +393,9 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -386,16 +403,19 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Sheet Imposition Preview',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textColor(context),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.primarySoft,
                   borderRadius: BorderRadius.circular(12),
@@ -418,7 +438,7 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
               height: 130,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(8),
                 boxShadow: [
                   BoxShadow(
@@ -436,7 +456,10 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
           Center(
             child: Text(
               'Showing Sheet 1 layout packing ($_pagesPerSheet pages per sheet)',
-              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
           ),
         ],
@@ -470,7 +493,9 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.primarySoft.withValues(alpha: 0.6),
                     border: Border.all(
-                      color: _drawBorders ? AppColors.primary : Colors.grey.shade300,
+                      color: _drawBorders
+                          ? AppColors.primary
+                          : Colors.grey.shade300,
                       width: 1,
                     ),
                     borderRadius: BorderRadius.circular(3),
@@ -498,36 +523,51 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Page Setup & Layout Options',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: AppColors.textColor(context),
             ),
           ),
           const SizedBox(height: 12),
           // Target Sheet Size
           Row(
             children: [
-              const Text('Sheet Standard:', style: TextStyle(fontSize: 14, color: AppColors.textPrimary)),
+              Text(
+                'Sheet Standard:',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textColor(context),
+                ),
+              ),
               const Spacer(),
               DropdownButton<PageResizeStandard>(
                 value: _sheetStandard,
                 underline: const SizedBox(),
                 borderRadius: BorderRadius.circular(12),
-                dropdownColor: AppColors.surface,
+                dropdownColor: AppColors.surfaceColor(context),
                 items: const [
-                  DropdownMenuItem(value: PageResizeStandard.a4, child: Text('ISO A4 (210×297 mm)')),
-                  DropdownMenuItem(value: PageResizeStandard.letter, child: Text('US Letter (8.5×11 in)')),
-                  DropdownMenuItem(value: PageResizeStandard.legal, child: Text('US Legal (8.5×14 in)')),
+                  DropdownMenuItem(
+                    value: PageResizeStandard.a4,
+                    child: Text('ISO A4 (210×297 mm)'),
+                  ),
+                  DropdownMenuItem(
+                    value: PageResizeStandard.letter,
+                    child: Text('US Letter (8.5×11 in)'),
+                  ),
+                  DropdownMenuItem(
+                    value: PageResizeStandard.legal,
+                    child: Text('US Legal (8.5×14 in)'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) setState(() => _sheetStandard = val);
@@ -539,17 +579,32 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
           // Orientation
           Row(
             children: [
-              const Text('Sheet Orientation:', style: TextStyle(fontSize: 14, color: AppColors.textPrimary)),
+              Text(
+                'Sheet Orientation:',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textColor(context),
+                ),
+              ),
               const Spacer(),
               DropdownButton<SheetOrientation>(
                 value: _orientation,
                 underline: const SizedBox(),
                 borderRadius: BorderRadius.circular(12),
-                dropdownColor: AppColors.surface,
+                dropdownColor: AppColors.surfaceColor(context),
                 items: const [
-                  DropdownMenuItem(value: SheetOrientation.auto, child: Text('Auto Balanced')),
-                  DropdownMenuItem(value: SheetOrientation.portrait, child: Text('Portrait')),
-                  DropdownMenuItem(value: SheetOrientation.landscape, child: Text('Landscape')),
+                  DropdownMenuItem(
+                    value: SheetOrientation.auto,
+                    child: Text('Auto Balanced'),
+                  ),
+                  DropdownMenuItem(
+                    value: SheetOrientation.portrait,
+                    child: Text('Portrait'),
+                  ),
+                  DropdownMenuItem(
+                    value: SheetOrientation.landscape,
+                    child: Text('Landscape'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) setState(() => _orientation = val);
@@ -561,8 +616,20 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
           // Border switch
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Draw Cell Borders', style: TextStyle(fontSize: 14, color: AppColors.textPrimary)),
-            subtitle: const Text('Add a clean outline around each page cell', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            title: Text(
+              'Draw Cell Borders',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textColor(context),
+              ),
+            ),
+            subtitle: Text(
+              'Add a clean outline around each page cell',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
+            ),
             value: _drawBorders,
             activeThumbColor: AppColors.primary,
             onChanged: (val) => setState(() => _drawBorders = val),
@@ -572,8 +639,20 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Sheet Margins:', style: TextStyle(fontSize: 14, color: AppColors.textPrimary)),
-              Text('${_margin.toInt()} pt', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+              Text(
+                'Sheet Margins:',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textColor(context),
+                ),
+              ),
+              Text(
+                '${_margin.toInt()} pt',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
             ],
           ),
           Slider(
@@ -588,8 +667,20 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Cell Spacing:', style: TextStyle(fontSize: 14, color: AppColors.textPrimary)),
-              Text('${_spacing.toInt()} pt', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+              Text(
+                'Cell Spacing:',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textColor(context),
+                ),
+              ),
+              Text(
+                '${_spacing.toInt()} pt',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
             ],
           ),
           Slider(
@@ -650,7 +741,10 @@ class _NUpPdfScreenState extends State<NUpPdfScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.neonGreen, width: 1.6),
+                borderSide: const BorderSide(
+                  color: AppColors.neonGreen,
+                  width: 1.6,
+                ),
               ),
             ),
           ),

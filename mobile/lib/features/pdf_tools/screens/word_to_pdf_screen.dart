@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -19,11 +20,7 @@ class WordToPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const WordToPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const WordToPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<WordToPdfScreen> createState() => _WordToPdfScreenState();
@@ -78,7 +75,12 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
     });
 
     try {
-      final title = _fileName?.replaceAll(RegExp(r'\.(docx|doc)$', caseSensitive: false), '') ?? 'Word_Document';
+      final title =
+          _fileName?.replaceAll(
+            RegExp(r'\.(docx|doc)$', caseSensitive: false),
+            '',
+          ) ??
+          'Word_Document';
 
       setState(() {
         _processingStep = 'Synthesizing PDF layout, typography & styles...';
@@ -104,7 +106,8 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Word to PDF Converted',
-          customNote: 'Document successfully converted with formatting preserved',
+          customNote:
+              'Document successfully converted with formatting preserved',
         );
       }
     } catch (e) {
@@ -120,7 +123,7 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Word to PDF',
         subtitle: 'Convert DOCX & DOC documents to clean PDF',
@@ -131,7 +134,8 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
               icon: Icons.picture_as_pdf_rounded,
               onPressed: !_isProcessing ? _executeConversion : null,
               isLoading: _isProcessing,
-              summaryText: 'Word Document • ${FileUtils.formatBytes(_fileSize)}',
+              summaryText:
+                  'Word Document • ${FileUtils.formatBytes(_fileSize)}',
             )
           : null,
       body: Stack(
@@ -148,7 +152,11 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
                     subtitle: 'Convert Microsoft Word (.docx, .doc) files into clean, searchable PDF documents while maintaining typography and layout.',
                     primaryButtonLabel: 'Select Word Document',
                     onSelectPressed: _pickWordDocument,
-                    highlightPills: const ['DOCX & DOC Support', 'Preserve Fonts & Layout', '100% On-Device'],
+                    highlightPills: const [
+                      'DOCX & DOC Support',
+                      'Preserve Fonts & Layout',
+                      '100% On-Device',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -184,9 +192,9 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceCardColor(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                       boxShadow: AppColors.subtleShadow,
                     ),
                     child: Row(
@@ -197,21 +205,32 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
                             color: AppColors.wordBlueLight,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.description_rounded, color: AppColors.wordBlue, size: 24),
+                          child: const Icon(
+                            Icons.description_rounded,
+                            color: AppColors.wordBlue,
+                            size: 24,
+                          ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'OpenXML Document Engine',
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                  color: AppColors.textColor(context),
+                                ),
                               ),
                               SizedBox(height: 2),
                               Text(
                                 'Full formatting preservation with on-device rendering',
-                                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondaryColor(context),
+                                ),
                               ),
                             ],
                           ),
@@ -230,7 +249,10 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],

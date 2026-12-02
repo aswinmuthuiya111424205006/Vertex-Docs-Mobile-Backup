@@ -35,9 +35,10 @@ class _AppSkeletonBoneState extends State<AppSkeletonBone>
       duration: const Duration(milliseconds: 1000),
     )..repeat(reverse: true);
 
-    _animation = Tween<double>(begin: 0.35, end: 0.75).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _animation = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -56,7 +57,8 @@ class _AppSkeletonBoneState extends State<AppSkeletonBone>
           height: widget.height,
           margin: widget.margin,
           decoration: BoxDecoration(
-            color: AppColors.border.withValues(alpha: _animation.value),
+            color: AppColors.borderColor(context)
+                .withValues(alpha: _animation.value),
             borderRadius: BorderRadius.circular(widget.borderRadius),
           ),
         );
@@ -74,9 +76,9 @@ class AppSkeletonStorageCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,9 +130,9 @@ class AppSkeletonDocumentList extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.surfaceCardColor(context),
             borderRadius: BorderRadius.circular(AppRadius.cardSmall),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.borderColor(context)),
           ),
           child: const Row(
             children: [
@@ -306,9 +308,15 @@ class AppAiAvailabilityIndicator extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.18) : badgeColor.withValues(alpha: 0.12),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.18)
+            : badgeColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.3) : badgeColor.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.3)
+              : badgeColor.withValues(alpha: 0.25),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

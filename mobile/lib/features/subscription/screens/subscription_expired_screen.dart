@@ -17,10 +17,10 @@ class SubscriptionExpiredScreen extends StatelessWidget {
     final usedBytes = docProvider.cloudVaultUsedBytes;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         title: const Text('Subscription Notice'),
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceColor(context),
         elevation: 0,
       ),
       body: SafeArea(
@@ -60,23 +60,23 @@ class SubscriptionExpiredScreen extends StatelessWidget {
               const SizedBox(height: 24),
 
               // Title & Description
-              const Text(
+              Text(
                 'Your Pro Subscription Has Expired',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+                  color: AppColors.primaryColor(context),
                   letterSpacing: -0.4,
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'New cloud document uploads and multi-device synchronization are temporarily paused until you renew your subscription.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryColor(context),
                   height: 1.4,
                 ),
               ),
@@ -86,9 +86,13 @@ class SubscriptionExpiredScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceCardColor(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFFED7AA)),
+                  border: Border.all(
+                    color: AppColors.isDarkMode(context)
+                        ? AppColors.darkBorder
+                        : const Color(0xFFFED7AA),
+                  ),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x0610264B),
@@ -104,7 +108,8 @@ class SubscriptionExpiredScreen extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                            color: const Color(0xFF16A34A)
+                                .withValues(alpha: 0.12),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -208,8 +213,11 @@ class SubscriptionExpiredScreen extends StatelessWidget {
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.workspace_premium_rounded,
-                        color: Color(0xFFF59E0B), size: 20),
+                    Icon(
+                      Icons.workspace_premium_rounded,
+                      color: Color(0xFFF59E0B),
+                      size: 20,
+                    ),
                     SizedBox(width: 8),
                     Text(
                       'Renew Subscription Now',

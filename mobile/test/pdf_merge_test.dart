@@ -141,8 +141,8 @@ endobj
 
       // Verify Merge PDF screen opens with zero subscription restrictions
       expect(find.text('Merge PDF'), findsOneWidget);
-      expect(find.text('Select PDF Files to Combine'), findsOneWidget);
-      expect(find.text('Choose PDF Documents'), findsOneWidget);
+      expect(find.text('No PDF files selected'), findsOneWidget);
+      expect(find.text('Add PDF Files'), findsOneWidget);
 
       // Verify subscription warning is ABSENT
       expect(

@@ -68,7 +68,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   Future<void> _handleBatchDelete(List<DocumentModel> selectedDocs) async {
-    final totalBytes = selectedDocs.fold<int>(0, (sum, d) => sum + d.fileSizeBytes);
+    final totalBytes = selectedDocs.fold<int>(
+      0,
+      (sum, d) => sum + d.fileSizeBytes,
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -104,7 +107,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       });
       messenger.showSnackBar(
         SnackBar(
-          content: Text('${idsToDelete.length} document(s) deleted. Storage updated.'),
+          content: Text(
+            '${idsToDelete.length} document(s) deleted. Storage updated.',
+          ),
           backgroundColor: JmEditorTheme.forestGreen,
         ),
       );
@@ -115,10 +120,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   Widget build(BuildContext context) {
     final docProvider = context.watch<DocumentProvider>();
     final docs = docProvider.filteredDocuments;
-    final selectedDocs = docs.where((d) => _selectedDocIds.contains(d.id)).toList();
+    final selectedDocs = docs
+        .where((d) => _selectedDocIds.contains(d.id))
+        .toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         leading: _isSelectionMode
             ? IconButton(
@@ -218,25 +225,46 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     // Move to Cloud Action
                     OutlinedButton.icon(
                       onPressed: () {
-                        CloudMigrationSheet.show(context, documents: selectedDocs);
+                        CloudMigrationSheet.show(
+                          context,
+                          documents: selectedDocs,
+                        );
                       },
                       icon: const Icon(Icons.cloud_upload_outlined, size: 16),
-                      label: const Text('Move to Cloud', style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'Move to Cloud',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: JmEditorTheme.forestGreen,
-                        side: const BorderSide(color: JmEditorTheme.forestGreen),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        side: const BorderSide(
+                          color: JmEditorTheme.forestGreen,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     // Delete Action
                     ElevatedButton.icon(
                       onPressed: () => _handleBatchDelete(selectedDocs),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.white),
-                      label: const Text('Delete', style: TextStyle(fontSize: 12, color: Colors.white)),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                      label: const Text(
+                        'Delete',
+                        style: TextStyle(fontSize: 12, color: Colors.white),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.error,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
                       ),
                     ),
                   ],
@@ -268,7 +296,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             wordCount: docProvider.wordDocumentCount,
             cloudCount: docProvider.cloudDocumentCount,
             localCount: docProvider.localDocumentCount,
-            showCloudFilter: docProvider.hasCloudAccess ||
+            showCloudFilter:
+                docProvider.hasCloudAccess ||
                 (context.watch<AuthProvider>().currentUser?.hasCloudAccess ??
                     false),
             onFilterChanged: (f) => docProvider.setFilter(f),
@@ -287,71 +316,70 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       child: AppSkeletonDocumentList(itemCount: 6),
                     )
                   : docs.isEmpty
-                      ? AppEmptyState(
-                          icon: Icons.folder_open_rounded,
-                          title: 'No Documents Found',
-                          message: docProvider.searchQuery.isNotEmpty
-                              ? 'No files matching "${docProvider.searchQuery}". Try a different keyword.'
-                              : 'Your document library is empty. Start by creating or uploading a document.',
-                          buttonLabel: 'Upload Document',
-                          onButtonPressed: () {
-                            Navigator.of(context).pushNamed('/upload');
-                          },
-                        )
-                      : docProvider.isGridView
-                          ? GridView.builder(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 12,
-                              ),
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                                childAspectRatio: 0.88,
-                              ),
-                              itemCount: docs.length,
-                              itemBuilder: (ctx, i) => DocumentCard(
-                                document: docs[i],
-                                isGrid: true,
-                                isSelectionMode: _isSelectionMode,
-                                isSelected: _selectedDocIds.contains(docs[i].id),
-                                onSelectChanged: (val) {
-                                  setState(() {
-                                    if (val == true) {
-                                      _selectedDocIds.add(docs[i].id);
-                                    } else {
-                                      _selectedDocIds.remove(docs[i].id);
-                                    }
-                                  });
-                                },
-                              ),
-                            )
-                          : ListView.separated(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 12,
-                              ),
-                              itemCount: docs.length,
-                              separatorBuilder: (ctx, i) =>
-                                  const SizedBox(height: 10),
-                              itemBuilder: (ctx, i) => DocumentCard(
-                                document: docs[i],
-                                isGrid: false,
-                                isSelectionMode: _isSelectionMode,
-                                isSelected: _selectedDocIds.contains(docs[i].id),
-                                onSelectChanged: (val) {
-                                  setState(() {
-                                    if (val == true) {
-                                      _selectedDocIds.add(docs[i].id);
-                                    } else {
-                                      _selectedDocIds.remove(docs[i].id);
-                                    }
-                                  });
-                                },
-                              ),
-                            ),
+                  ? AppEmptyState(
+                      icon: Icons.folder_open_rounded,
+                      title: 'No Documents Found',
+                      message: docProvider.searchQuery.isNotEmpty
+                          ? 'No files matching "${docProvider.searchQuery}". Try a different keyword.'
+                          : 'Your document library is empty. Start by creating or uploading a document.',
+                      buttonLabel: 'Upload Document',
+                      onButtonPressed: () {
+                        Navigator.of(context).pushNamed('/upload');
+                      },
+                    )
+                  : docProvider.isGridView
+                  ? GridView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 0.88,
+                          ),
+                      itemCount: docs.length,
+                      itemBuilder: (ctx, i) => DocumentCard(
+                        document: docs[i],
+                        isGrid: true,
+                        isSelectionMode: _isSelectionMode,
+                        isSelected: _selectedDocIds.contains(docs[i].id),
+                        onSelectChanged: (val) {
+                          setState(() {
+                            if (val == true) {
+                              _selectedDocIds.add(docs[i].id);
+                            } else {
+                              _selectedDocIds.remove(docs[i].id);
+                            }
+                          });
+                        },
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      itemCount: docs.length,
+                      separatorBuilder: (ctx, i) => const SizedBox(height: 10),
+                      itemBuilder: (ctx, i) => DocumentCard(
+                        document: docs[i],
+                        isGrid: false,
+                        isSelectionMode: _isSelectionMode,
+                        isSelected: _selectedDocIds.contains(docs[i].id),
+                        onSelectChanged: (val) {
+                          setState(() {
+                            if (val == true) {
+                              _selectedDocIds.add(docs[i].id);
+                            } else {
+                              _selectedDocIds.remove(docs[i].id);
+                            }
+                          });
+                        },
+                      ),
+                    ),
             ),
           ),
         ],
@@ -359,7 +387,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
   }
 
-  Widget _buildLocalStorageBar(BuildContext context, DocumentProvider docProvider) {
+  Widget _buildLocalStorageBar(
+    BuildContext context,
+    DocumentProvider docProvider,
+  ) {
     final usedBytes = docProvider.actualVaultUsageBytes;
     final quotaBytes = docProvider.localVaultQuotaBytes;
     final percent = docProvider.localVaultUsagePercent;
@@ -378,9 +409,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           Row(
             children: [
               Icon(
-                hasCloud ? Icons.cloud_done_rounded : Icons.phone_android_rounded,
+                hasCloud
+                    ? Icons.cloud_done_rounded
+                    : Icons.phone_android_rounded,
                 size: 16,
-                color: hasCloud ? JmEditorTheme.emerald : JmEditorTheme.forestGreen,
+                color: hasCloud
+                    ? JmEditorTheme.emerald
+                    : JmEditorTheme.forestGreen,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -403,7 +438,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     );
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: JmEditorTheme.forestGreen,
                       borderRadius: BorderRadius.circular(6),
@@ -411,7 +449,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.cloud_upload_rounded, color: Colors.white, size: 12),
+                        Icon(
+                          Icons.cloud_upload_rounded,
+                          color: Colors.white,
+                          size: 12,
+                        ),
                         SizedBox(width: 4),
                         Text(
                           'Cloud Upgrade',
@@ -427,7 +469,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 ),
               ] else ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: JmEditorTheme.emerald.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
@@ -454,7 +499,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               valueColor: AlwaysStoppedAnimation<Color>(
                 percent >= 90
                     ? AppColors.error
-                    : (percent >= 80 ? Colors.amber.shade700 : JmEditorTheme.emerald),
+                    : (percent >= 80
+                          ? Colors.amber.shade700
+                          : JmEditorTheme.emerald),
               ),
             ),
           ),

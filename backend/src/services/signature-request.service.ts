@@ -33,6 +33,25 @@ export interface CreateSignatureRequestInput {
   recipients: RecipientInput[];
   fields: FieldInput[];
   sendImmediately?: boolean;
+  publicBaseUrl?: string;
+}
+
+export interface EmailDeliveryItem {
+  recipientId: string;
+  email: string;
+  name: string;
+  delivered: boolean;
+  status: "PENDING" | "ACCEPTED" | "FAILED";
+  messageId?: string;
+  reason?: string;
+  signingUrl: string;
+}
+
+export interface EmailDeliverySummary {
+  smtpConfigured: boolean;
+  totalTargets: number;
+  acceptedCount: number;
+  failedCount: number;
 }
 
 export class SignatureRequestService {
@@ -66,6 +85,41 @@ export class SignatureRequestService {
 
     if (!input.recipients || input.recipients.length === 0) {
       throw new AppError(400, "InvalidRecipients", "At least one recipient is required.");
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const seenEmails = new Set<string>();
+    for (const rec of input.recipients) {
+      const cleanEmail = (rec.email || "").trim().toLowerCase();
+      if (!rec.name || !rec.name.trim()) {
+        throw new AppError(400, "InvalidRecipients", "Every recipient must have a name.");
+      }
+      if (!emailRegex.test(cleanEmail)) {
+        throw new AppError(400, "InvalidRecipientEmail", `Invalid recipient email address: ${rec.email}`);
+      }
+      if (seenEmails.has(cleanEmail)) {
+        throw new AppError(400, "DuplicateRecipient", `Duplicate recipient email: ${cleanEmail}`);
+      }
+      seenEmails.add(cleanEmail);
+    }
+
+    // Prevent accidental duplicate submissions within 10 seconds
+    const normalizedTitle = input.title.trim() || originalFileName;
+    const tenSecondsAgo = new Date(Date.now() - 10 * 1000);
+    const recentDuplicate = await prisma.signatureRequest.findFirst({
+      where: {
+        senderId,
+        title: normalizedTitle,
+        originalFileName,
+        createdAt: { gte: tenSecondsAgo },
+      },
+    });
+    if (recentDuplicate) {
+      throw new AppError(
+        409,
+        "DuplicateSubmission",
+        "This signature request was already submitted a moment ago."
+      );
     }
 
     const signingOrder = input.signingOrder || "PARALLEL";
@@ -183,9 +237,16 @@ export class SignatureRequestService {
       return request;
     });
 
-    // If sent immediately, dispatch emails
+    // If sent immediately, dispatch emails and capture truthful delivery status
+    const emailDelivery: EmailDeliveryItem[] = [];
+    const smtpConfigured = EmailService.isConfigured() || EmailService.invitationSendOverride !== null;
+
     if (initialStatus === "SENT") {
-      const publicBaseUrl = process.env.API_BASE_URL || "http://localhost:5000";
+      const publicBaseUrl = (
+        input.publicBaseUrl ||
+        process.env.API_BASE_URL ||
+        "http://localhost:5000"
+      ).replace(/\/+$/, "");
       const targets =
         signingOrder === "SEQUENTIAL"
           ? created.recipients.filter((r) => r.orderIndex === 0)
@@ -193,7 +254,7 @@ export class SignatureRequestService {
 
       for (const target of targets) {
         const signingUrl = `${publicBaseUrl}/api/signature-requests/sign/${target.tokenHash}`;
-        await EmailService.sendSignatureInvitationEmail(
+        const sendRes = await EmailService.sendSignatureInvitationEmail(
           target.email,
           target.name,
           senderName,
@@ -202,16 +263,63 @@ export class SignatureRequestService {
           created.message || undefined,
           created.expiresAt || undefined
         );
+
+        const deliveryStatus: "ACCEPTED" | "FAILED" = sendRes.delivered ? "ACCEPTED" : "FAILED";
+        emailDelivery.push({
+          recipientId: target.id,
+          email: target.email,
+          name: target.name,
+          delivered: sendRes.delivered,
+          status: deliveryStatus,
+          messageId: sendRes.messageId,
+          reason: sendRes.reason,
+          signingUrl,
+        });
+
+        await prisma.signatureAuditLog.create({
+          data: {
+            requestId: created.id,
+            action: sendRes.delivered ? "EMAIL_ACCEPTED" : "EMAIL_FAILED",
+            actorEmail: target.email,
+            actorName: target.name,
+            details: sendRes.delivered
+              ? `Invitation email accepted by SMTP provider for ${target.email} (Message-ID: ${sendRes.messageId || "n/a"}).`
+              : `Email not delivered to ${target.email}: ${sendRes.reason || "SMTP unavailable"}`,
+          },
+        });
       }
     }
 
-    return created;
+    const acceptedCount = emailDelivery.filter((d) => d.delivered).length;
+    const failedCount = emailDelivery.filter((d) => !d.delivered).length;
+
+    return {
+      ...created,
+      emailDelivery,
+      emailSummary: {
+        smtpConfigured,
+        totalTargets: emailDelivery.length,
+        acceptedCount,
+        failedCount,
+      } satisfies EmailDeliverySummary,
+    };
   }
 
   /**
    * Lists signature requests belonging to the authenticated user.
+   * Automatically marks expired requests before filtering.
    */
   public static async listRequests(userId: string, statusFilter?: string) {
+    // Auto-expire any active requests past expiresAt
+    await prisma.signatureRequest.updateMany({
+      where: {
+        senderId: userId,
+        expiresAt: { lt: new Date() },
+        status: { in: ["DRAFT", "SENT", "VIEWED", "PARTIALLY_SIGNED"] },
+      },
+      data: { status: "EXPIRED" },
+    });
+
     const where: any = { senderId: userId };
     if (statusFilter && statusFilter.toUpperCase() !== "ALL") {
       where.status = statusFilter.toUpperCase();
@@ -310,7 +418,13 @@ export class SignatureRequestService {
   /**
    * Sends a reminder email to all pending/viewed recipients.
    */
-  public static async sendReminder(userId: string, userEmail: string, userName: string, requestId: string) {
+  public static async sendReminder(
+    userId: string,
+    userEmail: string,
+    userName: string,
+    requestId: string,
+    publicBaseUrlOverride?: string
+  ) {
     const request = await prisma.signatureRequest.findFirst({
       where: { id: requestId, senderId: userId },
       include: { recipients: true },
@@ -324,7 +438,7 @@ export class SignatureRequestService {
       throw new AppError(400, "InvalidState", `Cannot send reminder for request with status ${request.status}.`);
     }
 
-    const publicBaseUrl = process.env.API_BASE_URL || "http://localhost:5000";
+    const publicBaseUrl = process.env.API_BASE_URL || publicBaseUrlOverride || "http://localhost:5000";
     const pendingRecipients = request.recipients.filter(
       (r) => r.status === "PENDING" || r.status === "SENT" || r.status === "VIEWED"
     );
@@ -852,14 +966,33 @@ export class SignatureRequestService {
 
   /**
    * Returns storage file path for downloading original or completed document.
+   * Enforces either sender ownership or a valid recipient signing token for this request.
    */
-  public static async getDocumentFilePath(requestId: string, type: "original" | "completed" = "completed") {
+  public static async getDocumentFilePath(
+    requestId: string,
+    type: "original" | "completed" = "completed",
+    auth?: { senderId?: string; tokenHash?: string }
+  ) {
     const request = await prisma.signatureRequest.findUnique({
       where: { id: requestId },
+      include: { recipients: { select: { tokenHash: true } } },
     });
 
     if (!request) {
       throw new AppError(404, "NotFound", "Signature request not found.");
+    }
+
+    const isSender = Boolean(auth?.senderId && request.senderId === auth.senderId);
+    const isValidRecipient = Boolean(
+      auth?.tokenHash && request.recipients.some((r) => r.tokenHash === auth.tokenHash)
+    );
+
+    if (!isSender && !isValidRecipient) {
+      throw new AppError(
+        403,
+        "Forbidden",
+        "Valid sender authentication or recipient signing token is required to download this document."
+      );
     }
 
     if (type === "completed" && request.signedStoragePath && fs.existsSync(request.signedStoragePath)) {

@@ -59,9 +59,9 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceColor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       child: SafeArea(
@@ -101,7 +101,9 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
               ),
               const SizedBox(height: 12),
               Text(
-                _uploadFinished ? 'Cloud Migration Complete' : 'Move to JM Doxs Cloud Vault',
+                _uploadFinished
+                    ? 'Cloud Migration Complete'
+                    : 'Move to JM Doxs Cloud Vault',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 18,
@@ -115,7 +117,10 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                     ? '${_verifiedDocs.length} document(s) securely backed up & verified.'
                     : 'Upload ${widget.documentsToUpload.length} document(s) (${FileUtils.formatBytes(totalBytes)}) to your private cloud storage.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: JmEditorTheme.textMuted),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: JmEditorTheme.textMuted,
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -132,12 +137,19 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.workspace_premium_rounded, color: Colors.amber.shade900, size: 22),
+                          Icon(
+                            Icons.workspace_premium_rounded,
+                            color: Colors.amber.shade900,
+                            size: 22,
+                          ),
                           const SizedBox(width: 10),
                           const Expanded(
                             child: Text(
                               'Cloud Vault Subscription Required',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ],
@@ -160,8 +172,13 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: JmEditorTheme.forestGreen,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
                         child: const Text('Upgrade to Pro Cloud Vault'),
                       ),
@@ -177,11 +194,17 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                 decoration: BoxDecoration(
                   color: JmEditorTheme.emerald.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: JmEditorTheme.emerald.withValues(alpha: 0.25)),
+                  border: Border.all(
+                    color: JmEditorTheme.emerald.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.shield_outlined, color: JmEditorTheme.emerald, size: 20),
+                    Icon(
+                      Icons.shield_outlined,
+                      color: JmEditorTheme.emerald,
+                      size: 20,
+                    ),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -208,15 +231,21 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                 ),
                 child: ListView.separated(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   itemCount: widget.documentsToUpload.length,
-                  separatorBuilder: (context, index) => const Divider(height: 8, color: JmEditorTheme.border),
+                  separatorBuilder: (context, index) =>
+                      const Divider(height: 8, color: JmEditorTheme.border),
                   itemBuilder: (ctx, i) {
                     final doc = widget.documentsToUpload[i];
                     return Row(
                       children: [
                         Icon(
-                          doc.isPdf ? Icons.picture_as_pdf_rounded : Icons.insert_drive_file_rounded,
+                          doc.isPdf
+                              ? Icons.picture_as_pdf_rounded
+                              : Icons.insert_drive_file_rounded,
                           size: 18,
                           color: JmEditorTheme.forestGreen,
                         ),
@@ -226,12 +255,18 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                             doc.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         Text(
                           FileUtils.formatBytes(doc.fileSizeBytes),
-                          style: const TextStyle(fontSize: 11, color: JmEditorTheme.textMuted),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: JmEditorTheme.textMuted,
+                          ),
                         ),
                       ],
                     );
@@ -248,14 +283,22 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                     value: _uploadProgress,
                     minHeight: 8,
                     backgroundColor: Colors.grey.shade200,
-                    valueColor: const AlwaysStoppedAnimation<Color>(JmEditorTheme.emerald),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      JmEditorTheme.emerald,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _statusMessage ?? (_completedCount > 0 ? 'Uploaded $_completedCount of ${widget.documentsToUpload.length} files...' : 'Uploading and verifying integrity...'),
+                  _statusMessage ??
+                      (_completedCount > 0
+                          ? 'Uploaded $_completedCount of ${widget.documentsToUpload.length} files...'
+                          : 'Uploading and verifying integrity...'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: JmEditorTheme.textMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: JmEditorTheme.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 16),
               ],
@@ -270,7 +313,10 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                   ),
                   child: Text(
                     _errorMessage!,
-                    style: const TextStyle(fontSize: 12, color: AppColors.error),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.error,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -282,15 +328,25 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                 // 1. Keep Local & Cloud Copies (Default recommended)
                 ElevatedButton.icon(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.check_circle_outline_rounded, size: 18, color: Colors.white),
+                  icon: const Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 18,
+                    color: Colors.white,
+                  ),
                   label: const Text(
                     'Keep Both Copies (Recommended)',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: Colors.white,
+                    ),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: JmEditorTheme.forestGreen,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -298,7 +354,11 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                 // 2. Explicit Optional Action: Delete Local Copy to free space
                 OutlinedButton.icon(
                   onPressed: () => _confirmDeleteLocalCopies(context),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AppColors.error),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: AppColors.error,
+                  ),
                   label: const Text(
                     'Free Device Space (Delete Local Copy Only)',
                     style: TextStyle(
@@ -310,29 +370,48 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AppColors.error),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ] else ...[
                 // Start Migration Button
                 ElevatedButton.icon(
-                  onPressed: (!hasCloudAccess || _isUploading) ? null : _startMigration,
-                  icon: const Icon(Icons.cloud_upload_rounded, size: 18, color: Colors.white),
+                  onPressed: (!hasCloudAccess || _isUploading)
+                      ? null
+                      : _startMigration,
+                  icon: const Icon(
+                    Icons.cloud_upload_rounded,
+                    size: 18,
+                    color: Colors.white,
+                  ),
                   label: Text(
                     _isUploading ? 'Uploading...' : 'Confirm & Move to Cloud',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.white),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Colors.white,
+                    ),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: JmEditorTheme.forestGreen,
                     disabledBackgroundColor: Colors.grey.shade300,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
-                  onPressed: _isUploading ? null : () => Navigator.of(context).pop(),
-                  child: const Text('Cancel', style: TextStyle(color: JmEditorTheme.textMuted)),
+                  onPressed: _isUploading
+                      ? null
+                      : () => Navigator.of(context).pop(),
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: JmEditorTheme.textMuted),
+                  ),
                 ),
               ],
             ],
@@ -370,7 +449,8 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
           _isUploading = false;
           _uploadFinished = true;
           _verifiedDocs.addAll(results);
-          _statusMessage = 'All documents successfully backed up to Cloud Vault!';
+          _statusMessage =
+              'All documents successfully backed up to Cloud Vault!';
         });
       }
     } catch (e) {
@@ -415,7 +495,9 @@ class _CloudMigrationSheetState extends State<CloudMigrationSheet> {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Local copies deleted. Documents remain safely in Cloud Vault.'),
+            content: Text(
+              'Local copies deleted. Documents remain safely in Cloud Vault.',
+            ),
             backgroundColor: JmEditorTheme.forestGreen,
           ),
         );

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -20,11 +21,7 @@ class RotatePdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const RotatePdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const RotatePdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<RotatePdfScreen> createState() => _RotatePdfScreenState();
@@ -37,7 +34,8 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
   int _pageCount = 0;
   String _sourceLabel = 'Phone Storage';
 
-  final Map<int, int> _perPageRotation = {}; // 1-based page -> degrees (0, 90, 180, 270)
+  final Map<int, int> _perPageRotation =
+      {}; // 1-based page -> degrees (0, 90, 180, 270)
   final Set<int> _selectedPages = {};
   bool _isProcessing = false;
   String _processingStep = 'Analyzing pages...';
@@ -48,7 +46,11 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -181,19 +183,22 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+        setState(
+          () => _errorMessage = e.toString().replaceAll('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
   }
 
-  int get _modifiedPagesCount => _perPageRotation.values.where((deg) => deg != 0).length;
+  int get _modifiedPagesCount =>
+      _perPageRotation.values.where((deg) => deg != 0).length;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: ToolAppBar(
         title: 'Rotate PDF',
         subtitle: 'Rotate individual pages or entire document',
@@ -201,8 +206,18 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
           if (_selectedFile != null)
             TextButton.icon(
               onPressed: _resetRotations,
-              icon: const Icon(Icons.restart_alt_rounded, size: 18, color: Colors.white70),
-              label: const Text('Reset', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              icon: const Icon(
+                Icons.restart_alt_rounded,
+                size: 18,
+                color: Colors.white70,
+              ),
+              label: const Text(
+                'Reset',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
         ],
       ),
@@ -229,7 +244,11 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
                     subtitle: 'Reorient individual pages or batch rotate all pages by 90°, 180°, or 270° without quality degradation.',
                     primaryButtonLabel: 'Select PDF Document',
                     onSelectPressed: _pickFile,
-                    highlightPills: const ['Batch Rotate', 'Individual Pages', 'Lossless Vector'],
+                    highlightPills: const [
+                      'Batch Rotate',
+                      'Individual Pages',
+                      'Lossless Vector',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -276,7 +295,10 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],
@@ -298,9 +320,9 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderColor(context)),
         boxShadow: AppColors.subtleShadow,
       ),
       child: Column(
@@ -309,26 +331,37 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
                   Icon(Icons.tune_rounded, size: 18, color: AppColors.primary),
                   SizedBox(width: 8),
                   Text(
                     'Quick Batch Rotation',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                      color: AppColors.textColor(context),
+                    ),
                   ),
                 ],
               ),
               if (_selectedPages.isNotEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.lightPurple,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     '${_selectedPages.length} selected',
-                    style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
             ],
@@ -338,12 +371,26 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _selectedPages.isEmpty ? _rotateAllPages(90) : _rotateSelectedPages(90),
-                  icon: const Icon(Icons.rotate_90_degrees_cw_rounded, size: 16, color: AppColors.primary),
-                  label: const Text('+90° CW', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  onPressed: () => _selectedPages.isEmpty
+                      ? _rotateAllPages(90)
+                      : _rotateSelectedPages(90),
+                  icon: const Icon(
+                    Icons.rotate_90_degrees_cw_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  label: const Text(
+                    '+90° CW',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    side: BorderSide(color: AppColors.borderColor(context)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),
@@ -351,12 +398,26 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _selectedPages.isEmpty ? _rotateAllPages(180) : _rotateSelectedPages(180),
-                  icon: const Icon(Icons.screen_rotation_rounded, size: 16, color: AppColors.primary),
-                  label: const Text('180° Flip', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  onPressed: () => _selectedPages.isEmpty
+                      ? _rotateAllPages(180)
+                      : _rotateSelectedPages(180),
+                  icon: const Icon(
+                    Icons.screen_rotation_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  label: const Text(
+                    '180° Flip',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    side: BorderSide(color: AppColors.borderColor(context)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),
@@ -364,12 +425,26 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _selectedPages.isEmpty ? _rotateAllPages(270) : _rotateSelectedPages(270),
-                  icon: const Icon(Icons.rotate_90_degrees_ccw_rounded, size: 16, color: AppColors.primary),
-                  label: const Text('+270°', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  onPressed: () => _selectedPages.isEmpty
+                      ? _rotateAllPages(270)
+                      : _rotateSelectedPages(270),
+                  icon: const Icon(
+                    Icons.rotate_90_degrees_ccw_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  label: const Text(
+                    '+270°',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    side: BorderSide(color: AppColors.borderColor(context)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),
@@ -410,10 +485,14 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceCardColor(context),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isSelected ? AppColors.primary : (rot != 0 ? AppColors.accentViolet : AppColors.border),
+                color: isSelected
+                    ? AppColors.primary
+                    : (rot != 0
+                          ? AppColors.accentViolet
+                          : AppColors.borderColor(context)),
                 width: isSelected ? 2.0 : 1.0,
               ),
               boxShadow: AppColors.subtleShadow,
@@ -423,11 +502,23 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Page $pageNum', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
+                    Text(
+                      'Page $pageNum',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textColor(context),
+                      ),
+                    ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: rot != 0 ? AppColors.lightPurple : AppColors.surfaceMuted,
+                        color: rot != 0
+                            ? AppColors.lightPurple
+                            : AppColors.surfaceMutedColor(context),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -435,7 +526,9 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: rot != 0 ? AppColors.primary : AppColors.textSecondary,
+                          color: rot != 0
+                              ? AppColors.primary
+                              : AppColors.textSecondaryColor(context),
                         ),
                       ),
                     ),
@@ -450,15 +543,28 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
                     decoration: BoxDecoration(
                       color: AppColors.background,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                     ),
                     child: Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.article_rounded, size: 28, color: rot != 0 ? AppColors.primary : AppColors.textSecondary),
+                          Icon(
+                            Icons.article_rounded,
+                            size: 28,
+                            color: rot != 0
+                                ? AppColors.primary
+                                : AppColors.textSecondaryColor(context),
+                          ),
                           const SizedBox(height: 4),
-                          Text('Page $pageNum', style: const TextStyle(fontSize: 10, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                          Text(
+                            'Page $pageNum',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppColors.textSecondaryColor(context),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -469,7 +575,11 @@ class _RotatePdfScreenState extends State<RotatePdfScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.rotate_right_rounded, size: 22, color: AppColors.primary),
+                      icon: const Icon(
+                        Icons.rotate_right_rounded,
+                        size: 22,
+                        color: AppColors.primary,
+                      ),
                       onPressed: () => _rotatePage(pageNum, 90),
                       tooltip: 'Rotate 90° Clockwise',
                       visualDensity: VisualDensity.compact,

@@ -12,11 +12,7 @@ class ResetPasswordScreen extends StatefulWidget {
   final String email;
   final String? initialCode;
 
-  const ResetPasswordScreen({
-    super.key,
-    required this.email,
-    this.initialCode,
-  });
+  const ResetPasswordScreen({super.key, required this.email, this.initialCode});
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -88,7 +84,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(authProvider.errorMessage ?? 'Failed to resend code.'),
+            content: Text(
+              authProvider.errorMessage ?? 'Failed to resend code.',
+            ),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -119,10 +117,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Row(
             children: [
-              Icon(Icons.check_circle_rounded, color: AppColors.success, size: 28),
+              Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.success,
+                size: 28,
+              ),
               SizedBox(width: 10),
               Text(
                 'Password Reset',
@@ -152,11 +156,17 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
               ),
               child: const Text(
                 'Proceed to Sign In',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -165,9 +175,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
       if (mounted) {
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (ctx) => LoginScreen(initialEmail: email),
-          ),
+          MaterialPageRoute(builder: (ctx) => LoginScreen(initialEmail: email)),
           (route) => false,
         );
       }
@@ -188,14 +196,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: AppColors.primary,
+            color: AppColors.primaryColor(context),
             size: 20,
           ),
           onPressed: () => Navigator.of(context).pop(),
@@ -204,14 +212,17 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20.0,
+              vertical: 16.0,
+            ),
             child: Container(
               constraints: const BoxConstraints(maxWidth: 440),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCardColor(context),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderColor(context)),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x0E081B3A),
@@ -229,13 +240,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     const VertexLogo(size: 56, showText: false),
                     const SizedBox(height: 16),
 
-                    const Text(
+                    Text(
                       'Choose New Password',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                        color: AppColors.primaryColor(context),
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -244,24 +255,28 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.lightBlue,
+                        color: AppColors.isDarkMode(context)
+                            ? AppColors.darkSecondaryCard
+                            : AppColors.lightBlue,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.accentViolet.withAlpha(40)),
+                        border: Border.all(
+                          color: AppColors.primaryColor(context).withAlpha(40),
+                        ),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           Icon(
                             Icons.security_rounded,
-                            color: AppColors.accentViolet,
+                            color: AppColors.primaryColor(context),
                             size: 20,
                           ),
-                          SizedBox(width: 10),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               'Enter the 6-digit code sent to your email, then choose a secure new password.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: AppColors.primary,
+                                color: AppColors.textColor(context),
                                 height: 1.35,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -345,7 +360,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       prefixIcon: Icons.lock_reset_rounded,
                       onTogglePasswordVisibility: () {
                         setState(() {
-                          _isConfirmPasswordVisible = !_isConfirmPasswordVisible;
+                          _isConfirmPasswordVisible =
+                              !_isConfirmPasswordVisible;
                         });
                       },
                       validator: (val) {
@@ -414,7 +430,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           Navigator.of(context).pushAndRemoveUntil(
                             MaterialPageRoute(
                               builder: (ctx) => LoginScreen(
-                                initialEmail: _emailController.text.trim().toLowerCase(),
+                                initialEmail: _emailController.text
+                                    .trim()
+                                    .toLowerCase(),
                               ),
                             ),
                             (route) => false,

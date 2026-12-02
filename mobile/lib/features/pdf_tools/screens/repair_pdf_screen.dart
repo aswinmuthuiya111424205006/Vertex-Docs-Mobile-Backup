@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,11 +22,7 @@ class RepairPdfScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
 
-  const RepairPdfScreen({
-    super.key,
-    this.initialFile,
-    this.initialFileName,
-  });
+  const RepairPdfScreen({super.key, this.initialFile, this.initialFileName});
 
   @override
   State<RepairPdfScreen> createState() => _RepairPdfScreenState();
@@ -48,7 +45,11 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(widget.initialFile!, widget.initialFileName ?? 'Document.pdf', 'Local Vault');
+      _loadFile(
+        widget.initialFile!,
+        widget.initialFileName ?? 'Document.pdf',
+        'Local Vault',
+      );
     }
   }
 
@@ -107,14 +108,16 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
 
     setState(() {
       _isProcessing = true;
-      _processingStep = 'Diagnosing structural integrity and byte boundaries...';
+      _processingStep =
+          'Diagnosing structural integrity and byte boundaries...';
       _processingProgress = 0.25;
       _errorMessage = null;
     });
 
     try {
       setState(() {
-        _processingStep = 'Reconstructing XREF tables, trailers and font streams...';
+        _processingStep =
+            'Reconstructing XREF tables, trailers and font streams...';
         _processingProgress = 0.70;
       });
 
@@ -142,11 +145,14 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
             document: result.document!,
             pageCount: result.recoveredPages,
             toolTitle: 'PDF Repaired',
-            customNote: 'Recovered ${result.recoveredPages} page(s). ${result.repairsApplied.join('; ')}',
+            customNote:
+                'Recovered ${result.recoveredPages} page(s). ${result.repairsApplied.join('; ')}',
           );
         } else {
           setState(() {
-            _errorMessage = result.error ?? 'PDF is corrupted beyond repair. No recoverable pages found.';
+            _errorMessage =
+                result.error ??
+                'PDF is corrupted beyond repair. No recoverable pages found.';
           });
         }
       }
@@ -163,7 +169,7 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundColor(context),
       appBar: const ToolAppBar(
         title: 'Repair PDF',
         subtitle: 'Fix corrupted PDF documents and recover pages',
@@ -174,7 +180,8 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
               icon: Icons.build_circle_rounded,
               onPressed: !_isProcessing ? _executeRepair : null,
               isLoading: _isProcessing,
-              summaryText: 'File Size: ${FileUtils.formatBytes(_fileSize)} • Deep Binary Diagnostic',
+              summaryText:
+                  'File Size: ${FileUtils.formatBytes(_fileSize)} • Deep Binary Diagnostic',
             )
           : null,
       body: Stack(
@@ -191,7 +198,11 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
                     subtitle: 'Salvage unreadable, broken, or truncated PDF files by reconstructing damaged xref tables, trailers, and catalog structures.',
                     primaryButtonLabel: 'Select PDF Document',
                     onSelectPressed: _pickFile,
-                    highlightPills: const ['Binary XREF Reconstruction', 'Trailer & EOF Restoration', '100% On-Device'],
+                    highlightPills: const [
+                      'Binary XREF Reconstruction',
+                      'Trailer & EOF Restoration',
+                      '100% On-Device',
+                    ],
                   ),
                 if (_selectedFile != null) ...[
                   PdfFilePickerHeader(
@@ -227,21 +238,28 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceCardColor(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.borderColor(context)),
                       boxShadow: AppColors.subtleShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.build_circle_outlined, color: AppColors.primary),
+                            Icon(
+                              Icons.build_circle_outlined,
+                              color: AppColors.primary,
+                            ),
                             SizedBox(width: 8),
                             Text(
                               'Structural Integrity Diagnostic',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.text),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14.5,
+                                color: AppColors.textColor(context),
+                              ),
                             ),
                           ],
                         ),
@@ -281,7 +299,10 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],
@@ -310,7 +331,14 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
         Icon(icon, color: color, size: 18),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
+          ),
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -318,7 +346,14 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
             color: color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(6),
           ),
-          child: Text(status, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w700)),
+          child: Text(
+            status,
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
       ],
     );
@@ -330,7 +365,7 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceCardColor(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: res.isRepaired ? AppColors.success : AppColors.error,
@@ -343,7 +378,9 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
           Row(
             children: [
               Icon(
-                res.isRepaired ? Icons.check_circle_rounded : Icons.error_rounded,
+                res.isRepaired
+                    ? Icons.check_circle_rounded
+                    : Icons.error_rounded,
                 color: res.isRepaired ? AppColors.success : AppColors.error,
               ),
               const SizedBox(width: 8),
@@ -362,7 +399,13 @@ class _RepairPdfScreenState extends State<RepairPdfScreen> {
             for (final repair in res.repairsApplied)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Text('• $repair', style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                child: Text(
+                  '• $repair',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
+                ),
               ),
           ],
         ],
