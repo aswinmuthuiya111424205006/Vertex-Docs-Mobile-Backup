@@ -32,10 +32,12 @@ class AuthProvider extends ChangeNotifier {
     ApiClient.onAuthenticationLost = _handleAuthLost;
   }
 
-  void _startHeartbeat() {
+  void _startHeartbeat({bool sendImmediately = false}) {
     _heartbeatTimer?.cancel();
     if (_currentUser == null) return;
-    unawaited(AuthApiService.sendHeartbeat());
+    if (sendImmediately) {
+      unawaited(AuthApiService.sendHeartbeat());
+    }
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 45), (_) {
       if (_currentUser != null) {
         unawaited(AuthApiService.sendHeartbeat());
@@ -96,7 +98,7 @@ class AuthProvider extends ChangeNotifier {
         _currentUser = UserModel.fromJson(cached);
         _isInitialized = true;
         _isLoading = false;
-        _startHeartbeat();
+        _startHeartbeat(sendImmediately: true);
         notifyListeners();
 
         // Background session verification & profile refresh
@@ -121,7 +123,7 @@ class AuthProvider extends ChangeNotifier {
       _isInitialized = true;
       _isLoading = false;
       if (_currentUser != null) {
-        _startHeartbeat();
+        _startHeartbeat(sendImmediately: true);
       }
       notifyListeners();
       return _currentUser != null;
@@ -166,7 +168,9 @@ class AuthProvider extends ChangeNotifier {
       await PreferenceStorage.saveUserCache(_currentUser!.toJson());
 
       if (kDebugMode) {
-        debugPrint('[AuthProvider] Login successful for user: ${_currentUser?.id}');
+        debugPrint(
+          '[AuthProvider] Login successful for user: ${_currentUser?.id}',
+        );
       }
 
       _isLoading = false;
@@ -217,8 +221,7 @@ class AuthProvider extends ChangeNotifier {
             '[AuthProvider] Google Sign-In not configured: GOOGLE_WEB_CLIENT_ID is empty.',
           );
         }
-        _errorMessage =
-            'Google Sign-In is not configured. Please build the app with --dart-define=GOOGLE_WEB_CLIENT_ID="your_client_id.apps.googleusercontent.com"';
+        _errorMessage = 'Google Sign-In is not configured. Please build the app with --dart-define=GOOGLE_WEB_CLIENT_ID="your_client_id.apps.googleusercontent.com"';
         _isLoading = false;
         notifyListeners();
         return false;
@@ -244,8 +247,7 @@ class AuthProvider extends ChangeNotifier {
       final String? idToken = auth.idToken;
 
       if (idToken == null || idToken.isEmpty) {
-        _errorMessage =
-            'Google authentication failed: No ID token returned. Ensure serverClientId matches your Web Application Client ID.';
+        _errorMessage = 'Google authentication failed: No ID token returned. Ensure serverClientId matches your Web Application Client ID.';
         _isLoading = false;
         notifyListeners();
         return false;
@@ -273,7 +275,9 @@ class AuthProvider extends ChangeNotifier {
       return false;
     } on NetworkException catch (e) {
       if (kDebugMode) {
-        debugPrint('[AuthProvider] Google Sign-In Network Exception: ${e.message}');
+        debugPrint(
+          '[AuthProvider] Google Sign-In Network Exception: ${e.message}',
+        );
       }
       _errorMessage = e.message;
       _isLoading = false;
@@ -328,7 +332,9 @@ class AuthProvider extends ChangeNotifier {
       final accessToken = res['accessToken']?.toString() ?? '';
       final refreshToken = res['refreshToken']?.toString() ?? '';
 
-      if (accessToken.isNotEmpty && refreshToken.isNotEmpty && res['user'] is Map) {
+      if (accessToken.isNotEmpty &&
+          refreshToken.isNotEmpty &&
+          res['user'] is Map) {
         await TokenStorage.saveTokens(
           accessToken: accessToken,
           refreshToken: refreshToken,
@@ -343,9 +349,7 @@ class AuthProvider extends ChangeNotifier {
       }
 
       if (kDebugMode) {
-        debugPrint(
-          '[AuthProvider] Registration succeeded. Auto-logging in...',
-        );
+        debugPrint('[AuthProvider] Registration succeeded. Auto-logging in...');
       }
 
       // Auto login after registration
@@ -362,7 +366,9 @@ class AuthProvider extends ChangeNotifier {
       return false;
     } on NetworkException catch (e) {
       if (kDebugMode) {
-        debugPrint('[AuthProvider] Registration Network Exception: ${e.message}');
+        debugPrint(
+          '[AuthProvider] Registration Network Exception: ${e.message}',
+        );
       }
       _errorMessage = e.message;
       _isLoading = false;
@@ -443,10 +449,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final res = await AuthApiService.verifyResetOtp(
-        email: email,
-        otp: otp,
-      );
+      final res = await AuthApiService.verifyResetOtp(email: email, otp: otp);
       final resetToken = res['resetToken']?.toString() ?? '';
       _isLoading = false;
       if (resetToken.isEmpty) {

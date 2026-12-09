@@ -12,6 +12,10 @@ import '../storage/token_storage.dart';
 import 'api_exceptions.dart';
 
 class ApiClient {
+  static const Duration loginTimeout = Duration(seconds: 30);
+  static const Duration defaultTimeout = Duration(seconds: 15);
+  static const Duration aiTimeout = Duration(seconds: 60);
+
   static http.Client _client = http.Client();
 
   @visibleForTesting
@@ -101,6 +105,11 @@ class ApiClient {
       debugPrint('[ApiClient] Network error on $url [${e.runtimeType}]: $e');
     }
     if (e is TimeoutException) {
+      if (url.endsWith(ApiEndpoints.login)) {
+        throw NetworkException(
+          'Connection timed out while waiting for the backend server to wake up. Please wait a moment and try again.',
+        );
+      }
       throw NetworkException(
         'Connection timed out reaching server ($url). Verify server is running and reachable.',
       );
@@ -259,8 +268,10 @@ class ApiClient {
           : null;
       final timeoutDuration =
           path.contains('/ollama/') || path.contains('/assistant/')
-          ? const Duration(seconds: 60)
-          : const Duration(seconds: 15);
+          ? aiTimeout
+          : path == ApiEndpoints.login
+          ? loginTimeout
+          : defaultTimeout;
       final response = await _client
           .post(
             Uri.parse(resolvedUrl),

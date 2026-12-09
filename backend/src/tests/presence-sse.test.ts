@@ -251,6 +251,85 @@ async function runPresenceAndSseTests() {
       controller.abort();
       assert(sawSupportEvent, "Expected SSE snapshot triggered by SUPPORT_TICKET_CHANGED");
     });
+
+    await runCase("Case 7: Login persists tokens, refresh rotation, login history, audit log, and online presence", async () => {
+      const beforeLogin = new Date(Date.now() - 1000);
+      const loginRes = await fetch(`${baseUrl}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: adminEmail, password }),
+      });
+      assert(loginRes.status === 200, `Admin login expected 200, got ${loginRes.status}`);
+      const loginBody = (await loginRes.json()) as {
+        accessToken?: string;
+        refreshToken?: string;
+        user?: { id?: string; role?: string };
+      };
+      assert(Boolean(loginBody.accessToken), "Expected accessToken on login");
+      assert(Boolean(loginBody.refreshToken), "Expected refreshToken on login");
+      assert(loginBody.user?.id === adminId, "Expected matching admin user id");
+
+      const refreshedUser = await prisma.user.findUnique({ where: { id: adminId } });
+      assert(
+        Boolean(refreshedUser?.lastLoginAt && refreshedUser.lastLoginAt >= beforeLogin),
+        "Expected lastLoginAt updated on login"
+      );
+
+      const activeTokens = await prisma.refreshToken.count({
+        where: { userId: adminId, revoked: false },
+      });
+      assert(activeTokens >= 1, "Expected persisted active refresh token");
+
+      const loginHistory = await prisma.adminLoginHistory.findFirst({
+        where: { email: adminEmail, success: true, createdAt: { gte: beforeLogin } },
+        orderBy: { createdAt: "desc" },
+      });
+      assert(Boolean(loginHistory), "Expected successful AdminLoginHistory row on login");
+
+      const auditLog = await prisma.adminAuditLog.findFirst({
+        where: { actorId: adminId, action: "ADMIN_LOGIN_SUCCESS", createdAt: { gte: beforeLogin } },
+        orderBy: { createdAt: "desc" },
+      });
+      assert(Boolean(auditLog), "Expected ADMIN_LOGIN_SUCCESS audit log on login");
+
+      const presence = await prisma.userPresence.findUnique({ where: { userId: adminId } });
+      assert(presence?.status === "ONLINE", `Expected ONLINE presence on login, got ${presence?.status}`);
+
+      const refreshRes = await fetch(`${baseUrl}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: loginBody.refreshToken }),
+      });
+      assert(refreshRes.status === 200, `Refresh expected 200, got ${refreshRes.status}`);
+      const refreshBody = (await refreshRes.json()) as {
+        accessToken?: string;
+        refreshToken?: string;
+      };
+      assert(Boolean(refreshBody.accessToken), "Expected rotated accessToken on refresh");
+      assert(
+        Boolean(refreshBody.refreshToken) && refreshBody.refreshToken !== loginBody.refreshToken,
+        "Expected rotated refreshToken"
+      );
+
+      const beforeWrong = new Date(Date.now() - 1000);
+      const wrongRes = await fetch(`${baseUrl}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: adminEmail, password: "WrongPassword!999" }),
+      });
+      assert(wrongRes.status === 401, `Wrong password expected 401, got ${wrongRes.status}`);
+
+      const failedHistory = await prisma.adminLoginHistory.findFirst({
+        where: {
+          email: adminEmail,
+          success: false,
+          failureReason: "WRONG_PASSWORD",
+          createdAt: { gte: beforeWrong },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      assert(Boolean(failedHistory), "Expected WRONG_PASSWORD failure recorded in AdminLoginHistory");
+    });
   } finally {
     if (userId) {
       await prisma.supportTicket.deleteMany({ where: { userId } }).catch(() => {});

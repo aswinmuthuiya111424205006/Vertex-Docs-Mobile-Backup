@@ -11,11 +11,10 @@ class TokenStorage {
     required String accessToken,
     required String refreshToken,
   }) async {
-    await _storage.write(key: AppConstants.keyAccessToken, value: accessToken);
-    await _storage.write(
-      key: AppConstants.keyRefreshToken,
-      value: refreshToken,
-    );
+    await Future.wait([
+      _storage.write(key: AppConstants.keyAccessToken, value: accessToken),
+      _storage.write(key: AppConstants.keyRefreshToken, value: refreshToken),
+    ]);
   }
 
   static Future<String?> getAccessToken() async {
@@ -27,8 +26,10 @@ class TokenStorage {
   }
 
   static Future<void> clearTokens() async {
-    await _storage.delete(key: AppConstants.keyAccessToken);
-    await _storage.delete(key: AppConstants.keyRefreshToken);
+    await Future.wait([
+      _storage.delete(key: AppConstants.keyAccessToken),
+      _storage.delete(key: AppConstants.keyRefreshToken),
+    ]);
   }
 
   static Future<bool> hasAccessToken() async {

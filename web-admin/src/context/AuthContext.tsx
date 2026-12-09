@@ -50,6 +50,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const skipImmediateHeartbeatRef = useRef(false);
 
   const stopHeartbeat = () => {
     if (heartbeatTimerRef.current !== null) {
@@ -69,7 +70,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     stopHeartbeat();
-    sendHeartbeat();
+    if (skipImmediateHeartbeatRef.current) {
+      skipImmediateHeartbeatRef.current = false;
+    } else {
+      sendHeartbeat();
+    }
     heartbeatTimerRef.current = setInterval(sendHeartbeat, 45_000);
 
     return () => {
@@ -113,6 +118,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
     });
     setStoredTokens(res.accessToken, res.refreshToken);
+    skipImmediateHeartbeatRef.current = true;
     setUser(res.user);
   };
 

@@ -105,12 +105,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final user = authProvider.currentUser;
       if (user != null) {
         final docProvider = context.read<DocumentProvider>();
-        docProvider.setUserId(user.id);
         docProvider.updateSubscriptionStatus(
           user.hasCloudAccess,
           user.storagePlan,
         );
-        docProvider.loadDocuments(user.id);
+        docProvider.setUserId(user.id);
       }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

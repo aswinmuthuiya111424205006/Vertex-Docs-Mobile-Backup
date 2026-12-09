@@ -367,7 +367,7 @@ describe("JM Vertex Docs Web Admin Control Center", () => {
     expect(closeSpy).toHaveBeenCalled();
   });
 
-  it("sends 45-second authenticated heartbeat and stops cleanly on logout and unmount", async () => {
+  it("delays first post-login heartbeat until 45s interval, continues periodically, and stops cleanly on logout and unmount", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let heartbeatCount = 0;
 
@@ -436,14 +436,16 @@ describe("JM Vertex Docs Web Admin Control Center", () => {
       fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
 
       await waitFor(() => {
-        expect(heartbeatCount).toBe(1);
+        expect(screen.getByText("Logout")).toBeInTheDocument();
       });
+      // Backend login already records initial presence; no immediate duplicate heartbeat at t=0
+      expect(heartbeatCount).toBe(0);
+
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(heartbeatCount).toBe(1);
 
       await vi.advanceTimersByTimeAsync(45_000);
       expect(heartbeatCount).toBe(2);
-
-      await vi.advanceTimersByTimeAsync(45_000);
-      expect(heartbeatCount).toBe(3);
 
       // Logout stops the heartbeat timer immediately
       fireEvent.click(screen.getByRole("button", { name: /logout/i }));
@@ -454,7 +456,7 @@ describe("JM Vertex Docs Web Admin Control Center", () => {
       await vi.advanceTimersByTimeAsync(90_000);
       expect(heartbeatCount).toBe(countAtLogout);
 
-      // Log back in and verify unmount also clears timer
+      // Log back in: again no immediate t=0 heartbeat; unmount clears timer
       fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
         target: { value: "super@example.com" },
       });
@@ -463,8 +465,12 @@ describe("JM Vertex Docs Web Admin Control Center", () => {
       });
       fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
       await waitFor(() => {
-        expect(heartbeatCount).toBe(countAtLogout + 1);
+        expect(screen.getByText("Logout")).toBeInTheDocument();
       });
+      expect(heartbeatCount).toBe(countAtLogout);
+
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(heartbeatCount).toBe(countAtLogout + 1);
 
       const countBeforeUnmount = heartbeatCount;
       unmount();

@@ -67,17 +67,33 @@ export class PresenceService {
    * Records a server-timestamped heartbeat for an authenticated user.
    * Emits a domain event only when transitioning from OFFLINE -> ONLINE.
    */
-  public static async recordHeartbeat(userId: string): Promise<{
+  public static async recordHeartbeat(
+    userId: string,
+    options: { skipSessionTouch?: boolean } = {}
+  ): Promise<{
     online: boolean;
     serverTime: string;
   }> {
     const now = new Date();
     const onlineCutoff = new Date(now.getTime() - PRESENCE_ONLINE_WINDOW_MS);
 
-    const existing = await prisma.userPresence.findUnique({
-      where: { userId },
-      select: { status: true, lastSeenAt: true },
-    });
+    const [existing, latestSession] = await Promise.all([
+      prisma.userPresence.findUnique({
+        where: { userId },
+        select: { status: true, lastSeenAt: true },
+      }),
+      options.skipSessionTouch
+        ? Promise.resolve(null)
+        : prisma.refreshToken.findFirst({
+            where: {
+              userId,
+              revoked: false,
+              expiresAt: { gt: now },
+            },
+            orderBy: { lastActiveAt: "desc" },
+            select: { id: true, lastActiveAt: true },
+          }),
+    ]);
 
     const wasOnline = Boolean(
       existing &&
@@ -85,36 +101,32 @@ export class PresenceService {
         existing.lastSeenAt >= onlineCutoff
     );
 
-    await prisma.userPresence.upsert({
-      where: { userId },
-      create: {
-        userId,
-        status: "ONLINE",
-        lastSeenAt: now,
-      },
-      update: {
-        status: "ONLINE",
-        lastSeenAt: now,
-      },
-    });
+    const shouldTouchSession = Boolean(
+      !options.skipSessionTouch &&
+        latestSession &&
+        now.getTime() - latestSession.lastActiveAt.getTime() > 30_000
+    );
 
-    // Keep latest non-revoked session's lastActiveAt fresh (best-effort)
-    const latestSession = await prisma.refreshToken.findFirst({
-      where: {
-        userId,
-        revoked: false,
-        expiresAt: { gt: now },
-      },
-      orderBy: { lastActiveAt: "desc" },
-      select: { id: true, lastActiveAt: true },
-    });
-
-    if (latestSession && now.getTime() - latestSession.lastActiveAt.getTime() > 30_000) {
-      await prisma.refreshToken.update({
-        where: { id: latestSession.id },
-        data: { lastActiveAt: now },
-      });
-    }
+    await Promise.all([
+      prisma.userPresence.upsert({
+        where: { userId },
+        create: {
+          userId,
+          status: "ONLINE",
+          lastSeenAt: now,
+        },
+        update: {
+          status: "ONLINE",
+          lastSeenAt: now,
+        },
+      }),
+      shouldTouchSession && latestSession
+        ? prisma.refreshToken.update({
+            where: { id: latestSession.id },
+            data: { lastActiveAt: now },
+          })
+        : Promise.resolve(null),
+    ]);
 
     if (!wasOnline) {
       adminEventsBus.emitDomainEvent("PRESENCE_CHANGED");

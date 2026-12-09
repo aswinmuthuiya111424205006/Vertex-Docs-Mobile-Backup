@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -29,6 +31,28 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _isGoogleSigningIn = false;
+  bool _showWakeupMessage = false;
+  Timer? _wakeupTimer;
+
+  void _startWakeupTimer() {
+    _wakeupTimer?.cancel();
+    if (mounted && _showWakeupMessage) {
+      setState(() => _showWakeupMessage = false);
+    }
+    _wakeupTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() => _showWakeupMessage = true);
+      }
+    });
+  }
+
+  void _stopWakeupTimer() {
+    _wakeupTimer?.cancel();
+    _wakeupTimer = null;
+    if (mounted && _showWakeupMessage) {
+      setState(() => _showWakeupMessage = false);
+    }
+  }
 
   @override
   void initState() {
@@ -38,6 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _stopWakeupTimer();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -50,21 +75,26 @@ class _LoginScreenState extends State<LoginScreen> {
     final authProvider = context.read<AuthProvider>();
 
     final normalizedEmail = _emailController.text.trim().toLowerCase();
-    final success = await authProvider.login(
-      email: normalizedEmail,
-      password: _passwordController.text,
-    );
+    _startWakeupTimer();
+    final bool success;
+    try {
+      success = await authProvider.login(
+        email: normalizedEmail,
+        password: _passwordController.text,
+      );
+    } finally {
+      _stopWakeupTimer();
+    }
 
     if (success && mounted) {
       final user = authProvider.currentUser;
       if (user != null) {
         final docProvider = context.read<DocumentProvider>();
-        docProvider.setUserId(user.id);
         docProvider.updateSubscriptionStatus(
           user.hasCloudAccess,
           user.storagePlan,
         );
-        docProvider.loadDocuments(user.id);
+        docProvider.setUserId(user.id);
       }
       final targetRoute = (user != null && user.isAdmin)
           ? '/admin'
@@ -133,9 +163,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
     FocusScope.of(context).unfocus();
     setState(() => _isGoogleSigningIn = true);
+    _startWakeupTimer();
 
     final authProvider = context.read<AuthProvider>();
-    final success = await authProvider.signInWithGoogle();
+    final bool success;
+    try {
+      success = await authProvider.signInWithGoogle();
+    } finally {
+      _stopWakeupTimer();
+    }
 
     if (!mounted) return;
     setState(() => _isGoogleSigningIn = false);
@@ -144,12 +180,11 @@ class _LoginScreenState extends State<LoginScreen> {
       final user = authProvider.currentUser;
       if (user != null) {
         final docProvider = context.read<DocumentProvider>();
-        docProvider.setUserId(user.id);
         docProvider.updateSubscriptionStatus(
           user.hasCloudAccess,
           user.storagePlan,
         );
-        docProvider.loadDocuments(user.id);
+        docProvider.setUserId(user.id);
       }
       final targetRoute = (user != null && user.isAdmin)
           ? '/admin'
@@ -364,6 +399,37 @@ class _LoginScreenState extends State<LoginScreen> {
                                 authProvider.isLoading && !_isGoogleSigningIn,
                             onPressed: _isGoogleSigningIn ? null : _submitLogin,
                           ),
+                          if (authProvider.isLoading && _showWakeupMessage) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              key: const Key('login_wakeup_notice'),
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.primaryColor(context),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'Backend server is waking up — please wait up to 30 seconds...',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.textSecondaryColor(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           SizedBox(height: isCompact ? 12 : 16),
 
                           // OR Divider
