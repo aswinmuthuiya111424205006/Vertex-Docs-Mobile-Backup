@@ -2544,6 +2544,7 @@ class LocalPdfService {
     Map<String, dynamic>? formValues,
     bool flattenForms = false,
     bool sanitizeMetadata = false,
+    File? overwriteTargetFile,
   }) async {
     final fileName = file.path.split(RegExp(r'[\\/]')).last;
     final bytes = await file.readAsBytes();
@@ -2899,11 +2900,43 @@ class LocalPdfService {
       finalBytes = purgeTextFromPdfBytes(finalBytes, text);
     }
 
+    // Verify resulting PDF can be reopened cleanly before committing to disk
+    final verifyDoc = sf.PdfDocument(inputBytes: finalBytes);
+    final verifiedCount = verifyDoc.pages.count;
+    verifyDoc.dispose();
+    if (verifiedCount <= 0) {
+      throw Exception('Generated PDF has 0 pages and cannot be saved.');
+    }
+
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final title = outputTitle ?? 'Edited_${timestamp % 10000}';
-    final targetFile = File('${vaultDir.path}/$title.pdf');
-    await targetFile.writeAsBytes(finalBytes, flush: true);
+    final targetFile =
+        overwriteTargetFile ?? File('${vaultDir.path}/$title.pdf');
+    final tmpFile = File('${targetFile.path}.tmp');
+    try {
+      await tmpFile.writeAsBytes(finalBytes, flush: true);
+      final readBack = await tmpFile.readAsBytes();
+      final reopenCheck = sf.PdfDocument(inputBytes: readBack);
+      reopenCheck.dispose();
+      await tmpFile.rename(targetFile.path);
+    } on FileSystemException catch (e) {
+      if (await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } catch (_) {}
+      }
+      throw Exception(
+        'Insufficient storage or permission error while saving PDF: ${e.message}',
+      );
+    } catch (e) {
+      if (await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
 
     final docModel = DocumentModel(
       id: 'local-edited-$timestamp',

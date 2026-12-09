@@ -119,9 +119,13 @@ class EditorHeaderBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
             SizedBox(width: 4),
-            Text(
-              'Saving...',
-              style: TextStyle(fontSize: 9, color: Color(0xFFB8CEBF), fontWeight: FontWeight.w500),
+            Flexible(
+              child: Text(
+                'Saving...',
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: TextStyle(fontSize: 9, color: Color(0xFFB8CEBF), fontWeight: FontWeight.w500),
+              ),
             ),
           ],
         );
@@ -131,9 +135,13 @@ class EditorHeaderBar extends StatelessWidget implements PreferredSizeWidget {
           children: [
             Icon(Icons.check_circle_rounded, size: 11, color: JmEditorTheme.neonGreen),
             SizedBox(width: 4),
-            Text(
-              'Saved',
-              style: TextStyle(fontSize: 9, color: Color(0xFFB8CEBF), fontWeight: FontWeight.w500),
+            Flexible(
+              child: Text(
+                'Saved',
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: TextStyle(fontSize: 9, color: Color(0xFFB8CEBF), fontWeight: FontWeight.w500),
+              ),
             ),
           ],
         );
@@ -143,9 +151,13 @@ class EditorHeaderBar extends StatelessWidget implements PreferredSizeWidget {
           children: [
             Icon(Icons.circle, size: 8, color: Colors.amberAccent),
             SizedBox(width: 4),
-            Text(
-              'Unsaved',
-              style: TextStyle(fontSize: 9, color: Colors.amberAccent, fontWeight: FontWeight.w500),
+            Flexible(
+              child: Text(
+                'Unsaved',
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: TextStyle(fontSize: 9, color: Colors.amberAccent, fontWeight: FontWeight.w500),
+              ),
             ),
           ],
         );
@@ -209,7 +221,7 @@ class EditorHeaderBar extends StatelessWidget implements PreferredSizeWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildSaveStatusIndicator(),
+                  Flexible(child: _buildSaveStatusIndicator()),
                   if (subtitle != null) ...[
                     const Text(' • ', style: TextStyle(color: Color(0xFFB8CEBF), fontSize: 9)),
                     Flexible(

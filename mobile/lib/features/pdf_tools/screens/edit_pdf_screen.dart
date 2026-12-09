@@ -129,16 +129,24 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
   // Document Bytes & Rasterization State
   Uint8List? _pdfBytes;
+  bool _pdfBytesModifiedInMemory = false;
   bool _isLoadingDocument = false;
   bool _documentLoadFailed = false;
   bool _isPageRendering = false;
   String? _pageRenderError;
   final Map<int, Uint8List> _pageRasterCache = {};
   final List<Size> _pageSizes = [];
-  Uint8List? get _currentRasterBytes => _pageRasterCache[_currentPage];
 
   int _currentPage = 1;
   double _zoomLevel = 1.0;
+  bool _isContinuousScroll = true;
+  bool _isFullScreen = false;
+  final ScrollController _scrollController = ScrollController();
+  final Set<int> _renderingPages = {};
+  bool _isDrawingMode = false;
+  bool _isEraserMode = false;
+  List<Offset> _activeStrokePoints = [];
+  int? _activeStrokePage;
   final TransformationController _transformController =
       TransformationController();
 
@@ -212,6 +220,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onVerticalScroll);
     if (widget.initialFile != null) {
       _selectedFile = widget.initialFile;
       _fileName = widget.initialFileName ?? 'Document.pdf';
@@ -234,6 +243,8 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onVerticalScroll);
+    _scrollController.dispose();
     _transformController.dispose();
     _searchController.dispose();
     _textInputController.dispose();
@@ -334,25 +345,97 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
     }
   }
 
-  Future<void> _renderCurrentPage({bool force = false}) async {
-    if (_pdfBytes == null) return;
+  static const double _pageCanvasWidth = 320.0;
+  static const double _pageOuterPadding = 12.0;
 
-    if (_insertedBlankPages.contains(_currentPage)) {
+  Size _pageCanvasSize(int pageNumber) {
+    final Size pageSize =
+        (_pageSizes.isNotEmpty && pageNumber >= 1 && pageNumber <= _pageSizes.length)
+            ? _pageSizes[pageNumber - 1]
+            : const Size(595.0, 842.0);
+    final double aspectRatio = pageSize.height > 0
+        ? (pageSize.width / pageSize.height)
+        : (595.0 / 842.0);
+    final double canvasHeight =
+        aspectRatio > 0 ? (_pageCanvasWidth / aspectRatio) : 452.0;
+    final int rot = (_pageRotations[pageNumber] ?? 0) % 360;
+    if (rot == 90 || rot == 270) {
+      return Size(canvasHeight, _pageCanvasWidth);
+    }
+    return Size(_pageCanvasWidth, canvasHeight);
+  }
+
+  double _scrollOffsetForPage(int targetPage) {
+    double offset = _pageOuterPadding;
+    for (int p = 1; p < targetPage && p <= _pageCount; p++) {
+      offset += _pageCanvasSize(p).height + _pageOuterPadding * 2;
+    }
+    return offset;
+  }
+
+  void _onVerticalScroll() {
+    if (!_isContinuousScroll || !_scrollController.hasClients || _pageCount <= 0) {
+      return;
+    }
+    final viewportHeight = _scrollController.position.viewportDimension;
+    final probeY = _scrollController.offset + (viewportHeight * 0.35);
+
+    double runningY = _pageOuterPadding;
+    int detectedPage = 1;
+    for (int p = 1; p <= _pageCount; p++) {
+      final itemHeight = _pageCanvasSize(p).height + _pageOuterPadding * 2;
+      if (probeY < runningY + itemHeight || p == _pageCount) {
+        detectedPage = p;
+        break;
+      }
+      runningY += itemHeight;
+    }
+
+    if (detectedPage != _currentPage) {
+      setState(() {
+        _currentPage = detectedPage;
+        _selectedElementId = null;
+      });
+    }
+    _ensureNearbyPagesRendered(detectedPage);
+  }
+
+  void _evictDistantPages(int centerPage) {
+    final keysToRemove = _pageRasterCache.keys
+        .where((p) => (p - centerPage).abs() > 12)
+        .toList();
+    for (final k in keysToRemove) {
+      _pageRasterCache.remove(k);
+    }
+  }
+
+  void _ensureNearbyPagesRendered(int centerPage) {
+    for (final p in [centerPage, centerPage + 1, centerPage - 1, centerPage + 2]) {
+      if (p >= 1 && p <= _pageCount) {
+        _renderPage(p);
+      }
+    }
+    _evictDistantPages(centerPage);
+  }
+
+  Future<void> _renderPage(int pageNumber, {bool force = false}) async {
+    if (_pdfBytes == null || pageNumber < 1 || pageNumber > _pageCount) return;
+    if (_insertedBlankPages.contains(pageNumber)) return;
+    if (!force &&
+        (_pageRasterCache.containsKey(pageNumber) ||
+            _renderingPages.contains(pageNumber))) {
       return;
     }
 
-    if (!force && _pageRasterCache.containsKey(_currentPage)) {
-      return;
-    }
-
-    if (mounted) {
+    _renderingPages.add(pageNumber);
+    if (mounted && pageNumber == _currentPage) {
       setState(() {
         _isPageRendering = true;
         _pageRenderError = null;
       });
     }
 
-    final pageIndex = _currentPage - 1;
+    final pageIndex = pageNumber - 1;
     Uint8List? renderedBytes;
 
     final bool isTestEnvironment =
@@ -384,18 +467,24 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
       }
     }
 
+    _renderingPages.remove(pageNumber);
     if (mounted) {
       setState(() {
-        _isPageRendering = false;
+        if (pageNumber == _currentPage) {
+          _isPageRendering = false;
+        }
         if (renderedBytes != null) {
-          _pageRasterCache[_currentPage] = renderedBytes;
-        } else {
+          _pageRasterCache[pageNumber] = renderedBytes;
+        } else if (pageNumber == _currentPage) {
           _pageRenderError = 'Failed to render page preview';
         }
       });
     }
+  }
 
-    _preCacheNextPage();
+  Future<void> _renderCurrentPage({bool force = false}) async {
+    await _renderPage(_currentPage, force: force);
+    _ensureNearbyPagesRendered(_currentPage);
   }
 
   Future<Uint8List?> _synthesizeHighFidelityPageImage(int pageIndex) async {
@@ -517,32 +606,48 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
     }
   }
 
-  void _preCacheNextPage() {
-    if (_pdfBytes == null) return;
-    final bool isTestEnv =
-        Platform.environment.containsKey('FLUTTER_TEST') ||
-        WidgetsBinding.instance.runtimeType.toString().contains('Test');
-    if (isTestEnv) return;
-    if (_currentPage < _pageCount &&
-        !_pageRasterCache.containsKey(_currentPage + 1)) {
-      final nextIdx = _currentPage;
-      if (_insertedBlankPages.contains(_currentPage + 1)) return;
-      Printing.raster(_pdfBytes!, pages: [nextIdx], dpi: 150.0).first
-          .then((page) async {
-            final png = await page.toPng();
-            _pageRasterCache[_currentPage + 1] = png;
-          })
-          .catchError((_) {});
+  void _changePage(int newPage, {bool animateScroll = true}) {
+    if (newPage < 1 || newPage > _pageCount) return;
+    if (newPage != _currentPage) {
+      setState(() {
+        _currentPage = newPage;
+        _selectedElementId = null;
+      });
+    }
+    _ensureNearbyPagesRendered(newPage);
+    if (_isContinuousScroll && _scrollController.hasClients) {
+      final targetOffset = _scrollOffsetForPage(newPage).clamp(
+        0.0,
+        _scrollController.position.maxScrollExtent,
+      );
+      if (animateScroll) {
+        _scrollController.animateTo(
+          targetOffset,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      } else {
+        _scrollController.jumpTo(targetOffset);
+      }
     }
   }
 
-  void _changePage(int newPage) {
-    if (newPage < 1 || newPage > _pageCount || newPage == _currentPage) return;
+  void _toggleScrollMode() {
+    final targetPage = _currentPage;
     setState(() {
-      _currentPage = newPage;
-      _selectedElementId = null;
+      _isContinuousScroll = !_isContinuousScroll;
     });
-    _renderCurrentPage();
+    if (_isContinuousScroll) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scrollController.hasClients) {
+          final targetOffset = _scrollOffsetForPage(targetPage).clamp(
+            0.0,
+            _scrollController.position.maxScrollExtent,
+          );
+          _scrollController.jumpTo(targetOffset);
+        }
+      });
+    }
   }
 
   Future<void> _pickFile() async {
@@ -892,7 +997,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
     });
   }
 
-  void _deleteCurrentPage() {
+  Future<void> _deleteCurrentPage() async {
     if (_pageCount <= 1) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -906,10 +1011,34 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
       return;
     }
 
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Page?'),
+        content: Text(
+          'Are you sure you want to delete Page $_currentPage of $_pageCount?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete Page'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     _recordHistory();
     setState(() {
       _deletedPages.add(_currentPage);
-      // Remove overlays on this page
       _elements.removeWhere((e) => e.pageNumber == _currentPage);
       _pageCount--;
       if (_currentPage - 1 < _pageSizes.length) {
@@ -918,8 +1047,386 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
       if (_currentPage > _pageCount) {
         _currentPage = _pageCount;
       }
+      _saveStatus = EditorSaveStatus.unsaved;
     });
     _renderCurrentPage(force: true);
+  }
+
+  Future<void> _editExistingPdfText() async {
+    if (_pdfBytes == null) return;
+    final pageIdx = _currentPage - 1;
+    List<sf.TextLine> lines = [];
+    try {
+      final sfDoc = sf.PdfDocument(inputBytes: _pdfBytes!);
+      if (pageIdx >= 0 && pageIdx < sfDoc.pages.count) {
+        lines = sf.PdfTextExtractor(sfDoc).extractTextLines(
+          startPageIndex: pageIdx,
+          endPageIndex: pageIdx,
+        );
+      }
+      sfDoc.dispose();
+    } catch (_) {
+      lines = [];
+    }
+
+    if (!mounted) return;
+    final nonEmpty = lines.where((l) => l.text.trim().isNotEmpty).toList();
+    if (nonEmpty.isEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Direct Text Editing Unavailable'),
+          content: const Text(
+            'No selectable text was found on this page. Scanned, image-based, or outlined/flattened PDFs cannot edit embedded text directly. You can use "+ Text" or "Whiteout" to add new text over the page.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final selectedLine = await showModalBottomSheet<sf.TextLine>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Select Text on Page $_currentPage to Edit',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: JmEditorTheme.forestGreen,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: nonEmpty.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final line = nonEmpty[i];
+                    return ListTile(
+                      dense: true,
+                      title: Text(
+                        line.text.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: const Icon(Icons.edit_outlined, size: 18),
+                      onTap: () => Navigator.of(ctx).pop(line),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selectedLine == null || !mounted) return;
+
+    final controller = TextEditingController(text: selectedLine.text.trim());
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit PDF Text'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            hintText: 'Updated text',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: JmEditorTheme.forestGreen,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updated == null || !mounted) return;
+
+    final pageSize =
+        (_pageSizes.isNotEmpty && _currentPage <= _pageSizes.length)
+            ? _pageSizes[_currentPage - 1]
+            : const Size(595.0, 842.0);
+    final canvasSize = _pageCanvasSize(_currentPage);
+    final scaleX = canvasSize.width / (pageSize.width > 0 ? pageSize.width : 595.0);
+    final scaleY = canvasSize.height / (pageSize.height > 0 ? pageSize.height : 842.0);
+    final b = selectedLine.bounds;
+
+    _recordHistory();
+    final ts = DateTime.now().microsecondsSinceEpoch;
+    setState(() {
+      _elements.add(
+        PdfEditElement(
+          id: 'wo_edit_$ts',
+          type: PdfEditElementType.whiteout,
+          pageNumber: _currentPage,
+          x: (b.left * scaleX).clamp(0, canvasSize.width - 20),
+          y: (b.top * scaleY).clamp(0, canvasSize.height - 14),
+          width: (b.width * scaleX + 8).clamp(24, canvasSize.width),
+          height: (b.height * scaleY + 4).clamp(16, canvasSize.height),
+          color: Colors.white,
+        ),
+      );
+      _elements.add(
+        PdfEditElement(
+          id: 'txt_edit_$ts',
+          type: PdfEditElementType.text,
+          pageNumber: _currentPage,
+          x: (b.left * scaleX).clamp(0, canvasSize.width - 20),
+          y: (b.top * scaleY).clamp(0, canvasSize.height - 14),
+          width: (b.width * scaleX + 20).clamp(40, canvasSize.width),
+          height: (b.height * scaleY + 8).clamp(20, canvasSize.height),
+          text: updated,
+          fontSize: _fontSize,
+          color: _selectedColor,
+          isBold: _isBold,
+          isItalic: _isItalic,
+          textAlign: _textAlign,
+        ),
+      );
+      _saveStatus = EditorSaveStatus.unsaved;
+    });
+  }
+
+  void _addPageNumberOverlays() {
+    if (_pageCount <= 0) return;
+    _recordHistory();
+    final ts = DateTime.now().microsecondsSinceEpoch;
+    setState(() {
+      for (int p = 1; p <= _pageCount; p++) {
+        final sz = _pageCanvasSize(p);
+        _elements.add(
+          PdfEditElement(
+            id: 'pgnum_${ts}_$p',
+            type: PdfEditElementType.text,
+            pageNumber: p,
+            x: (sz.width - 100) / 2,
+            y: sz.height - 28,
+            width: 100,
+            height: 20,
+            text: 'Page $p of $_pageCount',
+            fontSize: 10,
+            color: _selectedColor,
+            textAlign: TextAlign.center,
+          ),
+        );
+      }
+      _saveStatus = EditorSaveStatus.unsaved;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Added page numbers to all $_pageCount pages.'),
+        backgroundColor: JmEditorTheme.forestGreen,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _extractCurrentPageToVault() async {
+    if (_pdfBytes == null) return;
+    try {
+      final srcDoc = sf.PdfDocument(inputBytes: _pdfBytes!);
+      final idx = (_currentPage - 1).clamp(0, srcDoc.pages.count - 1);
+      final srcPage = srcDoc.pages[idx];
+      final outDoc = sf.PdfDocument();
+      final tpl = srcPage.createTemplate();
+      final newPage = outDoc.pages.add();
+      newPage.graphics.drawPdfTemplate(
+        tpl,
+        Offset.zero,
+        Size(newPage.size.width, newPage.size.height),
+      );
+      final outBytes = Uint8List.fromList(await outDoc.save());
+      outDoc.dispose();
+      srcDoc.dispose();
+
+      final vaultDir = await LocalPdfService.getLocalVaultDirectory();
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final baseName = (_fileName ?? 'Document').replaceAll('.pdf', '');
+      final outTitle = '${baseName}_p${_currentPage}_$ts';
+      final outFile = File('${vaultDir.path}/$outTitle.pdf');
+      await outFile.writeAsBytes(outBytes, flush: true);
+
+      final extractedDoc = DocumentModel(
+        id: 'local-extract-$ts',
+        title: outTitle,
+        fileName: '$outTitle.pdf',
+        mimeType: 'application/pdf',
+        fileSizeBytes: outBytes.length,
+        storagePath: outFile.path,
+        fileExtension: 'pdf',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+        syncStatus: SyncStatus.localOnly,
+      );
+
+      if (!mounted) return;
+      context.read<DocumentProvider>().addDocument(extractedDoc);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Extracted Page $_currentPage to Local Vault (${extractedDoc.fileName}).',
+          ),
+          backgroundColor: JmEditorTheme.forestGreen,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not extract page: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _insertPagesFromAnotherPdf() async {
+    if (_pdfBytes == null) return;
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+    );
+    if (picked.isEmpty || picked.first.path == null) {
+      return;
+    }
+    try {
+      final sourceBytes = await File(picked.first.path!).readAsBytes();
+      final baseDoc = sf.PdfDocument(inputBytes: _pdfBytes!);
+      final insertDoc = sf.PdfDocument(inputBytes: sourceBytes);
+      final insertedCount = insertDoc.pages.count;
+
+      for (int i = 0; i < insertedCount; i++) {
+        final srcPage = insertDoc.pages[i];
+        final template = srcPage.createTemplate();
+        final newPage = baseDoc.pages.add();
+        newPage.graphics.drawPdfTemplate(
+          template,
+          Offset.zero,
+          Size(newPage.size.width, newPage.size.height),
+        );
+      }
+      final mergedBytes = Uint8List.fromList(await baseDoc.save());
+      insertDoc.dispose();
+      baseDoc.dispose();
+
+      final verifyDoc = sf.PdfDocument(inputBytes: mergedBytes);
+      final newCount = verifyDoc.pages.count;
+      final newSizes = <Size>[
+        for (int i = 0; i < newCount; i++)
+          Size(verifyDoc.pages[i].size.width, verifyDoc.pages[i].size.height),
+      ];
+      verifyDoc.dispose();
+
+      if (!mounted) return;
+      setState(() {
+        _pdfBytes = mergedBytes;
+        _pdfBytesModifiedInMemory = true;
+        _pageCount = newCount;
+        _pageSizes
+          ..clear()
+          ..addAll(newSizes);
+        _pageRasterCache.clear();
+        _saveStatus = EditorSaveStatus.unsaved;
+      });
+      _ensureNearbyPagesRendered(_currentPage);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Inserted $insertedCount page(s) from selected PDF.'),
+          backgroundColor: JmEditorTheme.forestGreen,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not insert pages: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _reorderCurrentPage(int delta) async {
+    if (_pdfBytes == null) return;
+    final targetPage = _currentPage + delta;
+    if (targetPage < 1 || targetPage > _pageCount) return;
+
+    try {
+      final srcDoc = sf.PdfDocument(inputBytes: _pdfBytes!);
+      final reordered = sf.PdfDocument();
+      final order = List<int>.generate(_pageCount, (i) => i);
+      final curIdx = _currentPage - 1;
+      final tgtIdx = targetPage - 1;
+      final tmp = order[curIdx];
+      order[curIdx] = order[tgtIdx];
+      order[tgtIdx] = tmp;
+
+      for (final idx in order) {
+        final p = srcDoc.pages[idx];
+        final tpl = p.createTemplate();
+        final newPage = reordered.pages.add();
+        newPage.graphics.drawPdfTemplate(
+          tpl,
+          Offset.zero,
+          Size(newPage.size.width, newPage.size.height),
+        );
+      }
+      final newBytes = Uint8List.fromList(await reordered.save());
+      reordered.dispose();
+      srcDoc.dispose();
+
+      if (!mounted) return;
+      setState(() {
+        _pdfBytes = newBytes;
+        _pdfBytesModifiedInMemory = true;
+        _pageRasterCache.clear();
+        _currentPage = targetPage;
+        _saveStatus = EditorSaveStatus.unsaved;
+      });
+      _changePage(targetPage, animateScroll: false);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not reorder page: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   // ==========================================
@@ -1608,7 +2115,131 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
     );
   }
 
-  Future<void> _executeSave(String outputTitle) async {
+  Future<void> _promptSaveOptions() async {
+    if (_selectedFile == null) return;
+    final defaultTitle = _fileName?.replaceAll('.pdf', '') ?? 'Edited_Document';
+    final canReplaceOriginal = widget.externalPdfFile == null;
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Save PDF Document',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: JmEditorTheme.forestGreen,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                leading: const Icon(
+                  Icons.save_as_rounded,
+                  color: JmEditorTheme.forestGreen,
+                ),
+                title: const Text('Save As New Copy (Recommended)'),
+                subtitle: const Text(
+                  'Keeps your original PDF untouched and saves a new copy to Local Vault.',
+                ),
+                onTap: () => Navigator.of(ctx).pop('copy'),
+              ),
+              if (canReplaceOriginal)
+                ListTile(
+                  leading: const Icon(
+                    Icons.save_rounded,
+                    color: JmEditorTheme.emerald,
+                  ),
+                  title: const Text('Save & Replace Original'),
+                  subtitle: const Text(
+                    'Verifies the edited PDF before replacing the original file.',
+                  ),
+                  onTap: () => Navigator.of(ctx).pop('replace'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+
+    if (choice == 'replace') {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Replace Original PDF?'),
+          content: Text(
+            'Replace "${_fileName ?? 'Document.pdf'}" with your edited version? This cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: JmEditorTheme.forestGreen,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+      if (confirm == true && mounted) {
+        await _executeSave(defaultTitle, overwriteOriginal: true);
+      }
+    } else {
+      final titleController = TextEditingController(
+        text: '${defaultTitle}_edited',
+      );
+      final customTitle = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Save As'),
+          content: TextField(
+            controller: titleController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Document name',
+              suffixText: '.pdf',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: JmEditorTheme.forestGreen,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () =>
+                  Navigator.of(ctx).pop(titleController.text.trim()),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      );
+      titleController.dispose();
+      if (customTitle != null && customTitle.isNotEmpty && mounted) {
+        await _executeSave(customTitle, overwriteOriginal: false);
+      }
+    }
+  }
+
+  Future<void> _executeSave(
+    String outputTitle, {
+    bool overwriteOriginal = false,
+  }) async {
     if (_selectedFile == null) return;
 
     setState(() {
@@ -1620,6 +2251,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
       _errorMessage = null;
     });
 
+    File? tempBaseFile;
     try {
       setState(() {
         _processingStep =
@@ -1627,8 +2259,18 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
         _processingProgress = 0.65;
       });
 
+      File sourceFile = _selectedFile!;
+      if (_pdfBytesModifiedInMemory && _pdfBytes != null) {
+        final tempDir = await getTemporaryDirectory();
+        tempBaseFile = File(
+          '${tempDir.path}/pdf_base_${DateTime.now().microsecondsSinceEpoch}.pdf',
+        );
+        await tempBaseFile.writeAsBytes(_pdfBytes!, flush: true);
+        sourceFile = tempBaseFile;
+      }
+
       final result = await LocalPdfService.editPdf(
-        file: _selectedFile!,
+        file: sourceFile,
         elements: _elements,
         outputTitle: outputTitle.isNotEmpty
             ? outputTitle
@@ -1639,7 +2281,14 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
         formValues: _formValues,
         flattenForms: _flattenFormsOnExport,
         sanitizeMetadata: _sanitizeMetadata,
+        overwriteTargetFile: overwriteOriginal ? _selectedFile : null,
       );
+
+      if (overwriteOriginal && result.document.storagePath != null) {
+        _selectedFile = File(result.document.storagePath!);
+        _pdfBytes = await _selectedFile!.readAsBytes();
+        _pdfBytesModifiedInMemory = false;
+      }
 
       setState(() {
         _saveStatus = EditorSaveStatus.saved;
@@ -1654,8 +2303,11 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
         context,
         document: result.document,
         pageCount: result.pageCount,
-        toolTitle: 'Document Successfully Edited',
-        customNote: 'All vector overlays, form fields, and page operations were saved to your Local Vault.',
+        toolTitle: overwriteOriginal
+            ? 'Original Document Updated'
+            : 'Document Saved as Copy',
+        customNote:
+            'Verified readable PDF saved to your JM Doxs Local Vault.',
       );
     } catch (e) {
       if (mounted) {
@@ -1665,6 +2317,11 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
         });
       }
     } finally {
+      if (tempBaseFile != null && await tempBaseFile.exists()) {
+        try {
+          await tempBaseFile.delete();
+        } catch (_) {}
+      }
       if (mounted) setState(() => _isProcessing = false);
     }
   }
@@ -1748,13 +2405,19 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
                             ],
                           ),
                         ),
-                      EditorTabPanelBar(
-                        activeTab: _activeTab,
-                        onTabSelected: (tab) =>
-                            setState(() => _activeTab = tab),
-                        isPdfMode: true,
-                      ),
-                      _buildContextualOptionsBar(),
+                      if (!_isFullScreen)
+                        EditorTabPanelBar(
+                          activeTab: _activeTab,
+                          onTabSelected: (tab) => setState(() {
+                            _activeTab = tab;
+                            if (tab != EditorTab.annotate) {
+                              _isDrawingMode = false;
+                              _isEraserMode = false;
+                            }
+                          }),
+                          isPdfMode: true,
+                        ),
+                      if (!_isFullScreen) _buildContextualOptionsBar(),
                       Expanded(child: _buildInteractivePreviewCanvas()),
                       _buildBottomNavigationBar(),
                     ],
@@ -1901,13 +2564,14 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
       canRedo: _redoStack.isNotEmpty,
       onUndo: _undo,
       onRedo: _redo,
-      onSave: () =>
-          _executeSave(_fileName?.replaceAll('.pdf', '') ?? 'Edited_Document'),
+      onSave: _promptSaveOptions,
       onMoreOptions: _showMoreOptionsSheet,
       onBackPressed: () {
-        if (_elements.isNotEmpty ||
+        if (_saveStatus == EditorSaveStatus.unsaved ||
+            _elements.isNotEmpty ||
             _insertedBlankPages.isNotEmpty ||
-            _pageRotations.isNotEmpty) {
+            _pageRotations.isNotEmpty ||
+            _pdfBytesModifiedInMemory) {
           _showDiscardConfirmation();
         } else {
           Navigator.of(context).pop();
@@ -2095,13 +2759,58 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
                     'Quick Save',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
-                  onPressed: () => _executeSave(
-                    _fileName?.replaceAll('.pdf', '') ?? 'Edited_Document',
+                  onPressed: _promptSaveOptions,
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: _isContinuousScroll
+                        ? JmEditorTheme.forestGreen.withValues(alpha: 0.1)
+                        : null,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
+                  icon: Icon(
+                    _isContinuousScroll
+                        ? Icons.view_day_rounded
+                        : Icons.crop_portrait_rounded,
+                    size: 16,
+                    color: JmEditorTheme.forestGreen,
+                  ),
+                  label: Text(
+                    _isContinuousScroll ? 'Vertical Scroll' : 'Single Page',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: JmEditorTheme.forestGreen,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onPressed: _toggleScrollMode,
                 ),
               ]
               // 2. FORMAT PANEL
               else if (_activeTab == EditorTab.format) ...[
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: JmEditorTheme.forestGreen,
+                  ),
+                  icon: const Icon(
+                    Icons.edit_document,
+                    size: 15,
+                    color: JmEditorTheme.neonGreen,
+                  ),
+                  label: const Text(
+                    'Edit PDF Text',
+                    style: TextStyle(fontSize: 12, color: Colors.white),
+                  ),
+                  onPressed: _editExistingPdfText,
+                ),
+                const SizedBox(width: 8),
                 for (final size in [10.0, 12.0, 14.0, 18.0, 24.0])
                   Padding(
                     padding: const EdgeInsets.only(right: 4),
@@ -2325,9 +3034,163 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.schedule_rounded,
+                    size: 15,
+                    color: JmEditorTheme.forestGreen,
+                  ),
+                  label: const Text(
+                    '+ Date',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: JmEditorTheme.forestGreen,
+                    ),
+                  ),
+                  onPressed: _addDateStamp,
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.format_list_numbered_rounded,
+                    size: 15,
+                    color: JmEditorTheme.forestGreen,
+                  ),
+                  label: const Text(
+                    '+ Page #',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: JmEditorTheme.forestGreen,
+                    ),
+                  ),
+                  onPressed: _addPageNumberOverlays,
+                ),
+                const SizedBox(width: 6),
+                PopupMenuButton<String>(
+                  tooltip: 'Add Stamp',
+                  onSelected: (label) {
+                    final color = switch (label) {
+                      'APPROVED' => JmEditorTheme.emerald,
+                      'CONFIDENTIAL' => AppColors.error,
+                      'REVIEWED' => const Color(0xFF1E3A8A),
+                      _ => const Color(0xFFD97706),
+                    };
+                    _addStamp(label, color);
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'APPROVED', child: Text('APPROVED')),
+                    PopupMenuItem(value: 'CONFIDENTIAL', child: Text('CONFIDENTIAL')),
+                    PopupMenuItem(value: 'DRAFT', child: Text('DRAFT')),
+                    PopupMenuItem(value: 'REVIEWED', child: Text('REVIEWED')),
+                  ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: JmEditorTheme.forestGreen,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.approval_rounded,
+                          size: 15,
+                          color: JmEditorTheme.neonGreen,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Stamp',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ]
               // 4. ANNOTATE PANEL
               else if (_activeTab == EditorTab.annotate) ...[
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _isDrawingMode
+                        ? JmEditorTheme.neonGreen
+                        : JmEditorTheme.forestGreen,
+                    foregroundColor: _isDrawingMode
+                        ? JmEditorTheme.black
+                        : Colors.white,
+                  ),
+                  icon: Icon(
+                    Icons.draw_rounded,
+                    size: 16,
+                    color: _isDrawingMode
+                        ? JmEditorTheme.black
+                        : JmEditorTheme.neonGreen,
+                  ),
+                  label: Text(
+                    _isDrawingMode ? 'Drawing On' : 'Pen',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onPressed: () => setState(() {
+                    _isDrawingMode = !_isDrawingMode;
+                    if (_isDrawingMode) _isEraserMode = false;
+                  }),
+                ),
+                const SizedBox(width: 6),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _isEraserMode
+                        ? JmEditorTheme.neonGreen
+                        : JmEditorTheme.forestGreen,
+                    foregroundColor: _isEraserMode
+                        ? JmEditorTheme.black
+                        : Colors.white,
+                  ),
+                  icon: Icon(
+                    Icons.cleaning_services_rounded,
+                    size: 16,
+                    color: _isEraserMode ? JmEditorTheme.black : Colors.white,
+                  ),
+                  label: Text(
+                    _isEraserMode ? 'Eraser On' : 'Eraser',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onPressed: () => setState(() {
+                    _isEraserMode = !_isEraserMode;
+                    if (_isEraserMode) _isDrawingMode = false;
+                  }),
+                ),
+                const SizedBox(width: 6),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: JmEditorTheme.forestGreen,
@@ -2476,6 +3339,33 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
                     style: TextStyle(fontSize: 12, color: Colors.white),
                   ),
                   onPressed: _deleteCurrentPage,
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
+                  onPressed:
+                      _currentPage > 1 ? () => _reorderCurrentPage(-1) : null,
+                  icon: const Icon(Icons.arrow_upward_rounded, size: 15),
+                  label: const Text('Move Up', style: TextStyle(fontSize: 12)),
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
+                  onPressed: _currentPage < _pageCount
+                      ? () => _reorderCurrentPage(1)
+                      : null,
+                  icon: const Icon(Icons.arrow_downward_rounded, size: 15),
+                  label: const Text('Move Down', style: TextStyle(fontSize: 12)),
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
+                  onPressed: _extractCurrentPageToVault,
+                  icon: const Icon(Icons.file_open_outlined, size: 15),
+                  label: const Text('Extract', style: TextStyle(fontSize: 12)),
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
+                  onPressed: _insertPagesFromAnotherPdf,
+                  icon: const Icon(Icons.post_add_rounded, size: 15),
+                  label: const Text('Insert PDF', style: TextStyle(fontSize: 12)),
                 ),
               ]
               // 6. SIGN PANEL
@@ -2750,82 +3640,116 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
     );
   }
 
-  Widget _buildInteractivePreviewCanvas() {
+  void _handleDoubleTapZoom() {
+    setState(() {
+      if (_zoomLevel > 1.05) {
+        _zoomLevel = 1.0;
+        _transformController.value = Matrix4.identity();
+      } else {
+        _zoomLevel = 2.0;
+        _transformController.value = Matrix4.diagonal3Values(2.0, 2.0, 1.0);
+      }
+    });
+  }
+
+  void _eraseAtLocalPosition(int pageNumber, Offset localPos) {
+    const double hitRadius = 24.0;
+    final idx = _elements.indexWhere((elem) {
+      if (elem.pageNumber != pageNumber) return false;
+      if (elem.points != null && elem.points!.isNotEmpty) {
+        return elem.points!.any((pt) => (pt - localPos).distance <= hitRadius);
+      }
+      final rect = Rect.fromLTWH(
+        elem.x - 10,
+        elem.y - 10,
+        (elem.width ?? 120) + 20,
+        (elem.height ?? 36) + 20,
+      );
+      return rect.contains(localPos);
+    });
+    if (idx != -1) {
+      _recordHistory();
+      setState(() {
+        final removedId = _elements[idx].id;
+        _elements.removeAt(idx);
+        if (_selectedElementId == removedId) {
+          _selectedElementId = null;
+        }
+        _saveStatus = EditorSaveStatus.unsaved;
+      });
+    }
+  }
+
+  Widget _buildSinglePageCard(int pageNumber) {
     final currentPageElements = _elements
-        .where((e) => e.pageNumber == _currentPage)
+        .where((e) => e.pageNumber == pageNumber)
         .toList();
-    final rotationAngle = _pageRotations[_currentPage] ?? 0;
+    final rotationAngle = _pageRotations[pageNumber] ?? 0;
 
-    // Determine actual page dimensions based on the PDF page
     final Size pageSize =
-        (_pageSizes.isNotEmpty && _currentPage <= _pageSizes.length)
-        ? _pageSizes[_currentPage - 1]
-        : const Size(595.0, 842.0); // standard A4 default
+        (_pageSizes.isNotEmpty && pageNumber <= _pageSizes.length)
+            ? _pageSizes[pageNumber - 1]
+            : const Size(595.0, 842.0);
 
-    // Target a consistent width of 320 for mobile preview
-    final double canvasWidth = 320.0;
+    const double canvasWidth = _pageCanvasWidth;
     final double aspectRatio = pageSize.height > 0
         ? (pageSize.width / pageSize.height)
         : (595.0 / 842.0);
-    final double canvasHeight = (aspectRatio > 0)
-        ? (canvasWidth / aspectRatio)
-        : 452.0;
+    final double canvasHeight =
+        aspectRatio > 0 ? (canvasWidth / aspectRatio) : 452.0;
 
-    final isBlankInserted = _insertedBlankPages.contains(_currentPage);
+    final isBlankInserted = _insertedBlankPages.contains(pageNumber);
+    final rasterBytes = _pageRasterCache[pageNumber];
+    final isRendering = _renderingPages.contains(pageNumber) ||
+        (pageNumber == _currentPage && _isPageRendering);
 
-    return Container(
-      color: const Color(0xFFE5EDE8),
-      child: Center(
-        child: InteractiveViewer(
-          transformationController: _transformController,
-          minScale: 0.5,
-          maxScale: 3.5,
-          child: GestureDetector(
-            onTap: () => setState(() => _selectedElementId = null),
-            child: RotatedBox(
-              quarterTurns: (rotationAngle ~/ 90),
-              child: Container(
-                width: canvasWidth,
-                height: canvasHeight,
-                margin: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(4),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                  border: Border.all(color: JmEditorTheme.border),
-                ),
-                child: Stack(
-                  children: [
-                    // REAL RENDERED PDF CONTENT
-                    Positioned.fill(
-                      child: isBlankInserted
-                          ? Container(
-                              color: Colors.white,
-                              alignment: Alignment.center,
-                              child: Text(
-                                'Blank Page $_currentPage',
-                                style: const TextStyle(
-                                  color: Color(0xFFC0D2C6),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            )
-                          : _currentRasterBytes != null
-                          ? Image.memory(
-                              _currentRasterBytes!,
-                              fit: BoxFit.fill,
-                              width: canvasWidth,
-                              height: canvasHeight,
-                              gaplessPlayback: true,
-                            )
-                          : _isPageRendering
+    Widget cardContent = RotatedBox(
+      quarterTurns: (rotationAngle ~/ 90),
+      child: Container(
+        width: canvasWidth,
+        height: canvasHeight,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(4),
+          boxShadow: const [
+            BoxShadow(
+              color: Colors.black26,
+              blurRadius: 10,
+              offset: Offset(0, 4),
+            ),
+          ],
+          border: Border.all(
+            color: pageNumber == _currentPage
+                ? JmEditorTheme.emerald
+                : JmEditorTheme.border,
+            width: pageNumber == _currentPage ? 1.4 : 1.0,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: isBlankInserted
+                  ? Container(
+                      color: Colors.white,
+                      alignment: Alignment.center,
+                      child: Text(
+                        'Blank Page $pageNumber',
+                        style: const TextStyle(
+                          color: Color(0xFFC0D2C6),
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    )
+                  : rasterBytes != null
+                      ? Image.memory(
+                          rasterBytes,
+                          fit: BoxFit.fill,
+                          width: canvasWidth,
+                          height: canvasHeight,
+                          gaplessPlayback: true,
+                        )
+                      : isRendering
                           ? const Center(
                               child: SizedBox(
                                 width: 28,
@@ -2849,8 +3773,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    _pageRenderError ??
-                                        'Page $_currentPage Preview',
+                                    _pageRenderError ?? 'Page $pageNumber',
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: Colors.grey,
@@ -2859,7 +3782,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
                                   const SizedBox(height: 6),
                                   TextButton(
                                     onPressed: () =>
-                                        _renderCurrentPage(force: true),
+                                        _renderPage(pageNumber, force: true),
                                     child: const Text(
                                       'Retry Rendering',
                                       style: TextStyle(fontSize: 11),
@@ -2868,22 +3791,166 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
                                 ],
                               ),
                             ),
+            ),
+
+            // Render Placed Overlays
+            for (final elem in currentPageElements) _buildOverlayWidget(elem),
+
+            // Active Freehand Drawing Stroke Preview
+            if (_isDrawingMode &&
+                _activeStrokePage == pageNumber &&
+                _activeStrokePoints.length > 1)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _SimpleSignaturePainter(
+                      _activeStrokePoints,
+                      _selectedColor,
                     ),
-
-                    // Render Placed Overlays
-                    for (final elem in currentPageElements)
-                      _buildOverlayWidget(elem),
-
-                    // Floating Action Bubble for Selected Element
-                    if (_selectedElementId != null) ...[
-                      _buildSelectedElementToolbar(),
-                    ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
+
+            // Floating Action Bubble for Selected Element
+            if (_selectedElementId != null &&
+                currentPageElements.any((e) => e.id == _selectedElementId))
+              _buildSelectedElementToolbar(),
+          ],
         ),
+      ),
+    );
+
+    if (_isDrawingMode || _isEraserMode) {
+      cardContent = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: _isEraserMode
+            ? (details) => _eraseAtLocalPosition(pageNumber, details.localPosition)
+            : null,
+        onPanStart: (details) {
+          if (_isEraserMode) {
+            _eraseAtLocalPosition(pageNumber, details.localPosition);
+          } else if (_isDrawingMode) {
+            setState(() {
+              _activeStrokePage = pageNumber;
+              _activeStrokePoints = [details.localPosition];
+              _currentPage = pageNumber;
+            });
+          }
+        },
+        onPanUpdate: (details) {
+          if (_isEraserMode) {
+            _eraseAtLocalPosition(pageNumber, details.localPosition);
+          } else if (_isDrawingMode && _activeStrokePage == pageNumber) {
+            setState(() {
+              _activeStrokePoints = [
+                ..._activeStrokePoints,
+                details.localPosition,
+              ];
+            });
+          }
+        },
+        onPanEnd: (_) {
+          if (_isDrawingMode &&
+              _activeStrokePage == pageNumber &&
+              _activeStrokePoints.length > 1) {
+            _recordHistory();
+            final newId = 'draw_${DateTime.now().microsecondsSinceEpoch}';
+            setState(() {
+              _elements.add(
+                PdfEditElement(
+                  id: newId,
+                  type: PdfEditElementType.drawing,
+                  pageNumber: pageNumber,
+                  x: 0,
+                  y: 0,
+                  width: canvasWidth,
+                  height: canvasHeight,
+                  points: List<Offset>.from(_activeStrokePoints),
+                  color: _selectedColor,
+                  strokeWidth: _strokeWidth,
+                ),
+              );
+              _activeStrokePoints = [];
+              _activeStrokePage = null;
+              _saveStatus = EditorSaveStatus.unsaved;
+            });
+          } else {
+            setState(() {
+              _activeStrokePoints = [];
+              _activeStrokePage = null;
+            });
+          }
+        },
+        child: cardContent,
+      );
+    } else {
+      cardContent = GestureDetector(
+        onTap: () {
+          setState(() {
+            _selectedElementId = null;
+            _currentPage = pageNumber;
+          });
+        },
+        onDoubleTap: _handleDoubleTapZoom,
+        child: cardContent,
+      );
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: _pageOuterPadding,
+        ),
+        child: cardContent,
+      ),
+    );
+  }
+
+  Widget _buildInteractivePreviewCanvas() {
+    final bool allowPanZoom = !_isDrawingMode && !_isEraserMode;
+
+    return Container(
+      color: const Color(0xFFE5EDE8),
+      child: InteractiveViewer(
+        transformationController: _transformController,
+        minScale: 0.5,
+        maxScale: 3.5,
+        panEnabled: allowPanZoom,
+        scaleEnabled: allowPanZoom,
+        onInteractionEnd: (_) {
+          final scale = _transformController.value.getMaxScaleOnAxis();
+          if ((scale - _zoomLevel).abs() > 0.01) {
+            setState(() => _zoomLevel = scale.clamp(0.5, 3.5));
+          }
+        },
+        child: _isContinuousScroll
+            ? ListView.builder(
+                controller: _scrollController,
+                physics: allowPanZoom
+                    ? const BouncingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                itemCount: _pageCount,
+                itemBuilder: (context, index) {
+                  final pageNumber = index + 1;
+                  if (!_pageRasterCache.containsKey(pageNumber) &&
+                      !_renderingPages.contains(pageNumber) &&
+                      !_insertedBlankPages.contains(pageNumber)) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) _renderPage(pageNumber);
+                    });
+                  }
+                  return _buildSinglePageCard(pageNumber);
+                },
+              )
+            : Center(
+                child: SingleChildScrollView(
+                  physics: allowPanZoom
+                      ? const BouncingScrollPhysics()
+                      : const NeverScrollableScrollPhysics(),
+                  child: _buildSinglePageCard(_currentPage),
+                ),
+              ),
       ),
     );
   }
@@ -3148,100 +4215,166 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
   }
 
   Widget _buildBottomNavigationBar() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceColor(context),
-        border: Border(top: BorderSide(color: AppColors.borderColor(context))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // Page Navigation
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left_rounded),
-                onPressed: _currentPage > 1
-                    ? () => _changePage(_currentPage - 1)
-                    : null,
-              ),
-              InkWell(
-                onTap: _showPageSelectorDialog,
-                borderRadius: BorderRadius.circular(6),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    'Page $_currentPage / $_pageCount',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      color: JmEditorTheme.forestGreen,
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceColor(context),
+          border: Border(top: BorderSide(color: AppColors.borderColor(context))),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Page Navigation
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                          icon: const Icon(Icons.chevron_left_rounded),
+                          onPressed: _currentPage > 1
+                              ? () => _changePage(_currentPage - 1)
+                              : null,
+                        ),
+                        InkWell(
+                          onTap: _showPageSelectorDialog,
+                          borderRadius: BorderRadius.circular(6),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              'Page $_currentPage / $_pageCount',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: JmEditorTheme.forestGreen,
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                          icon: const Icon(Icons.chevron_right_rounded),
+                          onPressed: _currentPage < _pageCount
+                              ? () => _changePage(_currentPage + 1)
+                              : null,
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right_rounded),
-                onPressed: _currentPage < _pageCount
-                    ? () => _changePage(_currentPage + 1)
-                    : null,
-              ),
-            ],
-          ),
 
-          // Zoom Controls
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.zoom_out_rounded, size: 20),
-                onPressed: () {
-                  setState(() {
-                    _zoomLevel = (_zoomLevel - 0.25).clamp(0.5, 3.0);
-                    _transformController.value = Matrix4.diagonal3Values(
-                      _zoomLevel,
-                      _zoomLevel,
-                      1.0,
-                    );
-                  });
-                },
-              ),
-              Text(
-                '${(_zoomLevel * 100).toInt()}%',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+                    // Zoom & Full-Screen Controls
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                          icon: const Icon(Icons.zoom_out_rounded, size: 20),
+                          onPressed: () {
+                            setState(() {
+                              _zoomLevel = (_zoomLevel - 0.25).clamp(0.5, 3.0);
+                              _transformController.value =
+                                  Matrix4.diagonal3Values(
+                                    _zoomLevel,
+                                    _zoomLevel,
+                                    1.0,
+                                  );
+                            });
+                          },
+                        ),
+                        Text(
+                          '${(_zoomLevel * 100).toInt()}%',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                          icon: const Icon(Icons.zoom_in_rounded, size: 20),
+                          onPressed: () {
+                            setState(() {
+                              _zoomLevel = (_zoomLevel + 0.25).clamp(0.5, 3.0);
+                              _transformController.value =
+                                  Matrix4.diagonal3Values(
+                                    _zoomLevel,
+                                    _zoomLevel,
+                                    1.0,
+                                  );
+                            });
+                          },
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                          icon: const Icon(Icons.fit_screen_rounded, size: 20),
+                          tooltip: 'Reset Zoom',
+                          onPressed: () {
+                            setState(() {
+                              _zoomLevel = 1.0;
+                              _transformController.value = Matrix4.identity();
+                            });
+                          },
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                          icon: Icon(
+                            _isFullScreen
+                                ? Icons.fullscreen_exit_rounded
+                                : Icons.fullscreen_rounded,
+                            size: 20,
+                          ),
+                          tooltip: _isFullScreen
+                              ? 'Exit Full Screen'
+                              : 'Full Screen',
+                          onPressed: () =>
+                              setState(() => _isFullScreen = !_isFullScreen),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.zoom_in_rounded, size: 20),
-                onPressed: () {
-                  setState(() {
-                    _zoomLevel = (_zoomLevel + 0.25).clamp(0.5, 3.0);
-                    _transformController.value = Matrix4.diagonal3Values(
-                      _zoomLevel,
-                      _zoomLevel,
-                      1.0,
-                    );
-                  });
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.fit_screen_rounded, size: 20),
-                tooltip: 'Reset Zoom',
-                onPressed: () {
-                  setState(() {
-                    _zoomLevel = 1.0;
-                    _transformController.value = Matrix4.identity();
-                  });
-                },
-              ),
-            ],
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
