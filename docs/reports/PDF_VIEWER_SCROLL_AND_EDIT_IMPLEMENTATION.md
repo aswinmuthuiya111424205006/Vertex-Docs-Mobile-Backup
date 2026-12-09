@@ -58,3 +58,8 @@
 ## 8. Known Limitations
 - Direct in-place reflow of multi-paragraph native PDF text streams is not supported by `syncfusion_flutter_pdf`; text editing on existing selectable lines uses layout-preserving whiteout + styled text replacement.
 - Physical Android device touch/pinch gestures and `Printing.raster` GPU rendering were not run on a connected device in this headless Windows test environment (widget tests use `_kFallbackPagePng` as designed in `EditPdfScreen`).
+
+## 9. Commit & Push Verification
+- **Branch:** `security/jm-doxs-github-sync`
+- **Commit Hash:** `e14eb63` (`feat: add continuous PDF scrolling and editing improvements`, 5 files committed)
+- **Push Result:** Pushed `d30bde1..e14eb63` to `origin/security/jm-doxs-github-sync`; `main` remains untouched.

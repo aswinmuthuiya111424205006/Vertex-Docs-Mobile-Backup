@@ -57,8 +57,12 @@ void main() {
 
   tearDown(() async {
     ExternalPdfIntentService.instance.resetForTesting();
-    if (await tempDir.exists()) {
-      await tempDir.delete(recursive: true);
+    try {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    } catch (_) {
+      // Ignore transient Windows file-handle locks during test teardown
     }
   });
 
@@ -356,6 +360,95 @@ void main() {
         expect(
           docProvider.documents.first.fileName,
           equals('offline_whatsapp_doc.pdf'),
+        );
+      },
+    );
+
+    testWidgets(
+      '17. Multi-tab support keeps first document open when second PDF or ACTION_SEND_MULTIPLE arrives, including Unicode filenames',
+      (tester) async {
+        late File pdf1;
+        late File pdf2;
+        await tester.runAsync(() async {
+          pdf1 = await createValidPdf('Invoice 2026 — தமிழ்.pdf');
+          pdf2 = await createValidPdf('WhatsApp Statement 2.pdf');
+        });
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => AuthProvider()),
+              ChangeNotifierProvider(create: (_) => DocumentProvider()),
+            ],
+            child: MaterialApp(
+              navigatorKey: ExternalPdfIntentService.navigatorKey,
+              home: const Scaffold(body: Text('Home')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        ExternalPdfIntentService.instance.markNavigationReady();
+
+        await tester.runAsync(() async {
+          await ExternalPdfIntentService.instance.handleIncomingPayload({
+            'filePath': pdf1.path,
+            'fileName': 'Invoice 2026 — தமிழ்.pdf',
+            'sourceAction': 'android.intent.action.VIEW',
+            'sourceUri': 'content://com.whatsapp.provider.media/item/unicode1',
+            'eventId': 'evt_multi_1',
+          });
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(ExternalPdfIntentService.instance.openTabs.length, equals(1));
+        expect(ExternalPdfIntentService.instance.activeTabIndex, equals(0));
+        expect(ExternalPdfIntentService.instance.isViewerOpen, isTrue);
+
+        // Open second PDF (e.g. from ACTION_SEND_MULTIPLE)
+        await tester.runAsync(() async {
+          await ExternalPdfIntentService.instance.handleIncomingPayload({
+            'filePath': pdf2.path,
+            'fileName': 'WhatsApp Statement 2.pdf',
+            'sourceAction': 'android.intent.action.SEND_MULTIPLE',
+            'sourceUri': 'content://com.whatsapp.provider.media/item/unicode2',
+            'eventId': 'evt_multi_2',
+          });
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(ExternalPdfIntentService.instance.openTabs.length, equals(2));
+        expect(ExternalPdfIntentService.instance.activeTabIndex, equals(1));
+        expect(find.text('Invoice 2026 — தமிழ்.pdf'), findsWidgets);
+        expect(find.text('WhatsApp Statement 2.pdf'), findsWidgets);
+
+        // Switch back to first tab and verify second tab stays open
+        ExternalPdfIntentService.instance.selectTab(0);
+        await tester.pump();
+        expect(ExternalPdfIntentService.instance.activeTabIndex, equals(0));
+        expect(ExternalPdfIntentService.instance.openTabs.length, equals(2));
+
+        // Re-opening same URI switches to existing tab without duplicating
+        await tester.runAsync(() async {
+          await ExternalPdfIntentService.instance.handleIncomingPayload({
+            'filePath': pdf2.path,
+            'fileName': 'WhatsApp Statement 2.pdf',
+            'sourceAction': 'android.intent.action.VIEW',
+            'sourceUri': 'content://com.whatsapp.provider.media/item/unicode2',
+            'eventId': 'evt_multi_2_reopen',
+          });
+        });
+        await tester.pump();
+        expect(ExternalPdfIntentService.instance.openTabs.length, equals(2));
+        expect(ExternalPdfIntentService.instance.activeTabIndex, equals(1));
+
+        // Unmount viewer so Windows releases temp PDF file handles before tearDown
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
         );
       },
     );

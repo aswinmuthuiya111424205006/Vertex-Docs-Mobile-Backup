@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.StatFs
 import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -14,35 +16,39 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterFragmentActivity() {
     private val storageChannelName = "com.jmvertex.vertexdoxs/device_storage"
     private val pdfMethodChannelName = "com.jmvertex.vertexdoxs/external_pdf_intent"
     private val pdfEventChannelName = "com.jmvertex.vertexdoxs/external_pdf_intent_events"
 
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     private var pdfEventSink: EventChannel.EventSink? = null
-    private var pendingInitialPdf: Map<String, Any?>? = null
+    private val pendingInitialPdfs = mutableListOf<Map<String, Any?>>()
+    private var pendingAsyncCopies = 0
+    private var pendingGetInitialResult: MethodChannel.Result? = null
+    private var pendingGetInitialListResult: MethodChannel.Result? = null
+
     private var lastHandledKey: String? = null
     private var lastHandledTimestamp: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        extractPdfFromIntent(intent)?.let { payload ->
-            pendingInitialPdf = payload
-        }
+        processIntentAsync(intent, isColdStart = true)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        extractPdfFromIntent(intent)?.let { payload ->
-            val sink = pdfEventSink
-            if (sink != null) {
-                sink.success(payload)
-            } else {
-                pendingInitialPdf = payload
-            }
-        }
+        processIntentAsync(intent, isColdStart = false)
+    }
+
+    override fun onDestroy() {
+        ioExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -77,10 +83,22 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pdfMethodChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "getInitialExternalPdfs" -> {
+                        if (pendingAsyncCopies > 0) {
+                            pendingGetInitialListResult = result
+                        } else {
+                            val list = pendingInitialPdfs.toList()
+                            pendingInitialPdfs.clear()
+                            result.success(list)
+                        }
+                    }
                     "getInitialExternalPdf" -> {
-                        val initial = pendingInitialPdf
-                        pendingInitialPdf = null
-                        result.success(initial)
+                        if (pendingAsyncCopies > 0) {
+                            pendingGetInitialResult = result
+                        } else {
+                            val first = pendingInitialPdfs.removeFirstOrNull()
+                            result.success(first)
+                        }
                     }
                     "clearTempExternalPdfs" -> {
                         try {
@@ -110,44 +128,137 @@ class MainActivity : FlutterFragmentActivity() {
             })
     }
 
-    private fun extractPdfFromIntent(intent: Intent?): Map<String, Any?>? {
-        if (intent == null) return null
-        val action = intent.action ?: return null
+    private fun processIntentAsync(intent: Intent?, isColdStart: Boolean) {
+        if (intent == null) return
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_VIEW &&
+            action != Intent.ACTION_SEND &&
+            action != Intent.ACTION_SEND_MULTIPLE
+        ) {
+            return
+        }
 
-        val uri: Uri? = when (action) {
-            Intent.ACTION_VIEW -> intent.data
+        val uris = extractUrisFromIntent(intent, action)
+        if (uris.isEmpty()) {
+            val emptyErr = mapOf(
+                "error" to "EMPTY_URI",
+                "message" to "No document URI was provided by the source application.",
+                "eventId" to UUID.randomUUID().toString()
+            )
+            deliverPayload(emptyErr, isColdStart)
+            return
+        }
+
+        // Deduplicate rapid repeated delivery of the exact same intent
+        val now = System.currentTimeMillis()
+        val dedupeKey = "$action|${uris.joinToString(",")}"
+        if (dedupeKey == lastHandledKey && (now - lastHandledTimestamp) < 1500L) {
+            return
+        }
+        lastHandledKey = dedupeKey
+        lastHandledTimestamp = now
+
+        // Best-effort persistable read permission if granted
+        for (uri in uris) {
+            try {
+                if ((intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0) {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+            } catch (_: Exception) {
+                // Standard one-time FLAG_GRANT_READ_URI_PERMISSION grants remain valid while reading
+            }
+        }
+
+        pendingAsyncCopies += uris.size
+        for (uri in uris) {
+            ioExecutor.execute {
+                val payload = copyUriToPrivateCache(uri, action)
+                mainHandler.post {
+                    deliverPayload(payload, isColdStart)
+                    pendingAsyncCopies = (pendingAsyncCopies - 1).coerceAtLeast(0)
+                    flushPendingMethodResultsIfReady()
+                }
+            }
+        }
+    }
+
+    private fun deliverPayload(payload: Map<String, Any?>, isColdStart: Boolean) {
+        val sink = pdfEventSink
+        if (!isColdStart && sink != null) {
+            sink.success(payload)
+        } else if (sink != null && pendingGetInitialListResult == null && pendingGetInitialResult == null) {
+            // Flutter already initialized and listening on EventChannel
+            if (isColdStart && pendingInitialPdfs.isEmpty()) {
+                pendingInitialPdfs.add(payload)
+            } else {
+                sink.success(payload)
+            }
+        } else {
+            pendingInitialPdfs.add(payload)
+        }
+    }
+
+    private fun flushPendingMethodResultsIfReady() {
+        if (pendingAsyncCopies > 0) return
+
+        pendingGetInitialListResult?.let { res ->
+            pendingGetInitialListResult = null
+            val list = pendingInitialPdfs.toList()
+            pendingInitialPdfs.clear()
+            res.success(list)
+        }
+
+        pendingGetInitialResult?.let { res ->
+            pendingGetInitialResult = null
+            val first = pendingInitialPdfs.removeFirstOrNull()
+            res.success(first)
+        }
+    }
+
+    private fun extractUrisFromIntent(intent: Intent, action: String): List<Uri> {
+        val collected = mutableListOf<Uri>()
+        when (action) {
+            Intent.ACTION_VIEW -> {
+                intent.data?.let { collected.add(it) }
+            }
             Intent.ACTION_SEND -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val extraUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                 } else {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(Intent.EXTRA_STREAM)
                 }
+                if (extraUri != null) {
+                    collected.add(extraUri)
+                }
             }
-            else -> null
-        }
-
-        if (uri == null) {
-            if (action == Intent.ACTION_VIEW || action == Intent.ACTION_SEND) {
-                return mapOf(
-                    "error" to "EMPTY_URI",
-                    "message" to "No document URI was provided by the source application.",
-                    "eventId" to UUID.randomUUID().toString()
-                )
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val extraUris: ArrayList<Uri>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                }
+                if (extraUris != null) {
+                    collected.addAll(extraUris)
+                }
             }
-            return null
         }
 
-        // Deduplicate rapid repeated delivery of the exact same intent
-        val now = System.currentTimeMillis()
-        val dedupeKey = "$action|${uri}"
-        if (dedupeKey == lastHandledKey && (now - lastHandledTimestamp) < 1500L) {
-            return null
+        // ClipData fallback (used by some Android share sheets and WhatsApp versions)
+        if (collected.isEmpty()) {
+            val clip = intent.clipData
+            if (clip != null) {
+                for (i in 0 until clip.itemCount) {
+                    clip.getItemAt(i)?.uri?.let { collected.add(it) }
+                }
+            }
         }
-        lastHandledKey = dedupeKey
-        lastHandledTimestamp = now
 
-        return copyUriToPrivateCache(uri, action)
+        return collected.distinct()
     }
 
     private fun copyUriToPrivateCache(uri: Uri, action: String): Map<String, Any?> {
@@ -166,7 +277,8 @@ class MainActivity : FlutterFragmentActivity() {
             tempDir.mkdirs()
         }
 
-        val targetFile = File(tempDir, "${System.currentTimeMillis()}_$displayName")
+        val uniqueSuffix = eventId.substring(0, 6)
+        val targetFile = File(tempDir, "${System.currentTimeMillis()}_${uniqueSuffix}_$displayName")
 
         return try {
             val inputStream = contentResolver.openInputStream(uri)

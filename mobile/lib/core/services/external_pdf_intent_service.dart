@@ -5,15 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../features/pdf_tools/screens/edit_pdf_screen.dart';
+import '../../features/pdf_tools/screens/multi_pdf_viewer_screen.dart';
 import '../constants/app_colors.dart';
 import '../models/external_pdf_file.dart';
 
-/// Manages incoming Android `ACTION_VIEW` and `ACTION_SEND` PDF intents,
-/// handles cold-start and warm-start delivery, validates actual PDF content,
-/// prevents duplicate processing, and preserves pending PDFs across navigation
-/// and login flows.
-class ExternalPdfIntentService {
+/// Manages incoming Android `ACTION_VIEW`, `ACTION_SEND`, and `ACTION_SEND_MULTIPLE`
+/// PDF intents, handles cold-start and warm-start delivery, validates actual PDF
+/// content, prevents duplicate processing, and maintains independent document tabs.
+class ExternalPdfIntentService extends ChangeNotifier {
   ExternalPdfIntentService._();
 
   static final ExternalPdfIntentService instance = ExternalPdfIntentService._();
@@ -31,13 +30,17 @@ class ExternalPdfIntentService {
 
   bool _initialized = false;
   bool _navigationReady = false;
+  bool _isViewerOpen = false;
   StreamSubscription<dynamic>? _eventSub;
 
   final Set<String> _processedEventIds = <String>{};
   String? _lastSignature;
   DateTime? _lastSignatureTime;
 
-  ExternalPdfFile? _pendingViewerPdf;
+  final List<ExternalPdfFile> _pendingViewerPdfs = <ExternalPdfFile>[];
+  final List<ExternalPdfFile> _openTabs = <ExternalPdfFile>[];
+  int _activeTabIndex = 0;
+
   ExternalPdfFile? _pendingSaveAfterLogin;
   String? _pendingErrorMessage;
 
@@ -49,11 +52,15 @@ class ExternalPdfIntentService {
   Stream<ExternalPdfFile> get onIncomingPdf => _incomingPdfController.stream;
   Stream<String> get onError => _errorController.stream;
 
-  ExternalPdfFile? get pendingViewerPdf => _pendingViewerPdf;
+  ExternalPdfFile? get pendingViewerPdf =>
+      _pendingViewerPdfs.isNotEmpty ? _pendingViewerPdfs.last : null;
+  List<ExternalPdfFile> get openTabs => List.unmodifiable(_openTabs);
+  int get activeTabIndex => _activeTabIndex;
+  bool get isViewerOpen => _isViewerOpen;
   ExternalPdfFile? get pendingSaveAfterLogin => _pendingSaveAfterLogin;
   bool get isNavigationReady => _navigationReady;
 
-  /// Initializes the native bridge and checks for a cold-start PDF intent.
+  /// Initializes the native bridge and checks for cold-start PDF intents.
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
@@ -69,6 +76,28 @@ class ExternalPdfIntentService {
           _emitError('Failed to receive external PDF: $error');
         },
       );
+
+      try {
+        final dynamic initialList = await _methodChannel.invokeMethod<dynamic>(
+          'getInitialExternalPdfs',
+        );
+        if (initialList is List && initialList.isNotEmpty) {
+          for (final item in initialList) {
+            if (item is Map) {
+              await handleIncomingPayload(item);
+            }
+          }
+          return;
+        }
+      } on MissingPluginException {
+        // Fall through to legacy single-intent method or test environment
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint(
+            '[ExternalPdfIntentService] Initial list intent error: $e',
+          );
+        }
+      }
 
       try {
         final dynamic initialPayload = await _methodChannel
@@ -87,7 +116,7 @@ class ExternalPdfIntentService {
   }
 
   /// Marks the Flutter navigation tree as ready (called after splash/init)
-  /// and opens any queued cold-start PDF or displays queued errors.
+  /// and opens any queued cold-start PDFs or displays queued errors.
   void markNavigationReady() {
     _navigationReady = true;
 
@@ -97,10 +126,12 @@ class ExternalPdfIntentService {
       _showErrorBanner(msg);
     }
 
-    if (_pendingViewerPdf != null) {
-      final pdf = _pendingViewerPdf!;
-      _pendingViewerPdf = null;
-      _openInExistingPdfViewer(pdf);
+    if (_pendingViewerPdfs.isNotEmpty) {
+      final queued = List<ExternalPdfFile>.from(_pendingViewerPdfs);
+      _pendingViewerPdfs.clear();
+      for (final pdf in queued) {
+        _openInExistingPdfViewer(pdf);
+      }
     }
   }
 
@@ -115,6 +146,37 @@ class ExternalPdfIntentService {
     final pdf = _pendingSaveAfterLogin;
     _pendingSaveAfterLogin = null;
     return pdf;
+  }
+
+  /// Switches to an open PDF tab by index.
+  void selectTab(int index) {
+    if (index < 0 || index >= _openTabs.length || index == _activeTabIndex) {
+      return;
+    }
+    _activeTabIndex = index;
+    notifyListeners();
+  }
+
+  /// Closes an open PDF tab by index while keeping remaining tabs intact.
+  void closeTab(int index) {
+    if (index < 0 || index >= _openTabs.length) return;
+    _openTabs.removeAt(index);
+    if (_openTabs.isEmpty) {
+      _activeTabIndex = 0;
+      _isViewerOpen = false;
+    } else if (_activeTabIndex >= _openTabs.length) {
+      _activeTabIndex = _openTabs.length - 1;
+    } else if (index < _activeTabIndex) {
+      _activeTabIndex -= 1;
+    }
+    notifyListeners();
+  }
+
+  /// Called when [MultiPdfViewerScreen] is popped/disposed.
+  void markViewerClosed() {
+    _openTabs.clear();
+    _activeTabIndex = 0;
+    _isViewerOpen = false;
   }
 
   /// Validates that [file] exists, is non-empty, and begins with the `%PDF` magic header.
@@ -194,7 +256,7 @@ class ExternalPdfIntentService {
     if (_navigationReady && navigatorKey.currentState != null) {
       _openInExistingPdfViewer(pdfFile);
     } else {
-      _pendingViewerPdf = pdfFile;
+      _pendingViewerPdfs.add(pdfFile);
     }
 
     return pdfFile;
@@ -203,18 +265,35 @@ class ExternalPdfIntentService {
   void _openInExistingPdfViewer(ExternalPdfFile externalPdf) {
     final navState = navigatorKey.currentState;
     if (navState == null) {
-      _pendingViewerPdf = externalPdf;
+      _pendingViewerPdfs.add(externalPdf);
       return;
     }
 
+    // Reuse existing tab if the exact same source URI or file path is already open
+    final existingIdx = _openTabs.indexWhere((tab) {
+      if (externalPdf.sourceUri != null &&
+          externalPdf.sourceUri!.isNotEmpty &&
+          tab.sourceUri == externalPdf.sourceUri) {
+        return true;
+      }
+      return tab.file.path == externalPdf.file.path;
+    });
+
+    if (existingIdx != -1) {
+      _activeTabIndex = existingIdx;
+    } else {
+      _openTabs.add(externalPdf);
+      _activeTabIndex = _openTabs.length - 1;
+    }
+
+    if (_isViewerOpen) {
+      notifyListeners();
+      return;
+    }
+
+    _isViewerOpen = true;
     navState.push(
-      MaterialPageRoute(
-        builder: (_) => EditPdfScreen(
-          initialFile: externalPdf.file,
-          initialFileName: externalPdf.fileName,
-          externalPdfFile: externalPdf,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const MultiPdfViewerScreen()),
     );
   }
 
@@ -250,20 +329,25 @@ class ExternalPdfIntentService {
     } catch (_) {}
   }
 
+  @override
   Future<void> dispose() async {
     await _eventSub?.cancel();
     _eventSub = null;
     _initialized = false;
+    super.dispose();
   }
 
   @visibleForTesting
   void resetForTesting() {
     _initialized = false;
     _navigationReady = false;
+    _isViewerOpen = false;
     _processedEventIds.clear();
     _lastSignature = null;
     _lastSignatureTime = null;
-    _pendingViewerPdf = null;
+    _pendingViewerPdfs.clear();
+    _openTabs.clear();
+    _activeTabIndex = 0;
     _pendingSaveAfterLogin = null;
     _pendingErrorMessage = null;
   }

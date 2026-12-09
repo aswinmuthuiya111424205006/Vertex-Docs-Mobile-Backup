@@ -1782,23 +1782,58 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                   ),
                 )
               else
-                // Responsive Tool Cards Grid
+                // Responsive Tool Cards Grid grouped with category headings
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                  child: GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      mainAxisExtent: 220,
-                    ),
-                    itemCount: filteredTools.length,
-                    itemBuilder: (ctx, idx) {
-                      final tool = filteredTools[idx];
-                      return _buildToolCard(tool);
-                    },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: _groupToolsPreservingOrder(filteredTools)
+                        .asMap()
+                        .entries
+                        .map((entry) {
+                          final isFirst = entry.key == 0;
+                          final heading = entry.value.key;
+                          final groupTools = entry.value.value;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  top: isFirst ? 0 : 18,
+                                  bottom: 10,
+                                ),
+                                child: Text(
+                                  heading,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.1,
+                                    color: AppColors.textSecondaryColor(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: crossAxisCount,
+                                      crossAxisSpacing: 12,
+                                      mainAxisSpacing: 12,
+                                      mainAxisExtent: 220,
+                                    ),
+                                itemCount: groupTools.length,
+                                itemBuilder: (ctx, idx) {
+                                  final tool = groupTools[idx];
+                                  return _buildToolCard(tool);
+                                },
+                              ),
+                            ],
+                          );
+                        })
+                        .toList(),
                   ),
                 ),
               const SizedBox(height: 24),
@@ -1807,6 +1842,45 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         },
       ),
     );
+  }
+
+  String _sectionHeadingForTool(PdfToolModel tool) {
+    switch (tool.categoryName) {
+      case 'Organize PDF':
+        return 'ORGANIZE PDF';
+      case 'Optimize PDF':
+        return 'OPTIMIZE PDF';
+      case 'Convert PDF':
+        if (tool.title.startsWith('PDF to ') ||
+            tool.title == 'Extract Images') {
+          return 'CONVERT FROM PDF';
+        }
+        return 'CONVERT TO PDF';
+      case 'Edit PDF':
+        return 'EDIT PDF';
+      case 'PDF Security':
+        return 'PDF SECURITY';
+      case 'AI Tools':
+      case 'PDF Intelligence':
+        return 'PDF INTELLIGENCE';
+      default:
+        return tool.categoryName.toUpperCase();
+    }
+  }
+
+  List<MapEntry<String, List<PdfToolModel>>> _groupToolsPreservingOrder(
+    List<PdfToolModel> tools,
+  ) {
+    final groups = <MapEntry<String, List<PdfToolModel>>>[];
+    for (final tool in tools) {
+      final heading = _sectionHeadingForTool(tool);
+      if (groups.isNotEmpty && groups.last.key == heading) {
+        groups.last.value.add(tool);
+      } else {
+        groups.add(MapEntry(heading, [tool]));
+      }
+    }
+    return groups;
   }
 
   int _categoryCount(List<PdfToolModel> all, PdfToolCategory cat) {
