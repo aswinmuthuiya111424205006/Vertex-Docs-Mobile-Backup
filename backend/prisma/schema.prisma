@@ -79,6 +79,7 @@ model User {
   supportTicketMessages    SupportTicketMessage[]
   announcements            Announcement[]
   adminSseTickets          AdminSseTicket[]
+  userPresence             UserPresence?
 
   @@map("users")
 }
@@ -140,6 +141,18 @@ model PasswordResetOtp {
   @@index([normalizedEmail, consumedAt, createdAt])
   @@index([expiresAt])
   @@map("password_reset_otps")
+}
+
+model UserPresence {
+  id         String   @id @default(uuid())
+  userId     String   @unique @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status     String   @default("ONLINE")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([lastSeenAt])
+  @@map("user_presences")
 }
 
 model PasswordResetToken {

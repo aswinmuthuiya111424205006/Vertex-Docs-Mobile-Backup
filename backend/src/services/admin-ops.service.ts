@@ -563,9 +563,11 @@ export class AdminOpsService {
       storageError = "Using local filesystem storage (S3 credentials not configured)";
     }
 
-    // 4. Razorpay Configuration Check
+    // 4. Razorpay & Resend Email Configuration Check
     const razorpayConfigured = isRazorpayConfigured();
+    const resendConfigured = Boolean(env.RESEND_API_KEY && env.RESEND_API_KEY.trim().length > 0);
     const smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_USER);
+    const emailConfigured = resendConfigured || smtpConfigured;
 
     return {
       checkedAt,
@@ -607,9 +609,13 @@ export class AdminOpsService {
         },
         {
           name: "Email & Notification Service",
-          status: smtpConfigured ? "ONLINE" : "DEGRADED",
+          status: emailConfigured ? "ONLINE" : "DEGRADED",
           latencyMs: null,
-          details: smtpConfigured ? "SMTP transport configured" : "SMTP not configured; in-app announcements active",
+          details: resendConfigured
+            ? `Resend configured (${env.EMAIL_FROM || "onboarding@resend.dev"})`
+            : smtpConfigured
+            ? "SMTP transport configured"
+            : "Resend/SMTP not configured; in-app announcements active",
           checkedAt,
         },
       ],

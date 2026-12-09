@@ -53,6 +53,8 @@ class _FakeAdminApiService implements AdminApiService {
   bool failStats = false;
   Duration statsDelay = Duration.zero;
   List<Map<String, dynamic>> stubRecentActivity = const [];
+  bool stubPresenceEnabled = false;
+  int loginHistoryCalls = 0;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -226,6 +228,62 @@ class _FakeAdminApiService implements AdminApiService {
     updatePermsCalled = true;
     updatedPermissions = permissions;
     return {'id': userId, 'effectivePermissions': permissions};
+  }
+
+  @override
+  Future<List<AdminLoginHistoryItem>> getLoginHistory({
+    int limit = 50,
+    String? success,
+  }) async {
+    loginHistoryCalls += 1;
+    return [
+      AdminLoginHistoryItem(
+        id: 'lh_1',
+        email: 'user@example.com',
+        role: 'USER',
+        success: true,
+        failureReason: null,
+        createdAt: DateTime(2026, 12, 8, 15, 0),
+      ),
+      AdminLoginHistoryItem(
+        id: 'lh_2',
+        email: 'sa@example.com',
+        role: 'SUPER_ADMIN',
+        success: true,
+        failureReason: 'LOGOUT',
+        createdAt: DateTime(2026, 12, 8, 15, 5),
+      ),
+    ];
+  }
+
+  @override
+  Future<Map<String, dynamic>> getPresence() async {
+    if (!stubPresenceEnabled) {
+      throw UnimplementedError('Presence stub disabled for legacy snapshot test');
+    }
+    return {
+      'onlineCount': 1,
+      'offlineCount': 49,
+      'activeSessionsCount': 1,
+      'onlineUsers': [
+        {
+          'id': 'u_1',
+          'fullName': 'Live User',
+          'email': 'liveuser@example.com',
+          'role': 'USER',
+          'activeSessionCount': 1,
+        },
+      ],
+      'recentAuthEvents': [
+        {
+          'id': 'ev_1',
+          'eventType': 'LOGOUT',
+          'email': 'liveuser@example.com',
+          'role': 'USER',
+          'createdAt': '2026-12-08T10:00:00Z',
+        },
+      ],
+    };
   }
 }
 
@@ -786,7 +844,10 @@ void main() {
 
         await tester.tap(find.text('Login History'));
         await tester.pumpAndSettle();
-        expect(find.text('ADMIN_LOGIN_SUCCESS'), findsOneWidget);
+        expect(fakeApi.loginHistoryCalls, greaterThanOrEqualTo(1));
+        expect(find.text('LOGIN'), findsOneWidget);
+        expect(find.text('LOGOUT'), findsWidgets);
+        expect(find.textContaining('user@example.com'), findsOneWidget);
         expect(find.text('USER_STATUS_UPDATED'), findsNothing);
 
         await tester.tap(find.text('Settings').last);
@@ -879,6 +940,55 @@ void main() {
         await tester.pump(const Duration(milliseconds: 120));
         await tester.pumpAndSettle();
         expect(find.text('No recent activity recorded.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Overview displays live presence and recent login/logout events when presence is available',
+      (tester) async {
+        tester.view.physicalSize = const Size(540, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final auth = _StubAuthProvider(
+          UserModel(id: 'sa1', email: 'sa@example.com', role: 'SUPER_ADMIN'),
+        );
+        final fakeApi = _FakeAdminApiService()..stubPresenceEnabled = true;
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<AuthProvider>.value(value: auth),
+              ChangeNotifierProvider(create: (_) => ThemeProvider()),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: AdminDashboardScreen(
+                enableAutoRefresh: false,
+                apiService: fakeApi,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.text('Live Presence & Sessions'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Live Presence & Sessions'), findsOneWidget);
+        expect(find.text('Online: 1'), findsOneWidget);
+        expect(find.text('Active Sessions: 1'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.text('Recent Login / Logout Events'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Recent Login / Logout Events'), findsOneWidget);
+        expect(find.text('LOGOUT'), findsOneWidget);
       },
     );
   });

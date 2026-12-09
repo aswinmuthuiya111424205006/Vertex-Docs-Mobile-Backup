@@ -399,4 +399,12 @@ class AuthApiService {
     final res = await testServerHealthDetailed(baseUrl: baseUrl);
     return res.isHealthy;
   }
+
+  static Future<void> sendHeartbeat() async {
+    try {
+      await ApiClient.post(ApiEndpoints.heartbeat);
+    } catch (_) {
+      // Best-effort presence ping; never disrupt user flows
+    }
+  }
 }

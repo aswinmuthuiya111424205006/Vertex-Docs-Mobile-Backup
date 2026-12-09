@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   apiRequest,
   clearStoredTokens,
@@ -49,6 +49,33 @@ const ADMIN_ROLES = new Set([
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopHeartbeat = () => {
+    if (heartbeatTimerRef.current !== null) {
+      clearInterval(heartbeatTimerRef.current);
+      heartbeatTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!user?.id) {
+      stopHeartbeat();
+      return;
+    }
+
+    const sendHeartbeat = () => {
+      void apiRequest("/auth/heartbeat", { method: "POST" }).catch(() => {});
+    };
+
+    stopHeartbeat();
+    sendHeartbeat();
+    heartbeatTimerRef.current = setInterval(sendHeartbeat, 45_000);
+
+    return () => {
+      stopHeartbeat();
+    };
+  }, [user?.id]);
 
   const refreshUser = async () => {
     const { accessToken } = getStoredTokens();
@@ -90,6 +117,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    stopHeartbeat();
     const { refreshToken } = getStoredTokens();
     try {
       if (refreshToken) {

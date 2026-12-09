@@ -110,6 +110,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String? _error;
 
   AdminDashboardStats? _overview;
+  Map<String, dynamic>? _presence;
   List<AdminUserItem> _users = [];
   Map<String, dynamic>? _subscriptions;
   Map<String, dynamic>? _payments;
@@ -122,6 +123,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Map<String, dynamic>? _rolesData;
   List<AdminUserItem> _adminUsers = [];
   List<AdminAuditLogItem> _auditLogs = [];
+  List<AdminLoginHistoryItem> _loginHistory = [];
 
   final TextEditingController _userSearchController = TextEditingController();
   final TextEditingController _settingsEmailCtrl = TextEditingController();
@@ -214,9 +216,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       switch (targetModule) {
         case 'overview':
           _overview = await _service.getDashboardStats();
+          if (user != null && user.hasAdminPermission('USERS_VIEW')) {
+            try {
+              _presence = await _service.getPresence();
+            } catch (_) {}
+          }
           break;
         case 'users':
           _users = await _service.listUsers(search: _userSearchController.text);
+          try {
+            _presence = await _service.getPresence();
+          } catch (_) {}
           break;
         case 'subscriptions':
           _subscriptions = await _service.getSubscriptions();
@@ -254,7 +264,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           break;
         case 'audit':
         case 'login_history':
-          _auditLogs = await _service.getAuditLogs();
+          if (targetModule == 'login_history' || _loginHistoryOnly) {
+            _loginHistory = await _service.getLoginHistory();
+          } else {
+            _auditLogs = await _service.getAuditLogs();
+          }
           break;
         case 'settings':
           break;
@@ -825,6 +839,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ],
         ),
+        if (_presence != null && canUsers) ...[
+          const SizedBox(height: 16),
+          _buildPresenceSummaryCard(context, _presence!),
+        ],
         const SizedBox(height: 18),
         Text(
           'Quick Actions',
@@ -922,6 +940,220 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               timestamp: ts,
             );
           }),
+        if (_presence != null && canUsers) ...[
+          const SizedBox(height: 18),
+          _buildRecentAuthEventsSection(context, _presence!),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildPresenceSummaryCard(
+    BuildContext context,
+    Map<String, dynamic> presence,
+  ) {
+    final onlineCount = presence['onlineCount'] ?? 0;
+    final offlineCount = presence['offlineCount'] ?? 0;
+    final activeSessions = presence['activeSessionsCount'] ?? 0;
+    final onlineUsers =
+        (presence['onlineUsers'] as List<dynamic>? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+
+    return Card(
+      elevation: 0,
+      color: AppColors.surfaceCardColor(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppColors.borderColor(context)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.sensors_rounded,
+                  size: 18,
+                  color: AppColors.emeraldGreen,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Live Presence & Sessions',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textColor(context),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _presencePill(
+                  context,
+                  'Online: $onlineCount',
+                  AppColors.emeraldGreen,
+                ),
+                _presencePill(
+                  context,
+                  'Offline: $offlineCount',
+                  AppColors.textSecondaryColor(context),
+                ),
+                _presencePill(
+                  context,
+                  'Active Sessions: $activeSessions',
+                  const Color(0xFF0284C7),
+                ),
+              ],
+            ),
+            if (onlineUsers.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              ...onlineUsers.take(5).map((u) {
+                final name = (u['fullName'] ?? u['email'] ?? '').toString();
+                final email = (u['email'] ?? '').toString();
+                final sessions = u['activeSessionCount'] ?? 0;
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: AppColors.emeraldGreen,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '$name ($email)',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textColor(context),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${u['role'] ?? 'USER'} • $sessions sess',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _presencePill(BuildContext context, String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentAuthEventsSection(
+    BuildContext context,
+    Map<String, dynamic> presence,
+  ) {
+    final events =
+        (presence['recentAuthEvents'] as List<dynamic>? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Recent Login / Logout Events',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textColor(context),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (events.isEmpty)
+          Card(
+            elevation: 0,
+            color: AppColors.surfaceCardColor(context),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: AppColors.borderColor(context)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                'No recent login or logout events.',
+                style: TextStyle(color: AppColors.textSecondaryColor(context)),
+              ),
+            ),
+          )
+        else
+          ...events.take(8).map((ev) {
+            final eventType = (ev['eventType'] ?? 'LOGIN').toString();
+            final email = (ev['email'] ?? '').toString();
+            final role = (ev['role'] ?? '').toString();
+            final createdAt = (ev['createdAt'] ?? '').toString();
+            final color = eventType == 'LOGOUT'
+                ? const Color(0xFF0284C7)
+                : eventType == 'LOGIN_FAILED'
+                    ? AppColors.error
+                    : AppColors.emeraldGreen;
+            return Card(
+              elevation: 0,
+              color: AppColors.surfaceCardColor(context),
+              margin: const EdgeInsets.only(bottom: 6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: AppColors.borderColor(context)),
+              ),
+              child: ListTile(
+                dense: true,
+                leading: _presencePill(context, eventType, color),
+                title: Text(
+                  email,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textColor(context),
+                  ),
+                ),
+                subtitle: Text(
+                  '$role • $createdAt',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
+                ),
+              ),
+            );
+          }),
       ],
     );
   }
@@ -929,8 +1161,37 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildUsers(BuildContext context, UserModel currentUser) {
     final canManage = currentUser.hasAdminPermission('USERS_MANAGE');
     final canRole = currentUser.hasAdminPermission('ROLES_MANAGE');
+    final onlineIds = <String>{
+      for (final item in (_presence?['onlineUsers'] as List<dynamic>? ?? []))
+        if (item is Map && item['id'] != null) item['id'].toString(),
+    };
     return Column(
       children: [
+        if (_presence != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _presencePill(
+                  context,
+                  'Online: ${_presence!['onlineCount'] ?? 0}',
+                  AppColors.emeraldGreen,
+                ),
+                _presencePill(
+                  context,
+                  'Offline: ${_presence!['offlineCount'] ?? 0}',
+                  AppColors.textSecondaryColor(context),
+                ),
+                _presencePill(
+                  context,
+                  'Active Sessions: ${_presence!['activeSessionsCount'] ?? 0}',
+                  const Color(0xFF0284C7),
+                ),
+              ],
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
@@ -971,7 +1232,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           style: TextStyle(color: AppColors.textColor(context)),
                         ),
                         subtitle: Text(
-                          '${u.email} • ${u.role} • ${u.isActive ? "ACTIVE" : "SUSPENDED"}',
+                          '${u.email} • ${u.role} • ${u.isActive ? "ACTIVE" : "SUSPENDED"}${_presence != null ? (onlineIds.contains(u.id) ? " • ONLINE" : " • OFFLINE") : ""}',
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondaryColor(context),
@@ -1669,17 +1930,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             permissions: selectedPerms.toList(),
                           );
                           if (ctx.mounted) Navigator.of(ctx).pop();
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Created $selectedRole for $email',
-                                ),
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Created $selectedRole for $email',
                               ),
-                            );
-                            _loadActiveModule();
-                          }
+                            ),
+                          );
+                          _loadActiveModule();
                         } catch (e) {
+                          if (!ctx.mounted) return;
                           setDialogState(() {
                             submitting = false;
                             formError = e.toString();
@@ -1771,17 +2032,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           useCustomPermissions: true,
                         );
                         if (ctx.mounted) Navigator.of(ctx).pop();
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Updated permissions for ${admin.email}',
-                              ),
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Updated permissions for ${admin.email}',
                             ),
-                          );
-                          _loadActiveModule();
-                        }
+                          ),
+                        );
+                        _loadActiveModule();
                       } catch (e) {
+                        if (!ctx.mounted) return;
                         setDialogState(() {
                           submitting = false;
                           formError = e.toString();
@@ -1797,15 +2058,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildAuditLogs(BuildContext context) {
-    final visibleLogs = _loginHistoryOnly
-        ? _auditLogs
-              .where(
-                (l) =>
-                    l.action.toUpperCase().contains('LOGIN') ||
-                    l.action.toUpperCase().contains('AUTH'),
-              )
-              .toList()
-        : _auditLogs;
+    final bool isEmptyList = _loginHistoryOnly
+        ? _loginHistory.isEmpty
+        : _auditLogs.isEmpty;
+    final int itemCount = _loginHistoryOnly
+        ? _loginHistory.length
+        : _auditLogs.length;
 
     return Column(
       children: [
@@ -1819,7 +2077,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 selectedColor: AppColors.emeraldGreen.withValues(alpha: 0.18),
                 onSelected: (_) {
                   if (_loginHistoryOnly) {
-                    setState(() => _loginHistoryOnly = false);
+                    setState(() {
+                      _loginHistoryOnly = false;
+                      if (_activeModule == 'login_history') {
+                        _activeModule = 'audit';
+                      }
+                    });
+                    _loadActiveModule();
                   }
                 },
               ),
@@ -1831,6 +2095,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 onSelected: (_) {
                   if (!_loginHistoryOnly) {
                     setState(() => _loginHistoryOnly = true);
+                    _loadActiveModule();
                   }
                 },
               ),
@@ -1838,7 +2103,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
         Expanded(
-          child: visibleLogs.isEmpty
+          child: isEmptyList
               ? Center(
                   child: Text(
                     _loginHistoryOnly
@@ -1851,9 +2116,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 )
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: visibleLogs.length,
+                  itemCount: itemCount,
                   itemBuilder: (ctx, i) {
-                    final l = visibleLogs[i];
+                    if (_loginHistoryOnly) {
+                      final h = _loginHistory[i];
+                      final resultLabel = h.failureReason == 'LOGOUT'
+                          ? 'LOGOUT'
+                          : (h.success ? 'SUCCESS' : (h.failureReason ?? 'FAILED'));
+                      return AdminActivityTile(
+                        action: h.eventLabel,
+                        actorEmail: h.email,
+                        actorRole: h.role,
+                        result: resultLabel,
+                        timestamp: h.createdAt,
+                      );
+                    }
+                    final l = _auditLogs[i];
                     return AdminActivityTile(
                       action: l.action,
                       actorEmail: l.actorEmail,

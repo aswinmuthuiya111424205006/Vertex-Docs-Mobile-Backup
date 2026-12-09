@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
+import { adminEventsBus } from "./admin-events.service";
 
 const SENSITIVE_KEY_PATTERN =
   /password|secret|token|authorization|apikey|api_key|signature|razorpay_key|private/i;
@@ -68,6 +69,7 @@ export class AdminAuditService {
           userAgent: input.userAgent ? input.userAgent.slice(0, 500) : null,
         },
       });
+      adminEventsBus.emitDomainEvent("ADMIN_ACTIVITY");
     } catch (err: any) {
       console.error("[AdminAuditService] Failed to persist audit log:", err?.message || err);
     }
@@ -90,6 +92,7 @@ export class AdminAuditService {
           userAgent: input.userAgent ? input.userAgent.slice(0, 500) : null,
         },
       });
+      adminEventsBus.emitDomainEvent("ADMIN_ACTIVITY");
     } catch (err: any) {
       console.error("[AdminAuditService] Failed to record login history:", err?.message || err);
     }

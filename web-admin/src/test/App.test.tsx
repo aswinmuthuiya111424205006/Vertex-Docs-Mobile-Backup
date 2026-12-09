@@ -366,4 +366,262 @@ describe("JM Vertex Docs Web Admin Control Center", () => {
     unmount();
     expect(closeSpy).toHaveBeenCalled();
   });
+
+  it("sends 45-second authenticated heartbeat and stops cleanly on logout and unmount", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let heartbeatCount = 0;
+
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          const u = String(url);
+          if (u.includes("/auth/login")) {
+            return {
+              ok: true,
+              status: 200,
+              text: async () =>
+                JSON.stringify({
+                  accessToken: "jwt-hb",
+                  refreshToken: "ref-hb",
+                  user: {
+                    id: "sa1",
+                    email: "super@example.com",
+                    fullName: "Super Admin",
+                    role: "SUPER_ADMIN",
+                    adminPermissions: ["DASHBOARD_VIEW"],
+                  },
+                }),
+            };
+          }
+          if (u.includes("/auth/heartbeat") && init?.method === "POST") {
+            heartbeatCount += 1;
+            return {
+              ok: true,
+              status: 200,
+              text: async () => JSON.stringify({ online: true, serverTime: new Date().toISOString() }),
+            };
+          }
+          if (u.includes("/auth/logout")) {
+            return {
+              ok: true,
+              status: 200,
+              text: async () => JSON.stringify({ message: "Logged out" }),
+            };
+          }
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                data: {
+                  generatedAt: new Date().toISOString(),
+                  kpis: { totalUsers: 5 },
+                  system: { databaseStatus: "ONLINE" },
+                  charts: { timeSeries: [] },
+                  recentActivity: [],
+                },
+              }),
+          };
+        })
+      );
+
+      const { unmount } = render(<App />);
+      fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
+        target: { value: "super@example.com" },
+      });
+      fireEvent.change(screen.getByPlaceholderText("Enter your password"), {
+        target: { value: "Password123!" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+      await waitFor(() => {
+        expect(heartbeatCount).toBe(1);
+      });
+
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(heartbeatCount).toBe(2);
+
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(heartbeatCount).toBe(3);
+
+      // Logout stops the heartbeat timer immediately
+      fireEvent.click(screen.getByRole("button", { name: /logout/i }));
+      await waitFor(() => {
+        expect(screen.getByText("Welcome to Vertex Docs")).toBeInTheDocument();
+      });
+      const countAtLogout = heartbeatCount;
+      await vi.advanceTimersByTimeAsync(90_000);
+      expect(heartbeatCount).toBe(countAtLogout);
+
+      // Log back in and verify unmount also clears timer
+      fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
+        target: { value: "super@example.com" },
+      });
+      fireEvent.change(screen.getByPlaceholderText("Enter your password"), {
+        target: { value: "Password123!" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+      await waitFor(() => {
+        expect(heartbeatCount).toBe(countAtLogout + 1);
+      });
+
+      const countBeforeUnmount = heartbeatCount;
+      unmount();
+      await vi.advanceTimersByTimeAsync(90_000);
+      expect(heartbeatCount).toBe(countBeforeUnmount);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("AuditLogsPage fetches /admin/audit-logs and switches to GET /admin/login-history", async () => {
+    const requestedUrls: string[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        requestedUrls.push(u);
+        if (u.includes("/auth/login")) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                accessToken: "jwt-logs",
+                refreshToken: "ref-logs",
+                user: {
+                  id: "sa1",
+                  email: "super@example.com",
+                  fullName: "Super Admin",
+                  role: "SUPER_ADMIN",
+                  adminPermissions: ["DASHBOARD_VIEW", "AUDIT_LOGS_VIEW"],
+                },
+              }),
+          };
+        }
+        if (u.includes("/admin/audit-logs")) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                data: {
+                  items: [
+                    {
+                      id: "a1",
+                      actorEmail: "super@example.com",
+                      actorRole: "SUPER_ADMIN",
+                      action: "USER_STATUS_UPDATED",
+                      result: "SUCCESS",
+                      createdAt: "2026-12-08T10:00:00Z",
+                    },
+                  ],
+                },
+              }),
+          };
+        }
+        if (u.includes("/admin/login-history")) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                data: {
+                  items: [
+                    {
+                      id: "lh1",
+                      email: "loginuser@example.com",
+                      role: "USER",
+                      success: true,
+                      failureReason: null,
+                      ipAddress: "127.0.0.1",
+                      createdAt: "2026-12-08T10:05:00Z",
+                    },
+                    {
+                      id: "lh2",
+                      email: "logoutuser@example.com",
+                      role: "USER",
+                      success: true,
+                      failureReason: "LOGOUT",
+                      ipAddress: "127.0.0.1",
+                      createdAt: "2026-12-08T10:06:00Z",
+                    },
+                  ],
+                },
+              }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              data: {
+                generatedAt: new Date().toISOString(),
+                kpis: { totalUsers: 5 },
+                system: { databaseStatus: "ONLINE" },
+                charts: { timeSeries: [] },
+                recentActivity: [],
+              },
+            }),
+        };
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
+      target: { value: "super@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter your password"), {
+      target: { value: "Password123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Audit Logs")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Audit Logs"));
+    await waitFor(() => {
+      expect(screen.getByText("USER_STATUS_UPDATED")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Login History" }));
+    await waitFor(() => {
+      expect(screen.getByText("loginuser@example.com")).toBeInTheDocument();
+    });
+
+    expect(requestedUrls.some((u) => u.includes("/admin/login-history"))).toBe(true);
+    expect(screen.getByText("logoutuser@example.com")).toBeInTheDocument();
+    expect(screen.getByText("LOGIN")).toBeInTheDocument();
+    expect(screen.getByText("LOGOUT")).toBeInTheDocument();
+    expect(screen.queryByText("USER_STATUS_UPDATED")).not.toBeInTheDocument();
+  });
+
+  it("handles non-JSON 502 gateway errors cleanly during sign in", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 502,
+        statusText: "Bad Gateway",
+        text: async () => "<html><body>502 Bad Gateway</body></html>",
+      }))
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
+      target: { value: "super@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter your password"), {
+      target: { value: "Password123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Backend Service Unavailable")).toBeInTheDocument();
+    });
+  });
 });

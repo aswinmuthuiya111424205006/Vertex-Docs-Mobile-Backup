@@ -760,56 +760,167 @@ export const RolesPage: React.FC = () => {
 };
 
 export const AuditLogsPage: React.FC = () => {
+  const [view, setView] = useState<"audit" | "login">("audit");
   const [items, setItems] = useState<any[]>([]);
+  const [loginItems, setLoginItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    void (async () => {
-      try {
+  const load = async (activeView = view) => {
+    setLoading(true);
+    setError(null);
+    try {
+      if (activeView === "audit") {
         const res = await apiRequest("/admin/audit-logs?limit=50");
-        setItems(res.data.items || []);
-      } catch (err: any) {
-        setError(err?.message || "Failed to load audit logs");
-      } finally {
-        setLoading(false);
+        setItems(res.data?.items || []);
+      } else {
+        const res = await apiRequest("/admin/login-history?limit=50");
+        setLoginItems(res.data?.items || []);
       }
-    })();
-  }, []);
+    } catch (err: any) {
+      setError(
+        err?.message ||
+          (activeView === "audit" ? "Failed to load audit logs" : "Failed to load login history")
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  if (loading) return <LoadingSkeleton rows={6} />;
-  if (error) return <ErrorBanner message={error} />;
-  if (items.length === 0) return <EmptyState title="No audit logs recorded" />;
+  useEffect(() => {
+    void load(view);
+  }, [view]);
+
+  const formatLoginEvent = (row: any) => {
+    if (row.failureReason === "LOGOUT") return "LOGOUT";
+    return row.success ? "LOGIN" : "LOGIN_FAILED";
+  };
 
   return (
-    <div
-      className="rounded-xl border overflow-x-auto"
-      style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
-    >
-      <table className="w-full text-sm text-left">
-        <thead>
-          <tr className="border-b text-xs uppercase" style={{ borderColor: "var(--border-color)", color: "var(--text-secondary)" }}>
-            <th className="p-3">Actor</th>
-            <th className="p-3">Role</th>
-            <th className="p-3">Action</th>
-            <th className="p-3">Result</th>
-            <th className="p-3">Timestamp</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((l) => (
-            <tr key={l.id} className="border-b" style={{ borderColor: "var(--border-color)" }}>
-              <td className="p-3">{l.actorEmail}</td>
-              <td className="p-3 font-mono text-xs">{l.actorRole}</td>
-              <td className="p-3 font-mono text-xs">{l.action}</td>
-              <td className="p-3"><StatusBadge status={l.result} /></td>
-              <td className="p-3 text-xs" style={{ color: "var(--text-secondary)" }}>
-                {new Date(l.createdAt).toLocaleString()}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setView("audit")}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
+            style={{
+              backgroundColor: view === "audit" ? "var(--primary)" : "var(--bg-card)",
+              borderColor: "var(--border-color)",
+              color: view === "audit" ? "#00130E" : "var(--text-main)",
+            }}
+          >
+            All Audit Logs
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("login")}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
+            style={{
+              backgroundColor: view === "login" ? "var(--primary)" : "var(--bg-card)",
+              borderColor: "var(--border-color)",
+              color: view === "login" ? "#00130E" : "var(--text-main)",
+            }}
+          >
+            Login History
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void load(view)}
+          className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
+          style={{
+            backgroundColor: "var(--bg-card)",
+            borderColor: "var(--border-color)",
+            color: "var(--text-main)",
+          }}
+        >
+          Refresh
+        </button>
+      </div>
+
+      {loading ? (
+        <LoadingSkeleton rows={6} />
+      ) : error ? (
+        <ErrorBanner message={error} onRetry={() => void load(view)} />
+      ) : view === "audit" ? (
+        items.length === 0 ? (
+          <EmptyState title="No audit logs recorded" />
+        ) : (
+          <div
+            className="rounded-xl border overflow-x-auto"
+            style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
+          >
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr className="border-b text-xs uppercase" style={{ borderColor: "var(--border-color)", color: "var(--text-secondary)" }}>
+                  <th className="p-3">Actor</th>
+                  <th className="p-3">Role</th>
+                  <th className="p-3">Action</th>
+                  <th className="p-3">Result</th>
+                  <th className="p-3">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((l) => (
+                  <tr key={l.id} className="border-b" style={{ borderColor: "var(--border-color)" }}>
+                    <td className="p-3">{l.actorEmail}</td>
+                    <td className="p-3 font-mono text-xs">{l.actorRole}</td>
+                    <td className="p-3 font-mono text-xs">{l.action}</td>
+                    <td className="p-3"><StatusBadge status={l.result} /></td>
+                    <td className="p-3 text-xs" style={{ color: "var(--text-secondary)" }}>
+                      {new Date(l.createdAt).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : loginItems.length === 0 ? (
+        <EmptyState title="No login history recorded" />
+      ) : (
+        <div
+          className="rounded-xl border overflow-x-auto"
+          style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
+        >
+          <table className="w-full text-sm text-left">
+            <thead>
+              <tr className="border-b text-xs uppercase" style={{ borderColor: "var(--border-color)", color: "var(--text-secondary)" }}>
+                <th className="p-3">Event</th>
+                <th className="p-3">Email</th>
+                <th className="p-3">Role</th>
+                <th className="p-3">Details</th>
+                <th className="p-3">IP</th>
+                <th className="p-3">Timestamp</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loginItems.map((h) => (
+                <tr key={h.id} className="border-b" style={{ borderColor: "var(--border-color)" }}>
+                  <td className="p-3"><StatusBadge status={formatLoginEvent(h)} /></td>
+                  <td className="p-3">{h.email}</td>
+                  <td className="p-3 font-mono text-xs">{h.role || "-"}</td>
+                  <td className="p-3 text-xs" style={{ color: "var(--text-secondary)" }}>
+                    {h.failureReason === "LOGOUT"
+                      ? "Signed out"
+                      : h.success
+                      ? "Authenticated"
+                      : h.failureReason || "Failed"}
+                  </td>
+                  <td className="p-3 font-mono text-xs" style={{ color: "var(--text-secondary)" }}>
+                    {h.ipAddress || "-"}
+                  </td>
+                  <td className="p-3 text-xs" style={{ color: "var(--text-secondary)" }}>
+                    {new Date(h.createdAt).toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };

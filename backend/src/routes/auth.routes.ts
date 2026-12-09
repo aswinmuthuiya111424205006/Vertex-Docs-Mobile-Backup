@@ -42,6 +42,7 @@ authRouter.post(
 authRouter.post("/refresh", validateBody(refreshTokenSchema), AuthController.refresh);
 authRouter.post("/logout", validateBody(refreshTokenSchema), AuthController.logout);
 authRouter.get("/me", authenticateToken, AuthController.me);
+authRouter.post("/heartbeat", authenticateToken, AuthController.heartbeat);
 
 // 3. Password recovery endpoints with targeted rate limiting
 authRouter.post(

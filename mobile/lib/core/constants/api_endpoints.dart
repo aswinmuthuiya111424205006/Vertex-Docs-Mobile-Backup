@@ -10,6 +10,7 @@ class ApiEndpoints {
   static const String googleAuth = '/auth/google';
   static const String refresh = '/auth/refresh';
   static const String logout = '/auth/logout';
+  static const String heartbeat = '/auth/heartbeat';
   static const String me = '/auth/me';
   static const String forgotPassword = '/auth/forgot-password';
   static const String verifyResetOtp = '/auth/verify-reset-otp';
@@ -118,6 +119,7 @@ class ApiEndpoints {
   // Admin Panel & Management (RBAC: SUPER_ADMIN, OPERATIONS_ADMIN, FINANCE_ADMIN, SUPPORT_ADMIN)
   static const String adminAuthMe = '/admin/auth/me';
   static const String adminDashboard = '/admin/dashboard';
+  static const String adminPresence = '/admin/presence';
   static const String adminUsers = '/admin/users';
   static String adminUserDetail(String id) => '/admin/users/$id';
   static String adminUserStatus(String id) => '/admin/users/$id/status';
@@ -138,6 +140,7 @@ class ApiEndpoints {
   static String adminSupportReply(String id) => '/admin/support/$id/reply';
   static const String adminSystemHealth = '/admin/system/health';
   static const String adminAuditLogs = '/admin/audit-logs';
+  static const String adminLoginHistory = '/admin/login-history';
   static const String adminSettingsEmail = '/admin/settings/email';
   static const String adminSettingsPassword = '/admin/settings/password';
 }

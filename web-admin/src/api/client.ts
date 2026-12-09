@@ -84,7 +84,18 @@ export async function apiRequest<T = any>(
   }
 
   const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: any = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = {
+        message: res.ok
+          ? text
+          : `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ""}`,
+      };
+    }
+  }
 
   if (!res.ok) {
     throw new ApiError(res.status, data?.message || data?.error || `HTTP ${res.status}`);

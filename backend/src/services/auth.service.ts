@@ -27,6 +27,8 @@ import {
 } from "../types/auth.types";
 import { EmailService } from "./email.service";
 import { AdminAuditService } from "./admin-audit.service";
+import { PresenceService } from "./presence.service";
+import { adminEventsBus } from "./admin-events.service";
 import { checkAndStartPasswordResetCooldown } from "../middlewares/rate-limiter";
 import {
   isAdminRole,
@@ -192,6 +194,9 @@ export class AuthService {
       },
     });
 
+    await PresenceService.recordHeartbeat(user.id).catch(() => {});
+    adminEventsBus.emitDomainEvent("USER_REGISTERED");
+
     const hasCloudAccess =
       (user.storagePlan || "").toUpperCase() === "SUBSCRIPTION" &&
       (user.subscriptionStatus || "").toUpperCase() === "ACTIVE";
@@ -355,6 +360,7 @@ export class AuthService {
       status === "EXPIRED" ||
       hasPastExpiry ||
       (status === "CANCELLED" && (user.subscriptionExpiresAt === null || hasPastExpiry));
+
     const hasCloudAccess = isPaidPlan && !isExpired && status !== "FREE";
     const adminPermissions = isAdminRole(user.role)
       ? [
@@ -365,6 +371,9 @@ export class AuthService {
           ),
         ]
       : undefined;
+
+    await PresenceService.recordHeartbeat(user.id).catch(() => {});
+    adminEventsBus.emitDomainEvent("USER_LOGIN");
 
     return {
       message: "Login successful",
@@ -570,6 +579,9 @@ export class AuthService {
       status === "EXPIRED" ||
       hasPastExpiry ||
       (status === "CANCELLED" && (user.subscriptionExpiresAt === null || hasPastExpiry));
+    await PresenceService.recordHeartbeat(user.id).catch(() => {});
+    adminEventsBus.emitDomainEvent("USER_LOGIN");
+
     const hasCloudAccess = isPaidPlan && !isExpired && status !== "FREE";
 
     return {
@@ -672,6 +684,35 @@ export class AuthService {
         where: { id: record.id },
         data: { revoked: true },
       });
+
+      const user = await prisma.user.findUnique({
+        where: { id: record.userId },
+        select: { id: true, email: true, role: true },
+      });
+
+      if (user) {
+        await AdminAuditService.recordLoginAttempt({
+          userId: user.id,
+          email: user.email,
+          role: user.role,
+          success: true,
+          failureReason: "LOGOUT",
+          ipAddress: record.ipAddress,
+        });
+      }
+
+      const remainingSessions = await prisma.refreshToken.count({
+        where: {
+          userId: record.userId,
+          revoked: false,
+          expiresAt: { gt: new Date() },
+        },
+      });
+
+      if (remainingSessions === 0) {
+        await PresenceService.markOffline(record.userId).catch(() => {});
+      }
+      adminEventsBus.emitDomainEvent("USER_LOGOUT");
     }
 
     return { message: "Logged out successfully" };
@@ -865,6 +906,24 @@ export class AuthService {
       where: { userId, revoked: false },
       data: { revoked: true },
     });
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, role: true },
+    });
+
+    if (user) {
+      await AdminAuditService.recordLoginAttempt({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        success: true,
+        failureReason: "LOGOUT",
+      });
+    }
+
+    await PresenceService.markOffline(userId).catch(() => {});
+    adminEventsBus.emitDomainEvent("USER_LOGOUT");
 
     return { message: "All sessions have been revoked successfully" };
   }

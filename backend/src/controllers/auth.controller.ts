@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { AuthService } from "../services/auth.service";
+import { PresenceService } from "../services/presence.service";
 import { resetAccountLoginAttempts } from "../middlewares/rate-limiter";
 
 export class AuthController {
@@ -53,6 +54,16 @@ export class AuthController {
       const userId = req.user!.id;
       const user = await AuthService.getCurrentUser(userId);
       res.status(200).json({ user });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async heartbeat(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user!.id;
+      const status = await PresenceService.recordHeartbeat(userId);
+      res.status(200).json(status);
     } catch (err) {
       next(err);
     }

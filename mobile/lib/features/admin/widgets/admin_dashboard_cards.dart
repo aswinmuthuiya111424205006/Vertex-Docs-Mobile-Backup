@@ -600,6 +600,7 @@ class AdminActivityTile extends StatelessWidget {
   static IconData _iconForAction(String action) {
     final a = action.toUpperCase();
     if (a.contains('LOGIN') || a.contains('AUTH')) return Icons.login_rounded;
+    if (a.contains('LOGOUT')) return Icons.logout_rounded;
     if (a.contains('ADMIN') || a.contains('ROLE') || a.contains('PERMISSION')) {
       return Icons.admin_panel_settings_rounded;
     }

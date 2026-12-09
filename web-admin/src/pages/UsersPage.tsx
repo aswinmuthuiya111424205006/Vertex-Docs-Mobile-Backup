@@ -18,6 +18,7 @@ export const UsersPage: React.FC = () => {
   const canManageRoles = hasPermission("ROLES_MANAGE");
 
   const [items, setItems] = useState<any[]>([]);
+  const [presence, setPresence] = useState<any>(null);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
@@ -50,6 +51,12 @@ export const UsersPage: React.FC = () => {
       const res = await apiRequest(`/admin/users?${q.toString()}`);
       setItems(res.data.items || []);
       setPagination(res.data.pagination || { page: 1, totalPages: 1, total: 0 });
+      try {
+        const presenceRes = await apiRequest("/admin/presence");
+        setPresence(presenceRes.data);
+      } catch {
+        // Presence fetch is best-effort
+      }
     } catch (err: any) {
       setError(err?.message || "Failed to load users");
     } finally {
@@ -181,10 +188,21 @@ export const UsersPage: React.FC = () => {
       ) : items.length === 0 ? (
         <EmptyState title="No users match your filters" />
       ) : (
-        <div
-          className="rounded-xl border overflow-x-auto"
-          style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
-        >
+        <div className="space-y-3">
+          {presence && (
+            <div
+              className="rounded-xl p-3 border flex flex-wrap items-center gap-3 text-xs"
+              style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
+            >
+              <StatusBadge status={`ONLINE: ${presence.onlineCount ?? 0}`} />
+              <StatusBadge status={`OFFLINE: ${presence.offlineCount ?? 0}`} />
+              <StatusBadge status={`ACTIVE SESSIONS: ${presence.activeSessionsCount ?? 0}`} />
+            </div>
+          )}
+          <div
+            className="rounded-xl border overflow-x-auto"
+            style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
+          >
           <table className="w-full text-sm text-left">
             <thead>
               <tr className="border-b text-xs uppercase" style={{ borderColor: "var(--border-color)", color: "var(--text-secondary)" }}>
@@ -214,7 +232,18 @@ export const UsersPage: React.FC = () => {
                   <td className="p-3 text-xs">{u.subscriptionStatus} ({u.storagePlan})</td>
                   <td className="p-3 text-xs">{formatBytes(u.storageUsedBytes)}</td>
                   <td className="p-3">
-                    <StatusBadge status={u.isActive ? "ACTIVE" : "SUSPENDED"} />
+                    <div className="flex flex-wrap gap-1.5">
+                      <StatusBadge status={u.isActive ? "ACTIVE" : "SUSPENDED"} />
+                      {presence && (
+                        <StatusBadge
+                          status={
+                            (presence.onlineUsers || []).some((ou: any) => ou.id === u.id)
+                              ? "ONLINE"
+                              : "OFFLINE"
+                          }
+                        />
+                      )}
+                    </div>
                   </td>
                   <td className="p-3">
                     <div className="flex items-center gap-2">
@@ -267,6 +296,7 @@ export const UsersPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

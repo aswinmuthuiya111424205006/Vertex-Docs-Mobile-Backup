@@ -6,6 +6,8 @@ import { validateBody } from "../middlewares/validate.middleware";
 import { AdminActor, AdminService } from "../services/admin.service";
 import { AdminOpsService } from "../services/admin-ops.service";
 import { SseTicketService } from "../services/sse-ticket.service";
+import { PresenceService } from "../services/presence.service";
+import { adminEventsBus, AdminDomainEvent } from "../services/admin-events.service";
 import {
   getPermissionsForRole,
   isAdminRole,
@@ -16,7 +18,7 @@ import { prisma } from "../lib/prisma";
 
 export const adminRouter = Router();
 
-async function hasLiveSseDashboardAccess(userId: string): Promise<boolean> {
+async function getLiveSsePermissions(userId: string): Promise<{ dashboard: boolean; users: boolean }> {
   try {
     const activeUser = await prisma.user.findUnique({
       where: { id: userId },
@@ -29,18 +31,26 @@ async function hasLiveSseDashboardAccess(userId: string): Promise<boolean> {
       },
     });
     if (!activeUser || !activeUser.isActive || !isAdminRole(activeUser.role)) {
-      return false;
+      return { dashboard: false, users: false };
     }
     const effective = resolveEffectivePermissions(
       activeUser.role,
       activeUser.useCustomPermissions,
       activeUser.customPermissions
     );
-    return effective.includes("DASHBOARD_VIEW");
+    return {
+      dashboard: effective.includes("DASHBOARD_VIEW"),
+      users: effective.includes("USERS_VIEW"),
+    };
   } catch {
     // Fail closed on database errors
-    return false;
+    return { dashboard: false, users: false };
   }
+}
+
+async function hasLiveSseDashboardAccess(userId: string): Promise<boolean> {
+  const perms = await getLiveSsePermissions(userId);
+  return perms.dashboard;
 }
 
 // ==============================================================================
@@ -74,14 +84,24 @@ adminRouter.get("/stream", async (req: Request, res: Response) => {
 
   let closed = false;
   let timer: NodeJS.Timeout | null = null;
+  let debounceTimer: NodeJS.Timeout | null = null;
 
-  const closeWithAuthError = () => {
-    if (closed) return;
+  const cleanup = () => {
     closed = true;
     if (timer) {
       clearInterval(timer);
       timer = null;
     }
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    adminEventsBus.off("domain-event", onDomainEvent);
+  };
+
+  const closeWithAuthError = () => {
+    if (closed) return;
+    cleanup();
     if (!res.writableEnded) {
       res.write(
         `event: error\ndata: ${JSON.stringify({
@@ -93,30 +113,50 @@ adminRouter.get("/stream", async (req: Request, res: Response) => {
     }
   };
 
-  const sendSnapshot = async (skipInitialRevalidate = false) => {
+  const sendSnapshot = async (skipInitialRevalidate = false, triggerEvent?: AdminDomainEvent) => {
     if (closed) return;
-    if (!skipInitialRevalidate) {
-      const stillAuthorized = await hasLiveSseDashboardAccess(record.userId);
-      if (!stillAuthorized) {
-        closeWithAuthError();
-        return;
-      }
+    const livePerms = await getLiveSsePermissions(record.userId);
+    if (!skipInitialRevalidate && !livePerms.dashboard) {
+      closeWithAuthError();
+      return;
     }
     try {
-      const [overview, health] = await Promise.all([
+      const [overview, health, presence] = await Promise.all([
         AdminService.getDashboardOverview({ days: 30 }),
         AdminOpsService.getSystemHealth(),
+        livePerms.users ? PresenceService.getPresenceSnapshot(30) : Promise.resolve(undefined),
       ]);
       if (!closed && !res.writableEnded) {
-        res.write(`event: snapshot\ndata: ${JSON.stringify({ overview, health })}\n\n`);
+        res.write(
+          `event: snapshot\ndata: ${JSON.stringify({
+            overview,
+            health,
+            ...(presence ? { presence } : {}),
+            ...(triggerEvent ? { triggerEvent } : {}),
+          })}\n\n`
+        );
       }
     } catch {
       // Ignore transient snapshot query errors while auth remains valid
     }
   };
 
+  const onDomainEvent = (event: AdminDomainEvent) => {
+    if (closed) return;
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+    }
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      void sendSnapshot(false, event);
+    }, 400);
+    debounceTimer.unref?.();
+  };
+
   await sendSnapshot(true);
   if (closed) return;
+
+  adminEventsBus.on("domain-event", onDomainEvent);
 
   const intervalMs =
     typeof req.app?.locals?.sseSnapshotIntervalMs === "number"
@@ -128,11 +168,7 @@ adminRouter.get("/stream", async (req: Request, res: Response) => {
   timer.unref?.();
 
   res.on("close", () => {
-    closed = true;
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-    }
+    cleanup();
     if (!res.writableEnded) {
       res.end();
     }
@@ -279,6 +315,22 @@ adminRouter.get(
       const startDate = typeof req.query.startDate === "string" ? req.query.startDate : undefined;
       const endDate = typeof req.query.endDate === "string" ? req.query.endDate : undefined;
       const data = await AdminService.getDashboardOverview({ days, startDate, endDate });
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+adminRouter.get(
+  "/presence",
+  requirePermission("USERS_VIEW"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const limit = req.query.limit
+        ? Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit), 10) || 50))
+        : 50;
+      const data = await PresenceService.getPresenceSnapshot(limit);
       res.json({ data });
     } catch (err) {
       next(err);

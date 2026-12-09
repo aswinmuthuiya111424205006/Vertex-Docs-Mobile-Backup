@@ -26,6 +26,7 @@ import { UsageLimitError } from "./errors/usage-limit-error";
 import { ZodError } from "zod";
 import { globalApiLimiter, conversionRateLimiter } from "./middlewares/rate-limiter";
 import { requestTimeout } from "./middlewares/timeout.middleware";
+import { adminEventsBus } from "./services/admin-events.service";
 
 export const app: Application = express();
 
@@ -60,6 +61,27 @@ app.use((req: Request, res: Response, next: NextFunction) => {
       console.log(
         `[${new Date().toISOString()}] ${req.method} ${req.originalUrl || req.path} -> ${res.statusCode} (${duration}ms)`
       );
+    }
+    if (
+      ["POST", "PUT", "PATCH", "DELETE"].includes(req.method) &&
+      res.statusCode >= 200 &&
+      res.statusCode < 400
+    ) {
+      const p = req.originalUrl || req.path || "";
+      if (p.startsWith("/api/documents") || p.startsWith("/api/pdf")) {
+        adminEventsBus.emitDomainEvent("DOCUMENT_CHANGED");
+      } else if (p.startsWith("/api/ai") || p.startsWith("/api/assistant")) {
+        adminEventsBus.emitDomainEvent("AI_USAGE_CHANGED");
+      } else if (p.startsWith("/api/payments")) {
+        adminEventsBus.emitDomainEvent("PAYMENT_CHANGED");
+      } else if (p.startsWith("/api/subscription")) {
+        adminEventsBus.emitDomainEvent("SUBSCRIPTION_CHANGED");
+      } else if (
+        p.startsWith("/api/support") ||
+        p.startsWith("/api/notifications/support-tickets")
+      ) {
+        adminEventsBus.emitDomainEvent("SUPPORT_TICKET_CHANGED");
+      }
     }
   });
   next();

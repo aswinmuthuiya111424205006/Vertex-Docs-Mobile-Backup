@@ -190,6 +190,45 @@ class AdminAuditLogItem {
   }
 }
 
+class AdminLoginHistoryItem {
+  final String id;
+  final String email;
+  final String? role;
+  final bool success;
+  final String? failureReason;
+  final String? ipAddress;
+  final DateTime? createdAt;
+
+  AdminLoginHistoryItem({
+    required this.id,
+    required this.email,
+    this.role,
+    required this.success,
+    this.failureReason,
+    this.ipAddress,
+    this.createdAt,
+  });
+
+  String get eventLabel {
+    if (failureReason == 'LOGOUT') return 'LOGOUT';
+    return success ? 'LOGIN' : 'LOGIN_FAILED';
+  }
+
+  factory AdminLoginHistoryItem.fromJson(Map<String, dynamic> json) {
+    return AdminLoginHistoryItem(
+      id: json['id']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
+      role: json['role']?.toString(),
+      success: json['success'] == true,
+      failureReason: json['failureReason']?.toString(),
+      ipAddress: json['ipAddress']?.toString(),
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
+    );
+  }
+}
+
 class AdminApiService {
   static final AdminApiService _instance = AdminApiService._internal();
   factory AdminApiService() => _instance;
@@ -212,6 +251,9 @@ class AdminApiService {
     final data = await _getDataMap('${ApiEndpoints.adminDashboard}?days=$days');
     return AdminDashboardStats.fromJson(data);
   }
+
+  Future<Map<String, dynamic>> getPresence() =>
+      _getDataMap(ApiEndpoints.adminPresence);
 
   Future<List<AdminUserItem>> listUsers({
     int page = 1,
@@ -324,6 +366,25 @@ class AdminApiService {
     final items = data['items'] as List<dynamic>? ?? [];
     return items
         .map((item) => AdminAuditLogItem.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
+  }
+
+  Future<List<AdminLoginHistoryItem>> getLoginHistory({
+    int limit = 50,
+    String? success,
+  }) async {
+    var query = 'limit=$limit';
+    if (success != null && success.isNotEmpty) {
+      query += '&success=${Uri.encodeComponent(success)}';
+    }
+    final data = await _getDataMap('${ApiEndpoints.adminLoginHistory}?$query');
+    final items = data['items'] as List<dynamic>? ?? [];
+    return items
+        .map(
+          (item) => AdminLoginHistoryItem.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
         .toList();
   }
 
