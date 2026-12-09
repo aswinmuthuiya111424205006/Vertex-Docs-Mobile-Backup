@@ -49,10 +49,18 @@ export const UsersPage: React.FC = () => {
       });
       if (search.trim()) q.set("search", search.trim());
       const res = await apiRequest(`/admin/users?${q.toString()}`);
-      setItems(res.data.items || []);
+      const loadedItems = res.data.items || [];
+      setItems(loadedItems);
       setPagination(res.data.pagination || { page: 1, totalPages: 1, total: 0 });
       try {
-        const presenceRes = await apiRequest("/admin/presence");
+        const ids = loadedItems
+          .map((u: any) => u?.id)
+          .filter((id: unknown): id is string => typeof id === "string" && id.length > 0);
+        const presenceUrl =
+          ids.length > 0
+            ? `/admin/presence?userIds=${encodeURIComponent(ids.join(","))}`
+            : "/admin/presence";
+        const presenceRes = await apiRequest(presenceUrl);
         setPresence(presenceRes.data);
       } catch {
         // Presence fetch is best-effort
@@ -234,15 +242,20 @@ export const UsersPage: React.FC = () => {
                   <td className="p-3">
                     <div className="flex flex-wrap gap-1.5">
                       <StatusBadge status={u.isActive ? "ACTIVE" : "SUSPENDED"} />
-                      {presence && (
-                        <StatusBadge
-                          status={
-                            (presence.onlineUsers || []).some((ou: any) => ou.id === u.id)
-                              ? "ONLINE"
-                              : "OFFLINE"
-                          }
-                        />
-                      )}
+                      {(() => {
+                        if (!presence) return null;
+                        const mappedStatus = presence.statusesByUserId?.[u.id];
+                        if (mappedStatus === "ONLINE" || mappedStatus === "OFFLINE") {
+                          return <StatusBadge status={mappedStatus} />;
+                        }
+                        if ((presence.onlineUsers || []).some((ou: any) => ou.id === u.id)) {
+                          return <StatusBadge status="ONLINE" />;
+                        }
+                        if ((presence.offlineUsers || []).some((ou: any) => ou.id === u.id)) {
+                          return <StatusBadge status="OFFLINE" />;
+                        }
+                        return null;
+                      })()}
                     </div>
                   </td>
                   <td className="p-3">

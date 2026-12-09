@@ -22,6 +22,7 @@ export interface PresenceSnapshot {
   onlineCount: number;
   offlineCount: number;
   activeSessionsCount: number;
+  statusesByUserId?: Record<string, "ONLINE" | "OFFLINE">;
   onlineUsers: PresenceUserEntry[];
   offlineUsers: PresenceUserEntry[];
   recentAuthEvents: Array<{
@@ -155,15 +156,35 @@ export class PresenceService {
 
   /**
    * Computes a live, deduplicated online/offline presence snapshot from PostgreSQL.
+   * When `userIds` is provided, also computes an exact `statusesByUserId` map for
+   * those requested users regardless of pagination or total user count.
    * Never returns password hashes or tokens.
    */
-  public static async getPresenceSnapshot(limit = 50): Promise<PresenceSnapshot> {
+  public static async getPresenceSnapshot(
+    limit = 50,
+    userIds?: string[]
+  ): Promise<PresenceSnapshot> {
     const now = new Date();
     await this.cleanupStalePresence(now);
 
     const onlineCutoff = new Date(now.getTime() - PRESENCE_ONLINE_WINDOW_MS);
+    const requestedIds = Array.from(
+      new Set(
+        (userIds || [])
+          .map((id) => id.trim())
+          .filter((id) => id.length > 0)
+      )
+    ).slice(0, 100);
 
-    const [users, activeSessionGroups, recentLogs] = await Promise.all([
+    const [
+      users,
+      activeSessionGroups,
+      recentLogs,
+      totalUsersCount,
+      exactOnlineCount,
+      requestedUsers,
+      requestedSessionGroups,
+    ] = await Promise.all([
       prisma.user.findMany({
         select: {
           id: true,
@@ -202,6 +223,48 @@ export class PresenceService {
         orderBy: { createdAt: "desc" },
         take: 25,
       }),
+      prisma.user.count(),
+      prisma.userPresence.count({
+        where: {
+          status: "ONLINE",
+          lastSeenAt: { gte: onlineCutoff },
+          user: {
+            isActive: true,
+            refreshTokens: {
+              some: {
+                revoked: false,
+                expiresAt: { gt: now },
+              },
+            },
+          },
+        },
+      }),
+      requestedIds.length > 0
+        ? prisma.user.findMany({
+            where: { id: { in: requestedIds } },
+            select: {
+              id: true,
+              isActive: true,
+              userPresence: {
+                select: {
+                  status: true,
+                  lastSeenAt: true,
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
+      requestedIds.length > 0
+        ? prisma.refreshToken.groupBy({
+            by: ["userId"],
+            where: {
+              userId: { in: requestedIds },
+              revoked: false,
+              expiresAt: { gt: now },
+            },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
     ]);
 
     const sessionCountMap = new Map<string, number>();
@@ -243,12 +306,33 @@ export class PresenceService {
       }
     }
 
+    let statusesByUserId: Record<string, "ONLINE" | "OFFLINE"> | undefined;
+    if (requestedIds.length > 0) {
+      const reqSessionMap = new Map<string, number>();
+      for (const row of requestedSessionGroups) {
+        reqSessionMap.set(row.userId, row._count._all);
+      }
+      statusesByUserId = {};
+      for (const ru of requestedUsers) {
+        const sCount = reqSessionMap.get(ru.id) || 0;
+        const isOnline = Boolean(
+          ru.isActive &&
+            ru.userPresence &&
+            ru.userPresence.status === "ONLINE" &&
+            ru.userPresence.lastSeenAt >= onlineCutoff &&
+            sCount > 0
+        );
+        statusesByUserId[ru.id] = isOnline ? "ONLINE" : "OFFLINE";
+      }
+    }
+
     return {
       serverTime: now.toISOString(),
       onlineWindowSeconds: Math.floor(PRESENCE_ONLINE_WINDOW_MS / 1000),
-      onlineCount: onlineUsers.length,
-      offlineCount: offlineUsers.length,
+      onlineCount: exactOnlineCount,
+      offlineCount: Math.max(0, totalUsersCount - exactOnlineCount),
       activeSessionsCount,
+      ...(statusesByUserId ? { statusesByUserId } : {}),
       onlineUsers: onlineUsers.slice(0, limit),
       offlineUsers: offlineUsers.slice(0, limit),
       recentAuthEvents: recentLogs.map((log) => ({

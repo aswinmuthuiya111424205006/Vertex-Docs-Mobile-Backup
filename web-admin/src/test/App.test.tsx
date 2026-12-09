@@ -630,4 +630,250 @@ describe("JM Vertex Docs Web Admin Control Center", () => {
       expect(screen.getByText("Backend Service Unavailable")).toBeInTheDocument();
     });
   });
+
+  it("displays accurate ONLINE status on UsersPage for >50 users beyond page 1 using batched userIds", async () => {
+    const requestedUrls: string[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        requestedUrls.push(u);
+
+        if (u.includes("/auth/login")) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                accessToken: "jwt-users-pag",
+                refreshToken: "ref-users-pag",
+                user: {
+                  id: "sa1",
+                  email: "super@example.com",
+                  fullName: "Super Admin",
+                  role: "SUPER_ADMIN",
+                  adminPermissions: ["DASHBOARD_VIEW", "USERS_VIEW"],
+                },
+              }),
+          };
+        }
+        if (u.includes("/admin/users?")) {
+          const isPage2 = u.includes("page=2");
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                data: {
+                  items: isPage2
+                    ? [
+                        {
+                          id: "u55",
+                          email: "user55@example.com",
+                          fullName: "User FiftyFive",
+                          role: "USER",
+                          storagePlan: "FREE",
+                          subscriptionStatus: "FREE",
+                          storageUsedBytes: 100,
+                          isActive: true,
+                        },
+                        {
+                          id: "u56",
+                          email: "user56@example.com",
+                          fullName: "User FiftySix",
+                          role: "USER",
+                          storagePlan: "FREE",
+                          subscriptionStatus: "FREE",
+                          storageUsedBytes: 100,
+                          isActive: true,
+                        },
+                      ]
+                    : [
+                        {
+                          id: "u1",
+                          email: "user1@example.com",
+                          fullName: "User One",
+                          role: "USER",
+                          storagePlan: "FREE",
+                          subscriptionStatus: "FREE",
+                          storageUsedBytes: 100,
+                          isActive: true,
+                        },
+                      ],
+                  pagination: { page: isPage2 ? 2 : 1, totalPages: 4, total: 60 },
+                },
+              }),
+          };
+        }
+        if (u.includes("/admin/presence")) {
+          // Simulate onlineUsers list capped at top 50 (so u55 is NOT in onlineUsers)
+          // while statusesByUserId accurately reflects u55 = ONLINE and u56 = OFFLINE.
+          const isPage2Presence = u.includes("u55");
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                data: {
+                  onlineCount: 51,
+                  offlineCount: 9,
+                  activeSessionsCount: 51,
+                  statusesByUserId: isPage2Presence
+                    ? { u55: "ONLINE", u56: "OFFLINE" }
+                    : { u1: "OFFLINE" },
+                  onlineUsers: [{ id: "u2", email: "user2@example.com" }],
+                  offlineUsers: [{ id: "u1", email: "user1@example.com" }],
+                },
+              }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              data: {
+                generatedAt: new Date().toISOString(),
+                kpis: { totalUsers: 60 },
+                system: { databaseStatus: "ONLINE" },
+                charts: { timeSeries: [] },
+                recentActivity: [],
+              },
+            }),
+        };
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
+      target: { value: "super@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter your password"), {
+      target: { value: "Password123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Users")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Users"));
+    await waitFor(() => {
+      expect(screen.getByText("User One")).toBeInTheDocument();
+    });
+
+    // Navigate to Page 2 (users > 50)
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => {
+      expect(screen.getByText("User FiftyFive")).toBeInTheDocument();
+    });
+
+    expect(requestedUrls.some((u) => u.includes("/admin/presence?userIds=u55%2Cu56"))).toBe(true);
+    expect(screen.getByText("ONLINE")).toBeInTheDocument();
+    expect(screen.getByText("OFFLINE")).toBeInTheDocument();
+  });
+
+  it("does not display OFFLINE when a displayed user has no entry in statusesByUserId", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("/auth/login")) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                accessToken: "jwt-missing-presence",
+                refreshToken: "ref-missing-presence",
+                user: {
+                  id: "sa1",
+                  email: "super@example.com",
+                  fullName: "Super Admin",
+                  role: "SUPER_ADMIN",
+                  adminPermissions: ["DASHBOARD_VIEW", "USERS_VIEW", "SYSTEM_HEALTH_VIEW"],
+                },
+              }),
+          };
+        }
+        if (u.includes("/admin/users")) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                data: {
+                  items: [
+                    {
+                      id: "u-unknown",
+                      fullName: "User Unknown Presence",
+                      email: "unknown@example.com",
+                      role: "USER",
+                      storagePlan: "FREE",
+                      storageUsedBytes: 100,
+                      isActive: true,
+                    },
+                  ],
+                  pagination: { page: 1, totalPages: 1, total: 1 },
+                },
+              }),
+          };
+        }
+        if (u.includes("/admin/presence")) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                data: {
+                  onlineCount: 0,
+                  offlineCount: 0,
+                  activeSessionsCount: 0,
+                  statusesByUserId: {},
+                  onlineUsers: [],
+                  offlineUsers: [],
+                },
+              }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              data: {
+                generatedAt: new Date().toISOString(),
+                kpis: { totalUsers: 1 },
+                system: { databaseStatus: "ONLINE" },
+                charts: { timeSeries: [] },
+                recentActivity: [],
+              },
+            }),
+        };
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
+      target: { value: "super@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter your password"), {
+      target: { value: "Password123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Users")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Users"));
+    await waitFor(() => {
+      expect(screen.getByText("User Unknown Presence")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("ACTIVE")).toBeInTheDocument();
+    expect(screen.queryByText("OFFLINE")).not.toBeInTheDocument();
+    expect(screen.queryByText("ONLINE")).not.toBeInTheDocument();
+  });
 });

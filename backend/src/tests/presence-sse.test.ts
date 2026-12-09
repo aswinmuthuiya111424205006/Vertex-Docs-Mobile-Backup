@@ -3,7 +3,11 @@ import { app } from "../app";
 import { prisma } from "../lib/prisma";
 import { hashPassword } from "../utils/password";
 import { signAccessToken } from "../utils/token";
-import { PRESENCE_ONLINE_WINDOW_MS } from "../services/presence.service";
+import {
+  PRESENCE_ONLINE_WINDOW_MS,
+  PresenceService,
+} from "../services/presence.service";
+import { adminEventsBus } from "../services/admin-events.service";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -329,6 +333,71 @@ async function runPresenceAndSseTests() {
         orderBy: { createdAt: "desc" },
       });
       assert(Boolean(failedHistory), "Expected WRONG_PASSWORD failure recorded in AdminLoginHistory");
+    });
+
+    await runCase("Case 8: /admin/presence?userIds=... returns exact status beyond pagination limit", async () => {
+      const presRes = await fetch(
+        `${baseUrl}/admin/presence?limit=1&userIds=${encodeURIComponent(`${adminId},${userId}`)}`,
+        { headers: { Authorization: `Bearer ${adminAccessToken}` } }
+      );
+      assert(presRes.status === 200, `Expected 200, got ${presRes.status}`);
+      const json = (await presRes.json()) as any;
+      const d = json.data;
+      assert(d.statusesByUserId?.[adminId] === "ONLINE", `Expected ${adminId} ONLINE in statusesByUserId`);
+      assert(d.statusesByUserId?.[userId] === "OFFLINE", `Expected ${userId} OFFLINE (logged out) in statusesByUserId`);
+
+      // Duplicate IDs and whitespace/empty entries must be deduplicated BEFORE applying the 100-ID cap
+      const dupList = [...Array.from({ length: 120 }, () => ` ${adminId} `), "", "   ", userId];
+      const dupSnap = await PresenceService.getPresenceSnapshot(1, dupList);
+      assert(
+        dupSnap.statusesByUserId?.[adminId] === "ONLINE" &&
+          dupSnap.statusesByUserId?.[userId] === "OFFLINE",
+        "Expected duplicate userIds deduplicated before 100-ID slice"
+      );
+
+      // More than 100 unique IDs must be capped at 100 unique IDs
+      const overCapUnique = [
+        ...Array.from({ length: 100 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`),
+        userId,
+      ];
+      const capSnap = await PresenceService.getPresenceSnapshot(1, overCapUnique);
+      assert(
+        capSnap.statusesByUserId?.[userId] === undefined,
+        "Expected 101st unique ID beyond 100-ID limit to be excluded"
+      );
+    });
+
+    await runCase("Case 9: SSE snapshot exposes honest process-local multi-instance metadata", async () => {
+      const diag = adminEventsBus.getDiagnostics();
+      assert(diag.transport === "process-local-event-emitter", `Unexpected transport: ${diag.transport}`);
+      assert(diag.multiInstanceSupported === false, "Expected multiInstanceSupported === false");
+
+      const ticketRes = await fetch(`${baseUrl}/admin/stream-ticket`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${adminAccessToken}` },
+      });
+      const ticketJson = (await ticketRes.json()) as { data?: { ticket?: string }; ticket?: string };
+      const ticket = ticketJson.data?.ticket || ticketJson.ticket || "";
+      assert(Boolean(ticket), "Expected non-empty SSE ticket");
+
+      const controller = new AbortController();
+      const sseRes = await fetch(`${baseUrl}/admin/stream?ticket=${encodeURIComponent(ticket)}`, {
+        signal: controller.signal,
+      });
+      assert(sseRes.status === 200 && sseRes.body !== null, "Expected SSE stream 200");
+      if (!sseRes.body) throw new Error("Expected SSE response body");
+      const reader = sseRes.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      const deadline = Date.now() + 2000;
+      while (Date.now() < deadline && !buf.includes("multiInstanceBroadcast")) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buf += decoder.decode(chunk.value || new Uint8Array(), { stream: true });
+      }
+      controller.abort();
+      assert(buf.includes('"eventTransport":"process-local-event-emitter"'), "Expected eventTransport in SSE meta");
+      assert(buf.includes('"multiInstanceBroadcast":false'), "Expected multiInstanceBroadcast:false in SSE meta");
     });
   } finally {
     if (userId) {
