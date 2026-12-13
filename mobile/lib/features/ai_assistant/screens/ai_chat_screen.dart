@@ -393,7 +393,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    provider.isLocalAi ? 'Ollama Requests (Daily)' : 'Cloud AI Messages (Daily)',
+                    provider.isLocalAi
+                        ? 'Ollama Requests (Daily)'
+                        : 'Cloud AI Messages (Daily)',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -566,7 +568,10 @@ class _AiChatScreenState extends State<AiChatScreen>
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: provider.isOllamaOnline
                                 ? const Color(0xFFDCFCE7)
@@ -593,7 +598,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                provider.isOllamaOnline ? 'Ollama Online' : 'Ollama Offline',
+                                provider.isOllamaOnline
+                                    ? 'Ollama Online'
+                                    : 'Ollama Offline',
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
@@ -651,7 +658,10 @@ class _AiChatScreenState extends State<AiChatScreen>
 
                     // Streaming Toggle
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceMuted,
                         borderRadius: BorderRadius.circular(10),
@@ -662,11 +672,18 @@ class _AiChatScreenState extends State<AiChatScreen>
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.stream_rounded, size: 18, color: AppColors.primary),
+                              Icon(
+                                Icons.stream_rounded,
+                                size: 18,
+                                color: AppColors.primary,
+                              ),
                               SizedBox(width: 8),
                               Text(
                                 'Token Streaming (SSE)',
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ],
                           ),
@@ -736,7 +753,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                         title,
                         style: TextStyle(
                           fontSize: 13.5,
-                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: isSelected
+                              ? FontWeight.w800
+                              : FontWeight.w600,
                           color: AppColors.textPrimary,
                         ),
                       ),
@@ -746,7 +765,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                           width: 7,
                           height: 7,
                           decoration: BoxDecoration(
-                            color: isOnline ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                            color: isOnline
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFD97706),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -756,13 +777,20 @@ class _AiChatScreenState extends State<AiChatScreen>
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20),
+              const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
           ],
         ),
       ),
@@ -1434,7 +1462,9 @@ class _AiChatScreenState extends State<AiChatScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? AiAgentTheme.black : AiAgentTheme.lightBackground,
+      backgroundColor: isDark
+          ? AiAgentTheme.black
+          : AiAgentTheme.lightBackground,
       appBar: AppBar(
         backgroundColor: isDark ? AiAgentTheme.darkSurface : Colors.white,
         elevation: 0.5,
@@ -1467,7 +1497,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                     borderRadius: BorderRadius.circular(7),
                     boxShadow: [
                       BoxShadow(
-                        color: AiAgentTheme.primaryGreen.withValues(alpha: 0.35),
+                        color: AiAgentTheme.primaryGreen.withValues(
+                          alpha: 0.35,
+                        ),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       ),
@@ -1494,7 +1526,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: isDark ? Colors.white : const Color(0xFF14231A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF14231A),
                                 letterSpacing: -0.2,
                               ),
                               maxLines: 1,
@@ -1505,7 +1539,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                           Icon(
                             Icons.arrow_drop_down_rounded,
                             size: 16,
-                            color: isDark ? AiAgentTheme.neonGreen : const Color(0xFF5B6B60),
+                            color: isDark
+                                ? AiAgentTheme.neonGreen
+                                : const Color(0xFF5B6B60),
                           ),
                         ],
                       ),
@@ -1529,7 +1565,9 @@ class _AiChatScreenState extends State<AiChatScreen>
               decoration: BoxDecoration(
                 color: isPro
                     ? const Color(0xFFFEF3C7)
-                    : (isDark ? const Color(0xFF14231A) : const Color(0xFFE9F8EE)),
+                    : (isDark
+                          ? const Color(0xFF14231A)
+                          : const Color(0xFFE9F8EE)),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isPro
@@ -1543,7 +1581,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                   Icon(
                     isPro ? Icons.star_rounded : Icons.bolt_rounded,
                     size: 11,
-                    color: isPro ? const Color(0xFFB45309) : AiAgentTheme.primaryGreen,
+                    color: isPro
+                        ? const Color(0xFFB45309)
+                        : AiAgentTheme.primaryGreen,
                   ),
                   const SizedBox(width: 2),
                   Text(
@@ -1553,7 +1593,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                       fontWeight: FontWeight.w800,
                       color: isPro
                           ? const Color(0xFFB45309)
-                          : (isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen),
+                          : (isDark
+                                ? AiAgentTheme.neonGreen
+                                : AiAgentTheme.primaryGreen),
                     ),
                   ),
                 ],
@@ -1580,7 +1622,9 @@ class _AiChatScreenState extends State<AiChatScreen>
             padding: const EdgeInsets.symmetric(horizontal: 6),
             constraints: const BoxConstraints(),
             tooltip: 'More options',
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             color: isDark ? AiAgentTheme.darkSurface : Colors.white,
             onSelected: (value) {
               switch (value) {
@@ -1595,7 +1639,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                   break;
                 case 'clear_chat':
                   if (provider.currentConversation != null) {
-                    provider.deleteConversation(provider.currentConversation!.id);
+                    provider.deleteConversation(
+                      provider.currentConversation!.id,
+                    );
                   } else {
                     provider.startNewConversation();
                   }
@@ -1607,11 +1653,18 @@ class _AiChatScreenState extends State<AiChatScreen>
                 value: 'new_chat',
                 child: Row(
                   children: [
-                    Icon(Icons.add_comment_outlined, size: 18, color: isDark ? Colors.white : AiAgentTheme.black),
+                    Icon(
+                      Icons.add_comment_outlined,
+                      size: 18,
+                      color: isDark ? Colors.white : AiAgentTheme.black,
+                    ),
                     const SizedBox(width: 10),
                     Text(
                       'New Conversation',
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : AiAgentTheme.black),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark ? Colors.white : AiAgentTheme.black,
+                      ),
                     ),
                   ],
                 ),
@@ -1620,11 +1673,18 @@ class _AiChatScreenState extends State<AiChatScreen>
                 value: 'model_select',
                 child: Row(
                   children: [
-                    Icon(Icons.tune_rounded, size: 18, color: isDark ? Colors.white : AiAgentTheme.black),
+                    Icon(
+                      Icons.tune_rounded,
+                      size: 18,
+                      color: isDark ? Colors.white : AiAgentTheme.black,
+                    ),
                     const SizedBox(width: 10),
                     Text(
                       'Select AI Model',
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : AiAgentTheme.black),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark ? Colors.white : AiAgentTheme.black,
+                      ),
                     ),
                   ],
                 ),
@@ -1633,11 +1693,18 @@ class _AiChatScreenState extends State<AiChatScreen>
                 value: 'speech_lang',
                 child: Row(
                   children: [
-                    Icon(Icons.language_rounded, size: 18, color: isDark ? Colors.white : AiAgentTheme.black),
+                    Icon(
+                      Icons.language_rounded,
+                      size: 18,
+                      color: isDark ? Colors.white : AiAgentTheme.black,
+                    ),
                     const SizedBox(width: 10),
                     Text(
                       'Speech Language',
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : AiAgentTheme.black),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark ? Colors.white : AiAgentTheme.black,
+                      ),
                     ),
                   ],
                 ),
@@ -1646,9 +1713,16 @@ class _AiChatScreenState extends State<AiChatScreen>
                 value: 'clear_chat',
                 child: const Row(
                   children: [
-                    Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                    Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: Colors.redAccent,
+                    ),
                     SizedBox(width: 10),
-                    Text('Clear Chat', style: TextStyle(fontSize: 13, color: Colors.redAccent)),
+                    Text(
+                      'Clear Chat',
+                      style: TextStyle(fontSize: 13, color: Colors.redAccent),
+                    ),
                   ],
                 ),
               ),
@@ -1921,7 +1995,9 @@ class _AiChatScreenState extends State<AiChatScreen>
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
+              color: isDark
+                  ? AiAgentTheme.neonGreen
+                  : AiAgentTheme.primaryGreen,
             ),
           ),
           const SizedBox(height: 6),
@@ -1932,7 +2008,9 @@ class _AiChatScreenState extends State<AiChatScreen>
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
-                color: isDark ? const Color(0xFF9EABA2) : AppColors.textSecondary,
+                color: isDark
+                    ? const Color(0xFF9EABA2)
+                    : AppColors.textSecondary,
                 height: 1.4,
               ),
             ),
@@ -2000,7 +2078,9 @@ class _AiChatScreenState extends State<AiChatScreen>
             Icon(
               Icons.chat_bubble_outline_rounded,
               size: 16,
-              color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
+              color: isDark
+                  ? AiAgentTheme.neonGreen
+                  : AiAgentTheme.primaryGreen,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -2089,7 +2169,9 @@ class _AiChatScreenState extends State<AiChatScreen>
               margin: const EdgeInsets.only(top: 4, bottom: 12),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF101A14) : const Color(0xFFE9F8EE),
+                color: isDark
+                    ? const Color(0xFF101A14)
+                    : const Color(0xFFE9F8EE),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: AiAgentTheme.primaryGreen.withValues(alpha: 0.25),
@@ -2100,7 +2182,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
+                  color: isDark
+                      ? AiAgentTheme.neonGreen
+                      : AiAgentTheme.primaryGreen,
                 ),
               ),
             ),
@@ -2276,13 +2360,21 @@ class _AiChatScreenState extends State<AiChatScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: isLimitBlocked
-                        ? (isDark ? const Color(0xFF1E2822) : const Color(0xFFF3F4F6))
-                        : (isDark ? const Color(0xFF09120D) : const Color(0xFFF7FAF8)),
+                        ? (isDark
+                              ? const Color(0xFF1E2822)
+                              : const Color(0xFFF3F4F6))
+                        : (isDark
+                              ? const Color(0xFF09120D)
+                              : const Color(0xFFF7FAF8)),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                       color: isLimitBlocked
-                          ? (isDark ? const Color(0xFF28362D) : const Color(0xFFE5E7EB))
-                          : (isDark ? AiAgentTheme.deepGreen : const Color(0xFFDFE9E1)),
+                          ? (isDark
+                                ? const Color(0xFF28362D)
+                                : const Color(0xFFE5E7EB))
+                          : (isDark
+                                ? AiAgentTheme.deepGreen
+                                : const Color(0xFFDFE9E1)),
                     ),
                   ),
                   child: TextField(
@@ -2304,7 +2396,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                                 : 'Ask anything or give a task...'),
                       hintStyle: TextStyle(
                         fontSize: 13,
-                        color: isDark ? const Color(0xFF718078) : AppColors.textMuted,
+                        color: isDark
+                            ? const Color(0xFF718078)
+                            : AppColors.textMuted,
                       ),
                       border: InputBorder.none,
                       isDense: true,
@@ -2323,13 +2417,19 @@ class _AiChatScreenState extends State<AiChatScreen>
                   color: _isRecording
                       ? const Color(0xFFFEE2E2)
                       : (isLimitBlocked
-                            ? (isDark ? const Color(0xFF1E2822) : const Color(0xFFF3F4F6))
-                            : (isDark ? const Color(0xFF09120D) : const Color(0xFFE9F8EE))),
+                            ? (isDark
+                                  ? const Color(0xFF1E2822)
+                                  : const Color(0xFFF3F4F6))
+                            : (isDark
+                                  ? const Color(0xFF09120D)
+                                  : const Color(0xFFE9F8EE))),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: _isRecording
                         ? const Color(0xFFEF4444)
-                        : (isDark ? AiAgentTheme.deepGreen : const Color(0xFFDFE9E1)),
+                        : (isDark
+                              ? AiAgentTheme.deepGreen
+                              : const Color(0xFFDFE9E1)),
                   ),
                 ),
                 child: IconButton(
@@ -2359,7 +2459,10 @@ class _AiChatScreenState extends State<AiChatScreen>
                   gradient: isLimitBlocked
                       ? null
                       : const LinearGradient(
-                          colors: [AiAgentTheme.primaryGreen, Color(0xFF00963E)],
+                          colors: [
+                            AiAgentTheme.primaryGreen,
+                            Color(0xFF00963E),
+                          ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -2369,7 +2472,9 @@ class _AiChatScreenState extends State<AiChatScreen>
                       ? null
                       : [
                           BoxShadow(
-                            color: AiAgentTheme.primaryGreen.withValues(alpha: 0.35),
+                            color: AiAgentTheme.primaryGreen.withValues(
+                              alpha: 0.35,
+                            ),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),

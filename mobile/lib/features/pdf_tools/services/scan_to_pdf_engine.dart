@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'local_pdf_service.dart';
 
 /// Dedicated engine for scanning/converting images to a multi-page PDF document.
@@ -8,6 +9,7 @@ class ScanToPdfEngine {
     required List<File> imageFiles,
     String? outputTitle,
     bool fitToA4 = true,
+    int? currentUsedBytes,
     void Function(double progress, String step)? onProgress,
   }) async {
     if (imageFiles.isEmpty) {
@@ -21,11 +23,15 @@ class ScanToPdfEngine {
       }
     }
 
-    onProgress?.call(0.4, 'Rendering images into PDF pages (fitToA4: $fitToA4)...');
+    onProgress?.call(
+      0.4,
+      'Rendering images into PDF pages (fitToA4: $fitToA4)...',
+    );
     final result = await LocalPdfService.scanToPdf(
       imageFiles: imageFiles,
       outputTitle: outputTitle,
       fitToA4: fitToA4,
+      currentUsedBytes: currentUsedBytes,
     );
 
     onProgress?.call(1.0, 'Multi-page PDF generated successfully.');

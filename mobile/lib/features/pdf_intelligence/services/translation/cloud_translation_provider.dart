@@ -1,5 +1,6 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+
 import '../../models/pdf_translation_model.dart';
 import '../ai_intelligence_api_service.dart';
 import 'translation_provider.dart';
@@ -29,7 +30,10 @@ class CloudTranslationProvider implements PdfTranslationProvider {
   }
 
   @override
-  bool supportsLanguagePair(SupportedLanguage source, SupportedLanguage target) {
+  bool supportsLanguagePair(
+    SupportedLanguage source,
+    SupportedLanguage target,
+  ) {
     return source.cloudSupported && target.cloudSupported;
   }
 

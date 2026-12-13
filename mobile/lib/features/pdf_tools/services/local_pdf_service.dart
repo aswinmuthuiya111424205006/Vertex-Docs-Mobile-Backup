@@ -16,6 +16,7 @@ import '../../pdf_intelligence/models/ocr_models.dart';
 import '../../pdf_intelligence/services/intelligent_ocr_engine.dart';
 import '../models/pdf_operation_models.dart';
 import 'merge_pdf_engine.dart';
+import 'offline_image_pdf_service.dart';
 
 /// Item specification for organizing, reordering, rotating, duplicating, and inserting pages
 class OrganizePageItem {
@@ -39,19 +40,21 @@ class OrganizePageItem {
     this.isDuplicate = false,
     this.isSelected = false,
     this.thumbnailBytes,
-  }) : id = id ?? 'page_${DateTime.now().microsecondsSinceEpoch}_${originalPageIndex}_$rotation';
+  }) : id =
+           id ??
+           'page_${DateTime.now().microsecondsSinceEpoch}_${originalPageIndex}_$rotation';
 
   OrganizePageItem copy() => OrganizePageItem(
-        id: id,
-        originalPageIndex: originalPageIndex,
-        sourceFile: sourceFile,
-        sourceFileName: sourceFileName,
-        rotation: rotation,
-        isDeleted: isDeleted,
-        isDuplicate: isDuplicate,
-        isSelected: isSelected,
-        thumbnailBytes: thumbnailBytes,
-      );
+    id: id,
+    originalPageIndex: originalPageIndex,
+    sourceFile: sourceFile,
+    sourceFileName: sourceFileName,
+    rotation: rotation,
+    isDeleted: isDeleted,
+    isDuplicate: isDuplicate,
+    isSelected: isSelected,
+    thumbnailBytes: thumbnailBytes,
+  );
 
   OrganizePageItem copyWith({
     String? id,
@@ -64,16 +67,16 @@ class OrganizePageItem {
     bool? isSelected,
     Uint8List? thumbnailBytes,
   }) => OrganizePageItem(
-        id: id ?? this.id,
-        originalPageIndex: originalPageIndex ?? this.originalPageIndex,
-        sourceFile: sourceFile ?? this.sourceFile,
-        sourceFileName: sourceFileName ?? this.sourceFileName,
-        rotation: rotation ?? this.rotation,
-        isDeleted: isDeleted ?? this.isDeleted,
-        isDuplicate: isDuplicate ?? this.isDuplicate,
-        isSelected: isSelected ?? this.isSelected,
-        thumbnailBytes: thumbnailBytes ?? this.thumbnailBytes,
-      );
+    id: id ?? this.id,
+    originalPageIndex: originalPageIndex ?? this.originalPageIndex,
+    sourceFile: sourceFile ?? this.sourceFile,
+    sourceFileName: sourceFileName ?? this.sourceFileName,
+    rotation: rotation ?? this.rotation,
+    isDeleted: isDeleted ?? this.isDeleted,
+    isDuplicate: isDuplicate ?? this.isDuplicate,
+    isSelected: isSelected ?? this.isSelected,
+    thumbnailBytes: thumbnailBytes ?? this.thumbnailBytes,
+  );
 }
 
 /// Compression result with size telemetry
@@ -151,12 +154,27 @@ class PdfToJpgResult {
   final List<File> imageFiles;
   final File? zipFile;
   final int totalImages;
+  final Map<String, String> imageChecksums;
+  final String? zipChecksumSha256;
+  final String? stagingDirectoryPath;
 
   const PdfToJpgResult({
     required this.imageFiles,
     this.zipFile,
     required this.totalImages,
+    this.imageChecksums = const {},
+    this.zipChecksumSha256,
+    this.stagingDirectoryPath,
   });
+
+  /// Deletes temporary staging files created during ZIP assembly, if any remain.
+  Future<void> cleanupStagingDirectory() async {
+    if (stagingDirectoryPath == null) return;
+    final dir = Directory(stagingDirectoryPath!);
+    if (await dir.exists()) {
+      await dir.delete(recursive: true);
+    }
+  }
 }
 
 /// Page Number Positioning Enum
@@ -172,7 +190,8 @@ enum PageNumberPosition {
 /// Page Number Configuration
 class PageNumberConfig {
   final PageNumberPosition position;
-  final String format; // e.g., 'Page {n} of {total}', '{n}/{total}', 'Page {n}', '{n}'
+  final String
+  format; // e.g., 'Page {n} of {total}', '{n}/{total}', 'Page {n}', '{n}'
   final int startNumber;
   final double fontSize;
   final Color color;
@@ -200,7 +219,8 @@ class WatermarkConfig {
   final Color color;
   final double opacity; // 0.0 - 1.0 (0% to 100%)
   final double rotationDegrees; // e.g., 45.0, -180 to +180 or 0 to 360
-  final String position; // 'center', 'top_left', 'top_center', 'top_right', etc.
+  final String
+  position; // 'center', 'top_left', 'top_center', 'top_right', etc.
   final List<int>? pages; // 1-based
   final double? x; // PDF points X
   final double? y; // PDF points Y
@@ -324,6 +344,8 @@ class PdfEditElement {
   final String? url;
   final bool isBold;
   final bool isItalic;
+  final bool isUnderline;
+  final String fontFamily;
   final TextAlign textAlign;
   final double rotation;
   final bool isCertificate;
@@ -351,6 +373,8 @@ class PdfEditElement {
     this.url,
     this.isBold = false,
     this.isItalic = false,
+    this.isUnderline = false,
+    this.fontFamily = 'Helvetica',
     this.textAlign = TextAlign.left,
     this.rotation = 0.0,
     this.isCertificate = false,
@@ -379,6 +403,8 @@ class PdfEditElement {
     String? url,
     bool? isBold,
     bool? isItalic,
+    bool? isUnderline,
+    String? fontFamily,
     TextAlign? textAlign,
     double? rotation,
     bool? isCertificate,
@@ -406,6 +432,8 @@ class PdfEditElement {
       url: url ?? this.url,
       isBold: isBold ?? this.isBold,
       isItalic: isItalic ?? this.isItalic,
+      isUnderline: isUnderline ?? this.isUnderline,
+      fontFamily: fontFamily ?? this.fontFamily,
       textAlign: textAlign ?? this.textAlign,
       rotation: rotation ?? this.rotation,
       isCertificate: isCertificate ?? this.isCertificate,
@@ -418,14 +446,7 @@ class PdfEditElement {
 }
 
 /// PDF Form Field Types
-enum PdfFormFieldType {
-  text,
-  checkbox,
-  radio,
-  dropdown,
-  button,
-  unknown,
-}
+enum PdfFormFieldType { text, checkbox, radio, dropdown, button, unknown }
 
 /// PDF Form Field Model
 class PdfFormFieldModel {
@@ -451,10 +472,7 @@ class PdfFormInspectResult {
   final int totalFields;
   final List<PdfFormFieldModel> fields;
 
-  const PdfFormInspectResult({
-    required this.totalFields,
-    required this.fields,
-  });
+  const PdfFormInspectResult({required this.totalFields, required this.fields});
 }
 
 /// PDF Protection Configuration
@@ -622,14 +640,18 @@ class LocalPdfService {
   /// Inspects a PDF file and returns its exact page count and validity.
   static Future<int> getPageCount(File file) async {
     try {
-      final bytes = file.existsSync() ? file.readAsBytesSync() : await file.readAsBytes();
+      final bytes = file.existsSync()
+          ? file.readAsBytesSync()
+          : await file.readAsBytes();
       final sf.PdfDocument doc = sf.PdfDocument(inputBytes: bytes);
       final count = doc.pages.count;
       doc.dispose();
       return count;
     } catch (_) {
       try {
-        final bytes = file.existsSync() ? file.readAsBytesSync() : await file.readAsBytes();
+        final bytes = file.existsSync()
+            ? file.readAsBytesSync()
+            : await file.readAsBytes();
         return FileUtils.estimatePdfPageCount(bytes) ?? 1;
       } catch (_) {
         return 1;
@@ -715,8 +737,11 @@ class LocalPdfService {
       section.pageSettings.size = sourcePage.size;
 
       final page = section.pages.add();
-      page.graphics
-          .drawPdfTemplate(template, const Offset(0, 0), sourcePage.size);
+      page.graphics.drawPdfTemplate(
+        template,
+        const Offset(0, 0),
+        sourcePage.size,
+      );
 
       final outBytes = await singleDoc.save();
       singleDoc.dispose();
@@ -787,8 +812,11 @@ class LocalPdfService {
         section.pageSettings.size = sourcePage.size;
 
         final sf.PdfPage newPage = section.pages.add();
-        newPage.graphics
-            .drawPdfTemplate(template, const Offset(0, 0), sourcePage.size);
+        newPage.graphics.drawPdfTemplate(
+          template,
+          const Offset(0, 0),
+          sourcePage.size,
+        );
       }
 
       final outBytes = await rangeDoc.save();
@@ -955,8 +983,7 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title =
-        outputTitle ?? '${fileName.replaceAll('.pdf', '')}_extracted';
+    final title = outputTitle ?? '${fileName.replaceAll('.pdf', '')}_extracted';
     final safeFileName =
         '${title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\.]'), '_')}.pdf';
     final targetFile = File('${vaultDir.path}/$safeFileName');
@@ -1022,7 +1049,10 @@ class LocalPdfService {
             throw Exception('Source file "${srcFile.path}" does not exist.');
           }
           final b = await srcFile.readAsBytes();
-          openedDocs[srcPath] = _loadPdf(b, srcFile.path.split(RegExp(r'[\\/]')).last);
+          openedDocs[srcPath] = _loadPdf(
+            b,
+            srcFile.path.split(RegExp(r'[\\/]')).last,
+          );
         }
         final doc = openedDocs[srcPath]!;
         if (item.originalPageIndex < 0 ||
@@ -1059,8 +1089,9 @@ class LocalPdfService {
     List<int> finalBytes = savedBytes;
     final hasRotation = activePages.any((p) => (p.rotation % 360) != 0);
     if (hasRotation) {
-      final sf.PdfDocument loadedResult =
-          sf.PdfDocument(inputBytes: Uint8List.fromList(savedBytes));
+      final sf.PdfDocument loadedResult = sf.PdfDocument(
+        inputBytes: Uint8List.fromList(savedBytes),
+      );
       for (int i = 0; i < activePages.length; i++) {
         final rot = activePages[i].rotation % 360;
         if (rot != 0) {
@@ -1087,8 +1118,7 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title =
-        outputTitle ?? '${fileName.replaceAll('.pdf', '')}_organized';
+    final title = outputTitle ?? '${fileName.replaceAll('.pdf', '')}_organized';
     final safeFileName =
         '${title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\.]'), '_')}.pdf';
     final targetFile = File('${vaultDir.path}/$safeFileName');
@@ -1119,93 +1149,114 @@ class LocalPdfService {
     required List<File> imageFiles,
     String? outputTitle,
     bool fitToA4 = true,
+    int? currentUsedBytes,
   }) async {
     if (imageFiles.isEmpty) {
       throw Exception('No images selected for scan-to-PDF conversion.');
     }
 
-    final sf.PdfDocument outputDocument = sf.PdfDocument();
-    outputDocument.pageSettings.margins.all = 0;
-
+    int totalInputBytes = 0;
     for (final imgFile in imageFiles) {
-      if (!await imgFile.exists()) continue;
-      final bytes = await imgFile.readAsBytes();
-      if (bytes.isEmpty) continue;
-
-      final sf.PdfBitmap bitmap = sf.PdfBitmap(bytes);
-      final imgWidth = bitmap.width.toDouble();
-      final imgHeight = bitmap.height.toDouble();
-
-      final sf.PdfSection section = outputDocument.sections!.add();
-      section.pageSettings.margins.all = 0;
-
-      if (fitToA4) {
-        section.pageSettings.size = sf.PdfPageSize.a4;
-        final sf.PdfPage page = section.pages.add();
-
-        const double pageWidth = 595.28;
-        const double pageHeight = 841.89;
-        const double margin = 20.0;
-        final double maxWidth = pageWidth - (margin * 2);
-        final double maxHeight = pageHeight - (margin * 2);
-
-        final scale = (maxWidth / imgWidth < maxHeight / imgHeight)
-            ? maxWidth / imgWidth
-            : maxHeight / imgHeight;
-        final renderWidth = imgWidth * (scale > 1.0 ? 1.0 : scale);
-        final renderHeight = imgHeight * (scale > 1.0 ? 1.0 : scale);
-
-        final x = (pageWidth - renderWidth) / 2;
-        final y = (pageHeight - renderHeight) / 2;
-
-        page.graphics.drawImage(
-          bitmap,
-          Rect.fromLTWH(x, y, renderWidth, renderHeight),
-        );
-      } else {
-        section.pageSettings.size = Size(imgWidth, imgHeight);
-        final sf.PdfPage page = section.pages.add();
-        page.graphics.drawImage(
-          bitmap,
-          Rect.fromLTWH(0, 0, imgWidth, imgHeight),
-        );
+      if (await imgFile.exists()) {
+        totalInputBytes += await imgFile.length();
       }
     }
+    await LocalStorageService.ensureQuotaForOperation(
+      estimatedBytes: max(1024, (totalInputBytes * 0.5).round()),
+      currentUsedBytes: currentUsedBytes,
+    );
 
-    final savedBytes = await outputDocument.save();
-    final count = outputDocument.pages.count;
-    outputDocument.dispose();
+    final sf.PdfDocument outputDocument = sf.PdfDocument();
+    outputDocument.pageSettings.margins.all = 0;
+    try {
+      for (final imgFile in imageFiles) {
+        if (!await imgFile.exists()) continue;
+        final prepared = await OfflineImagePdfService.prepareImageForPdf(
+          imgFile,
+        );
+        final sf.PdfBitmap bitmap = sf.PdfBitmap(prepared.bytes);
+        final imgWidth = prepared.width.toDouble();
+        final imgHeight = prepared.height.toDouble();
 
-    if (count == 0) {
-      throw Exception('Failed to generate PDF: no valid images were processed.');
+        final sf.PdfSection section = outputDocument.sections!.add();
+        section.pageSettings.margins.all = 0;
+
+        if (fitToA4) {
+          section.pageSettings.size = sf.PdfPageSize.a4;
+          final sf.PdfPage page = section.pages.add();
+          final pageSize = page.getClientSize();
+          const double margin = 20.0;
+          final double maxWidth = max(10.0, pageSize.width - (margin * 2));
+          final double maxHeight = max(10.0, pageSize.height - (margin * 2));
+
+          final fitted = OfflineImagePdfService.computeFittedImageRect(
+            imageWidth: imgWidth,
+            imageHeight: imgHeight,
+            containerWidth: maxWidth,
+            containerHeight: maxHeight,
+            fit: 'contain',
+          );
+
+          page.graphics.drawImage(
+            bitmap,
+            Rect.fromLTWH(
+              margin + fitted.rect.left,
+              margin + fitted.rect.top,
+              fitted.rect.width,
+              fitted.rect.height,
+            ),
+          );
+        } else {
+          section.pageSettings.size = Size(imgWidth, imgHeight);
+          final sf.PdfPage page = section.pages.add();
+          page.graphics.drawImage(
+            bitmap,
+            Rect.fromLTWH(0, 0, imgWidth, imgHeight),
+          );
+        }
+      }
+
+      if (outputDocument.pages.count == 0) {
+        throw Exception(
+          'Failed to generate PDF: no valid images were processed.',
+        );
+      }
+
+      final savedBytes = await outputDocument.save();
+      final count = outputDocument.pages.count;
+
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final rawTitle = outputTitle?.trim().isNotEmpty == true
+          ? outputTitle!.trim()
+          : 'Scanned_Doc_${timestamp % 10000}';
+      final baseName = rawTitle.replaceAll(
+        RegExp(r'\.pdf$', caseSensitive: false),
+        '',
+      );
+      final writeRes = await LocalStorageService.writeBytesToManagedVault(
+        targetFileName: '$baseName.pdf',
+        bytes: savedBytes,
+        currentUsedBytes: currentUsedBytes,
+        sourceFileToPreserveCheck: imageFiles.first,
+      );
+
+      final docModel = writeRes.toDocumentModel(
+        id: 'local-scanned-$timestamp',
+        title: baseName,
+        mimeType: 'application/pdf',
+        fileExtension: 'pdf',
+        originalFileName: '$baseName.pdf',
+        description: 'Scanned multi-page PDF ($count pages).',
+      );
+
+      return LocalPdfResult(
+        document: docModel,
+        pageCount: count,
+        sizeBytes: writeRes.fileSizeBytes,
+      );
+    } finally {
+      outputDocument.dispose();
     }
-
-    final vaultDir = await getLocalVaultDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Scanned_Doc_${timestamp % 10000}';
-    final safeFileName =
-        '${title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\.]'), '_')}.pdf';
-    final targetFile = File('${vaultDir.path}/$safeFileName');
-    await targetFile.writeAsBytes(savedBytes, flush: true);
-
-    final fileSize = await targetFile.length();
-    final docModel = DocumentModel(
-      id: 'local-scanned-$timestamp',
-      title: title,
-      fileName: safeFileName,
-      mimeType: 'application/pdf',
-      fileSizeBytes: fileSize,
-      storagePath: targetFile.path,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-      syncStatus: SyncStatus.localOnly,
-    );
-
-    return LocalPdfResult(
-      document: docModel,
-      pageCount: count,
-      sizeBytes: fileSize,
-    );
   }
 
   /// Rotates pages of a PDF by 90, 180, or 270 degrees on-device.
@@ -1339,9 +1390,7 @@ class LocalPdfService {
       36,
       style: sf.PdfFontStyle.bold,
     );
-    final brush = sf.PdfSolidBrush(
-      sf.PdfColor(180, 180, 180, 75),
-    );
+    final brush = sf.PdfSolidBrush(sf.PdfColor(180, 180, 180, 75));
 
     for (int i = 0; i < doc.pages.count; i++) {
       final page = doc.pages[i];
@@ -1476,7 +1525,9 @@ class LocalPdfService {
         : (password ?? effectiveUser);
 
     if (effectiveUser.isEmpty && effectiveOwner.isEmpty) {
-      throw Exception('A user password or owner password is required to encrypt the PDF.');
+      throw Exception(
+        'A user password or owner password is required to encrypt the PDF.',
+      );
     }
 
     final fileName = file.path.split(RegExp(r'[\\/]')).last;
@@ -1521,7 +1572,9 @@ class LocalPdfService {
       );
       verifyDoc.dispose();
     } catch (e) {
-      throw Exception('Security verification failed: Output file could not be unlocked with the specified password.');
+      throw Exception(
+        'Security verification failed: Output file could not be unlocked with the specified password.',
+      );
     }
 
     final vaultDir = await getLocalVaultDirectory();
@@ -1590,8 +1643,11 @@ class LocalPdfService {
       section.pageSettings.size = sourcePage.size;
 
       final page = section.pages.add();
-      page.graphics
-          .drawPdfTemplate(template, const Offset(0, 0), sourcePage.size);
+      page.graphics.drawPdfTemplate(
+        template,
+        const Offset(0, 0),
+        sourcePage.size,
+      );
     }
 
     final count = doc.pages.count;
@@ -1707,7 +1763,8 @@ class LocalPdfService {
 
     final content = String.fromCharCodes(bytes.take(500));
     final hasHeader = content.contains('%PDF-');
-    final hasEof = bytes.length > 20 &&
+    final hasEof =
+        bytes.length > 20 &&
         String.fromCharCodes(bytes.skip(bytes.length - 100)).contains('%%EOF');
 
     final repairsApplied = <String>[];
@@ -1718,7 +1775,9 @@ class LocalPdfService {
       final idx = rawStr.indexOf('%PDF-');
       if (idx > 0) {
         workingBytes = Uint8List.fromList(bytes.sublist(idx));
-        repairsApplied.add('Stripped $idx leading corrupt bytes before PDF header.');
+        repairsApplied.add(
+          'Stripped $idx leading corrupt bytes before PDF header.',
+        );
       } else {
         workingBytes = Uint8List.fromList([
           ...'%PDF-1.4\n'.codeUnits,
@@ -1792,12 +1851,16 @@ class LocalPdfService {
       options: OcrAdvancedOptions.standardDefault,
     );
 
-    final legacyPages = result.pages.map((p) => OcrPageItem(
-      pageNumber: p.pageNumber,
-      text: p.text,
-      requiresOcr: p.isScanned,
-      confidence: p.confidence * 100.0,
-    )).toList();
+    final legacyPages = result.pages
+        .map(
+          (p) => OcrPageItem(
+            pageNumber: p.pageNumber,
+            text: p.text,
+            requiresOcr: p.isScanned,
+            confidence: p.confidence * 100.0,
+          ),
+        )
+        .toList();
 
     return OcrPdfResult(
       pages: legacyPages,
@@ -1812,6 +1875,8 @@ class LocalPdfService {
 
   /// 4. JPG TO PDF
   /// Converts multiple images to PDF with orientation, margins, and paper sizing.
+  /// 7. JPG / PNG / WEBP TO PDF
+  /// Converts ordered images into a clean, aspect-ratio-preserving PDF document.
   static Future<LocalPdfResult> jpgToPdf(
     List<File> images, {
     String orientation = 'portrait',
@@ -1819,69 +1884,120 @@ class LocalPdfService {
     String margins = 'small',
     String fit = 'contain',
     String? outputTitle,
+    int? currentUsedBytes,
   }) async {
     if (images.isEmpty) {
       throw Exception('At least one image is required.');
     }
 
-    final sf.PdfDocument doc = sf.PdfDocument();
-    final marginValue = margins == 'none' ? 0.0 : margins == 'normal' ? 36.0 : 18.0;
-
+    int totalInputBytes = 0;
     for (final imgFile in images) {
-      final imgBytes = await imgFile.readAsBytes();
-      final sf.PdfBitmap bitmap = sf.PdfBitmap(imgBytes);
-
-      final section = doc.sections!.add();
-      section.pageSettings.margins.all = marginValue;
-
-      if (pageSize == 'letter') {
-        section.pageSettings.size = sf.PdfPageSize.letter;
-      } else {
-        section.pageSettings.size = sf.PdfPageSize.a4;
+      if (!await imgFile.exists()) {
+        throw ArgumentError('Selected image not found: ${imgFile.path}');
       }
-
-      if (orientation == 'landscape' || (orientation == 'auto' && bitmap.width > bitmap.height)) {
-        section.pageSettings.orientation = sf.PdfPageOrientation.landscape;
-      } else {
-        section.pageSettings.orientation = sf.PdfPageOrientation.portrait;
-      }
-
-      final page = section.pages.add();
-      final drawWidth = page.getClientSize().width;
-      final drawHeight = page.getClientSize().height;
-
-      page.graphics.drawImage(
-        bitmap,
-        Rect.fromLTWH(0, 0, drawWidth, drawHeight),
-      );
+      totalInputBytes += await imgFile.length();
     }
-
-    final savedBytes = await doc.save();
-    doc.dispose();
-
-    final vaultDir = await getLocalVaultDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Images_to_PDF_${timestamp % 10000}';
-    final targetFile = File('${vaultDir.path}/$title.pdf');
-    await targetFile.writeAsBytes(savedBytes, flush: true);
-
-    final docModel = DocumentModel(
-      id: 'local-img2pdf-$timestamp',
-      title: title,
-      fileName: '$title.pdf',
-      mimeType: 'application/pdf',
-      fileSizeBytes: await targetFile.length(),
-      storagePath: targetFile.path,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-      syncStatus: SyncStatus.localOnly,
+    await LocalStorageService.ensureQuotaForOperation(
+      estimatedBytes: max(1024, (totalInputBytes * 0.5).round()),
+      currentUsedBytes: currentUsedBytes,
     );
 
-    return LocalPdfResult(
-      document: docModel,
-      pageCount: images.length,
-      sizeBytes: await targetFile.length(),
-    );
+    final sf.PdfDocument doc = sf.PdfDocument();
+    final marginValue = margins == 'none'
+        ? 0.0
+        : margins == 'normal'
+        ? 36.0
+        : 18.0;
+
+    try {
+      for (final imgFile in images) {
+        final prepared = await OfflineImagePdfService.prepareImageForPdf(
+          imgFile,
+        );
+        final sf.PdfBitmap bitmap = sf.PdfBitmap(prepared.bytes);
+        final imgW = prepared.width.toDouble();
+        final imgH = prepared.height.toDouble();
+
+        final section = doc.sections!.add();
+        section.pageSettings.margins.all = marginValue;
+
+        if (pageSize == 'custom') {
+          section.pageSettings.size = Size(
+            imgW + (marginValue * 2),
+            imgH + (marginValue * 2),
+          );
+          section.pageSettings.orientation = imgW > imgH
+              ? sf.PdfPageOrientation.landscape
+              : sf.PdfPageOrientation.portrait;
+        } else {
+          section.pageSettings.size = pageSize == 'letter'
+              ? sf.PdfPageSize.letter
+              : sf.PdfPageSize.a4;
+
+          final isLandscape =
+              orientation == 'landscape' ||
+              (orientation == 'auto' && imgW > imgH);
+          section.pageSettings.orientation = isLandscape
+              ? sf.PdfPageOrientation.landscape
+              : sf.PdfPageOrientation.portrait;
+        }
+
+        final page = section.pages.add();
+        final clientSize = page.getClientSize();
+        final fitted = OfflineImagePdfService.computeFittedImageRect(
+          imageWidth: imgW,
+          imageHeight: imgH,
+          containerWidth: clientSize.width,
+          containerHeight: clientSize.height,
+          fit: pageSize == 'custom' ? 'contain' : fit,
+        );
+
+        if (fitted.requiresClip) {
+          final state = page.graphics.save();
+          page.graphics.setClip(
+            bounds: Rect.fromLTWH(0, 0, clientSize.width, clientSize.height),
+          );
+          page.graphics.drawImage(bitmap, fitted.rect);
+          page.graphics.restore(state);
+        } else {
+          page.graphics.drawImage(bitmap, fitted.rect);
+        }
+      }
+
+      final savedBytes = await doc.save();
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final rawTitle = outputTitle?.trim().isNotEmpty == true
+          ? outputTitle!.trim()
+          : 'Images_to_PDF_${timestamp % 10000}';
+      final baseName = rawTitle.replaceAll(
+        RegExp(r'\.pdf$', caseSensitive: false),
+        '',
+      );
+
+      final writeRes = await LocalStorageService.writeBytesToManagedVault(
+        targetFileName: '$baseName.pdf',
+        bytes: savedBytes,
+        currentUsedBytes: currentUsedBytes,
+        sourceFileToPreserveCheck: images.first,
+      );
+
+      final docModel = writeRes.toDocumentModel(
+        id: 'local-img2pdf-$timestamp',
+        title: baseName,
+        mimeType: 'application/pdf',
+        fileExtension: 'pdf',
+        originalFileName: '$baseName.pdf',
+        description: 'Compiled from ${images.length} image(s) (JPG/PNG/WEBP).',
+      );
+
+      return LocalPdfResult(
+        document: docModel,
+        pageCount: images.length,
+        sizeBytes: writeRes.fileSizeBytes,
+      );
+    } finally {
+      doc.dispose();
+    }
   }
 
   /// 8. HTML TO PDF
@@ -1902,27 +2018,42 @@ class LocalPdfService {
     }
 
     if (htmlText.contains('file://')) {
-      throw Exception('Unsafe protocol: local file access is strictly blocked.');
+      throw Exception(
+        'Unsafe protocol: local file access is strictly blocked.',
+      );
     }
 
     final sf.PdfDocument doc = sf.PdfDocument();
     final section = doc.sections!.add();
     section.pageSettings.margins.all = 36;
-    section.pageSettings.size = pageSize == 'letter' ? sf.PdfPageSize.letter : sf.PdfPageSize.a4;
-    section.pageSettings.orientation =
-        orientation == 'landscape' ? sf.PdfPageOrientation.landscape : sf.PdfPageOrientation.portrait;
+    section.pageSettings.size = pageSize == 'letter'
+        ? sf.PdfPageSize.letter
+        : sf.PdfPageSize.a4;
+    section.pageSettings.orientation = orientation == 'landscape'
+        ? sf.PdfPageOrientation.landscape
+        : sf.PdfPageOrientation.portrait;
 
     final page = section.pages.add();
 
     // Clean tags
     final plainText = htmlText
-        .replaceAll(RegExp(r'<style[^>]*>[\s\S]*?<\/style>', caseSensitive: false), '')
-        .replaceAll(RegExp(r'<script[^>]*>[\s\S]*?<\/script>', caseSensitive: false), '')
+        .replaceAll(
+          RegExp(r'<style[^>]*>[\s\S]*?<\/style>', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r'<script[^>]*>[\s\S]*?<\/script>', caseSensitive: false),
+          '',
+        )
         .replaceAll(RegExp(r'<[^>]+>'), ' ')
         .replaceAll('&nbsp;', ' ')
         .trim();
 
-    final fontBold = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 18, style: sf.PdfFontStyle.bold);
+    final fontBold = sf.PdfStandardFont(
+      sf.PdfFontFamily.helvetica,
+      18,
+      style: sf.PdfFontStyle.bold,
+    );
     final fontBody = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 11);
 
     page.graphics.drawString(
@@ -1966,57 +2097,191 @@ class LocalPdfService {
     );
   }
 
-  /// 9. PDF TO JPG
-  /// Exports PDF pages into JPG images and packages into a ZIP archive.
+  /// 9. PDF TO JPG / PNG
+  /// Sequentially rasterizes every requested PDF page into a genuine JPG or PNG
+  /// image and optionally bundles them into a ZIP archive.
+  ///
+  /// When [asZip] is true, individual page images are NEVER placed inside
+  /// managed `vault_documents/` storage—only the final collision-safe ZIP is
+  /// committed to managed storage, and temporary staging files are cleaned up
+  /// when [deleteTempImagesAfterZip] is true or on any failure.
   static Future<PdfToJpgResult> pdfToJpg(
     File file, {
     String format = 'jpg',
-    int quality = 80,
+    int quality = 85,
+    int dpi = 150,
     bool asZip = true,
+    bool deleteTempImagesAfterZip = false,
     List<int>? pages,
+    String? outputTitle,
+    int? currentUsedBytes,
+    void Function(double progress, String step)? onProgress,
   }) async {
+    if (!await file.exists()) {
+      throw ArgumentError('Input PDF file not found: ${file.path}');
+    }
+
     final bytes = await file.readAsBytes();
-    final doc = sf.PdfDocument(inputBytes: bytes);
+    if (bytes.isEmpty) {
+      throw const FormatException(
+        'Failed to parse PDF document: file is empty.',
+      );
+    }
+
+    final sf.PdfDocument doc;
+    try {
+      doc = sf.PdfDocument(inputBytes: bytes);
+    } catch (e) {
+      throw FormatException('Failed to parse PDF document: $e');
+    }
+
     final count = doc.pages.count;
-    doc.dispose();
+    if (count == 0) {
+      doc.dispose();
+      throw StateError('Cannot convert an empty PDF to images.');
+    }
 
-    final vaultDir = await getLocalVaultDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final selectedPages = (pages != null && pages.isNotEmpty)
+        ? pages.where((p) => p >= 1 && p <= count).toList()
+        : List.generate(count, (i) => i + 1);
+    if (selectedPages.isEmpty) {
+      doc.dispose();
+      throw ArgumentError('No valid page numbers selected for conversion.');
+    }
+
+    final normFormat = format.toLowerCase() == 'png' ? 'png' : 'jpg';
+    final estPerPage = max(2048, min(bytes.length ~/ max(1, count), 48 * 1024));
+    try {
+      await LocalStorageService.ensureQuotaForOperation(
+        estimatedBytes: selectedPages.length * estPerPage,
+        currentUsedBytes: currentUsedBytes,
+      );
+    } catch (_) {
+      doc.dispose();
+      rethrow;
+    }
+
+    final baseName = LocalStorageService.sanitizeFileName(
+      (outputTitle?.trim().isNotEmpty == true
+          ? outputTitle!.trim()
+          : file.path
+                .split(RegExp(r'[\\/]'))
+                .last
+                .replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '')),
+    );
+
     final imageFiles = <File>[];
-
+    final imageChecksums = <String, String>{};
+    final committedVaultFiles = <File>[];
     final archive = Archive();
-    final selectedPages = pages ?? List.generate(count, (i) => i + 1);
+    Directory? tempStagingDir;
+    bool succeeded = false;
+    int batchWrittenBytes = 0;
 
-    for (final pageNum in selectedPages) {
-      final imgFileName = 'page-$pageNum.$format';
-      final imgFile = File('${vaultDir.path}/$timestamp-$imgFileName');
+    try {
+      tempStagingDir = await LocalStorageService.stagingParentDirectory
+          .createTemp('vertex_pdf_to_img_');
+      final extractor = sf.PdfTextExtractor(doc);
 
-      // Create a valid image placeholder buffer with metadata
-      final markerBytes = Uint8List.fromList([
-        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
-        ...bytes.take(200),
-      ]);
-      await imgFile.writeAsBytes(markerBytes, flush: true);
-      imageFiles.add(imgFile);
+      for (int i = 0; i < selectedPages.length; i++) {
+        final pageNum = selectedPages[i];
+        onProgress?.call(
+          0.1 + (0.75 * ((i + 1) / selectedPages.length)),
+          'Rasterizing page $pageNum of ${selectedPages.length}...',
+        );
 
-      if (asZip) {
-        archive.addFile(ArchiveFile(imgFileName, markerBytes.length, markerBytes));
+        final pageImage = await OfflineImagePdfService.rasterizeSinglePage(
+          pdfBytes: Uint8List.fromList(bytes),
+          doc: doc,
+          pageNumber: pageNum,
+          dpi: dpi,
+          sharedExtractor: extractor,
+        );
+        final encodedBytes = OfflineImagePdfService.encodePageImage(
+          pageImage,
+          format: normFormat,
+          quality: quality,
+        );
+
+        final pageFileName = '${baseName}_page_$pageNum.$normFormat';
+        if (asZip) {
+          archive.addFile(
+            ArchiveFile(pageFileName, encodedBytes.length, encodedBytes),
+          );
+          if (!deleteTempImagesAfterZip) {
+            final stagedFile = File(
+              '${tempStagingDir.path}${Platform.pathSeparator}$pageFileName',
+            );
+            await stagedFile.writeAsBytes(encodedBytes, flush: true);
+            imageFiles.add(stagedFile);
+          }
+        } else {
+          final writeRes = await LocalStorageService.writeBytesToManagedVault(
+            targetFileName: pageFileName,
+            bytes: encodedBytes,
+            currentUsedBytes: currentUsedBytes != null
+                ? currentUsedBytes + batchWrittenBytes
+                : null,
+            sourceFileToPreserveCheck: file,
+          );
+          batchWrittenBytes += writeRes.fileSizeBytes;
+          committedVaultFiles.add(writeRes.file);
+          imageFiles.add(writeRes.file);
+          imageChecksums[writeRes.file.path] = writeRes.checksumSha256;
+        }
+      }
+
+      File? zipFile;
+      String? zipChecksum;
+      if (asZip && archive.isNotEmpty) {
+        onProgress?.call(0.92, 'Packaging ZIP archive...');
+        final zipEncoder = ZipEncoder();
+        final zipBytes = zipEncoder.encode(archive);
+        final zipWrite = await LocalStorageService.writeBytesToManagedVault(
+          targetFileName: '${baseName}_${normFormat.toUpperCase()}_Images.zip',
+          bytes: zipBytes,
+          currentUsedBytes: currentUsedBytes != null
+              ? currentUsedBytes + batchWrittenBytes
+              : null,
+          sourceFileToPreserveCheck: file,
+        );
+        batchWrittenBytes += zipWrite.fileSizeBytes;
+        committedVaultFiles.add(zipWrite.file);
+        zipFile = zipWrite.file;
+        zipChecksum = zipWrite.checksumSha256;
+      }
+
+      succeeded = true;
+      onProgress?.call(1.0, 'Conversion complete');
+
+      return PdfToJpgResult(
+        imageFiles: imageFiles,
+        zipFile: zipFile,
+        totalImages: selectedPages.length,
+        imageChecksums: imageChecksums,
+        zipChecksumSha256: zipChecksum,
+        stagingDirectoryPath: (asZip && !deleteTempImagesAfterZip)
+            ? tempStagingDir.path
+            : null,
+      );
+    } catch (_) {
+      for (final f in committedVaultFiles) {
+        try {
+          if (f.existsSync()) f.deleteSync();
+        } catch (_) {}
+      }
+      rethrow;
+    } finally {
+      doc.dispose();
+      final shouldDeleteTemp = !succeeded || !asZip || deleteTempImagesAfterZip;
+      if (shouldDeleteTemp &&
+          tempStagingDir != null &&
+          await tempStagingDir.exists()) {
+        try {
+          await tempStagingDir.delete(recursive: true);
+        } catch (_) {}
       }
     }
-
-    File? zipFile;
-    if (asZip && archive.isNotEmpty) {
-      final zipEncoder = ZipEncoder();
-      final zipBytes = zipEncoder.encode(archive);
-      zipFile = File('${vaultDir.path}/PDF_Images_$timestamp.zip');
-      await zipFile.writeAsBytes(zipBytes, flush: true);
-    }
-
-    return PdfToJpgResult(
-      imageFiles: imageFiles,
-      zipFile: zipFile,
-      totalImages: imageFiles.length,
-    );
   }
 
   /// 13. PDF TO PDF/A
@@ -2040,7 +2305,11 @@ class LocalPdfService {
       section.pageSettings.margins.all = 0;
 
       final page = section.pages.add();
-      page.graphics.drawPdfTemplate(template, const Offset(0, 0), sourcePage.size);
+      page.graphics.drawPdfTemplate(
+        template,
+        const Offset(0, 0),
+        sourcePage.size,
+      );
     }
 
     sourceDoc.dispose();
@@ -2123,10 +2392,14 @@ class LocalPdfService {
 
     for (int i = 0; i < count; i++) {
       final pageNum = i + 1;
-      final shouldRotate = selectedPages == null || selectedPages.isEmpty || selectedPages.contains(pageNum);
+      final shouldRotate =
+          selectedPages == null ||
+          selectedPages.isEmpty ||
+          selectedPages.contains(pageNum);
       if (!shouldRotate) continue;
 
-      final addDeg = perPageRotation != null && perPageRotation.containsKey(pageNum)
+      final addDeg =
+          perPageRotation != null && perPageRotation.containsKey(pageNum)
           ? perPageRotation[pageNum]!
           : defaultRotation;
 
@@ -2174,12 +2447,17 @@ class LocalPdfService {
     final doc = _loadPdf(bytes, fileName);
     final count = doc.pages.count;
 
-    final font = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, config.fontSize);
-    final brush = sf.PdfSolidBrush(sf.PdfColor(
-      (config.color.r * 255).round(),
-      (config.color.g * 255).round(),
-      (config.color.b * 255).round(),
-    ));
+    final font = sf.PdfStandardFont(
+      sf.PdfFontFamily.helvetica,
+      config.fontSize,
+    );
+    final brush = sf.PdfSolidBrush(
+      sf.PdfColor(
+        (config.color.r * 255).round(),
+        (config.color.g * 255).round(),
+        (config.color.b * 255).round(),
+      ),
+    );
 
     final targetPages = config.pages != null && config.pages!.isNotEmpty
         ? config.pages!
@@ -2288,7 +2566,9 @@ class LocalPdfService {
     sf.PdfBitmap? bitmap;
     if (config.isImage) {
       Uint8List? rawBytes = config.imageBytes;
-      if (rawBytes == null && config.imageFile != null && await config.imageFile!.exists()) {
+      if (rawBytes == null &&
+          config.imageFile != null &&
+          await config.imageFile!.exists()) {
         rawBytes = await config.imageFile!.readAsBytes();
       }
       if (rawBytes != null && rawBytes.isNotEmpty) {
@@ -2312,7 +2592,9 @@ class LocalPdfService {
         double elemH = 0.0;
 
         if (config.isImage && bitmap != null) {
-          final naturalAspect = bitmap.width > 0 ? (bitmap.height / bitmap.width) : 1.0;
+          final naturalAspect = bitmap.width > 0
+              ? (bitmap.height / bitmap.width)
+              : 1.0;
           if (config.width != null && config.width! > 0) {
             elemW = config.width! * config.scale;
             elemH = config.maintainAspectRatio
@@ -2328,9 +2610,15 @@ class LocalPdfService {
             config.fontSize * config.scale,
             style: sf.PdfFontStyle.bold,
           );
-          final textSize = font.measureString(config.text.isNotEmpty ? config.text : 'SAMPLE');
-          elemW = (config.width != null && config.width! > 0) ? config.width! : textSize.width;
-          elemH = (config.height != null && config.height! > 0) ? config.height! : textSize.height;
+          final textSize = font.measureString(
+            config.text.isNotEmpty ? config.text : 'SAMPLE',
+          );
+          elemW = (config.width != null && config.width! > 0)
+              ? config.width!
+              : textSize.width;
+          elemH = (config.height != null && config.height! > 0)
+              ? config.height!
+              : textSize.height;
         }
 
         // Calculate Position (custom points or preset alignment)
@@ -2341,7 +2629,10 @@ class LocalPdfService {
           elemY = config.y!;
         } else {
           const margin = 36.0;
-          final posKey = config.position.toLowerCase().replaceAll(RegExp(r'[\s\-_]'), '');
+          final posKey = config.position.toLowerCase().replaceAll(
+            RegExp(r'[\s\-_]'),
+            '',
+          );
           switch (posKey) {
             case 'topleft':
               elemX = margin;
@@ -2404,12 +2695,14 @@ class LocalPdfService {
             config.fontSize * config.scale,
             style: sf.PdfFontStyle.bold,
           );
-          final brush = sf.PdfSolidBrush(sf.PdfColor(
-            (config.color.r * 255).round(),
-            (config.color.g * 255).round(),
-            (config.color.b * 255).round(),
-            alpha,
-          ));
+          final brush = sf.PdfSolidBrush(
+            sf.PdfColor(
+              (config.color.r * 255).round(),
+              (config.color.g * 255).round(),
+              (config.color.b * 255).round(),
+              alpha,
+            ),
+          );
           g.drawString(
             config.text,
             font,
@@ -2467,7 +2760,9 @@ class LocalPdfService {
     final count = sourceDoc.pages.count;
 
     final outputDoc = sf.PdfDocument();
-    final targetPages = pages != null && pages.isNotEmpty ? pages.toSet() : <int>{};
+    final targetPages = pages != null && pages.isNotEmpty
+        ? pages.toSet()
+        : <int>{};
 
     for (int i = 0; i < count; i++) {
       final pageNum = i + 1;
@@ -2479,13 +2774,17 @@ class LocalPdfService {
       section.pageSettings.margins.all = 0;
 
       if (shouldCrop) {
-        final newWidth = sourcePage.size.width - cropConfig.left - cropConfig.right;
-        final newHeight = sourcePage.size.height - cropConfig.top - cropConfig.bottom;
+        final newWidth =
+            sourcePage.size.width - cropConfig.left - cropConfig.right;
+        final newHeight =
+            sourcePage.size.height - cropConfig.top - cropConfig.bottom;
 
         if (newWidth <= 10 || newHeight <= 10) {
           sourceDoc.dispose();
           outputDoc.dispose();
-          throw Exception('Invalid crop margins: resulting page dimensions (${newWidth.toStringAsFixed(1)} x ${newHeight.toStringAsFixed(1)}) are too small.');
+          throw Exception(
+            'Invalid crop margins: resulting page dimensions (${newWidth.toStringAsFixed(1)} x ${newHeight.toStringAsFixed(1)}) are too small.',
+          );
         }
 
         section.pageSettings.size = Size(newWidth, newHeight);
@@ -2498,7 +2797,11 @@ class LocalPdfService {
       } else {
         section.pageSettings.size = sourcePage.size;
         final newPage = section.pages.add();
-        newPage.graphics.drawPdfTemplate(template, const Offset(0, 0), sourcePage.size);
+        newPage.graphics.drawPdfTemplate(
+          template,
+          const Offset(0, 0),
+          sourcePage.size,
+        );
       }
     }
 
@@ -2545,10 +2848,11 @@ class LocalPdfService {
     bool flattenForms = false,
     bool sanitizeMetadata = false,
     File? overwriteTargetFile,
+    String? password,
   }) async {
     final fileName = file.path.split(RegExp(r'[\\/]')).last;
     final bytes = await file.readAsBytes();
-    final doc = _loadPdf(bytes, fileName);
+    final doc = _loadPdf(bytes, fileName, password: password);
 
     // 1. Page Operations: Rotations
     if (pageRotations != null && pageRotations.isNotEmpty) {
@@ -2574,7 +2878,8 @@ class LocalPdfService {
 
     // 2. Page Operations: Insert Blank Pages
     if (insertBlankPages != null && insertBlankPages.isNotEmpty) {
-      final sortedInserts = List<int>.from(insertBlankPages)..sort((a, b) => b.compareTo(a));
+      final sortedInserts = List<int>.from(insertBlankPages)
+        ..sort((a, b) => b.compareTo(a));
       for (final insertIndex in sortedInserts) {
         if (insertIndex >= 0 && insertIndex <= doc.pages.count) {
           doc.pages.insert(insertIndex, sf.PdfPageSize.a4);
@@ -2584,7 +2889,8 @@ class LocalPdfService {
 
     // 3. Page Operations: Delete Pages
     if (deletePages != null && deletePages.isNotEmpty) {
-      final sortedDeletes = List<int>.from(deletePages)..sort((a, b) => b.compareTo(a));
+      final sortedDeletes = List<int>.from(deletePages)
+        ..sort((a, b) => b.compareTo(a));
       if (doc.pages.count - sortedDeletes.length >= 1) {
         for (final p in sortedDeletes) {
           if (p >= 1 && p <= doc.pages.count) {
@@ -2597,7 +2903,9 @@ class LocalPdfService {
     final count = doc.pages.count;
 
     // 4. Form Field Values (existing AcroForms)
-    if (formValues != null && formValues.isNotEmpty && doc.form.fields.count > 0) {
+    if (formValues != null &&
+        formValues.isNotEmpty &&
+        doc.form.fields.count > 0) {
       for (int i = 0; i < doc.form.fields.count; i++) {
         final f = doc.form.fields[i];
         final name = f.name;
@@ -2637,26 +2945,44 @@ class LocalPdfService {
 
       switch (elem.type) {
         case PdfEditElementType.text:
+          if (elem.fillColor != null && elem.fillColor!.a > 0) {
+            final fRed = (elem.fillColor!.r * 255).round();
+            final fGreen = (elem.fillColor!.g * 255).round();
+            final fBlue = (elem.fillColor!.b * 255).round();
+            final fAlpha = (elem.fillColor!.a * 255).round().clamp(0, 255);
+            g.drawRectangle(
+              brush: sf.PdfSolidBrush(sf.PdfColor(fRed, fGreen, fBlue, fAlpha)),
+              bounds: bounds,
+            );
+          }
           if (elem.text != null && elem.text!.isNotEmpty) {
-            sf.PdfFontStyle style = sf.PdfFontStyle.regular;
-            if (elem.isBold) {
-              style = sf.PdfFontStyle.bold;
-            } else if (elem.isItalic) {
-              style = sf.PdfFontStyle.italic;
-            }
+            final styles = <sf.PdfFontStyle>[
+              if (elem.isBold) sf.PdfFontStyle.bold,
+              if (elem.isItalic) sf.PdfFontStyle.italic,
+              if (elem.isUnderline) sf.PdfFontStyle.underline,
+            ];
+            final sfFamily = switch (elem.fontFamily) {
+              'Times Roman' => sf.PdfFontFamily.timesRoman,
+              'Courier' => sf.PdfFontFamily.courier,
+              _ => sf.PdfFontFamily.helvetica,
+            };
 
             final font = sf.PdfStandardFont(
-              sf.PdfFontFamily.helvetica,
+              sfFamily,
               elem.fontSize ?? 14,
-              style: style,
+              multiStyle: styles.isNotEmpty ? styles : null,
             );
-            final brush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, alpha));
+            final brush = sf.PdfSolidBrush(
+              sf.PdfColor(red, green, blue, alpha),
+            );
 
             sf.PdfTextAlignment sfAlign = sf.PdfTextAlignment.left;
             if (elem.textAlign == TextAlign.center) {
               sfAlign = sf.PdfTextAlignment.center;
             } else if (elem.textAlign == TextAlign.right) {
               sfAlign = sf.PdfTextAlignment.right;
+            } else if (elem.textAlign == TextAlign.justify) {
+              sfAlign = sf.PdfTextAlignment.justify;
             }
 
             g.drawString(
@@ -2676,38 +3002,37 @@ class LocalPdfService {
             elem.fontSize ?? 12,
             style: sf.PdfFontStyle.underline,
           );
-          final linkBrush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, alpha));
-          g.drawString(
-            linkText,
-            linkFont,
-            brush: linkBrush,
-            bounds: bounds,
+          final linkBrush = sf.PdfSolidBrush(
+            sf.PdfColor(red, green, blue, alpha),
           );
+          g.drawString(linkText, linkFont, brush: linkBrush, bounds: bounds);
           if (elem.url != null && elem.url!.isNotEmpty) {
-            final uriAnno = sf.PdfUriAnnotation(
-              bounds: bounds,
-              uri: elem.url!,
-            );
+            final uriAnno = sf.PdfUriAnnotation(bounds: bounds, uri: elem.url!);
             page.annotations.add(uriAnno);
           }
           break;
 
         case PdfEditElementType.formTextField:
-          final fieldName = elem.fieldName ?? 'Field_${DateTime.now().microsecondsSinceEpoch}';
+          final fieldName =
+              elem.fieldName ??
+              'Field_${DateTime.now().microsecondsSinceEpoch}';
           final tf = sf.PdfTextBoxField(page, fieldName, bounds);
           tf.text = elem.text ?? '';
           doc.form.fields.add(tf);
           break;
 
         case PdfEditElementType.formCheckbox:
-          final cbName = elem.fieldName ?? 'Check_${DateTime.now().microsecondsSinceEpoch}';
+          final cbName =
+              elem.fieldName ??
+              'Check_${DateTime.now().microsecondsSinceEpoch}';
           final cb = sf.PdfCheckBoxField(page, cbName, bounds);
           cb.isChecked = elem.isChecked;
           doc.form.fields.add(cb);
           break;
 
         case PdfEditElementType.formDropdown:
-          final ddName = elem.fieldName ?? 'Drop_${DateTime.now().microsecondsSinceEpoch}';
+          final ddName =
+              elem.fieldName ?? 'Drop_${DateTime.now().microsecondsSinceEpoch}';
           final dd = sf.PdfComboBoxField(page, ddName, bounds);
           final opts = elem.options ?? ['Option 1', 'Option 2', 'Option 3'];
           for (final opt in opts) {
@@ -2718,15 +3043,17 @@ class LocalPdfService {
           break;
 
         case PdfEditElementType.highlight:
-          final hBrush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, (alpha * 0.35).round()));
-          g.drawRectangle(
-            brush: hBrush,
-            bounds: bounds,
+          final hBrush = sf.PdfSolidBrush(
+            sf.PdfColor(red, green, blue, (alpha * 0.35).round()),
           );
+          g.drawRectangle(brush: hBrush, bounds: bounds);
           break;
 
         case PdfEditElementType.underline:
-          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          final pen = sf.PdfPen(
+            sf.PdfColor(red, green, blue, alpha),
+            width: elem.strokeWidth,
+          );
           g.drawLine(
             pen,
             Offset(bounds.left, bounds.bottom),
@@ -2735,7 +3062,10 @@ class LocalPdfService {
           break;
 
         case PdfEditElementType.strikethrough:
-          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          final pen = sf.PdfPen(
+            sf.PdfColor(red, green, blue, alpha),
+            width: elem.strokeWidth,
+          );
           final midY = bounds.top + bounds.height / 2;
           g.drawLine(
             pen,
@@ -2746,18 +3076,12 @@ class LocalPdfService {
 
         case PdfEditElementType.whiteout:
           final wBrush = sf.PdfSolidBrush(sf.PdfColor(255, 255, 255, 255));
-          g.drawRectangle(
-            brush: wBrush,
-            bounds: bounds,
-          );
+          g.drawRectangle(brush: wBrush, bounds: bounds);
           break;
 
         case PdfEditElementType.redaction:
           final rBrush = sf.PdfSolidBrush(sf.PdfColor(0, 0, 0, 255));
-          g.drawRectangle(
-            brush: rBrush,
-            bounds: bounds,
-          );
+          g.drawRectangle(brush: rBrush, bounds: bounds);
           break;
 
         case PdfEditElementType.stickyNote:
@@ -2771,43 +3095,57 @@ class LocalPdfService {
               elem.text!,
               noteFont,
               brush: textBrush,
-              bounds: Rect.fromLTWH(bounds.left + 4, bounds.top + 4, bounds.width - 8, bounds.height - 8),
+              bounds: Rect.fromLTWH(
+                bounds.left + 4,
+                bounds.top + 4,
+                bounds.width - 8,
+                bounds.height - 8,
+              ),
             );
           }
           break;
 
         case PdfEditElementType.rectangle:
-          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          final pen = sf.PdfPen(
+            sf.PdfColor(red, green, blue, alpha),
+            width: elem.strokeWidth,
+          );
           sf.PdfBrush? fillBrush;
           if (elem.fillColor != null) {
             final fRed = (elem.fillColor!.r * 255).round();
             final fGreen = (elem.fillColor!.g * 255).round();
             final fBlue = (elem.fillColor!.b * 255).round();
             final fAlpha = (elem.fillColor!.a * 255).round();
-            fillBrush = sf.PdfSolidBrush(sf.PdfColor(fRed, fGreen, fBlue, fAlpha));
+            fillBrush = sf.PdfSolidBrush(
+              sf.PdfColor(fRed, fGreen, fBlue, fAlpha),
+            );
           }
-          g.drawRectangle(
-            pen: pen,
-            brush: fillBrush,
-            bounds: bounds,
-          );
+          g.drawRectangle(pen: pen, brush: fillBrush, bounds: bounds);
           break;
 
         case PdfEditElementType.circle:
-          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          final pen = sf.PdfPen(
+            sf.PdfColor(red, green, blue, alpha),
+            width: elem.strokeWidth,
+          );
           sf.PdfBrush? fillBrush;
           if (elem.fillColor != null) {
             final fRed = (elem.fillColor!.r * 255).round();
             final fGreen = (elem.fillColor!.g * 255).round();
             final fBlue = (elem.fillColor!.b * 255).round();
             final fAlpha = (elem.fillColor!.a * 255).round();
-            fillBrush = sf.PdfSolidBrush(sf.PdfColor(fRed, fGreen, fBlue, fAlpha));
+            fillBrush = sf.PdfSolidBrush(
+              sf.PdfColor(fRed, fGreen, fBlue, fAlpha),
+            );
           }
           g.drawEllipse(bounds, pen: pen, brush: fillBrush);
           break;
 
         case PdfEditElementType.arrow:
-          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+          final pen = sf.PdfPen(
+            sf.PdfColor(red, green, blue, alpha),
+            width: elem.strokeWidth,
+          );
           final brush = sf.PdfSolidBrush(sf.PdfColor(red, green, blue, alpha));
           final start = bounds.topLeft;
           final end = bounds.bottomRight;
@@ -2828,17 +3166,19 @@ class LocalPdfService {
           break;
 
         case PdfEditElementType.line:
-          final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
-          g.drawLine(
-            pen,
-            bounds.topLeft,
-            bounds.bottomRight,
+          final pen = sf.PdfPen(
+            sf.PdfColor(red, green, blue, alpha),
+            width: elem.strokeWidth,
           );
+          g.drawLine(pen, bounds.topLeft, bounds.bottomRight);
           break;
 
         case PdfEditElementType.drawing:
           if (elem.points != null && elem.points!.length > 1) {
-            final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+            final pen = sf.PdfPen(
+              sf.PdfColor(red, green, blue, alpha),
+              width: elem.strokeWidth,
+            );
             for (int i = 0; i < elem.points!.length - 1; i++) {
               g.drawLine(pen, elem.points![i], elem.points![i + 1]);
             }
@@ -2847,15 +3187,32 @@ class LocalPdfService {
 
         case PdfEditElementType.signature:
         case PdfEditElementType.image:
+          final rotDeg = ((elem.rotation % 360) + 360) % 360;
           if (elem.imageFile != null && await elem.imageFile!.exists()) {
             final imgBytes = await elem.imageFile!.readAsBytes();
             final sf.PdfBitmap bmp = sf.PdfBitmap(imgBytes);
-            g.drawImage(
-              bmp,
-              bounds,
-            );
+            if (rotDeg != 0) {
+              g.save();
+              g.translateTransform(bounds.center.dx, bounds.center.dy);
+              g.rotateTransform(rotDeg);
+              g.drawImage(
+                bmp,
+                Rect.fromLTWH(
+                  -bounds.width / 2,
+                  -bounds.height / 2,
+                  bounds.width,
+                  bounds.height,
+                ),
+              );
+              g.restore();
+            } else {
+              g.drawImage(bmp, bounds);
+            }
           } else if (elem.points != null && elem.points!.length > 1) {
-            final pen = sf.PdfPen(sf.PdfColor(red, green, blue, alpha), width: elem.strokeWidth);
+            final pen = sf.PdfPen(
+              sf.PdfColor(red, green, blue, alpha),
+              width: elem.strokeWidth,
+            );
             for (int i = 0; i < elem.points!.length - 1; i++) {
               g.drawLine(pen, elem.points![i], elem.points![i + 1]);
             }
@@ -2867,7 +3224,12 @@ class LocalPdfService {
               '✓ Certified Digital Signature • ${elem.signerName ?? "JM Doxs User"}',
               certFont,
               brush: certBrush,
-              bounds: Rect.fromLTWH(bounds.left, bounds.bottom + 2, bounds.width, 10),
+              bounds: Rect.fromLTWH(
+                bounds.left,
+                bounds.bottom + 2,
+                bounds.width,
+                10,
+              ),
             );
           }
           break;
@@ -2892,7 +3254,12 @@ class LocalPdfService {
 
     var finalBytes = Uint8List.fromList(savedBytes);
     final redactionTexts = elements
-        .where((e) => e.type == PdfEditElementType.redaction && e.text != null && e.text!.trim().isNotEmpty)
+        .where(
+          (e) =>
+              e.type == PdfEditElementType.redaction &&
+              e.text != null &&
+              e.text!.trim().isNotEmpty,
+        )
         .map((e) => e.text!.trim())
         .toSet();
 
@@ -2973,59 +3340,66 @@ class LocalPdfService {
         final isReadOnly = f.readOnly;
 
         if (f is sf.PdfTextBoxField) {
-          fields.add(PdfFormFieldModel(
-            name: name,
-            type: PdfFormFieldType.text,
-            value: f.text,
-            isReadOnly: isReadOnly,
-          ));
+          fields.add(
+            PdfFormFieldModel(
+              name: name,
+              type: PdfFormFieldType.text,
+              value: f.text,
+              isReadOnly: isReadOnly,
+            ),
+          );
         } else if (f is sf.PdfCheckBoxField) {
-          fields.add(PdfFormFieldModel(
-            name: name,
-            type: PdfFormFieldType.checkbox,
-            value: f.isChecked,
-            isReadOnly: isReadOnly,
-          ));
+          fields.add(
+            PdfFormFieldModel(
+              name: name,
+              type: PdfFormFieldType.checkbox,
+              value: f.isChecked,
+              isReadOnly: isReadOnly,
+            ),
+          );
         } else if (f is sf.PdfComboBoxField) {
           final options = <String>[];
           for (int j = 0; j < f.items.count; j++) {
             options.add(f.items[j].text);
           }
-          fields.add(PdfFormFieldModel(
-            name: name,
-            type: PdfFormFieldType.dropdown,
-            value: f.selectedValue,
-            options: options,
-            isReadOnly: isReadOnly,
-          ));
+          fields.add(
+            PdfFormFieldModel(
+              name: name,
+              type: PdfFormFieldType.dropdown,
+              value: f.selectedValue,
+              options: options,
+              isReadOnly: isReadOnly,
+            ),
+          );
         } else if (f is sf.PdfRadioButtonListField) {
           final options = <String>[];
           for (int j = 0; j < f.items.count; j++) {
             options.add(f.items[j].value);
           }
-          fields.add(PdfFormFieldModel(
-            name: name,
-            type: PdfFormFieldType.radio,
-            value: f.selectedValue,
-            options: options,
-            isReadOnly: isReadOnly,
-          ));
+          fields.add(
+            PdfFormFieldModel(
+              name: name,
+              type: PdfFormFieldType.radio,
+              value: f.selectedValue,
+              options: options,
+              isReadOnly: isReadOnly,
+            ),
+          );
         } else {
-          fields.add(PdfFormFieldModel(
-            name: name,
-            type: PdfFormFieldType.unknown,
-            value: '',
-            isReadOnly: isReadOnly,
-          ));
+          fields.add(
+            PdfFormFieldModel(
+              name: name,
+              type: PdfFormFieldType.unknown,
+              value: '',
+              isReadOnly: isReadOnly,
+            ),
+          );
         }
       }
     }
 
     doc.dispose();
-    return PdfFormInspectResult(
-      totalFields: fields.length,
-      fields: fields,
-    );
+    return PdfFormInspectResult(totalFields: fields.length, fields: fields);
   }
 
   /// TOOL 6b: FILL PDF FORM
@@ -3121,7 +3495,8 @@ class LocalPdfService {
     final targetPage = doc.pages[targetPageIndex];
 
     if (signature.type == 'digital') {
-      if (signature.certificateBytes == null || signature.certificateBytes!.isEmpty) {
+      if (signature.certificateBytes == null ||
+          signature.certificateBytes!.isEmpty) {
         doc.dispose();
         throw Exception(
           'A valid PKCS#12 (.pfx / .p12) certificate file is required for cryptographic digital signing.',
@@ -3129,10 +3504,15 @@ class LocalPdfService {
       }
       sf.PdfCertificate cert;
       try {
-        cert = sf.PdfCertificate(signature.certificateBytes!, signature.certificatePassword ?? '');
+        cert = sf.PdfCertificate(
+          signature.certificateBytes!,
+          signature.certificatePassword ?? '',
+        );
       } catch (e) {
         doc.dispose();
-        throw Exception('Invalid PKCS#12 certificate or incorrect password: ${e.toString()}');
+        throw Exception(
+          'Invalid PKCS#12 certificate or incorrect password: ${e.toString()}',
+        );
       }
 
       final now = DateTime.now();
@@ -3149,7 +3529,12 @@ class LocalPdfService {
         );
       }
 
-      final sigBounds = Rect.fromLTWH(signature.x, signature.y, signature.width, signature.height);
+      final sigBounds = Rect.fromLTWH(
+        signature.x,
+        signature.y,
+        signature.width,
+        signature.height,
+      );
       final sigField = sf.PdfSignatureField(
         targetPage,
         'Signature_${DateTime.now().millisecondsSinceEpoch}',
@@ -3171,7 +3556,8 @@ class LocalPdfService {
       final targetPageIndices = <int>[];
       if (signature.applyToAllPages) {
         targetPageIndices.addAll(List.generate(count, (i) => i));
-      } else if (signature.targetPages != null && signature.targetPages!.isNotEmpty) {
+      } else if (signature.targetPages != null &&
+          signature.targetPages!.isNotEmpty) {
         for (final p in signature.targetPages!) {
           if (p >= 1 && p <= count) targetPageIndices.add(p - 1);
         }
@@ -3181,7 +3567,8 @@ class LocalPdfService {
 
       for (final pIdx in targetPageIndices) {
         final target = doc.pages[pIdx];
-        if (signature.signatureBytes != null && signature.signatureBytes!.isNotEmpty) {
+        if (signature.signatureBytes != null &&
+            signature.signatureBytes!.isNotEmpty) {
           final image = sf.PdfBitmap(signature.signatureBytes!);
           target.graphics.save();
           final normalizedRotation = (signature.rotation % 360 + 360) % 360;
@@ -3192,19 +3579,34 @@ class LocalPdfService {
             target.graphics.rotateTransform(normalizedRotation);
             target.graphics.drawImage(
               image,
-              Rect.fromLTWH(-signature.width / 2, -signature.height / 2, signature.width, signature.height),
+              Rect.fromLTWH(
+                -signature.width / 2,
+                -signature.height / 2,
+                signature.width,
+                signature.height,
+              ),
             );
           } else {
             target.graphics.drawImage(
               image,
-              Rect.fromLTWH(signature.x, signature.y, signature.width, signature.height),
+              Rect.fromLTWH(
+                signature.x,
+                signature.y,
+                signature.width,
+                signature.height,
+              ),
             );
           }
           target.graphics.restore();
         }
 
-        if (signature.initials != null && signature.initials!.trim().isNotEmpty) {
-          final initialsFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 12, style: sf.PdfFontStyle.bold);
+        if (signature.initials != null &&
+            signature.initials!.trim().isNotEmpty) {
+          final initialsFont = sf.PdfStandardFont(
+            sf.PdfFontFamily.helvetica,
+            12,
+            style: sf.PdfFontStyle.bold,
+          );
           final initialsX = signature.x + signature.width + 8;
           final initialsY = signature.y + (signature.height / 2) - 6;
           target.graphics.drawString(
@@ -3298,7 +3700,12 @@ class LocalPdfService {
           g.rotateTransform(normalizedRotation);
           g.drawImage(
             bitmap,
-            Rect.fromLTWH(-img.width / 2, -img.height / 2, img.width, img.height),
+            Rect.fromLTWH(
+              -img.width / 2,
+              -img.height / 2,
+              img.width,
+              img.height,
+            ),
           );
         } else {
           g.drawImage(
@@ -3405,7 +3812,11 @@ class LocalPdfService {
             break;
 
           case ShapeType.line:
-            g.drawLine(pen, Offset(shape.x, shape.y), Offset(shape.x + shape.width, shape.y + shape.height));
+            g.drawLine(
+              pen,
+              Offset(shape.x, shape.y),
+              Offset(shape.x + shape.width, shape.y + shape.height),
+            );
             break;
 
           case ShapeType.arrow:
@@ -3428,7 +3839,8 @@ class LocalPdfService {
             );
 
             // Draw filled arrow head polygon
-            final headBrush = brush ?? sf.PdfSolidBrush(sf.PdfColor(red, green, blue));
+            final headBrush =
+                brush ?? sf.PdfSolidBrush(sf.PdfColor(red, green, blue));
             g.drawPolygon([end, p1, p2], pen: pen, brush: headBrush);
             break;
         }
@@ -3498,8 +3910,10 @@ class LocalPdfService {
         if (streamIdx == -1) break;
 
         int dataStart = streamIdx + 6;
-        if (dataStart < copyBytes.length && copyBytes[dataStart] == 13) dataStart++;
-        if (dataStart < copyBytes.length && copyBytes[dataStart] == 10) dataStart++;
+        if (dataStart < copyBytes.length && copyBytes[dataStart] == 13)
+          dataStart++;
+        if (dataStart < copyBytes.length && copyBytes[dataStart] == 10)
+          dataStart++;
 
         final endIdx = str.indexOf('endstream', dataStart);
         if (endIdx == -1) break;
@@ -3603,7 +4017,10 @@ class LocalPdfService {
 
     // 4. Content Stream Purge: Permanently wipe any matched query characters from stream
     if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-      savedBytes = purgeTextFromPdfBytes(Uint8List.fromList(savedBytes), searchQuery);
+      savedBytes = purgeTextFromPdfBytes(
+        Uint8List.fromList(savedBytes),
+        searchQuery,
+      );
     }
 
     final vaultDir = await getLocalVaultDirectory();
@@ -3669,10 +4086,14 @@ class LocalPdfService {
       String textB = '';
 
       if (i < countA) {
-        textA = extractorA.extractText(startPageIndex: i, endPageIndex: i).trim();
+        textA = extractorA
+            .extractText(startPageIndex: i, endPageIndex: i)
+            .trim();
       }
       if (i < countB) {
-        textB = extractorB.extractText(startPageIndex: i, endPageIndex: i).trim();
+        textB = extractorB
+            .extractText(startPageIndex: i, endPageIndex: i)
+            .trim();
       }
 
       final wordsA = textA
@@ -3718,14 +4139,18 @@ class LocalPdfService {
     docA.dispose();
     docB.dispose();
 
-    final isIdentical = (countA == countB && totalAdditions == 0 && totalDeletions == 0);
+    final isIdentical =
+        (countA == countB && totalAdditions == 0 && totalDeletions == 0);
     double similarity = 100.0;
     if (!isIdentical) {
       if (totalWordsAll == 0) {
         similarity = countA == countB ? 100.0 : 0.0;
       } else {
         final diffCount = totalAdditions + totalDeletions;
-        similarity = ((1.0 - (diffCount / totalWordsAll)) * 100).clamp(0.0, 99.9);
+        similarity = ((1.0 - (diffCount / totalWordsAll)) * 100).clamp(
+          0.0,
+          99.9,
+        );
       }
     }
 
@@ -3756,8 +4181,16 @@ class LocalPdfService {
     reportDoc.pageSettings.margins.all = 36;
     final page = reportDoc.pages.add();
 
-    final titleFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 18, style: sf.PdfFontStyle.bold);
-    final headerFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 12, style: sf.PdfFontStyle.bold);
+    final titleFont = sf.PdfStandardFont(
+      sf.PdfFontFamily.helvetica,
+      18,
+      style: sf.PdfFontStyle.bold,
+    );
+    final headerFont = sf.PdfStandardFont(
+      sf.PdfFontFamily.helvetica,
+      12,
+      style: sf.PdfFontStyle.bold,
+    );
     final normalFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 10);
 
     final primaryBrush = sf.PdfSolidBrush(sf.PdfColor(84, 37, 232));
@@ -3823,7 +4256,9 @@ class LocalPdfService {
         break;
       }
       final status = p.hasDifferences ? 'DIFF DETECTED' : 'IDENTICAL';
-      final ocrNotice = (p.isScannedA || p.isScannedB) ? ' [Scanned Page - OCR Recommended]' : '';
+      final ocrNotice = (p.isScannedA || p.isScannedB)
+          ? ' [Scanned Page - OCR Recommended]'
+          : '';
       page.graphics.drawString(
         'Page ${p.pageNumber}: $status (A: ${p.docAWordCount}w, B: ${p.docBWordCount}w)$ocrNotice',
         normalFont,
@@ -3881,7 +4316,9 @@ class LocalPdfService {
     final count = doc.pages.count;
     final extractor = sf.PdfTextExtractor(doc);
 
-    final title = outputTitle ?? file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
+    final title =
+        outputTitle ??
+        file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
     final paragraphsXml = StringBuffer();
     final plainTextBuffer = StringBuffer();
     plainTextBuffer.writeln(title);
@@ -3897,8 +4334,12 @@ class LocalPdfService {
     paragraphCount++;
 
     for (int i = 0; i < count; i++) {
-      final pageText = extractor.extractText(startPageIndex: i, endPageIndex: i).trim();
-      final isScanned = pageText.isEmpty || (pageText.length < 15 && pageText.contains('SCAN'));
+      final pageText = extractor
+          .extractText(startPageIndex: i, endPageIndex: i)
+          .trim();
+      final isScanned =
+          pageText.isEmpty ||
+          (pageText.length < 15 && pageText.contains('SCAN'));
       if (isScanned) {
         paragraphsXml.write(
           '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr>'
@@ -3918,7 +4359,11 @@ class LocalPdfService {
       );
       paragraphCount++;
 
-      final lines = pageText.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+      final lines = pageText
+          .split('\n')
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty)
+          .toList();
       final tableRows = <List<String>>[];
 
       void flushTable() {
@@ -3957,11 +4402,23 @@ class LocalPdfService {
       for (final line in lines) {
         List<String> cells = [];
         if (line.contains('\t')) {
-          cells = line.split('\t').map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
+          cells = line
+              .split('\t')
+              .map((c) => c.trim())
+              .where((c) => c.isNotEmpty)
+              .toList();
         } else if (line.contains('|')) {
-          cells = line.split('|').map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
+          cells = line
+              .split('|')
+              .map((c) => c.trim())
+              .where((c) => c.isNotEmpty)
+              .toList();
         } else if (line.contains(RegExp(r'\s{2,}'))) {
-          cells = line.split(RegExp(r'\s{2,}')).map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
+          cells = line
+              .split(RegExp(r'\s{2,}'))
+              .map((c) => c.trim())
+              .where((c) => c.isNotEmpty)
+              .toList();
         }
 
         if (cells.length >= 2) {
@@ -3971,7 +4428,9 @@ class LocalPdfService {
 
         flushTable();
 
-        final isHeading = line.length < 60 && (line.endsWith(':') || RegExp(r'^[0-9]+\.').hasMatch(line));
+        final isHeading =
+            line.length < 60 &&
+            (line.endsWith(':') || RegExp(r'^[0-9]+\.').hasMatch(line));
         if (isHeading) {
           paragraphsXml.write(
             '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr>'
@@ -3995,7 +4454,8 @@ class LocalPdfService {
     final archive = Archive();
 
     // 1. [Content_Types].xml
-    const contentTypesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    const contentTypesXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
         '<Default Extension="xml" ContentType="application/xml"/>'
@@ -4003,30 +4463,45 @@ class LocalPdfService {
         '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
         '</Types>';
     final contentTypesBytes = utf8.encode(contentTypesXml);
-    archive.addFile(ArchiveFile('[Content_Types].xml', contentTypesBytes.length, contentTypesBytes));
+    archive.addFile(
+      ArchiveFile(
+        '[Content_Types].xml',
+        contentTypesBytes.length,
+        contentTypesBytes,
+      ),
+    );
 
     // 2. _rels/.rels
-    const rootRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    const rootRelsXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
         '</Relationships>';
     final rootRelsBytes = utf8.encode(rootRelsXml);
-    archive.addFile(ArchiveFile('_rels/.rels', rootRelsBytes.length, rootRelsBytes));
+    archive.addFile(
+      ArchiveFile('_rels/.rels', rootRelsBytes.length, rootRelsBytes),
+    );
 
     // 3. word/document.xml
-    final docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    final docXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
         '<w:body>$paragraphsXml<w:sectPr/></w:body></w:document>';
     final docXmlBytes = utf8.encode(docXml);
-    archive.addFile(ArchiveFile('word/document.xml', docXmlBytes.length, docXmlBytes));
+    archive.addFile(
+      ArchiveFile('word/document.xml', docXmlBytes.length, docXmlBytes),
+    );
 
     // 4. word/styles.xml
-    const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    const stylesXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
         '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults>'
         '</w:styles>';
     final stylesBytes = utf8.encode(stylesXml);
-    archive.addFile(ArchiveFile('word/styles.xml', stylesBytes.length, stylesBytes));
+    archive.addFile(
+      ArchiveFile('word/styles.xml', stylesBytes.length, stylesBytes),
+    );
 
     final zipBytes = ZipEncoder().encode(archive);
     final vaultDir = await getLocalVaultDirectory();
@@ -4067,21 +4542,32 @@ class LocalPdfService {
     final count = doc.pages.count;
     final extractor = sf.PdfTextExtractor(doc);
 
-    final title = outputTitle ?? file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
+    final title =
+        outputTitle ??
+        file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
     final sheetDataXml = StringBuffer();
     int rowIndex = 1;
 
     for (int i = 0; i < count; i++) {
-      final pageText = extractor.extractText(startPageIndex: i, endPageIndex: i).trim();
+      final pageText = extractor
+          .extractText(startPageIndex: i, endPageIndex: i)
+          .trim();
       if (pageText.isEmpty) continue;
 
-      final lines = pageText.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty);
+      final lines = pageText
+          .split('\n')
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty);
       for (final line in lines) {
         List<String> cells;
         if (line.contains('\t')) {
           cells = line.split('\t');
         } else if (line.contains('|')) {
-          cells = line.split('|').map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
+          cells = line
+              .split('|')
+              .map((c) => c.trim())
+              .where((c) => c.isNotEmpty)
+              .toList();
         } else if (line.contains(RegExp(r'\s{2,}'))) {
           cells = line.split(RegExp(r'\s{2,}'));
         } else {
@@ -4107,40 +4593,75 @@ class LocalPdfService {
     final archive = Archive();
 
     // 1. [Content_Types].xml
-    const contentTypesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    const contentTypesXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
         '<Default Extension="xml" ContentType="application/xml"/>'
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
         '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
         '</Types>';
-    archive.addFile(ArchiveFile('[Content_Types].xml', contentTypesXml.length, Uint8List.fromList(contentTypesXml.codeUnits)));
+    archive.addFile(
+      ArchiveFile(
+        '[Content_Types].xml',
+        contentTypesXml.length,
+        Uint8List.fromList(contentTypesXml.codeUnits),
+      ),
+    );
 
     // 2. _rels/.rels
-    const rootRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    const rootRelsXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
         '</Relationships>';
-    archive.addFile(ArchiveFile('_rels/.rels', rootRelsXml.length, Uint8List.fromList(rootRelsXml.codeUnits)));
+    archive.addFile(
+      ArchiveFile(
+        '_rels/.rels',
+        rootRelsXml.length,
+        Uint8List.fromList(rootRelsXml.codeUnits),
+      ),
+    );
 
     // 3. xl/_rels/workbook.xml.rels
-    const wbRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    const wbRelsXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
         '</Relationships>';
-    archive.addFile(ArchiveFile('xl/_rels/workbook.xml.rels', wbRelsXml.length, Uint8List.fromList(wbRelsXml.codeUnits)));
+    archive.addFile(
+      ArchiveFile(
+        'xl/_rels/workbook.xml.rels',
+        wbRelsXml.length,
+        Uint8List.fromList(wbRelsXml.codeUnits),
+      ),
+    );
 
     // 4. xl/workbook.xml
-    const wbXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    const wbXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>';
-    archive.addFile(ArchiveFile('xl/workbook.xml', wbXml.length, Uint8List.fromList(wbXml.codeUnits)));
+    archive.addFile(
+      ArchiveFile(
+        'xl/workbook.xml',
+        wbXml.length,
+        Uint8List.fromList(wbXml.codeUnits),
+      ),
+    );
 
     // 5. xl/worksheets/sheet1.xml
-    final wsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    final wsXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         '<sheetData>$sheetDataXml</sheetData></worksheet>';
-    archive.addFile(ArchiveFile('xl/worksheets/sheet1.xml', wsXml.length, Uint8List.fromList(wsXml.codeUnits)));
+    archive.addFile(
+      ArchiveFile(
+        'xl/worksheets/sheet1.xml',
+        wsXml.length,
+        Uint8List.fromList(wsXml.codeUnits),
+      ),
+    );
 
     final zipBytes = ZipEncoder().encode(archive);
     final vaultDir = await getLocalVaultDirectory();
@@ -4152,7 +4673,8 @@ class LocalPdfService {
       id: 'local-xlsx-$timestamp',
       title: title,
       fileName: '$title.xlsx',
-      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      mimeType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       fileSizeBytes: zipBytes.length,
       storagePath: outputFile.path,
       createdAt: DateTime.now(),
@@ -4180,7 +4702,9 @@ class LocalPdfService {
     final count = doc.pages.count;
     final extractor = sf.PdfTextExtractor(doc);
 
-    final title = outputTitle ?? file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
+    final title =
+        outputTitle ??
+        file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
     final archive = Archive();
 
     final sheetTypesXml = StringBuffer();
@@ -4189,11 +4713,19 @@ class LocalPdfService {
 
     for (int i = 0; i < count; i++) {
       final slideNum = i + 1;
-      final pageText = extractor.extractText(startPageIndex: i, endPageIndex: i).trim();
-      final lines = pageText.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+      final pageText = extractor
+          .extractText(startPageIndex: i, endPageIndex: i)
+          .trim();
+      final lines = pageText
+          .split('\n')
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty)
+          .toList();
 
       final slideTitle = lines.isNotEmpty ? lines.first : 'Slide $slideNum';
-      final bullets = lines.length > 1 ? lines.sublist(1, lines.length.clamp(1, 8)) : <String>[];
+      final bullets = lines.length > 1
+          ? lines.sublist(1, lines.length.clamp(1, 8))
+          : <String>[];
 
       sheetTypesXml.write(
         '<Override PartName="/ppt/slides/slide$slideNum.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>',
@@ -4214,7 +4746,8 @@ class LocalPdfService {
         );
       }
 
-      final slideXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      final slideXml =
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">'
           '<p:cSld><p:spTree>'
           '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
@@ -4231,40 +4764,72 @@ class LocalPdfService {
 
       final slideXmlBytes = utf8.encode(slideXml);
       archive.addFile(
-        ArchiveFile('ppt/slides/slide$slideNum.xml', slideXmlBytes.length, slideXmlBytes),
+        ArchiveFile(
+          'ppt/slides/slide$slideNum.xml',
+          slideXmlBytes.length,
+          slideXmlBytes,
+        ),
       );
     }
     doc.dispose();
 
     // 1. [Content_Types].xml
-    final contentTypesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    final contentTypesXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
         '<Default Extension="xml" ContentType="application/xml"/>'
         '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>'
         '$sheetTypesXml'
         '</Types>';
-    archive.addFile(ArchiveFile('[Content_Types].xml', contentTypesXml.length, Uint8List.fromList(contentTypesXml.codeUnits)));
+    archive.addFile(
+      ArchiveFile(
+        '[Content_Types].xml',
+        contentTypesXml.length,
+        Uint8List.fromList(contentTypesXml.codeUnits),
+      ),
+    );
 
     // 2. _rels/.rels
-    const rootRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    const rootRelsXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>'
         '</Relationships>';
-    archive.addFile(ArchiveFile('_rels/.rels', rootRelsXml.length, Uint8List.fromList(rootRelsXml.codeUnits)));
+    archive.addFile(
+      ArchiveFile(
+        '_rels/.rels',
+        rootRelsXml.length,
+        Uint8List.fromList(rootRelsXml.codeUnits),
+      ),
+    );
 
     // 3. ppt/_rels/presentation.xml.rels
-    final presRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    final presRelsXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '$presentationRelsXml'
         '</Relationships>';
-    archive.addFile(ArchiveFile('ppt/_rels/presentation.xml.rels', presRelsXml.length, Uint8List.fromList(presRelsXml.codeUnits)));
+    archive.addFile(
+      ArchiveFile(
+        'ppt/_rels/presentation.xml.rels',
+        presRelsXml.length,
+        Uint8List.fromList(presRelsXml.codeUnits),
+      ),
+    );
 
     // 4. ppt/presentation.xml
-    final presXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    final presXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         '<p:sldMasterIdLst/><p:sldIdLst>$slideIdListXml</p:sldIdLst><p:sldSz cx="9144000" cy="5143500" type="screen16x9"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>';
-    archive.addFile(ArchiveFile('ppt/presentation.xml', presXml.length, Uint8List.fromList(presXml.codeUnits)));
+    archive.addFile(
+      ArchiveFile(
+        'ppt/presentation.xml',
+        presXml.length,
+        Uint8List.fromList(presXml.codeUnits),
+      ),
+    );
 
     final zipBytes = ZipEncoder().encode(archive);
     final vaultDir = await getLocalVaultDirectory();
@@ -4298,13 +4863,15 @@ class LocalPdfService {
   static Future<LocalPdfResult> convertWordToPdfOnDevice({
     required File file,
     String? outputTitle,
+    int? currentUsedBytes,
   }) async {
     final bytes = await file.readAsBytes();
     if (bytes.isEmpty) {
       throw Exception('Selected Word document is empty.');
     }
 
-    final title = outputTitle ??
+    final title =
+        outputTitle ??
         file.path
             .split(RegExp(r'[\\/]'))
             .last
@@ -4319,8 +4886,10 @@ class LocalPdfService {
         final archive = ZipDecoder().decodeBytes(bytes);
         final docEntry = archive.findFile('word/document.xml');
         if (docEntry != null) {
-          final content =
-              utf8.decode(docEntry.content as List<int>, allowMalformed: true);
+          final content = utf8.decode(
+            docEntry.content as List<int>,
+            allowMalformed: true,
+          );
           final xmlDoc = XmlDocument.parse(content);
 
           final body = xmlDoc.findAllElements('w:body').firstOrNull;
@@ -4328,30 +4897,38 @@ class LocalPdfService {
             for (final child in body.children) {
               if (child is! XmlElement) continue;
               if (child.name.local == 'p') {
-                final pStyle = child
+                final pStyle =
+                    child
                         .findAllElements('w:pStyle')
                         .firstOrNull
                         ?.getAttribute('w:val') ??
                     '';
                 final isTitle = pStyle.toLowerCase().contains('title');
-                final isHeading = pStyle.toLowerCase().contains('heading') ||
+                final isHeading =
+                    pStyle.toLowerCase().contains('heading') ||
                     child.findAllElements('w:b').isNotEmpty;
-                final textRuns =
-                    child.findAllElements('w:t').map((e) => e.innerText).join('');
+                final textRuns = child
+                    .findAllElements('w:t')
+                    .map((e) => e.innerText)
+                    .join('');
                 if (textRuns.trim().isNotEmpty) {
-                  paragraphs.add(_WordParagraph(
-                    text: textRuns.trim(),
-                    isTitle: isTitle,
-                    isHeading: isHeading,
-                  ));
+                  paragraphs.add(
+                    _WordParagraph(
+                      text: textRuns.trim(),
+                      isTitle: isTitle,
+                      isHeading: isHeading,
+                    ),
+                  );
                 }
               } else if (child.name.local == 'tbl') {
                 final tableRows = <List<String>>[];
                 for (final tr in child.findAllElements('w:tr')) {
                   final rowCells = <String>[];
                   for (final tc in tr.findAllElements('w:tc')) {
-                    final cellText =
-                        tc.findAllElements('w:t').map((e) => e.innerText).join(' ');
+                    final cellText = tc
+                        .findAllElements('w:t')
+                        .map((e) => e.innerText)
+                        .join(' ');
                     rowCells.add(cellText.trim());
                   }
                   if (rowCells.isNotEmpty) {
@@ -4378,7 +4955,8 @@ class LocalPdfService {
           .toList();
 
       for (final line in cleanLines) {
-        final isHead = line.length < 50 &&
+        final isHead =
+            line.length < 50 &&
             (line.endsWith(':') || RegExp(r'^[A-Z0-9\s.-]+$').hasMatch(line));
         paragraphs.add(_WordParagraph(text: line, isHeading: isHead));
       }
@@ -4386,9 +4964,12 @@ class LocalPdfService {
 
     if (paragraphs.isEmpty) {
       paragraphs.add(_WordParagraph(text: title, isTitle: true));
-      paragraphs.add(_WordParagraph(
+      paragraphs.add(
+        _WordParagraph(
           text:
-              'Converted from Word document: ${file.path.split(RegExp(r"[\\/]")).last}'));
+              'Converted from Word document: ${file.path.split(RegExp(r"[\\/]")).last}',
+        ),
+      );
     }
 
     final sf.PdfDocument doc = sf.PdfDocument();
@@ -4399,10 +4980,16 @@ class LocalPdfService {
     final pageWidth = currentPage.getClientSize().width;
     final pageHeight = currentPage.getClientSize().height;
 
-    final titleFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 18,
-        style: sf.PdfFontStyle.bold);
-    final headingFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 13,
-        style: sf.PdfFontStyle.bold);
+    final titleFont = sf.PdfStandardFont(
+      sf.PdfFontFamily.helvetica,
+      18,
+      style: sf.PdfFontStyle.bold,
+    );
+    final headingFont = sf.PdfStandardFont(
+      sf.PdfFontFamily.helvetica,
+      13,
+      style: sf.PdfFontStyle.bold,
+    );
     final bodyFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 10);
 
     final titleBrush = sf.PdfSolidBrush(sf.PdfColor(0x71, 0x38, 0xF0));
@@ -4411,8 +4998,12 @@ class LocalPdfService {
 
     double currentY = 0;
 
-    currentPage.graphics.drawString(title, titleFont,
-        brush: titleBrush, bounds: Rect.fromLTWH(0, currentY, pageWidth, 28));
+    currentPage.graphics.drawString(
+      title,
+      titleFont,
+      brush: titleBrush,
+      bounds: Rect.fromLTWH(0, currentY, pageWidth, 28),
+    );
     currentY += 28;
     currentPage.graphics.drawLine(
       sf.PdfPen(sf.PdfColor(0x71, 0x38, 0xF0), width: 1.5),
@@ -4430,10 +5021,10 @@ class LocalPdfService {
           : (p.isHeading ? headingBrush : bodyBrush);
       final spacing = p.isHeading ? 12.0 : 6.0;
 
-      final element =
-          sf.PdfTextElement(text: p.text, font: font, brush: brush);
-      final layoutFormat =
-          sf.PdfLayoutFormat(layoutType: sf.PdfLayoutType.paginate);
+      final element = sf.PdfTextElement(text: p.text, font: font, brush: brush);
+      final layoutFormat = sf.PdfLayoutFormat(
+        layoutType: sf.PdfLayoutType.paginate,
+      );
 
       final result = element.draw(
         page: currentPage,
@@ -4449,7 +5040,9 @@ class LocalPdfService {
 
     for (final table in tables) {
       if (table.isEmpty) continue;
-      final maxCols = table.map((r) => r.length).reduce((a, b) => a > b ? a : b);
+      final maxCols = table
+          .map((r) => r.length)
+          .reduce((a, b) => a > b ? a : b);
       if (maxCols == 0) continue;
 
       final grid = sf.PdfGrid();
@@ -4459,13 +5052,17 @@ class LocalPdfService {
       final firstRow = table.first;
       for (int c = 0; c < maxCols; c++) {
         headerRow.cells[c].value = c < firstRow.length ? firstRow[c] : '';
-        headerRow.cells[c].style.backgroundBrush =
-            sf.PdfSolidBrush(sf.PdfColor(0x71, 0x38, 0xF0));
-        headerRow.cells[c].style.textBrush =
-            sf.PdfSolidBrush(sf.PdfColor(0xFF, 0xFF, 0xFF));
+        headerRow.cells[c].style.backgroundBrush = sf.PdfSolidBrush(
+          sf.PdfColor(0x71, 0x38, 0xF0),
+        );
+        headerRow.cells[c].style.textBrush = sf.PdfSolidBrush(
+          sf.PdfColor(0xFF, 0xFF, 0xFF),
+        );
         headerRow.cells[c].style.font = sf.PdfStandardFont(
-            sf.PdfFontFamily.helvetica, 9,
-            style: sf.PdfFontStyle.bold);
+          sf.PdfFontFamily.helvetica,
+          9,
+          style: sf.PdfFontStyle.bold,
+        );
       }
 
       for (int r = 1; r < table.length; r++) {
@@ -4473,17 +5070,24 @@ class LocalPdfService {
         final row = table[r];
         for (int c = 0; c < maxCols; c++) {
           dataRow.cells[c].value = c < row.length ? row[c] : '';
-          dataRow.cells[c].style.font =
-              sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 8);
+          dataRow.cells[c].style.font = sf.PdfStandardFont(
+            sf.PdfFontFamily.helvetica,
+            8,
+          );
           if (r % 2 == 1) {
-            dataRow.cells[c].style.backgroundBrush =
-                sf.PdfSolidBrush(sf.PdfColor(0xF8, 0xF7, 0xFC));
+            dataRow.cells[c].style.backgroundBrush = sf.PdfSolidBrush(
+              sf.PdfColor(0xF8, 0xF7, 0xFC),
+            );
           }
         }
       }
 
-      grid.style.cellPadding =
-          sf.PdfPaddings(left: 6, top: 4, right: 6, bottom: 4);
+      grid.style.cellPadding = sf.PdfPaddings(
+        left: 6,
+        top: 4,
+        right: 6,
+        bottom: 4,
+      );
 
       if (currentY > pageHeight - 80) {
         currentPage = doc.pages.add();
@@ -4523,27 +5127,29 @@ class LocalPdfService {
     final outBytes = await doc.save();
     doc.dispose();
 
-    final vaultDir = await getLocalVaultDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final targetFile = File('${vaultDir.path}/${title}_$timestamp.pdf');
-    await targetFile.writeAsBytes(outBytes, flush: true);
+    final safeBaseTitle = title.trim().isNotEmpty
+        ? title.trim()
+        : 'Word_Document';
+    final writeResult = await LocalStorageService.writeBytesToManagedVault(
+      targetFileName: '$safeBaseTitle.pdf',
+      bytes: Uint8List.fromList(outBytes),
+      currentUsedBytes: currentUsedBytes,
+      sourceFileToPreserveCheck: file,
+    );
 
-    final docModel = DocumentModel(
-      id: 'word-to-pdf-$timestamp',
-      title: title,
-      fileName: '${title}_$timestamp.pdf',
+    final docModel = writeResult.toDocumentModel(
+      id: 'word-to-pdf-${DateTime.now().millisecondsSinceEpoch}',
+      title: safeBaseTitle,
       mimeType: 'application/pdf',
-      fileSizeBytes: outBytes.length,
-      storagePath: targetFile.path,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
+      fileExtension: 'pdf',
+      originalFileName: '$safeBaseTitle.pdf',
       syncStatus: SyncStatus.localOnly,
     );
 
     return LocalPdfResult(
       document: docModel,
       pageCount: totalPages,
-      sizeBytes: outBytes.length,
+      sizeBytes: writeResult.fileSizeBytes,
     );
   }
 
@@ -4553,13 +5159,15 @@ class LocalPdfService {
     required File file,
     String? outputTitle,
     String orientation = 'landscape',
+    int? currentUsedBytes,
   }) async {
     final bytes = await file.readAsBytes();
     if (bytes.isEmpty) {
       throw Exception('Selected Excel workbook is empty.');
     }
 
-    final title = outputTitle ??
+    final title =
+        outputTitle ??
         file.path
             .split(RegExp(r'[\\/]'))
             .last
@@ -4575,8 +5183,10 @@ class LocalPdfService {
         final sharedStrings = <String>[];
         final ssEntry = archive.findFile('xl/sharedStrings.xml');
         if (ssEntry != null) {
-          final ssContent =
-              utf8.decode(ssEntry.content as List<int>, allowMalformed: true);
+          final ssContent = utf8.decode(
+            ssEntry.content as List<int>,
+            allowMalformed: true,
+          );
           final ssDoc = XmlDocument.parse(ssContent);
           for (final si in ssDoc.findAllElements('si')) {
             final t = si.findAllElements('t').map((e) => e.innerText).join('');
@@ -4596,8 +5206,10 @@ class LocalPdfService {
         }
 
         if (sheetEntry != null) {
-          final sheetContent = utf8
-              .decode(sheetEntry.content as List<int>, allowMalformed: true);
+          final sheetContent = utf8.decode(
+            sheetEntry.content as List<int>,
+            allowMalformed: true,
+          );
           final sheetDoc = XmlDocument.parse(sheetContent);
 
           for (final rowElem in sheetDoc.findAllElements('row')) {
@@ -4613,8 +5225,10 @@ class LocalPdfService {
                   val = sharedStrings[idx];
                 }
               } else if (tType == 'inlineStr') {
-                val =
-                    cElem.findAllElements('t').map((e) => e.innerText).join('');
+                val = cElem
+                    .findAllElements('t')
+                    .map((e) => e.innerText)
+                    .join('');
               } else {
                 val = cElem.findElements('v').firstOrNull?.innerText ?? '';
               }
@@ -4647,8 +5261,11 @@ class LocalPdfService {
 
     if (rows.isEmpty) {
       rows.add(['Sheet', 'Status', 'Generated']);
-      rows.add(
-          [title, 'Active', DateTime.now().toIso8601String().substring(0, 10)]);
+      rows.add([
+        title,
+        'Active',
+        DateTime.now().toIso8601String().substring(0, 10),
+      ]);
     }
 
     final sf.PdfDocument doc = sf.PdfDocument();
@@ -4662,11 +5279,18 @@ class LocalPdfService {
     final pageWidth = page.getClientSize().width;
     final pageHeight = page.getClientSize().height;
 
-    final titleFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 16,
-        style: sf.PdfFontStyle.bold);
+    final titleFont = sf.PdfStandardFont(
+      sf.PdfFontFamily.helvetica,
+      16,
+      style: sf.PdfFontStyle.bold,
+    );
     final titleBrush = sf.PdfSolidBrush(sf.PdfColor(0x71, 0x38, 0xF0));
-    page.graphics.drawString(title, titleFont,
-        brush: titleBrush, bounds: Rect.fromLTWH(0, 0, pageWidth, 24));
+    page.graphics.drawString(
+      title,
+      titleFont,
+      brush: titleBrush,
+      bounds: Rect.fromLTWH(0, 0, pageWidth, 24),
+    );
 
     page.graphics.drawLine(
       sf.PdfPen(sf.PdfColor(0x71, 0x38, 0xF0), width: 1.5),
@@ -4683,15 +5307,20 @@ class LocalPdfService {
     final headerRow = grid.headers.add(1)[0];
     final firstRow = rows.first;
     for (int c = 0; c < maxCols; c++) {
-      headerRow.cells[c].value =
-          c < firstRow.length ? firstRow[c] : 'Col ${c + 1}';
-      headerRow.cells[c].style.backgroundBrush =
-          sf.PdfSolidBrush(sf.PdfColor(0x71, 0x38, 0xF0));
-      headerRow.cells[c].style.textBrush =
-          sf.PdfSolidBrush(sf.PdfColor(0xFF, 0xFF, 0xFF));
+      headerRow.cells[c].value = c < firstRow.length
+          ? firstRow[c]
+          : 'Col ${c + 1}';
+      headerRow.cells[c].style.backgroundBrush = sf.PdfSolidBrush(
+        sf.PdfColor(0x71, 0x38, 0xF0),
+      );
+      headerRow.cells[c].style.textBrush = sf.PdfSolidBrush(
+        sf.PdfColor(0xFF, 0xFF, 0xFF),
+      );
       headerRow.cells[c].style.font = sf.PdfStandardFont(
-          sf.PdfFontFamily.helvetica, 9,
-          style: sf.PdfFontStyle.bold);
+        sf.PdfFontFamily.helvetica,
+        9,
+        style: sf.PdfFontStyle.bold,
+      );
     }
 
     for (int r = 1; r < rows.length; r++) {
@@ -4699,17 +5328,24 @@ class LocalPdfService {
       final row = rows[r];
       for (int c = 0; c < maxCols; c++) {
         dataRow.cells[c].value = c < row.length ? row[c] : '';
-        dataRow.cells[c].style.font =
-            sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 8);
+        dataRow.cells[c].style.font = sf.PdfStandardFont(
+          sf.PdfFontFamily.helvetica,
+          8,
+        );
         if (r % 2 == 1) {
-          dataRow.cells[c].style.backgroundBrush =
-              sf.PdfSolidBrush(sf.PdfColor(0xF8, 0xF7, 0xFC));
+          dataRow.cells[c].style.backgroundBrush = sf.PdfSolidBrush(
+            sf.PdfColor(0xF8, 0xF7, 0xFC),
+          );
         }
       }
     }
 
-    grid.style.cellPadding =
-        sf.PdfPaddings(left: 6, top: 4, right: 6, bottom: 4);
+    grid.style.cellPadding = sf.PdfPaddings(
+      left: 6,
+      top: 4,
+      right: 6,
+      bottom: 4,
+    );
 
     grid.draw(
       page: page,
@@ -4738,27 +5374,29 @@ class LocalPdfService {
     final outBytes = await doc.save();
     doc.dispose();
 
-    final vaultDir = await getLocalVaultDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final targetFile = File('${vaultDir.path}/${title}_$timestamp.pdf');
-    await targetFile.writeAsBytes(outBytes, flush: true);
+    final safeBaseTitle = title.trim().isNotEmpty
+        ? title.trim()
+        : 'Spreadsheet';
+    final writeResult = await LocalStorageService.writeBytesToManagedVault(
+      targetFileName: '$safeBaseTitle.pdf',
+      bytes: Uint8List.fromList(outBytes),
+      currentUsedBytes: currentUsedBytes,
+      sourceFileToPreserveCheck: file,
+    );
 
-    final docModel = DocumentModel(
-      id: 'excel-to-pdf-$timestamp',
-      title: title,
-      fileName: '${title}_$timestamp.pdf',
+    final docModel = writeResult.toDocumentModel(
+      id: 'excel-to-pdf-${DateTime.now().millisecondsSinceEpoch}',
+      title: safeBaseTitle,
       mimeType: 'application/pdf',
-      fileSizeBytes: outBytes.length,
-      storagePath: targetFile.path,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
+      fileExtension: 'pdf',
+      originalFileName: '$safeBaseTitle.pdf',
       syncStatus: SyncStatus.localOnly,
     );
 
     return LocalPdfResult(
       document: docModel,
       pageCount: totalPages,
-      sizeBytes: outBytes.length,
+      sizeBytes: writeResult.fileSizeBytes,
     );
   }
 
@@ -4767,13 +5405,15 @@ class LocalPdfService {
   static Future<LocalPdfResult> convertPowerpointToPdfOnDevice({
     required File file,
     String? outputTitle,
+    int? currentUsedBytes,
   }) async {
     final bytes = await file.readAsBytes();
     if (bytes.isEmpty) {
       throw Exception('Selected PowerPoint presentation is empty.');
     }
 
-    final title = outputTitle ??
+    final title =
+        outputTitle ??
         file.path
             .split(RegExp(r'[\\/]'))
             .last
@@ -4786,7 +5426,9 @@ class LocalPdfService {
       try {
         final archive = ZipDecoder().decodeBytes(bytes);
         final slideFiles = archive.files
-            .where((f) => RegExp(r'ppt/slides/slide(\d+)\.xml$').hasMatch(f.name))
+            .where(
+              (f) => RegExp(r'ppt/slides/slide(\d+)\.xml$').hasMatch(f.name),
+            )
             .toList();
 
         slideFiles.sort((a, b) {
@@ -4799,41 +5441,51 @@ class LocalPdfService {
 
         for (int i = 0; i < slideFiles.length; i++) {
           final sfFile = slideFiles[i];
-          final content =
-              utf8.decode(sfFile.content as List<int>, allowMalformed: true);
+          final content = utf8.decode(
+            sfFile.content as List<int>,
+            allowMalformed: true,
+          );
           final xmlDoc = XmlDocument.parse(content);
 
           final paragraphs = <String>[];
           for (final p in xmlDoc.findAllElements('a:p')) {
-            final text =
-                p.findAllElements('a:t').map((e) => e.innerText).join('');
+            final text = p
+                .findAllElements('a:t')
+                .map((e) => e.innerText)
+                .join('');
             if (text.trim().isNotEmpty) {
               paragraphs.add(text.trim());
             }
           }
 
-          final slideTitle =
-              paragraphs.isNotEmpty ? paragraphs.first : 'Slide ${i + 1}';
-          final bodyBullets =
-              paragraphs.length > 1 ? paragraphs.sublist(1) : <String>[];
+          final slideTitle = paragraphs.isNotEmpty
+              ? paragraphs.first
+              : 'Slide ${i + 1}';
+          final bodyBullets = paragraphs.length > 1
+              ? paragraphs.sublist(1)
+              : <String>[];
 
-          slides.add(_PptxSlide(
-            slideIndex: i + 1,
-            title: slideTitle,
-            bullets: bodyBullets,
-          ));
+          slides.add(
+            _PptxSlide(
+              slideIndex: i + 1,
+              title: slideTitle,
+              bullets: bodyBullets,
+            ),
+          );
         }
       } catch (_) {}
     }
 
     if (slides.isEmpty) {
-      slides.add(_PptxSlide(
-        slideIndex: 1,
-        title: title,
-        bullets: [
-          'Converted from PowerPoint presentation: ${file.path.split(RegExp(r"[\\/]")).last}'
-        ],
-      ));
+      slides.add(
+        _PptxSlide(
+          slideIndex: 1,
+          title: title,
+          bullets: [
+            'Converted from PowerPoint presentation: ${file.path.split(RegExp(r"[\\/]")).last}',
+          ],
+        ),
+      );
     }
 
     final sf.PdfDocument doc = sf.PdfDocument();
@@ -4841,11 +5493,17 @@ class LocalPdfService {
     doc.pageSettings.orientation = sf.PdfPageOrientation.landscape;
     doc.pageSettings.margins.all = 36;
 
-    final titleFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 20,
-        style: sf.PdfFontStyle.bold);
+    final titleFont = sf.PdfStandardFont(
+      sf.PdfFontFamily.helvetica,
+      20,
+      style: sf.PdfFontStyle.bold,
+    );
     final bulletFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 12);
-    final badgeFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 9,
-        style: sf.PdfFontStyle.bold);
+    final badgeFont = sf.PdfStandardFont(
+      sf.PdfFontFamily.helvetica,
+      9,
+      style: sf.PdfFontStyle.bold,
+    );
     final footerFont = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 8);
 
     final titleBrush = sf.PdfSolidBrush(sf.PdfColor(0x17, 0x14, 0x2D));
@@ -4923,27 +5581,29 @@ class LocalPdfService {
     final outBytes = await doc.save();
     doc.dispose();
 
-    final vaultDir = await getLocalVaultDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final targetFile = File('${vaultDir.path}/${title}_$timestamp.pdf');
-    await targetFile.writeAsBytes(outBytes, flush: true);
+    final safeBaseTitle = title.trim().isNotEmpty
+        ? title.trim()
+        : 'Presentation';
+    final writeResult = await LocalStorageService.writeBytesToManagedVault(
+      targetFileName: '$safeBaseTitle.pdf',
+      bytes: Uint8List.fromList(outBytes),
+      currentUsedBytes: currentUsedBytes,
+      sourceFileToPreserveCheck: file,
+    );
 
-    final docModel = DocumentModel(
-      id: 'pptx-to-pdf-$timestamp',
-      title: title,
-      fileName: '${title}_$timestamp.pdf',
+    final docModel = writeResult.toDocumentModel(
+      id: 'pptx-to-pdf-${DateTime.now().millisecondsSinceEpoch}',
+      title: safeBaseTitle,
       mimeType: 'application/pdf',
-      fileSizeBytes: outBytes.length,
-      storagePath: targetFile.path,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
+      fileExtension: 'pdf',
+      originalFileName: '$safeBaseTitle.pdf',
       syncStatus: SyncStatus.localOnly,
     );
 
     return LocalPdfResult(
       document: docModel,
       pageCount: slides.length,
-      sizeBytes: outBytes.length,
+      sizeBytes: writeResult.fileSizeBytes,
     );
   }
 }

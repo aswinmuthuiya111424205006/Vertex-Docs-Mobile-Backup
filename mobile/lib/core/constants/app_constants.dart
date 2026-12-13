@@ -12,6 +12,9 @@ class AppConstants {
   static const String keyHostWifiIp = 'vertex_host_wifi_ip';
   static const String keyLocalDrafts = 'vertex_local_drafts';
   static const String keyLocalUploadedDocs = 'vertex_local_uploaded_docs';
+  static const String keyFavoriteDocuments = 'vertex_favorite_documents';
+  static const String keyRecentlyOpenedDocuments =
+      'vertex_recently_opened_documents';
   static const String keyThemeMode = 'vertex_theme_mode';
   static const String keyLanguageCode = 'vertex_language_code';
 

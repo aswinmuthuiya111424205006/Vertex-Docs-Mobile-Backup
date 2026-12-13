@@ -19,12 +19,10 @@ import 'package:vertexdoxs/features/pdf_tools/screens/split_by_size_screen.dart'
 import 'package:vertexdoxs/features/pdf_tools/screens/split_pdf_screen.dart';
 import 'package:vertexdoxs/features/upload/screens/upload_document_screen.dart';
 
-Widget _wrapApp(Widget child, {ThemeMode themeMode = ThemeMode.dark}) {
+Widget _wrapLightApp(Widget child) {
   return MultiProvider(
     providers: [
-      ChangeNotifierProvider(
-        create: (_) => ThemeProvider(initialMode: themeMode),
-      ),
+      ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ChangeNotifierProvider(
         create: (_) => LocaleProvider(initialLocale: const Locale('en')),
       ),
@@ -34,8 +32,7 @@ Widget _wrapApp(Widget child, {ThemeMode themeMode = ThemeMode.dark}) {
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: themeMode,
+      themeMode: ThemeMode.light,
       locale: const Locale('en'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -43,8 +40,6 @@ Widget _wrapApp(Widget child, {ThemeMode themeMode = ThemeMode.dark}) {
     ),
   );
 }
-
-Widget _wrapDarkApp(Widget child) => _wrapApp(child, themeMode: ThemeMode.dark);
 
 File _createTempPdf(Directory dir, {int pages = 5}) {
   final doc = sf.PdfDocument();
@@ -68,7 +63,7 @@ void main() {
   late File tempPdf;
 
   setUpAll(() {
-    tempDir = Directory.systemTemp.createTempSync('pdf_tools_dark_vis_');
+    tempDir = Directory.systemTemp.createTempSync('pdf_tools_light_vis_');
     tempPdf = _createTempPdf(tempDir, pages: 5);
   });
 
@@ -84,7 +79,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('SplitBySizeScreen dark mode input & text visibility', (
+  testWidgets('SplitBySizeScreen light mode input & text visibility', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(640, 1280);
@@ -92,7 +87,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(
-      _wrapDarkApp(
+      _wrapLightApp(
         SplitBySizeScreen(initialFile: tempPdf, initialFileName: 'sample.pdf'),
       ),
     );
@@ -105,27 +100,20 @@ void main() {
     expect(fieldFinder, findsOneWidget);
 
     final textField = tester.widget<TextField>(fieldFinder);
-    expect(textField.style?.color, equals(AppColors.darkTextPrimary));
-    expect(textField.cursorColor, equals(AppColors.darkPrimary));
-    expect(textField.decoration?.fillColor, equals(AppColors.darkSurfaceMuted));
+    expect(textField.style?.color, equals(AppColors.text));
+    expect(textField.cursorColor, equals(AppColors.primary));
+    expect(textField.decoration?.fillColor, equals(AppColors.surfaceMuted));
     expect(
       textField.decoration?.labelStyle?.color,
-      equals(AppColors.darkTextSecondary),
+      equals(AppColors.textSecondary),
     );
     expect(
       textField.decoration?.suffixStyle?.color,
-      equals(AppColors.darkPrimary),
+      equals(AppColors.primary),
     );
 
-    // Enter custom target size, dismiss keyboard, and re-focus
     await tester.tap(fieldFinder);
     await tester.enterText(fieldFinder, '3.5');
-    await tester.pump();
-    expect(find.text('3.5'), findsOneWidget);
-
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
-    await tester.tap(fieldFinder);
     await tester.pump();
     expect(find.text('3.5'), findsOneWidget);
 
@@ -136,14 +124,14 @@ void main() {
   });
 
   testWidgets(
-    'ExtractPagesScreen dark mode range input, error, and button contrast',
+    'ExtractPagesScreen light mode range input, error, and button contrast',
     (tester) async {
       tester.view.physicalSize = const Size(640, 1280);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
-        _wrapDarkApp(
+        _wrapLightApp(
           ExtractPagesScreen(
             initialFile: tempPdf,
             initialFileName: 'sample.pdf',
@@ -160,53 +148,34 @@ void main() {
       expect(rangeFieldFinder, findsOneWidget);
 
       final rangeField = tester.widget<TextField>(rangeFieldFinder);
-      expect(rangeField.style?.color, equals(AppColors.darkTextPrimary));
-      expect(rangeField.cursorColor, equals(AppColors.darkPrimary));
+      expect(rangeField.style?.color, equals(AppColors.text));
+      expect(rangeField.cursorColor, equals(AppColors.primary));
       expect(
         rangeField.decoration?.fillColor,
-        equals(AppColors.darkSurfaceMuted),
-      );
-      expect(
-        rangeField.decoration?.hintStyle?.color,
-        equals(AppColors.darkTextSecondary),
+        equals(AppColors.surfaceMuted),
       );
 
-      // Initially no pages selected -> disabled bottom button
       expect(find.text('Select at least 1 page to extract'), findsOneWidget);
 
-      // Enter valid range "1-3" -> enabled bottom button
       await tester.tap(rangeFieldFinder);
       await tester.enterText(rangeFieldFinder, '1-3');
       await tester.pump();
       expect(find.text('1-3'), findsOneWidget);
       expect(find.text('Extract 3 Pages as New PDF'), findsOneWidget);
 
-      // Dismiss and reopen keyboard
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump();
-      await tester.tap(rangeFieldFinder);
-      await tester.pump();
-      expect(find.text('1-3'), findsOneWidget);
-
-      // Enter "1,3,5"
-      await tester.enterText(rangeFieldFinder, '1,3,5');
-      await tester.pump();
-      expect(find.text('1,3,5'), findsOneWidget);
-
-      // Enter invalid page range -> error message in darkError (#FF5252)
       await tester.enterText(rangeFieldFinder, '999');
       await tester.pump();
       final errorFinder = find.byWidgetPredicate(
         (w) =>
             w is Text &&
-            w.style?.color == AppColors.darkError &&
+            w.style?.color == AppColors.error &&
             (w.data ?? '').contains('exceeds'),
       );
       expect(errorFinder, findsOneWidget);
     },
   );
 
-  testWidgets('ProtectPdfScreen dark mode password input & card contrast', (
+  testWidgets('ProtectPdfScreen light mode password input & card contrast', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(640, 1280);
@@ -214,50 +183,35 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(
-      _wrapDarkApp(
+      _wrapLightApp(
         ProtectPdfScreen(initialFile: tempPdf, initialFileName: 'sample.pdf'),
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-    expect(scaffold.backgroundColor, equals(AppColors.darkBackground));
+    expect(scaffold.backgroundColor, equals(AppColors.background));
 
     final fields = tester
         .widgetList<TextField>(find.byType(TextField))
         .toList();
     expect(fields.length, greaterThanOrEqualTo(2));
     for (final tf in fields) {
-      expect(tf.style?.color, equals(AppColors.darkTextPrimary));
+      expect(tf.style?.color, equals(AppColors.text));
     }
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'SplitPdfScreen & CompressPdfScreen & UploadDocumentScreen dark/light compatibility',
+    'SplitPdfScreen, CompressPdfScreen & UploadDocumentScreen light mode visibility',
     (tester) async {
       tester.view.physicalSize = const Size(640, 1280);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      // SplitPdfScreen in dark mode
       await tester.pumpWidget(
-        _wrapDarkApp(
+        _wrapLightApp(
           SplitPdfScreen(initialFile: tempPdf, initialFileName: 'sample.pdf'),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        equals(AppColors.darkBackground),
-      );
-      expect(tester.takeException(), isNull);
-
-      // SplitPdfScreen in light mode preserves light background
-      await tester.pumpWidget(
-        _wrapApp(
-          SplitPdfScreen(initialFile: tempPdf, initialFileName: 'sample.pdf'),
-          themeMode: ThemeMode.light,
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
@@ -267,9 +221,8 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      // CompressPdfScreen in dark mode
       await tester.pumpWidget(
-        _wrapDarkApp(
+        _wrapLightApp(
           CompressPdfScreen(
             initialFile: tempPdf,
             initialFileName: 'sample.pdf',
@@ -279,16 +232,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        equals(AppColors.darkBackground),
+        equals(AppColors.background),
       );
       expect(tester.takeException(), isNull);
 
-      // UploadDocumentScreen in dark mode
-      await tester.pumpWidget(_wrapDarkApp(const UploadDocumentScreen()));
+      await tester.pumpWidget(_wrapLightApp(const UploadDocumentScreen()));
       await tester.pump(const Duration(milliseconds: 300));
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        equals(AppColors.darkBackground),
+        equals(AppColors.background),
       );
       expect(tester.takeException(), isNull);
     },

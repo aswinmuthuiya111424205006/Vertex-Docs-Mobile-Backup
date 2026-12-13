@@ -11,15 +11,11 @@ import '../../models/payment_model.dart';
 import '../../providers/payment_provider.dart';
 import '../widgets/payment_button.dart';
 import 'payment_history_screen.dart';
-import '../../../profile/screens/server_config_dialog.dart';
 
 class RazorpayPaymentScreen extends StatefulWidget {
   final SubscriptionPlanModel selectedPlan;
 
-  const RazorpayPaymentScreen({
-    super.key,
-    required this.selectedPlan,
-  });
+  const RazorpayPaymentScreen({super.key, required this.selectedPlan});
 
   @override
   State<RazorpayPaymentScreen> createState() => _RazorpayPaymentScreenState();
@@ -71,7 +67,8 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
           _isLoading = false;
           _statusMessage = null;
           if (order == null) {
-            _errorMessage = paymentProvider.errorMessage ??
+            _errorMessage =
+                paymentProvider.errorMessage ??
                 'Failed to initialize payment order on server.';
           }
         });
@@ -99,7 +96,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
     final keyId = _currentOrder!.keyId;
 
     // Check if Razorpay keys are configured
-    if (keyId == null || keyId.trim().isEmpty || !_currentOrder!.isGatewayConfigured) {
+    if (keyId == null ||
+        keyId.trim().isEmpty ||
+        !_currentOrder!.isGatewayConfigured) {
       _showDevSandboxDialog();
       return;
     }
@@ -115,16 +114,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
       'order_id': _currentOrder!.orderId,
       'description': 'JM Doxs ${widget.selectedPlan.name} Subscription',
       'timeout': 300, // 5 minutes
-      'prefill': {
-        'email': user?.email ?? '',
-        'contact': '',
-      },
-      'theme': {
-        'color': '#00A844',
-      },
-      'modal': {
-        'confirm_close': true,
-      },
+      'prefill': {'email': user?.email ?? '', 'contact': ''},
+      'theme': {'color': '#00A844'},
+      'modal': {'confirm_close': true},
     };
 
     try {
@@ -160,7 +152,8 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
         if (response.code == Razorpay.PAYMENT_CANCELLED) {
           _errorMessage = 'Payment cancelled by user. You can try again.';
         } else {
-          _errorMessage = response.message ??
+          _errorMessage =
+              response.message ??
               'Payment transaction was not completed (Code: ${response.code}).';
         }
       });
@@ -172,7 +165,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Redirected to external wallet: ${response.walletName}'),
+          content: Text(
+            'Redirected to external wallet: ${response.walletName}',
+          ),
           backgroundColor: AppColors.primary,
         ),
       );
@@ -226,7 +221,8 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
         setState(() {
           _isLoading = false;
           _statusMessage = null;
-          _errorMessage = paymentProvider.errorMessage ??
+          _errorMessage =
+              paymentProvider.errorMessage ??
               'Payment verification failed on server.';
         });
       }
@@ -240,9 +236,16 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
-            Icon(Icons.info_outline_rounded, color: Color(0xFFD97706), size: 24),
+            Icon(
+              Icons.info_outline_rounded,
+              color: Color(0xFFD97706),
+              size: 24,
+            ),
             SizedBox(width: 10),
-            Text('Test Mode Notice', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              'Test Mode Notice',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         content: const Text(
@@ -252,15 +255,22 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              final simulatedPayId = 'pay_test_${DateTime.now().millisecondsSinceEpoch}';
-              final simulatedSig = 'sig_test_${DateTime.now().millisecondsSinceEpoch}';
+              final simulatedPayId =
+                  'pay_test_${DateTime.now().millisecondsSinceEpoch}';
+              final simulatedSig =
+                  'sig_test_${DateTime.now().millisecondsSinceEpoch}';
               _verifyAndActivate(
-                orderId: _currentOrder?.orderId ?? 'order_sim_${DateTime.now().millisecondsSinceEpoch}',
+                orderId:
+                    _currentOrder?.orderId ??
+                    'order_sim_${DateTime.now().millisecondsSinceEpoch}',
                 paymentId: simulatedPayId,
                 signature: simulatedSig,
                 sandboxVerification: true,
@@ -269,7 +279,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             child: const Text('Test Verified Activation'),
           ),
@@ -295,7 +307,11 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                 color: Color(0xFFDCFCE7),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 48),
+              child: const Icon(
+                Icons.check_circle_rounded,
+                color: Color(0xFF16A34A),
+                size: 48,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -310,7 +326,11 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
             Text(
               'Your ${widget.selectedPlan.name} plan is now active with 5 GB Cloud Vault storage.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondaryColor(context), height: 1.4),
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondaryColor(context),
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 16),
             Container(
@@ -322,17 +342,30 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
               ),
               child: Column(
                 children: [
-                  _buildReceiptRow(context, 'Amount Paid', '₹${widget.selectedPlan.price}'),
+                  _buildReceiptRow(
+                    context,
+                    'Amount Paid',
+                    '₹${widget.selectedPlan.price}',
+                  ),
                   if (payment?.paymentId != null) ...[
                     const SizedBox(height: 6),
-                    _buildReceiptRow(context, 'Payment ID', payment!.paymentId!),
+                    _buildReceiptRow(
+                      context,
+                      'Payment ID',
+                      payment!.paymentId!,
+                    ),
                   ],
                   if (payment?.orderId != null) ...[
                     const SizedBox(height: 6),
                     _buildReceiptRow(context, 'Order ID', payment!.orderId),
                   ],
                   const SizedBox(height: 6),
-                  _buildReceiptRow(context, 'Status', 'CAPTURED', isStatus: true),
+                  _buildReceiptRow(
+                    context,
+                    'Status',
+                    'CAPTURED',
+                    isStatus: true,
+                  ),
                 ],
               ),
             ),
@@ -352,10 +385,15 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                     },
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(color: AppColors.primaryColor(context)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    child: Text('View Receipt', style: TextStyle(color: AppColors.primaryColor(context))),
+                    child: Text(
+                      'View Receipt',
+                      style: TextStyle(color: AppColors.primaryColor(context)),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -368,7 +406,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryColor(context),
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     child: const Text('Done'),
@@ -382,11 +422,22 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
     );
   }
 
-  Widget _buildReceiptRow(BuildContext context, String label, String value, {bool isStatus = false}) {
+  Widget _buildReceiptRow(
+    BuildContext context,
+    String label,
+    String value, {
+    bool isStatus = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: TextStyle(fontSize: 11, color: AppColors.textSecondaryColor(context))),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: AppColors.textSecondaryColor(context),
+          ),
+        ),
         Flexible(
           child: Text(
             value,
@@ -394,7 +445,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: isStatus ? const Color(0xFF16A34A) : AppColors.textColor(context),
+              color: isStatus
+                  ? const Color(0xFF16A34A)
+                  : AppColors.textColor(context),
             ),
           ),
         ),
@@ -412,16 +465,11 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundColor(context),
       appBar: AppBar(
-        title: const Text('Razorpay Secure Checkout', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+        title: const Text(
+          'Razorpay Secure Checkout',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+        ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.dns_rounded),
-            tooltip: 'Server Connectivity Settings',
-            onPressed: () async {
-              await ServerConfigDialog.show(context);
-              if (mounted) _preparePaymentOrder();
-            },
-          ),
           IconButton(
             icon: const Icon(Icons.history_rounded),
             tooltip: 'Payment History',
@@ -452,7 +500,8 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                           color: AppColors.errorSoft,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: AppColors.error.withValues(alpha: 0.3)),
+                            color: AppColors.error.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -460,8 +509,11 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.error_outline_rounded,
-                                    color: AppColors.error, size: 20),
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  color: AppColors.error,
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
@@ -478,36 +530,26 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                             const SizedBox(height: 10),
                             Row(
                               children: [
-                                OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: AppColors.primaryColor(context),
-                                    side: BorderSide(
-                                        color: AppColors.primaryColor(context)),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  icon: const Icon(Icons.dns_rounded, size: 14),
-                                  label: const Text('Server Settings',
-                                      style: TextStyle(fontSize: 11)),
-                                  onPressed: () async {
-                                    await ServerConfigDialog.show(context);
-                                    if (mounted) _preparePaymentOrder();
-                                  },
-                                ),
-                                const SizedBox(width: 8),
                                 ElevatedButton.icon(
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primaryColor(context),
+                                    backgroundColor: AppColors.primaryColor(
+                                      context,
+                                    ),
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
                                     visualDensity: VisualDensity.compact,
                                   ),
-                                  icon: const Icon(Icons.refresh_rounded,
-                                      size: 14),
-                                  label: const Text('Retry',
-                                      style: TextStyle(fontSize: 11)),
+                                  icon: const Icon(
+                                    Icons.refresh_rounded,
+                                    size: 14,
+                                  ),
+                                  label: const Text(
+                                    'Retry',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
                                   onPressed: _preparePaymentOrder,
                                 ),
                               ],
@@ -526,14 +568,21 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                               ? const Color(0xFF281C56)
                               : AppColors.royalBlueSoft,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.accentViolet.withValues(alpha: 0.3)),
+                          border: Border.all(
+                            color: AppColors.accentViolet.withValues(
+                              alpha: 0.3,
+                            ),
+                          ),
                         ),
                         child: Row(
                           children: [
                             const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentViolet),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.accentViolet,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -556,7 +605,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.borderColor(context)),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0510264B),
@@ -589,15 +640,22 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                                         : '1 Month Access • 5 GB Cloud Vault',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.textSecondaryColor(context),
+                                      color: AppColors.textSecondaryColor(
+                                        context,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).brightness == Brightness.dark
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
                                       ? const Color(0xFF281C56)
                                       : AppColors.royalBlueSoft,
                                   borderRadius: BorderRadius.circular(20),
@@ -613,14 +671,33 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                               ),
                             ],
                           ),
-                          Divider(height: 28, color: AppColors.borderColor(context)),
-                          _buildPriceLine(context, 'Plan Subscription', '₹$basePrice'),
-                          _buildPriceLine(context, 'Taxes & GST (Included)', '₹0'),
+                          Divider(
+                            height: 28,
+                            color: AppColors.borderColor(context),
+                          ),
+                          _buildPriceLine(
+                            context,
+                            'Plan Subscription',
+                            '₹$basePrice',
+                          ),
+                          _buildPriceLine(
+                            context,
+                            'Taxes & GST (Included)',
+                            '₹0',
+                          ),
                           if (_currentOrder != null) ...[
                             const SizedBox(height: 4),
-                            _buildPriceLine(context, 'Razorpay Order ID', _currentOrder!.orderId, isSmall: true),
+                            _buildPriceLine(
+                              context,
+                              'Razorpay Order ID',
+                              _currentOrder!.orderId,
+                              isSmall: true,
+                            ),
                           ],
-                          Divider(height: 24, color: AppColors.borderColor(context)),
+                          Divider(
+                            height: 24,
+                            color: AppColors.borderColor(context),
+                          ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -661,7 +738,8 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                       context,
                       id: 'UPI',
                       title: 'UPI (GPay / PhonePe / Paytm / BHIM)',
-                      subtitle: 'Fast, secure & zero extra charges via UPI apps',
+                      subtitle:
+                          'Fast, secure & zero extra charges via UPI apps',
                       icon: Icons.account_balance_wallet_rounded,
                       iconColor: const Color(0xFF0D9488),
                     ),
@@ -699,7 +777,11 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                           children: [
                             const Row(
                               children: [
-                                Icon(Icons.info_outline_rounded, color: Color(0xFFB45309), size: 18),
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  color: Color(0xFFB45309),
+                                  size: 18,
+                                ),
                                 SizedBox(width: 8),
                                 Text(
                                   'Razorpay Test Mode Notice',
@@ -722,12 +804,23 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                             ),
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
-                              onPressed: _isLoading ? null : _showDevSandboxDialog,
+                              onPressed: _isLoading
+                                  ? null
+                                  : _showDevSandboxDialog,
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Color(0xFFD97706), width: 1.5),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                side: const BorderSide(
+                                  color: Color(0xFFD97706),
+                                  width: 1.5,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                               ),
-                              icon: const Icon(Icons.bolt_rounded, color: Color(0xFFD97706), size: 18),
+                              icon: const Icon(
+                                Icons.bolt_rounded,
+                                color: Color(0xFFD97706),
+                                size: 18,
+                              ),
                               label: const Text(
                                 'Test Verified Server Activation',
                                 style: TextStyle(
@@ -746,7 +839,11 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.verified_user_rounded, size: 14, color: Color(0xFF16A34A)),
+                        const Icon(
+                          Icons.verified_user_rounded,
+                          size: 14,
+                          color: Color(0xFF16A34A),
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'Razorpay Secured • 256-Bit SSL • PCI-DSS Level 1',
@@ -768,7 +865,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               decoration: BoxDecoration(
                 color: AppColors.surfaceCardColor(context),
-                border: Border(top: BorderSide(color: AppColors.borderColor(context))),
+                border: Border(
+                  top: BorderSide(color: AppColors.borderColor(context)),
+                ),
               ),
               child: PaymentButton(
                 text: 'Pay ₹$basePrice Securely',
@@ -783,13 +882,24 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
     );
   }
 
-  Widget _buildPriceLine(BuildContext context, String label, String value, {bool isSmall = false}) {
+  Widget _buildPriceLine(
+    BuildContext context,
+    String label,
+    String value, {
+    bool isSmall = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: isSmall ? 11 : 13, color: AppColors.textSecondaryColor(context))),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: isSmall ? 11 : 13,
+              color: AppColors.textSecondaryColor(context),
+            ),
+          ),
           Text(
             value,
             style: TextStyle(
@@ -825,7 +935,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
           color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? AppColors.accentViolet : AppColors.borderColor(context),
+            color: isSelected
+                ? AppColors.accentViolet
+                : AppColors.borderColor(context),
             width: isSelected ? 2 : 1,
           ),
           boxShadow: isSelected
@@ -878,7 +990,9 @@ class _RazorpayPaymentScreenState extends State<RazorpayPaymentScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? AppColors.accentViolet : AppColors.borderColor(context),
+                  color: isSelected
+                      ? AppColors.accentViolet
+                      : AppColors.borderColor(context),
                   width: 2,
                 ),
               ),

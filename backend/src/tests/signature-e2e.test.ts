@@ -85,13 +85,15 @@ async function runSignatureWorkflowValidation() {
   // 3. Test token access and initial status
   const alice = sigRequest.recipients.find((r) => r.email === aliceEmail)!;
   const bob = sigRequest.recipients.find((r) => r.email === bobEmail)!;
+  const aliceToken = alice.signingToken || alice.tokenHash!;
+  const bobToken = bob.signingToken || bob.tokenHash!;
 
-  const aliceContext = await SignatureRequestService.getRecipientSigningContext(alice.tokenHash);
+  const aliceContext = await SignatureRequestService.getRecipientSigningContext(aliceToken);
   console.log(`[PASS] 3. Recipient token verification: Alice retrieved request '${aliceContext.title}' with recipient status '${aliceContext.recipient.status}'`);
 
   // Verify Bob cannot sign out of turn when sequential
   try {
-    await SignatureRequestService.getRecipientSigningContext(bob.tokenHash);
+    await SignatureRequestService.getRecipientSigningContext(bobToken);
     console.error("[FAIL] Bob should have been blocked by sequential signing order");
   } catch (err: any) {
     console.log(`[PASS] 4. Sequential Enforcement: Bob blocked from signing early ("${err.message}")`);
@@ -102,7 +104,7 @@ async function runSignatureWorkflowValidation() {
   const aliceField = sigRequest.fields.find((f) => f.recipientId === alice.id)!;
   
   await SignatureRequestService.submitRecipientSignature(
-    alice.tokenHash,
+    aliceToken,
     [
       {
         fieldId: aliceField.id,
@@ -120,7 +122,7 @@ async function runSignatureWorkflowValidation() {
   // Now Bob is unblocked and can sign
   const bobField = sigRequest.fields.find((f) => f.recipientId === bob.id)!;
   await SignatureRequestService.submitRecipientSignature(
-    bob.tokenHash,
+    bobToken,
     [
       {
         fieldId: bobField.id,
@@ -136,7 +138,7 @@ async function runSignatureWorkflowValidation() {
   console.log(`[PASS] 6. Bob submitted signature: Final request status transitioned to '${reqAfterBob.status}'`);
 
   // 4. Verify completed document download & completion certificate stamping
-  const downloadInfo = await SignatureRequestService.getDocumentFilePath(sigRequest.id, "completed");
+  const downloadInfo = await SignatureRequestService.getDocumentFilePath(sigRequest.id, "completed", { senderId: user.id });
   const completedBytes = await fs.promises.readFile(downloadInfo.filePath);
   const stampedPdf = await PDFDocument.load(completedBytes);
   const pageCount = stampedPdf.getPageCount();
@@ -181,10 +183,13 @@ async function runSignatureWorkflowValidation() {
   }
 
   // Cleanup
+  await prisma.userNotification.deleteMany({ where: { requestId: { in: [sigRequest.id, expiredRequest.id] } } });
+  await prisma.signatureEvent.deleteMany({ where: { requestId: { in: [sigRequest.id, expiredRequest.id] } } });
   await prisma.signatureAuditLog.deleteMany({ where: { requestId: { in: [sigRequest.id, expiredRequest.id] } } });
   await prisma.signatureField.deleteMany({ where: { recipientId: { in: [alice.id, bob.id] } } });
   await prisma.signatureRecipient.deleteMany({ where: { requestId: { in: [sigRequest.id, expiredRequest.id] } } });
   await prisma.signatureRequest.deleteMany({ where: { id: { in: [sigRequest.id, expiredRequest.id] } } });
+  await prisma.document.deleteMany({ where: { userId: user.id } });
   if (fs.existsSync(downloadInfo.filePath)) {
     await fs.promises.unlink(downloadInfo.filePath).catch(() => {});
   }

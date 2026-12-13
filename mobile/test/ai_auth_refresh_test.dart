@@ -7,11 +7,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vertexdoxs/app.dart';
+import 'package:vertexdoxs/core/config/api_config.dart';
 import 'package:vertexdoxs/core/constants/api_endpoints.dart';
 import 'package:vertexdoxs/core/constants/app_constants.dart';
 import 'package:vertexdoxs/core/network/api_client.dart';
 import 'package:vertexdoxs/core/network/api_exceptions.dart';
 import 'package:vertexdoxs/core/services/external_pdf_intent_service.dart';
+import 'package:vertexdoxs/core/storage/preference_storage.dart';
 import 'package:vertexdoxs/core/storage/token_storage.dart';
 import 'package:vertexdoxs/features/ai_assistant/services/ollama_api_service.dart';
 import 'package:vertexdoxs/features/auth/providers/auth_provider.dart';
@@ -510,4 +512,92 @@ void main() {
       authProvider.dispose();
     },
   );
+
+  test('12. Idempotent GET retries once on transient 503 while POST never retries and HTML 503 shows wake-up message', () async {
+    ApiClient.retryDelays = [Duration.zero, Duration.zero];
+    var getAttempts = 0;
+    var postAttempts = 0;
+
+    ApiClient.setHttpClientForTesting(
+      MockClient((request) async {
+        if (request.method == 'GET') {
+          getAttempts++;
+          if (getAttempts == 1) {
+            return http.Response('<html><body>Waking up</body></html>', 503);
+          }
+          return http.Response(jsonEncode({'status': 'healthy'}), 200);
+        }
+        if (request.method == 'POST') {
+          postAttempts++;
+          return http.Response(
+            '<html><body>503 Service Unavailable</body></html>',
+            503,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+
+    final res = await ApiClient.get(ApiEndpoints.health, requiresAuth: false);
+    expect(res['status'], 'healthy');
+    expect(getAttempts, 2);
+
+    Object? postErr;
+    try {
+      await ApiClient.post(
+        ApiEndpoints.paymentCreateOrder,
+        body: {'planId': 'PRO_MONTHLY'},
+        requiresAuth: false,
+      );
+    } catch (e) {
+      postErr = e;
+    }
+    expect(postAttempts, 1);
+    expect(postErr, isA<ApiException>());
+    expect(postErr.toString().toLowerCase(), contains('waking up'));
+    expect(postErr.toString(), isNot(contains('<html>')));
+
+    ApiClient.resetHttpClientForTesting();
+  });
+
+  test('13. Cancelled idempotent GET aborts without sending request', () async {
+    var calls = 0;
+    ApiClient.setHttpClientForTesting(
+      MockClient((_) async {
+        calls++;
+        return http.Response(jsonEncode({'ok': true}), 200);
+      }),
+    );
+
+    await expectLater(
+      () => ApiClient.get(
+        ApiEndpoints.health,
+        requiresAuth: false,
+        isCancelled: () => true,
+      ),
+      throwsA(
+        predicate(
+          (e) =>
+              e is NetworkException &&
+              e.message.toLowerCase().contains('cancelled'),
+        ),
+      ),
+    );
+    expect(calls, 0);
+  });
+
+  test('14. PreferenceStorage caches baseUrl and invalidates on setBaseUrl/resetBaseUrl', () async {
+    PreferenceStorage.resetForTesting();
+    final initial = await PreferenceStorage.getBaseUrl();
+    expect(initial, ApiConfig.usbDefaultUrl);
+
+    await PreferenceStorage.setBaseUrl('http://192.168.1.99:5000');
+    expect(
+      await PreferenceStorage.getBaseUrl(),
+      'http://192.168.1.99:5000/api',
+    );
+
+    await PreferenceStorage.resetBaseUrl();
+    expect(await PreferenceStorage.getBaseUrl(), ApiConfig.usbDefaultUrl);
+  });
 }

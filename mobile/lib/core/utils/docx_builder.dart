@@ -15,20 +15,30 @@ class DocxBuilder {
     final archive = Archive();
 
     // 1. [Content_Types].xml
-    const contentTypesXml = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    const contentTypesXml =
+        '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
 </Types>''';
-    archive.addFile(ArchiveFile('[Content_Types].xml', contentTypesXml.length, utf8.encode(contentTypesXml)));
+    archive.addFile(
+      ArchiveFile(
+        '[Content_Types].xml',
+        contentTypesXml.length,
+        utf8.encode(contentTypesXml),
+      ),
+    );
 
     // 2. _rels/.rels
-    const rootRelsXml = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    const rootRelsXml =
+        '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>''';
-    archive.addFile(ArchiveFile('_rels/.rels', rootRelsXml.length, utf8.encode(rootRelsXml)));
+    archive.addFile(
+      ArchiveFile('_rels/.rels', rootRelsXml.length, utf8.encode(rootRelsXml)),
+    );
 
     // 3. word/document.xml
     final sb = StringBuffer();
@@ -61,7 +71,8 @@ class DocxBuilder {
       final cleanText = _escapeXml(p.trim());
       if (cleanText.isEmpty) continue;
 
-      final isHeading = cleanText.startsWith('---') || cleanText.startsWith('===');
+      final isHeading =
+          cleanText.startsWith('---') || cleanText.startsWith('===');
       if (isHeading) {
         sb.write('''    <w:p>
       <w:r>
@@ -96,7 +107,9 @@ class DocxBuilder {
 
     final docXml = sb.toString();
     final docBytes = utf8.encode(docXml);
-    archive.addFile(ArchiveFile('word/document.xml', docBytes.length, docBytes));
+    archive.addFile(
+      ArchiveFile('word/document.xml', docBytes.length, docBytes),
+    );
 
     // Encode as zip
     final zipEncoder = ZipEncoder();

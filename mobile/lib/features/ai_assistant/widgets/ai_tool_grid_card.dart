@@ -19,7 +19,8 @@ class AiToolGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = accentColor ?? AiAgentTheme.primaryGreenColor(context);
+    final effectiveColor =
+        accentColor ?? AiAgentTheme.primaryGreenColor(context);
 
     return Material(
       color: Colors.transparent,
@@ -30,10 +31,7 @@ class AiToolGridCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: AiAgentTheme.cardSurface(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: AiAgentTheme.border(context),
-              width: 1.0,
-            ),
+            border: Border.all(color: AiAgentTheme.border(context), width: 1.0),
             boxShadow: AiAgentTheme.softShadow(context),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -54,11 +52,7 @@ class AiToolGridCard extends StatelessWidget {
                   ),
                 ),
                 child: Center(
-                  child: Icon(
-                    icon,
-                    color: effectiveColor,
-                    size: 20,
-                  ),
+                  child: Icon(icon, color: effectiveColor, size: 20),
                 ),
               ),
 

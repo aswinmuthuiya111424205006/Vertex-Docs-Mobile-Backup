@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exceptions.dart';
@@ -57,8 +58,10 @@ class SubscriptionApiService {
       if (data == null) return [];
 
       return data
-          .map((item) =>
-              SubscriptionPlanModel.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) =>
+                SubscriptionPlanModel.fromJson(item as Map<String, dynamic>),
+          )
           .toList();
     } catch (_) {
       // Fallback local initial proposals if network fails
@@ -161,10 +164,7 @@ class SubscriptionApiService {
   }) async {
     final res = await ApiClient.post(
       ApiEndpoints.subscriptionCheckout,
-      body: jsonEncode({
-        'planId': planId,
-        'paymentProvider': paymentProvider,
-      }),
+      body: jsonEncode({'planId': planId, 'paymentProvider': paymentProvider}),
       requiresAuth: true,
     );
 
@@ -225,8 +225,11 @@ class SubscriptionApiService {
       if (data == null) return [];
 
       return data
-          .map((item) => SubscriptionTransactionModel.fromJson(
-              item as Map<String, dynamic>))
+          .map(
+            (item) => SubscriptionTransactionModel.fromJson(
+              item as Map<String, dynamic>,
+            ),
+          )
           .toList();
     } catch (_) {
       return [];

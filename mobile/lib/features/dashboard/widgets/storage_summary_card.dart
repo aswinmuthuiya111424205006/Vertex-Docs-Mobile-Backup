@@ -21,7 +21,8 @@ class StorageSummaryCard extends StatelessWidget {
     final user = authProvider.currentUser;
     final hasCloudAccess =
         docProvider.hasCloudAccess || (user != null && user.hasCloudAccess);
-    final isExpired = user?.isSubscriptionExpired == true ||
+    final isExpired =
+        user?.isSubscriptionExpired == true ||
         docProvider.cloudUsage?.subscriptionStatus == 'EXPIRED';
 
     // EXPIRED Member: Show Local Vault + Expired Renewal Banner
@@ -137,8 +138,10 @@ class StorageSummaryCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -206,8 +209,8 @@ class StorageSummaryCard extends StatelessWidget {
                 isQuotaExceeded
                     ? AppColors.error
                     : usagePercent > 80
-                        ? AppColors.warning
-                        : const Color(0xFF4ADE80),
+                    ? AppColors.warning
+                    : const Color(0xFF4ADE80),
               ),
             ),
           ),
@@ -223,7 +226,9 @@ class StorageSummaryCard extends StatelessWidget {
               runSpacing: 4,
               children: [
                 Text(
-                  context.l10n.remainingQuotaText(FileUtils.formatBytes(remainingBytes)),
+                  context.l10n.remainingQuotaText(
+                    FileUtils.formatBytes(remainingBytes),
+                  ),
                   style: const TextStyle(
                     color: Color(0xFFE2F0E8),
                     fontSize: 12,
@@ -231,7 +236,9 @@ class StorageSummaryCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  context.l10n.localVaultQuotaLabel(FileUtils.formatBytes(quotaBytes, 0)),
+                  context.l10n.localVaultQuotaLabel(
+                    FileUtils.formatBytes(quotaBytes, 0),
+                  ),
                   style: const TextStyle(
                     color: Color(0xFFD1E7DA),
                     fontSize: 12,
@@ -294,8 +301,7 @@ class StorageSummaryCard extends StatelessWidget {
                 ],
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
@@ -321,8 +327,7 @@ class StorageSummaryCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
@@ -351,16 +356,20 @@ class StorageSummaryCard extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.warning_amber_rounded,
-                      color: Color(0xFFFCA5A5), size: 16),
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    color: Color(0xFFFCA5A5),
+                    size: 16,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       context.l10n.localVaultQuotaExceeded,
                       style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500),
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -381,8 +390,9 @@ class StorageSummaryCard extends StatelessWidget {
     final quotaBytes = docProvider.cloudVaultQuotaBytes;
     final remainingBytes = docProvider.cloudVaultRemainingBytes;
     final percent = docProvider.cloudVaultUsagePercent;
-    final progress =
-        quotaBytes > 0 ? (usedBytes / quotaBytes).clamp(0.01, 1.0) : 0.01;
+    final progress = quotaBytes > 0
+        ? (usedBytes / quotaBytes).clamp(0.01, 1.0)
+        : 0.01;
     final cloudCount = docProvider.cloudDocumentCount;
     final plan = userPlan ?? docProvider.cloudUsage?.plan ?? 'SUBSCRIPTION';
 
@@ -441,7 +451,10 @@ class StorageSummaryCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      context.l10n.cloudVaultQuotaSubtitle(plan, FileUtils.formatBytes(quotaBytes)),
+                      context.l10n.cloudVaultQuotaSubtitle(
+                        plan,
+                        FileUtils.formatBytes(quotaBytes),
+                      ),
                       style: const TextStyle(
                         color: Color(0xFFB8C9BF),
                         fontSize: 11,
@@ -472,7 +485,10 @@ class StorageSummaryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                context.l10n.ofQuotaText(FileUtils.formatBytes(usedBytes), FileUtils.formatBytes(quotaBytes)),
+                context.l10n.ofQuotaText(
+                  FileUtils.formatBytes(usedBytes),
+                  FileUtils.formatBytes(quotaBytes),
+                ),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -516,7 +532,9 @@ class StorageSummaryCard extends StatelessWidget {
               runSpacing: 6,
               children: [
                 Text(
-                  context.l10n.remainingQuotaText(FileUtils.formatBytes(remainingBytes)),
+                  context.l10n.remainingQuotaText(
+                    FileUtils.formatBytes(remainingBytes),
+                  ),
                   style: const TextStyle(
                     color: Color(0xFFB8C9BF),
                     fontSize: 11.5,
@@ -524,8 +542,10 @@ class StorageSummaryCard extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.darkPrimary.withValues(alpha: 0.22),
                     borderRadius: BorderRadius.circular(12),
@@ -557,10 +577,7 @@ class StorageSummaryCard extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(
-          color: AppColors.darkBorder,
-          width: 1.2,
-        ),
+        border: Border.all(color: AppColors.darkBorder, width: 1.2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x18071B14),
@@ -621,8 +638,7 @@ class StorageSummaryCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
@@ -708,8 +724,11 @@ class StorageSummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.history_toggle_off_rounded,
-                  color: Color(0xFFF59E0B), size: 20),
+              const Icon(
+                Icons.history_toggle_off_rounded,
+                color: Color(0xFFF59E0B),
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -717,7 +736,9 @@ class StorageSummaryCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
+                    color: isDark
+                        ? const Color(0xFFFDE68A)
+                        : const Color(0xFF92400E),
                   ),
                 ),
               ),
@@ -729,7 +750,10 @@ class StorageSummaryCard extends StatelessWidget {
                     ),
                   );
                 },
-                child: Text(context.l10n.details, style: const TextStyle(fontSize: 12)),
+                child: Text(
+                  context.l10n.details,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -746,9 +770,7 @@ class StorageSummaryCard extends StatelessWidget {
           ElevatedButton(
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const UpgradeToProScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const UpgradeToProScreen()),
               );
             },
             style: ElevatedButton.styleFrom(

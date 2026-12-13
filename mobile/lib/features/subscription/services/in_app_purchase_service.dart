@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_endpoints.dart';
 
@@ -30,7 +32,9 @@ class InAppPurchaseService {
     _isAvailable = await _iap.isAvailable();
     if (!_isAvailable) {
       if (kDebugMode) {
-        debugPrint('[InAppPurchaseService] In-app billing not available on this device');
+        debugPrint(
+          '[InAppPurchaseService] In-app billing not available on this device',
+        );
       }
       return;
     }
@@ -60,8 +64,9 @@ class InAppPurchaseService {
   static Future<List<ProductDetails>> loadProducts() async {
     if (!_isAvailable) return [];
     try {
-      final ProductDetailsResponse response =
-          await _iap.queryProductDetails(_productIds);
+      final ProductDetailsResponse response = await _iap.queryProductDetails(
+        _productIds,
+      );
 
       if (response.error != null) {
         if (kDebugMode) {
@@ -152,7 +157,9 @@ class InAppPurchaseService {
       return res is Map && res['success'] == true;
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('[InAppPurchaseService] Backend receipt verification error: $e');
+        debugPrint(
+          '[InAppPurchaseService] Backend receipt verification error: $e',
+        );
       }
       return false;
     }

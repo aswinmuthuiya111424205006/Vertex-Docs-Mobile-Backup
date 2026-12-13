@@ -158,10 +158,12 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
           : 'Scanned_Document_${DateTime.now().millisecondsSinceEpoch % 10000}';
 
       final files = _scannedPages.map((p) => p.file).toList();
+      final docProvider = context.read<DocumentProvider>();
       final result = await ScanToPdfEngine.process(
         imageFiles: files,
         outputTitle: title,
         fitToA4: _fitToA4,
+        currentUsedBytes: docProvider.actualVaultUsageBytes,
         onProgress: (p, s) {
           if (mounted) {
             setState(() {
@@ -173,7 +175,6 @@ class _ScanToPdfScreenState extends State<ScanToPdfScreen> {
       );
 
       if (mounted) {
-        final docProvider = context.read<DocumentProvider>();
         await docProvider.addDocument(result.document);
       }
 

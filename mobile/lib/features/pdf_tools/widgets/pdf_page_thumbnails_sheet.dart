@@ -15,6 +15,7 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
   final ValueChanged<int> onDeletePage;
   final ValueChanged<int> onDuplicatePage;
   final VoidCallback onAddPage;
+  final VoidCallback? onReorderPages;
 
   const PdfPageThumbnailsSheet({
     super.key,
@@ -27,6 +28,7 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
     required this.onDeletePage,
     required this.onDuplicatePage,
     required this.onAddPage,
+    this.onReorderPages,
   });
 
   static Future<void> show(
@@ -40,6 +42,7 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
     required ValueChanged<int> onDeletePage,
     required ValueChanged<int> onDuplicatePage,
     required VoidCallback onAddPage,
+    VoidCallback? onReorderPages,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -61,6 +64,12 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
           Navigator.of(ctx).pop();
           onAddPage();
         },
+        onReorderPages: onReorderPages != null
+            ? () {
+                Navigator.of(ctx).pop();
+                onReorderPages();
+              }
+            : null,
       ),
     );
   }
@@ -118,6 +127,29 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onReorderPages != null && totalPages > 1) ...[
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: JmEditorTheme.forestGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.drag_indicator_rounded, size: 15),
+                  label: const Text(
+                    'Reorder',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  onPressed: onReorderPages,
+                ),
+                const SizedBox(width: 6),
+              ],
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: JmEditorTheme.emerald,
@@ -281,7 +313,40 @@ class PdfPageThumbnailsSheet extends StatelessWidget {
                                   // Delete button
                                   if (totalPages > 1)
                                     InkWell(
-                                      onTap: () => onDeletePage(pageNum),
+                                      onTap: () async {
+                                        final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (dlgCtx) => AlertDialog(
+                                            title: Text(
+                                              'Delete Page $pageNum?',
+                                            ),
+                                            content: Text(
+                                              'Remove page $pageNum from this document? Your original file remains untouched until you save.',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.of(dlgCtx)
+                                                        .pop(false),
+                                                child: const Text('Cancel'),
+                                              ),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: Colors.red,
+                                                  foregroundColor: Colors.white,
+                                                ),
+                                                onPressed: () =>
+                                                    Navigator.of(dlgCtx)
+                                                        .pop(true),
+                                                child: const Text('Delete'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirmed == true) {
+                                          onDeletePage(pageNum);
+                                        }
+                                      },
                                       child: const Padding(
                                         padding: EdgeInsets.all(2),
                                         child: Icon(

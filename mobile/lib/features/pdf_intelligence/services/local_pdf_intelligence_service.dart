@@ -3,9 +3,11 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
+
 import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
+
 import '../../documents/models/document_model.dart';
 import '../../pdf_tools/services/local_pdf_service.dart';
 import '../models/markdown_conversion_model.dart';
@@ -58,7 +60,16 @@ class LocalPdfIntelligenceService {
       return findLanguageByCode('bn');
     }
     if (RegExp(r'[\u0900-\u097F]').hasMatch(sample)) {
-      const marathiMarkers = ['आणि', 'आहे', 'झाला', 'केला', 'नाही', 'म्हणून', 'शासकीय', 'दस्तऐवज'];
+      const marathiMarkers = [
+        'आणि',
+        'आहे',
+        'झाला',
+        'केला',
+        'नाही',
+        'म्हणून',
+        'शासकीय',
+        'दस्तऐवज',
+      ];
       for (final m in marathiMarkers) {
         if (sample.contains(m)) {
           return findLanguageByCode('mr');
@@ -67,7 +78,10 @@ class LocalPdfIntelligenceService {
       return findLanguageByCode('hi');
     }
     if (RegExp(r'[àâçéèêëîïôûùüÿœæ]').hasMatch(sample) ||
-        RegExp(r'\b(le|la|les|des|du|dans|pour|avec|sont|est)\b', caseSensitive: false).hasMatch(sample)) {
+        RegExp(
+          r'\b(le|la|les|des|du|dans|pour|avec|sont|est)\b',
+          caseSensitive: false,
+        ).hasMatch(sample)) {
       return findLanguageByCode('fr');
     }
     return findLanguageByCode('en');
@@ -81,7 +95,10 @@ class LocalPdfIntelligenceService {
 
     try {
       for (int i = 0; i < document.pages.count; i++) {
-        final pageText = extractor.extractText(startPageIndex: i, endPageIndex: i);
+        final pageText = extractor.extractText(
+          startPageIndex: i,
+          endPageIndex: i,
+        );
         pagesMap[i + 1] = pageText.trim();
       }
     } finally {
@@ -112,13 +129,17 @@ class LocalPdfIntelligenceService {
     bool attemptOcrIfEmpty = true,
   }) async {
     if (pdfBytes.isEmpty) {
-      throw const PdfTranslationException('Selected PDF file is empty (0 bytes).');
+      throw const PdfTranslationException(
+        'Selected PDF file is empty (0 bytes).',
+      );
     }
 
     final headerSlice = pdfBytes.take(min(pdfBytes.length, 1024)).toList();
     final header = latin1.decode(headerSlice, allowInvalid: true);
     if (!header.contains('%PDF-')) {
-      throw const PdfTranslationException('Selected file is corrupted or not a valid PDF.');
+      throw const PdfTranslationException(
+        'Selected file is corrupted or not a valid PDF.',
+      );
     }
 
     late final sf.PdfDocument document;
@@ -126,7 +147,9 @@ class LocalPdfIntelligenceService {
       document = sf.PdfDocument(inputBytes: pdfBytes);
     } catch (e) {
       final err = e.toString().toLowerCase();
-      if (err.contains('password') || err.contains('encrypt') || err.contains('security')) {
+      if (err.contains('password') ||
+          err.contains('encrypt') ||
+          err.contains('security')) {
         throw const PdfTranslationException(
           'This PDF is password-protected. Please unlock it first using the Unlock PDF tool.',
         );
@@ -142,8 +165,12 @@ class LocalPdfIntelligenceService {
         throw const PdfTranslationException('This PDF contains 0 pages.');
       }
 
-      final targetPageNumbers = (selectedPages != null && selectedPages.isNotEmpty)
-          ? selectedPages.where((p) => p >= 1 && p <= totalPages).toSet().toList()
+      final targetPageNumbers =
+          (selectedPages != null && selectedPages.isNotEmpty)
+          ? selectedPages
+                .where((p) => p >= 1 && p <= totalPages)
+                .toSet()
+                .toList()
           : List<int>.generate(totalPages, (i) => i + 1);
 
       if (targetPageNumbers.isEmpty) {
@@ -163,17 +190,24 @@ class LocalPdfIntelligenceService {
       document.dispose();
     }
 
-    var combined = pagesMap.values.where((t) => t.isNotEmpty).join('\n\n').trim();
+    var combined = pagesMap.values
+        .where((t) => t.isNotEmpty)
+        .join('\n\n')
+        .trim();
     var usedOcr = false;
 
-    if (combined.replaceAll(RegExp(r'\s+'), '').length < 10 && attemptOcrIfEmpty) {
+    if (combined.replaceAll(RegExp(r'\s+'), '').length < 10 &&
+        attemptOcrIfEmpty) {
       final ocrMap = await _extractTextViaOcr(
         Uint8List.fromList(pdfBytes),
         pagesMap.keys.toList(),
       );
       if (ocrMap.isNotEmpty) {
         pagesMap.addAll(ocrMap);
-        combined = pagesMap.values.where((t) => t.isNotEmpty).join('\n\n').trim();
+        combined = pagesMap.values
+            .where((t) => t.isNotEmpty)
+            .join('\n\n')
+            .trim();
         usedOcr = combined.isNotEmpty;
       }
     }
@@ -250,7 +284,10 @@ class LocalPdfIntelligenceService {
     final pagesMap = await extractPagesText(pdfBytes);
     final buffer = StringBuffer();
 
-    final cleanTitle = fileName.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+    final cleanTitle = fileName.replaceAll(
+      RegExp(r'\.pdf$', caseSensitive: false),
+      '',
+    );
     buffer.writeln('# $cleanTitle\n');
 
     int headingCount = 1;
@@ -291,7 +328,9 @@ class LocalPdfIntelligenceService {
             .where((c) => c.isNotEmpty)
             .toList();
 
-        if (detectTables && columns.length >= 2 && columns.every((c) => c.length < 50)) {
+        if (detectTables &&
+            columns.length >= 2 &&
+            columns.every((c) => c.length < 50)) {
           inTable = true;
           tableRows.add(columns);
           continue;
@@ -312,7 +351,9 @@ class LocalPdfIntelligenceService {
             line.length > 3) {
           buffer.writeln('## $line\n');
           headingCount++;
-        } else if (line.startsWith('•') || line.startsWith('- ') || line.startsWith('* ')) {
+        } else if (line.startsWith('•') ||
+            line.startsWith('- ') ||
+            line.startsWith('* ')) {
           buffer.writeln('- ${line.replaceFirst(RegExp(r'^[•\-\*]\s*'), '')}');
         } else if (RegExp(r'^\d+[\.\)]\s+').hasMatch(line)) {
           buffer.writeln(line);
@@ -329,7 +370,10 @@ class LocalPdfIntelligenceService {
     });
 
     final mdString = buffer.toString().trim();
-    final wordCount = mdString.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final wordCount = mdString
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
     final durationMs = DateTime.now().difference(startTime).inMilliseconds;
 
     return MarkdownConversionResult(
@@ -390,8 +434,8 @@ class LocalPdfIntelligenceService {
         style: isBold
             ? sf.PdfFontStyle.bold
             : isItalic
-                ? sf.PdfFontStyle.italic
-                : sf.PdfFontStyle.regular,
+            ? sf.PdfFontStyle.italic
+            : sf.PdfFontStyle.regular,
       );
     }
 
@@ -489,23 +533,36 @@ class LocalPdfIntelligenceService {
     bool isRtl = false,
   }) async {
     if (textContent.trim().isEmpty) {
-      throw const PdfTranslationException('Cannot export an empty translation to PDF.');
+      throw const PdfTranslationException(
+        'Cannot export an empty translation to PDF.',
+      );
     }
 
     final pdfDocument = sf.PdfDocument();
     final page = pdfDocument.pages.add();
     final pageSize = page.getClientSize();
 
-    final bool effectiveRtl = isRtl || RegExp(r'[\u0600-\u06FF]').hasMatch(textContent);
+    final bool effectiveRtl =
+        isRtl || RegExp(r'[\u0600-\u06FF]').hasMatch(textContent);
 
     // Fonts with dynamic Unicode TrueType detection
     final titleFont = _resolvePdfFont(18, isBold: true, textSample: title);
-    final subFont = _resolvePdfFont(11, isItalic: true, textSample: subtitle ?? '');
+    final subFont = _resolvePdfFont(
+      11,
+      isItalic: true,
+      textSample: subtitle ?? '',
+    );
     final bodyFont = _resolvePdfFont(10, textSample: textContent);
-    final tagFont = _resolvePdfFont(9, isBold: true, textSample: keyTopics?.join(' ') ?? '');
+    final tagFont = _resolvePdfFont(
+      9,
+      isBold: true,
+      textSample: keyTopics?.join(' ') ?? '',
+    );
 
     // Draw JM Doxs Forest Green top bar with Emerald Green border
-    final headerBrush = sf.PdfSolidBrush(sf.PdfColor(0, 59, 32)); // #003B20 Forest Green
+    final headerBrush = sf.PdfSolidBrush(
+      sf.PdfColor(0, 59, 32),
+    ); // #003B20 Forest Green
     page.graphics.drawRectangle(
       brush: headerBrush,
       bounds: Rect.fromLTWH(0, 0, pageSize.width, 5),
@@ -527,7 +584,9 @@ class LocalPdfIntelligenceService {
       page.graphics.drawString(
         subtitle,
         subFont,
-        brush: sf.PdfSolidBrush(sf.PdfColor(0, 168, 68)), // #00A844 Emerald Green
+        brush: sf.PdfSolidBrush(
+          sf.PdfColor(0, 168, 68),
+        ), // #00A844 Emerald Green
         bounds: Rect.fromLTWH(0, currentY, pageSize.width, 20),
       );
       currentY += 22.0;
@@ -573,7 +632,12 @@ class LocalPdfIntelligenceService {
 
     textElement.draw(
       page: page,
-      bounds: Rect.fromLTWH(0, currentY, pageSize.width, pageSize.height - currentY),
+      bounds: Rect.fromLTWH(
+        0,
+        currentY,
+        pageSize.width,
+        pageSize.height - currentY,
+      ),
       format: layoutFormat,
     );
 
@@ -603,7 +667,10 @@ class LocalPdfIntelligenceService {
   /// Saves a `.md` markdown string directly into Local Vault.
   static Future<File> saveMarkdownFile(String markdown, String fileName) async {
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final cleanName = fileName.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+    final cleanName = fileName.replaceAll(
+      RegExp(r'\.pdf$', caseSensitive: false),
+      '',
+    );
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final file = File('${vaultDir.path}/${cleanName}_$timestamp.md');
     await file.writeAsString(markdown, flush: true);

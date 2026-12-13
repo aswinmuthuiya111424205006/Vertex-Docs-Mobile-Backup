@@ -130,7 +130,10 @@ class AlternateMixEngine {
 
     for (int idx = 0; idx < seq.length; idx++) {
       final code = seq[idx];
-      onProgress?.call(0.40 + (0.45 * (idx / seq.length)), 'Placing page $code (${idx + 1}/${seq.length})...');
+      onProgress?.call(
+        0.40 + (0.45 * (idx / seq.length)),
+        'Placing page $code (${idx + 1}/${seq.length})...',
+      );
 
       if (code.startsWith('A')) {
         final pageNum = int.parse(code.substring(1));
@@ -209,7 +212,8 @@ class SplitByBookmarkEngine {
         }
       }
     } catch (e) {
-      if (kDebugMode) debugPrint('[SplitByBookmarkEngine] Bookmark parse warning: $e');
+      if (kDebugMode)
+        debugPrint('[SplitByBookmarkEngine] Bookmark parse warning: $e');
     } finally {
       doc.dispose();
     }
@@ -238,11 +242,15 @@ class SplitByBookmarkEngine {
       }
     } catch (_) {}
 
-    results.add(BookmarkNode(
-      title: bm.title.trim().isNotEmpty ? bm.title.trim() : 'Section at Page $pageNum',
-      pageNumber: pageNum,
-      level: level,
-    ));
+    results.add(
+      BookmarkNode(
+        title: bm.title.trim().isNotEmpty
+            ? bm.title.trim()
+            : 'Section at Page $pageNum',
+        pageNumber: pageNum,
+        level: level,
+      ),
+    );
 
     // Traverse children
     for (int c = 0; c < bm.count; c++) {
@@ -291,7 +299,9 @@ class SplitByBookmarkEngine {
     for (int i = 0; i < bookmarks.length; i++) {
       final bm = bookmarks[i];
       final startPage = bm.pageNumber;
-      final endPage = (i + 1 < bookmarks.length) ? bookmarks[i + 1].pageNumber - 1 : totalPages;
+      final endPage = (i + 1 < bookmarks.length)
+          ? bookmarks[i + 1].pageNumber - 1
+          : totalPages;
 
       if (startPage > endPage || startPage > totalPages) continue;
 
@@ -312,8 +322,11 @@ class SplitByBookmarkEngine {
       final sliceBytes = sliceDoc.saveSync();
       sliceDoc.dispose();
 
-      final safeTitle = bm.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
-      final safeFileName = '${safeTitle}_${DateTime.now().millisecondsSinceEpoch}_${i + 1}.pdf';
+      final safeTitle = bm.title
+          .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
+          .trim();
+      final safeFileName =
+          '${safeTitle}_${DateTime.now().millisecondsSinceEpoch}_${i + 1}.pdf';
       final outFile = File('${vaultDir.path}/$safeFileName');
       await outFile.writeAsBytes(sliceBytes);
 
@@ -345,7 +358,10 @@ class SplitByBookmarkEngine {
         totalInputPages: totalPages,
         totalOutputFiles: outputFiles.length,
         totalInputSizeBytes: bytes.length,
-        totalOutputSizeBytes: outputFiles.fold(0, (sum, f) => sum + f.lengthSync()),
+        totalOutputSizeBytes: outputFiles.fold(
+          0,
+          (sum, f) => sum + f.lengthSync(),
+        ),
         durationMs: sw.elapsedMilliseconds,
         strategy: SplitStrategy.byBookmarks,
         chunkDescriptions: chunkDescriptions,
@@ -373,7 +389,9 @@ class SplitInHalfEngine {
 
     if (count < 2) {
       doc.dispose();
-      throw Exception('Document must have at least 2 pages to be divided in half.');
+      throw Exception(
+        'Document must have at least 2 pages to be divided in half.',
+      );
     }
 
     final mid = (count / 2).ceil();
@@ -475,7 +493,10 @@ class SplitInHalfEngine {
 
     for (int i = 0; i < count; i++) {
       final pageNum = i + 1;
-      onProgress?.call(0.15 + (0.75 * (i / count)), 'Cutting page $pageNum into two halves...');
+      onProgress?.call(
+        0.15 + (0.75 * (i / count)),
+        'Cutting page $pageNum into two halves...',
+      );
       final origPage = doc.pages[i];
       final origW = origPage.size.width;
       final origH = origPage.size.height;
@@ -592,17 +613,26 @@ class SplitByTextEngine {
           // Capture surrounding snippet
           final matchPos = match?.start ?? 0;
           final snippetStart = max(0, matchPos - 30);
-          final snippetEnd = min(text.length, matchPos + matchedStr.length + 30);
-          final snippet = text.substring(snippetStart, snippetEnd).replaceAll('\n', ' ').trim();
+          final snippetEnd = min(
+            text.length,
+            matchPos + matchedStr.length + 30,
+          );
+          final snippet = text
+              .substring(snippetStart, snippetEnd)
+              .replaceAll('\n', ' ')
+              .trim();
 
-          results.add(TextMatchPage(
-            pageNumber: pageNum,
-            matchedText: matchedStr,
-            snippet: snippet,
-          ));
+          results.add(
+            TextMatchPage(
+              pageNumber: pageNum,
+              matchedText: matchedStr,
+              snippet: snippet,
+            ),
+          );
         }
       } catch (e) {
-        if (kDebugMode) debugPrint('[SplitByTextEngine] Page $pageNum extraction note: $e');
+        if (kDebugMode)
+          debugPrint('[SplitByTextEngine] Page $pageNum extraction note: $e');
       }
     }
 
@@ -640,7 +670,8 @@ class SplitByTextEngine {
     final doc = sf.PdfDocument(inputBytes: bytes);
     final totalPages = doc.pages.count;
 
-    final splitPoints = matches.map((m) => m.pageNumber).toSet().toList()..sort();
+    final splitPoints = matches.map((m) => m.pageNumber).toSet().toList()
+      ..sort();
     if (!splitPoints.contains(1)) {
       splitPoints.insert(0, 1);
     }
@@ -656,7 +687,9 @@ class SplitByTextEngine {
 
     for (int i = 0; i < splitPoints.length; i++) {
       final startPage = splitPoints[i];
-      final endPage = (i + 1 < splitPoints.length) ? splitPoints[i + 1] - 1 : totalPages;
+      final endPage = (i + 1 < splitPoints.length)
+          ? splitPoints[i + 1] - 1
+          : totalPages;
 
       if (startPage > endPage || startPage > totalPages) continue;
 
@@ -710,7 +743,10 @@ class SplitByTextEngine {
         totalInputPages: totalPages,
         totalOutputFiles: outputFiles.length,
         totalInputSizeBytes: bytes.length,
-        totalOutputSizeBytes: outputFiles.fold(0, (sum, f) => sum + f.lengthSync()),
+        totalOutputSizeBytes: outputFiles.fold(
+          0,
+          (sum, f) => sum + f.lengthSync(),
+        ),
         durationMs: sw.elapsedMilliseconds,
         strategy: SplitStrategy.customRanges,
         chunkDescriptions: chunkDescriptions,

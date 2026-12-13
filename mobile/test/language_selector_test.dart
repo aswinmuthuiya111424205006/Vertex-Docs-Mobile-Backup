@@ -6,9 +6,14 @@ import 'package:vertexdoxs/core/constants/app_constants.dart';
 import 'package:vertexdoxs/core/localization/app_localizations.dart';
 import 'package:vertexdoxs/core/localization/locale_provider.dart';
 import 'package:vertexdoxs/core/storage/preference_storage.dart';
+import 'package:vertexdoxs/core/theme/app_theme.dart';
 import 'package:vertexdoxs/core/theme/theme_provider.dart';
+import 'package:vertexdoxs/features/ai_assistant/providers/ai_assistant_provider.dart';
 import 'package:vertexdoxs/features/auth/providers/auth_provider.dart';
-import 'package:vertexdoxs/features/profile/screens/edit_profile_screen.dart';
+import 'package:vertexdoxs/features/documents/providers/document_provider.dart';
+import 'package:vertexdoxs/features/payments/providers/payment_provider.dart';
+import 'package:vertexdoxs/features/profile/screens/account_settings_screen.dart';
+import 'package:vertexdoxs/features/subscription/providers/subscription_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,17 +32,20 @@ void main() {
         ChangeNotifierProvider.value(value: themeProvider),
         ChangeNotifierProvider.value(value: localeProvider),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => DocumentProvider()),
+        ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
+        ChangeNotifierProvider(create: (_) => AiAssistantProvider()),
+        ChangeNotifierProvider(create: (_) => PaymentProvider()),
       ],
       child: Consumer2<ThemeProvider, LocaleProvider>(
         builder: (context, theme, locale, _) {
           return MaterialApp(
             locale: locale.locale,
             themeMode: theme.themeMode,
-            theme: ThemeData.light(),
-            darkTheme: ThemeData.dark(),
+            theme: AppTheme.lightTheme,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: const EditProfileScreen(autoFetch: false),
+            home: const AccountSettingsScreen(autoFetch: false),
           );
         },
       ),
@@ -45,25 +53,27 @@ void main() {
   }
 
   group('Language Selector UI & Persistence Tests', () {
-    testWidgets('Renders Language selector dropdown in Application Preferences', (tester) async {
-      final themeProvider = ThemeProvider(initialMode: ThemeMode.light);
+    testWidgets('Renders Language selector in Account Preferences (Light Mode)', (tester) async {
+      final themeProvider = ThemeProvider();
       final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
 
       await tester.pumpWidget(buildTestableWidget(
         themeProvider: themeProvider,
         localeProvider: localeProvider,
       ));
-      // Advance timers to let offline profile fetch complete and remove loader
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump();
 
-      // Verify that Language selector title renders
       expect(find.text('App Language'), findsOneWidget);
       expect(find.byIcon(Icons.language_rounded), findsOneWidget);
+      // Confirm no Theme Mode selector remains
+      expect(find.text('Theme Mode'), findsNothing);
+      expect(find.text('Dark Mode'), findsNothing);
+      expect(find.text('System Theme'), findsNothing);
     });
 
     testWidgets('Switching Language to Tamil (ta) updates MaterialApp locale and persists', (tester) async {
-      final themeProvider = ThemeProvider(initialMode: ThemeMode.light);
+      final themeProvider = ThemeProvider();
       final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
 
       await tester.pumpWidget(buildTestableWidget(
@@ -75,24 +85,20 @@ void main() {
 
       expect(localeProvider.languageCode, 'en');
 
-      // Programmatically switch via provider as the selector does
       await localeProvider.setLanguageCode('ta');
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
 
       expect(localeProvider.languageCode, 'ta');
       expect(localeProvider.currentLanguageName, 'தமிழ் (Tamil)');
-
-      // Check that UI translated the label to Tamil
       expect(find.text('பயன்பாட்டு மொழி'), findsOneWidget);
 
-      // Verify persistence in SharedPreferences
       final savedCode = await PreferenceStorage.getLanguageCode();
       expect(savedCode, 'ta');
     });
 
     testWidgets('Switching Language to Hindi (hi) updates MaterialApp locale and persists', (tester) async {
-      final themeProvider = ThemeProvider(initialMode: ThemeMode.light);
+      final themeProvider = ThemeProvider();
       final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
 
       await tester.pumpWidget(buildTestableWidget(
@@ -102,18 +108,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump();
 
-      // Switch to Hindi
       await localeProvider.setLanguageCode('hi');
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
 
       expect(localeProvider.languageCode, 'hi');
       expect(localeProvider.currentLanguageName, 'हिन्दी (Hindi)');
-
-      // Check that UI translated the label to Hindi
       expect(find.text('ऐप की भाषा'), findsOneWidget);
 
-      // Verify persistence in SharedPreferences
       final savedCode = await PreferenceStorage.getLanguageCode();
       expect(savedCode, 'hi');
     });
@@ -124,34 +126,12 @@ void main() {
         AppConstants.keyLanguageCode: 'ta',
       });
 
-      // Restart: Create fresh LocaleProvider which loads from storage
       final loadedCode = await PreferenceStorage.getLanguageCode();
       expect(loadedCode, 'ta');
 
       final freshLocaleProvider = LocaleProvider(initialLocale: Locale(loadedCode));
       expect(freshLocaleProvider.languageCode, 'ta');
       expect(freshLocaleProvider.currentLanguageName, 'தமிழ் (Tamil)');
-    });
-
-    testWidgets('Language selector works across both Light and Dark themes without issue', (tester) async {
-      final themeProvider = ThemeProvider(initialMode: ThemeMode.dark);
-      final localeProvider = LocaleProvider(initialLocale: const Locale('ta'));
-
-      await tester.pumpWidget(buildTestableWidget(
-        themeProvider: themeProvider,
-        localeProvider: localeProvider,
-      ));
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump();
-
-      expect(find.text('பயன்பாட்டு மொழி'), findsOneWidget);
-
-      // Switch to English in dark mode
-      await localeProvider.setLanguageCode('en');
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump();
-
-      expect(find.text('App Language'), findsOneWidget);
     });
   });
 }

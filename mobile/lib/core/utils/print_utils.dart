@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:printing/printing.dart';
 
@@ -9,7 +10,10 @@ class PrintUtils {
     try {
       if (!await file.exists()) return false;
       final bytes = await file.readAsBytes();
-      return await printBytes(bytes, documentName: documentName ?? file.path.split('/').last);
+      return await printBytes(
+        bytes,
+        documentName: documentName ?? file.path.split('/').last,
+      );
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[PrintUtils] Print file error: $e');
@@ -19,7 +23,10 @@ class PrintUtils {
   }
 
   /// Spools in-memory PDF bytes to the system printer
-  static Future<bool> printBytes(Uint8List bytes, {String? documentName}) async {
+  static Future<bool> printBytes(
+    Uint8List bytes, {
+    String? documentName,
+  }) async {
     try {
       return await Printing.layoutPdf(
         name: documentName ?? 'Vertex_Document.pdf',

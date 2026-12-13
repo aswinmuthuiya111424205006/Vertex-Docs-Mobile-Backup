@@ -25,24 +25,56 @@ class ExternalPdfFile {
 
   File get file => File(filePath);
 
+  bool get isPdf =>
+      fileName.toLowerCase().endsWith('.pdf') ||
+      mimeType.toLowerCase() == 'application/pdf';
+
   String get displayTitle {
-    if (fileName.toLowerCase().endsWith('.pdf') && fileName.length > 4) {
-      return fileName.substring(0, fileName.length - 4);
+    final dotIdx = fileName.lastIndexOf('.');
+    if (dotIdx > 0) {
+      return fileName.substring(0, dotIdx);
     }
     return fileName;
   }
 
-  /// Sanitizes an incoming filename to prevent path traversal (`..`, `/`, `\`).
-  static String sanitizeFileName(String rawName) {
+  static const Set<String> supportedExtensions = {
+    'pdf',
+    'doc',
+    'docx',
+    'xls',
+    'xlsx',
+    'ppt',
+    'pptx',
+    'txt',
+    'csv',
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+  };
+
+  /// Sanitizes an incoming filename to prevent path traversal (`..`, `/`, `\`)
+  /// and control characters while preserving supported document extensions.
+  static String sanitizeFileName(String rawName, {String fallbackExt = 'pdf'}) {
     final cleaned = rawName
         .replaceAll('\\', '_')
         .replaceAll('/', '_')
         .replaceAll('..', '_')
+        .replaceAll(RegExp(r'[\x00-\x1F]'), '')
         .trim();
     final safe = cleaned.isEmpty
-        ? 'External_Document_${DateTime.now().millisecondsSinceEpoch}.pdf'
+        ? 'External_Document_${DateTime.now().millisecondsSinceEpoch}.$fallbackExt'
         : cleaned;
-    return safe.toLowerCase().endsWith('.pdf') ? safe : '$safe.pdf';
+    final dotIdx = safe.lastIndexOf('.');
+    if (dotIdx > 0 && dotIdx < safe.length - 1) {
+      final ext = safe.substring(dotIdx + 1).toLowerCase();
+      if (supportedExtensions.contains(ext)) {
+        return safe;
+      }
+    }
+    return safe.toLowerCase().endsWith('.$fallbackExt')
+        ? safe
+        : '$safe.$fallbackExt';
   }
 
   factory ExternalPdfFile.fromMap(Map<dynamic, dynamic> map) {

@@ -19,7 +19,8 @@ class TeamApiService {
   /// Retrieves team details including members roster and pending invitations.
   static Future<TeamModel> getTeamDetails(String teamId) async {
     final response = await ApiClient.get(ApiEndpoints.team(teamId));
-    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+    if (response is Map<String, dynamic> &&
+        response['data'] is Map<String, dynamic>) {
       return TeamModel.fromJson(response['data'] as Map<String, dynamic>);
     }
     throw Exception('Failed to load team details');
@@ -35,7 +36,8 @@ class TeamApiService {
     if (description != null) body['description'] = description;
     if (avatarUrl != null) body['avatarUrl'] = avatarUrl;
     final response = await ApiClient.post(ApiEndpoints.teams, body: body);
-    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+    if (response is Map<String, dynamic> &&
+        response['data'] is Map<String, dynamic>) {
       return TeamModel.fromJson(response['data'] as Map<String, dynamic>);
     }
     throw Exception('Failed to create team');

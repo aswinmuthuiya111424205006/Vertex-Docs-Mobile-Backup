@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import '../../../documents/models/document_model.dart';
 import '../../models/pdf_translation_model.dart';
 import 'cloud_translation_provider.dart';
@@ -29,10 +30,11 @@ class PdfTranslationService {
     CloudTranslationProvider? cloudProvider,
     OfflineTranslationProvider? offlineProvider,
     TranslationModelManager? modelManager,
-  })  : modelManager = modelManager ?? TranslationModelManager(),
-        cloudProvider = cloudProvider ?? CloudTranslationProvider(),
-        offlineProvider = offlineProvider ??
-            OfflineTranslationProvider(modelManager: modelManager);
+  }) : modelManager = modelManager ?? TranslationModelManager(),
+       cloudProvider = cloudProvider ?? CloudTranslationProvider(),
+       offlineProvider =
+           offlineProvider ??
+           OfflineTranslationProvider(modelManager: modelManager);
 
   Future<HybridTranslationOutput> translateDocument({
     Uint8List? fileBytes,
@@ -44,8 +46,12 @@ class PdfTranslationService {
     List<int>? selectedPages,
     String? selectedText,
     bool autoDownloadOfflineModel = false,
-    void Function(TranslationProgressStage stage, String detail, double progress)?
-        onProgress,
+    void Function(
+      TranslationProgressStage stage,
+      String detail,
+      double progress,
+    )?
+    onProgress,
   }) async {
     final overallStart = DateTime.now();
 
@@ -58,7 +64,9 @@ class PdfTranslationService {
     if (translationMode != TranslationMode.selectedText &&
         (fileBytes == null || fileBytes.isEmpty) &&
         documentId == null) {
-      throw const ProviderTranslationException('Please select a valid PDF document.');
+      throw const ProviderTranslationException(
+        'Please select a valid PDF document.',
+      );
     }
 
     // 2. Extracting text
@@ -68,12 +76,16 @@ class PdfTranslationService {
     bool usedOcr = false;
     TranslationMode effectiveMode = translationMode;
     String? effectiveSelectedText =
-        translationMode == TranslationMode.selectedText ? selectedText?.trim() : null;
+        translationMode == TranslationMode.selectedText
+        ? selectedText?.trim()
+        : null;
 
     if (translationMode == TranslationMode.selectedText) {
       extractedText = (selectedText ?? '').trim();
       if (extractedText.isEmpty) {
-        throw const ProviderTranslationException('Please enter text to translate.');
+        throw const ProviderTranslationException(
+          'Please enter text to translate.',
+        );
       }
     } else if (fileBytes != null) {
       final inspection = await PdfTextExtractionService.extract(
@@ -100,8 +112,10 @@ class PdfTranslationService {
     late PdfTranslationResult translationResult;
 
     if (hybridMode == HybridTranslationMode.online) {
-      emit(TranslationProgressStage.translatingContent,
-          'Translating via ${cloudProvider.displayName}...');
+      emit(
+        TranslationProgressStage.translatingContent,
+        'Translating via ${cloudProvider.displayName}...',
+      );
       translationResult = await cloudProvider.translate(
         fileBytes: fileBytes,
         fileName: fileName,
@@ -115,15 +129,20 @@ class PdfTranslationService {
         selectedText: effectiveSelectedText,
       );
     } else if (hybridMode == HybridTranslationMode.offline) {
-      if (!offlineProvider.supportsLanguagePair(detectedSource, targetLanguage)) {
+      if (!offlineProvider.supportsLanguagePair(
+        detectedSource,
+        targetLanguage,
+      )) {
         throw UnsupportedOfflineLanguageException(
           targetLanguage,
           '${targetLanguage.name} is not supported for offline ML Kit translation. Switch to Online or Automatic mode.',
         );
       }
 
-      emit(TranslationProgressStage.downloadingModel,
-          'Checking offline models for ${detectedSource.name} → ${targetLanguage.name}...');
+      emit(
+        TranslationProgressStage.downloadingModel,
+        'Checking offline models for ${detectedSource.name} → ${targetLanguage.name}...',
+      );
       await offlineProvider.ensureModelsReady(
         detectedSource,
         targetLanguage,
@@ -132,8 +151,10 @@ class PdfTranslationService {
             emit(TranslationProgressStage.downloadingModel, status),
       );
 
-      emit(TranslationProgressStage.translatingContent,
-          'Translating offline via ${offlineProvider.displayName}...');
+      emit(
+        TranslationProgressStage.translatingContent,
+        'Translating offline via ${offlineProvider.displayName}...',
+      );
       translationResult = await offlineProvider.translate(
         fileBytes: fileBytes,
         fileName: fileName,
@@ -153,8 +174,10 @@ class PdfTranslationService {
 
       if (hasInternet) {
         try {
-          emit(TranslationProgressStage.translatingContent,
-              'Translating via ${cloudProvider.displayName}...');
+          emit(
+            TranslationProgressStage.translatingContent,
+            'Translating via ${cloudProvider.displayName}...',
+          );
           translationResult = await cloudProvider.translate(
             fileBytes: fileBytes,
             fileName: fileName,
@@ -177,7 +200,10 @@ class PdfTranslationService {
 
       if (cloudError != null) {
         // Attempt offline fallback only if supported and models are installed
-        if (!offlineProvider.supportsLanguagePair(detectedSource, targetLanguage)) {
+        if (!offlineProvider.supportsLanguagePair(
+          detectedSource,
+          targetLanguage,
+        )) {
           throw ProviderTranslationException(
             'Online translation failed ($cloudError) and ${targetLanguage.name} is not supported offline.',
           );
@@ -193,8 +219,10 @@ class PdfTranslationService {
           );
         }
 
-        emit(TranslationProgressStage.translatingContent,
-            'Cloud unavailable — translating offline via ${offlineProvider.displayName}...');
+        emit(
+          TranslationProgressStage.translatingContent,
+          'Cloud unavailable — translating offline via ${offlineProvider.displayName}...',
+        );
         translationResult = await offlineProvider.translate(
           fileBytes: fileBytes,
           fileName: fileName,
@@ -211,7 +239,9 @@ class PdfTranslationService {
     }
 
     if (translationResult.translatedText.trim().isEmpty) {
-      throw const ProviderTranslationException('Translation returned empty output.');
+      throw const ProviderTranslationException(
+        'Translation returned empty output.',
+      );
     }
 
     // 7. Generating PDF
@@ -233,7 +263,9 @@ class PdfTranslationService {
 
     // 9. Saving to Local Vault
     emit(TranslationProgressStage.savingToVault);
-    final totalDurationMs = DateTime.now().difference(overallStart).inMilliseconds;
+    final totalDurationMs = DateTime.now()
+        .difference(overallStart)
+        .inMilliseconds;
 
     return HybridTranslationOutput(
       result: translationResult.copyWith(

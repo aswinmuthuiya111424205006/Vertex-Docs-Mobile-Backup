@@ -31,21 +31,23 @@ class MarkdownConversionResult {
       tableCount: json['tableCount'] as int? ?? 0,
       wordCount: json['wordCount'] as int? ?? 0,
       pageCount: json['pageCount'] as int? ?? 1,
-      unprocessablePages: unprocRaw.map((e) => int.tryParse(e.toString()) ?? 1).toList(),
+      unprocessablePages: unprocRaw
+          .map((e) => int.tryParse(e.toString()) ?? 1)
+          .toList(),
       durationMs: json['durationMs'] as int? ?? 0,
       jobId: json['jobId'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'documentTitle': documentTitle,
-        'markdown': markdown,
-        'headingCount': headingCount,
-        'tableCount': tableCount,
-        'wordCount': wordCount,
-        'pageCount': pageCount,
-        'unprocessablePages': unprocessablePages,
-        'durationMs': durationMs,
-        'jobId': jobId,
-      };
+    'documentTitle': documentTitle,
+    'markdown': markdown,
+    'headingCount': headingCount,
+    'tableCount': tableCount,
+    'wordCount': wordCount,
+    'pageCount': pageCount,
+    'unprocessablePages': unprocessablePages,
+    'durationMs': durationMs,
+    'jobId': jobId,
+  };
 }

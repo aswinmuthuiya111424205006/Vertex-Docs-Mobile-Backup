@@ -256,7 +256,9 @@ class MergePdfEngine {
 
     Uint8List bytes;
     try {
-      bytes = file.existsSync() ? file.readAsBytesSync() : await file.readAsBytes();
+      bytes = file.existsSync()
+          ? file.readAsBytesSync()
+          : await file.readAsBytes();
     } catch (e) {
       return PdfDocumentAnalysis(
         file: file,
@@ -283,7 +285,8 @@ class MergePdfEngine {
         pageCount: 0,
         isValid: false,
         isEncrypted: false,
-        validationError: 'File is corrupted or not a valid PDF (missing %PDF- header).',
+        validationError:
+            'File is corrupted or not a valid PDF (missing %PDF- header).',
         pages: const [],
         hasMixedOrientations: false,
         hasMixedSizes: false,
@@ -309,7 +312,8 @@ class MergePdfEngine {
           pageCount: 0,
           isValid: false,
           isEncrypted: true,
-          validationError: 'Password protected. Please provide document password.',
+          validationError:
+              'Password protected. Please provide document password.',
           pages: const [],
           hasMixedOrientations: false,
           hasMixedSizes: false,
@@ -345,7 +349,8 @@ class MergePdfEngine {
     for (int i = 0; i < pageCount; i++) {
       final page = doc.pages[i];
       final size = page.size;
-      final isRotated = page.rotation == sf.PdfPageRotateAngle.rotateAngle90 ||
+      final isRotated =
+          page.rotation == sf.PdfPageRotateAngle.rotateAngle90 ||
           page.rotation == sf.PdfPageRotateAngle.rotateAngle270;
       final effWidth = isRotated ? size.height : size.width;
       final effHeight = isRotated ? size.width : size.height;
@@ -370,10 +375,9 @@ class MergePdfEngine {
       String pageText = '';
       if (extractor != null) {
         try {
-          pageText = extractor.extractText(
-            startPageIndex: i,
-            endPageIndex: i,
-          ).trim();
+          pageText = extractor
+              .extractText(startPageIndex: i, endPageIndex: i)
+              .trim();
         } catch (_) {}
       }
 
@@ -440,8 +444,9 @@ class MergePdfEngine {
         totalBytes += analysis.fileSizeBytes;
         if (analysis.hasMixedOrientations) anyMixedOrientations = true;
         if (analysis.hasMixedSizes) anyMixedSizes = true;
-        totalBlankPages +=
-            analysis.pages.where((p) => p.isPotentiallyBlank).length;
+        totalBlankPages += analysis.pages
+            .where((p) => p.isPotentiallyBlank)
+            .length;
       }
     }
 
@@ -462,7 +467,10 @@ class MergePdfEngine {
     }
 
     if (analyses.length > 1) {
-      final firstValid = analyses.firstWhere((a) => a.isValid, orElse: () => analyses.first);
+      final firstValid = analyses.firstWhere(
+        (a) => a.isValid,
+        orElse: () => analyses.first,
+      );
       if (firstValid.pages.isNotEmpty) {
         final refSize = firstValid.pages.first.size;
         for (final a in analyses.where((a) => a.isValid)) {
@@ -556,8 +564,14 @@ class MergePdfEngine {
   /// Natural Alphanumeric Sort Comparator.
   static int _naturalCompare(String a, String b) {
     final regex = RegExp(r'(\d+|\D+)');
-    final aMatches = regex.allMatches(a.toLowerCase()).map((m) => m.group(0)!).toList();
-    final bMatches = regex.allMatches(b.toLowerCase()).map((m) => m.group(0)!).toList();
+    final aMatches = regex
+        .allMatches(a.toLowerCase())
+        .map((m) => m.group(0)!)
+        .toList();
+    final bMatches = regex
+        .allMatches(b.toLowerCase())
+        .map((m) => m.group(0)!)
+        .toList();
 
     final minLen = min(aMatches.length, bMatches.length);
     for (int i = 0; i < minLen; i++) {
@@ -592,7 +606,9 @@ class MergePdfEngine {
     final stopwatch = Stopwatch()..start();
 
     if (files.length < 2) {
-      throw const MergePdfException('At least 2 PDF files are required for merging.');
+      throw const MergePdfException(
+        'At least 2 PDF files are required for merging.',
+      );
     }
 
     if (isCancelled?.call() == true) {
@@ -602,7 +618,8 @@ class MergePdfEngine {
     onProgress?.call(0.05, 'Validating input files and security posture...');
 
     // Use precomputed analysis if provided, otherwise analyze
-    final analysis = precomputedAnalysis ??
+    final analysis =
+        precomputedAnalysis ??
         await analyzeDocumentSet(files, passwords: passwords);
 
     // Validate that every input is valid
@@ -634,7 +651,9 @@ class MergePdfEngine {
     try {
       for (int fileIdx = 0; fileIdx < totalFiles; fileIdx++) {
         if (isCancelled?.call() == true) {
-          throw const MergePdfException('Merge operation was cancelled by user.');
+          throw const MergePdfException(
+            'Merge operation was cancelled by user.',
+          );
         }
 
         final file = files[fileIdx];
@@ -688,7 +707,10 @@ class MergePdfEngine {
           section.pageSettings.margins.all = 0;
           if (sourcePage.size.width > sourcePage.size.height) {
             section.pageSettings.orientation = sf.PdfPageOrientation.landscape;
-            section.pageSettings.size = Size(sourcePage.size.height, sourcePage.size.width);
+            section.pageSettings.size = Size(
+              sourcePage.size.height,
+              sourcePage.size.width,
+            );
           } else {
             section.pageSettings.orientation = sf.PdfPageOrientation.portrait;
             section.pageSettings.size = sourcePage.size;
@@ -713,7 +735,10 @@ class MergePdfEngine {
         throw const MergePdfException('Merge operation was cancelled by user.');
       }
 
-      onProgress?.call(0.85, 'Rendering and encoding consolidated PDF streams...');
+      onProgress?.call(
+        0.85,
+        'Rendering and encoding consolidated PDF streams...',
+      );
       final List<int> mergedBytes = await outputDocument.save();
       outputDocument.dispose();
 
@@ -745,7 +770,9 @@ class MergePdfEngine {
 
       final fileSize = await targetFile.length();
       if (fileSize == 0) {
-        throw const MergePdfException('Generated output file is empty (0 bytes).');
+        throw const MergePdfException(
+          'Generated output file is empty (0 bytes).',
+        );
       }
 
       onProgress?.call(0.96, 'Performing post-merge integrity verification...');
@@ -786,7 +813,8 @@ class MergePdfEngine {
         mimeType: 'application/pdf',
         storagePath: targetFile.path,
         syncStatus: SyncStatus.localOnly,
-        description: 'Merged PDF ($outputPagesCount pages from $totalFiles source files)',
+        description:
+            'Merged PDF ($outputPagesCount pages from $totalFiles source files)',
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       );
@@ -816,8 +844,13 @@ class MergePdfEngine {
   static Future<List<MergePdfEngineResult>> batchMerge({
     required List<List<File>> batches,
     List<String>? batchTitles,
-    void Function(int currentBatch, int totalBatches, double batchProgress, String step)?
-        onBatchProgress,
+    void Function(
+      int currentBatch,
+      int totalBatches,
+      double batchProgress,
+      String step,
+    )?
+    onBatchProgress,
   }) async {
     final results = <MergePdfEngineResult>[];
     for (int i = 0; i < batches.length; i++) {

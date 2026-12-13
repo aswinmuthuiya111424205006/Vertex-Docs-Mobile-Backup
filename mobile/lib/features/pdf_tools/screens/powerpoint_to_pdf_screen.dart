@@ -5,11 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_exceptions.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../documents/providers/document_provider.dart';
 import '../services/pdf_conversion_api_service.dart';
 import '../widgets/document_picker_hero_card.dart';
 import '../widgets/fixed_bottom_action_bar.dart';
+import '../widgets/local_vault_pdf_picker_modal.dart';
+import '../widgets/office_conversion_mode_card.dart';
 import '../widgets/operation_insight_card.dart';
 import '../widgets/pdf_file_picker_header.dart';
 import '../widgets/pdf_success_result_sheet.dart';
@@ -34,8 +37,9 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
   File? _selectedFile;
   String? _fileName;
   int _fileSize = 0;
+  bool _useServerHighFidelity = true;
   bool _isProcessing = false;
-  String _processingStep = 'Parsing PowerPoint presentation...';
+  String _processingStep = 'Preparing PowerPoint presentation...';
   double _processingProgress = 0.0;
   String? _errorMessage;
 
@@ -71,13 +75,49 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
     }
   }
 
+  Future<void> _pickFromVault() async {
+    final docs = await LocalVaultPdfPickerModal.show(
+      context,
+      allowedExtensions: const ['pptx', 'ppt'],
+      itemTypeLabel: 'PowerPoint Deck',
+      allowMultiSelect: false,
+    );
+    if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+      await _loadFile(File(docs.first.storagePath!), docs.first.fileName);
+    }
+  }
+
+  void _chooseDocumentSource() {
+    showOfficeSourcePickerSheet(
+      context,
+      title: 'Select PowerPoint Presentation',
+      onPickFromDevice: _pickPresentation,
+      onPickFromVault: _pickFromVault,
+    );
+  }
+
   Future<void> _executeConversion() async {
     if (_selectedFile == null) return;
 
+    final fileName = _fileName ?? 'Presentation.pptx';
+    if (_useServerHighFidelity) {
+      final consented = await showOfficeUploadConsentDialog(
+        context,
+        fileName: fileName,
+        fileSizeBytes: _fileSize,
+        formatLabel: 'PowerPoint to PDF',
+      );
+      if (!consented || !mounted) return;
+    }
+
+    final docProvider = context.read<DocumentProvider>();
+
     setState(() {
       _isProcessing = true;
-      _processingStep = 'Extracting slide graphics and XML tree...';
-      _processingProgress = 0.3;
+      _processingStep = _useServerHighFidelity
+          ? 'Uploading presentation with consent...'
+          : 'Extracting offline slide text outline...';
+      _processingProgress = 0.2;
       _errorMessage = null;
     });
 
@@ -89,23 +129,26 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
           ) ??
           'Presentation';
 
-      setState(() {
-        _processingStep = 'Rendering 16:9 widescreen slides to PDF...';
-        _processingProgress = 0.7;
-      });
-
       final result = await PdfConversionApiService.convertPowerpointToPdf(
         file: _selectedFile!,
         outputTitle: title,
+        allowCloudUpload: _useServerHighFidelity,
+        cloudUploadConsent: _useServerHighFidelity,
+        fallbackToLocalOnError: false,
+        currentUsedBytes: docProvider.actualVaultUsageBytes,
+        onProgress: (stage, prog) {
+          if (mounted) {
+            setState(() {
+              _processingStep = stage;
+              _processingProgress = prog;
+            });
+          }
+        },
       );
 
-      setState(() {
-        _processingStep = 'Saving to Local Vault...';
-        _processingProgress = 0.95;
-      });
-
       if (mounted) {
-        context.read<DocumentProvider>().addDocument(result.document);
+        await docProvider.addDocument(result.document);
+        if (!mounted) return;
         setState(() => _isProcessing = false);
 
         PdfSuccessResultSheet.show(
@@ -113,8 +156,17 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'PowerPoint to PDF Converted',
-          customNote: '16:9 widescreen presentation slides rendered to PDF',
+          customNote: _useServerHighFidelity
+              ? 'Slides rendered by LibreOffice and saved locally to Vault'
+              : 'Offline text-outline slides saved to Local Vault',
         );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.message;
+          _isProcessing = false;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -155,13 +207,14 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
                   DocumentPickerHeroCard(
                     icon: Icons.slideshow_rounded,
                     title: 'PowerPoint to PDF Converter',
-                    subtitle: 'Convert Microsoft PowerPoint presentations (.pptx, .ppt) into crisp, high-resolution PDF slide decks.',
+                    subtitle: 'Convert Microsoft PowerPoint presentations (.pptx, .ppt) into high-resolution PDF slide decks using server LibreOffice Impress or quick offline outline export.',
                     primaryButtonLabel: 'Select PowerPoint Presentation',
                     onSelectPressed: _pickPresentation,
+                    onVaultPressed: _pickFromVault,
                     highlightPills: const [
                       'PPTX & PPT Support',
-                      '16:9 Landscape Aspect Ratio',
-                      '100% On-Device',
+                      'Slides, Images & Shapes',
+                      'Server Fidelity or Offline',
                     ],
                   ),
                 if (_selectedFile != null) ...[
@@ -171,16 +224,17 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
                     fileSize: _fileSize,
                     pageCount: 1,
                     sourceLabel: 'PowerPoint Presentation',
-                    onChangeFile: _pickPresentation,
+                    onChangeFile: _chooseDocumentSource,
                   ),
                   const SizedBox(height: 16),
                   OperationInsightCard(
                     title: 'Slide Conversion Profile',
                     metrics: [
-                      const InsightMetricItem(
+                      InsightMetricItem(
                         icon: Icons.slideshow_rounded,
                         label: 'Input Format',
-                        value: 'PPTX',
+                        value: (_fileName?.split('.').last ?? 'PPTX')
+                            .toUpperCase(),
                       ),
                       InsightMetricItem(
                         icon: Icons.data_usage_rounded,
@@ -189,60 +243,20 @@ class _PowerpointToPdfScreenState extends State<PowerpointToPdfScreen> {
                       ),
                       const InsightMetricItem(
                         icon: Icons.aspect_ratio_rounded,
-                        label: 'Layout',
-                        value: '16:9 Widescreen',
+                        label: 'Slide Aspect',
+                        value: 'Preserved',
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceCardColor(context),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.borderColor(context)),
-                      boxShadow: AppColors.subtleShadow,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.pptOrangeLight,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.slideshow_rounded,
-                            color: AppColors.pptOrange,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'OpenXML Slide Deck Engine',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14.5,
-                                  color: AppColors.textColor(context),
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Landscape layout alignment and vector slide presentation fidelity',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondaryColor(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  OfficeConversionModeCard(
+                    useServerHighFidelity: _useServerHighFidelity,
+                    onChanged: (v) => setState(() {
+                      _useServerHighFidelity = v;
+                      _errorMessage = null;
+                    }),
+                    serverDescription: 'Uploads temporarily over HTTPS with your consent to headless LibreOffice Impress. Preserves slide order, dimensions, shapes, charts, images & .ppt.',
+                    offlineDescription: 'Runs privately on-device with zero upload. Extracts basic .pptx text bullets into summary cards (images, charts & .ppt require Server mode).',
                   ),
                   const SizedBox(height: 16),
                   if (_errorMessage != null)

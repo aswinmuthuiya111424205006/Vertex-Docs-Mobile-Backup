@@ -12,11 +12,11 @@ import 'package:flutter/material.dart';
 class JmEditorTheme {
   // Brand Primary & Accents
   static const Color forestGreen = Color(0xFF003B20); // Deep forest green
-  static const Color black = Color(0xFF020B07);       // Black / Dark text
-  static const Color neonGreen = Color(0xFF39FF14);   // Neon green accent
-  static const Color emerald = Color(0xFF00A844);     // Emerald green
-  static const Color white = Color(0xFFFFFFFF);       // Pure White
-  static const Color lightBg = Color(0xFFF7FAF8);     // Clean light background
+  static const Color black = Color(0xFF020B07); // Black / Dark text
+  static const Color neonGreen = Color(0xFF39FF14); // Neon green accent
+  static const Color emerald = Color(0xFF00A844); // Emerald green
+  static const Color white = Color(0xFFFFFFFF); // Pure White
+  static const Color lightBg = Color(0xFFF7FAF8); // Clean light background
 
   // Secondary & Functional Surfaces
   static const Color surfaceCard = Color(0xFFFFFFFF);

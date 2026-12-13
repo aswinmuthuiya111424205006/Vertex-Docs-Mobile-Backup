@@ -82,7 +82,11 @@ export class DocumentController {
         throw new AppError(401, "Unauthorized", "User is not authenticated");
       }
 
-      const documents = await DocumentService.getUserDocuments(req.user.id);
+      const rawQuery = typeof req.query.q === "string" ? req.query.q : undefined;
+      const documents = await DocumentService.getUserDocuments(
+        req.user.id,
+        rawQuery
+      );
 
       res.status(200).json({
         documents,

@@ -15,6 +15,37 @@ class UserSessionModel {
     this.isCurrent = false,
   });
 
+  String get deviceName {
+    final trimmed = deviceInfo.trim();
+    return trimmed.isNotEmpty ? trimmed : 'Mobile Session';
+  }
+
+  String get deviceType {
+    final lower = deviceName.toLowerCase();
+    if (lower.contains('android') ||
+        lower.contains('pixel') ||
+        lower.contains('samsung') ||
+        lower.contains('oneplus') ||
+        lower.contains('xiaomi') ||
+        lower.contains('mobile') ||
+        lower.contains('flutter')) {
+      return 'Mobile';
+    }
+    if (lower.contains('ipad') || lower.contains('tablet')) {
+      return 'Tablet';
+    }
+    if (lower.contains('chrome') ||
+        lower.contains('safari') ||
+        lower.contains('firefox') ||
+        lower.contains('edge') ||
+        lower.contains('web') ||
+        lower.contains('macos') ||
+        lower.contains('windows')) {
+      return 'Web / Desktop';
+    }
+    return 'App Session';
+  }
+
   factory UserSessionModel.fromJson(Map<String, dynamic> json) {
     return UserSessionModel(
       id: json['id'] as String? ?? '',

@@ -56,10 +56,7 @@ class CustomBookmarkItem {
   final String title;
   final int pageNumber; // 1-indexed
 
-  const CustomBookmarkItem({
-    required this.title,
-    required this.pageNumber,
-  });
+  const CustomBookmarkItem({required this.title, required this.pageNumber});
 }
 
 // ============================================================================
@@ -79,7 +76,10 @@ class FlattenPdfEngine {
     final doc = sf.PdfDocument(inputBytes: bytes);
     final count = doc.pages.count;
 
-    onProgress?.call(0.35, 'Flattening form fields and interactive elements...');
+    onProgress?.call(
+      0.35,
+      'Flattening form fields and interactive elements...',
+    );
     try {
       if (doc.form.fields.count > 0) {
         doc.form.flattenAllFields();
@@ -158,7 +158,10 @@ class BatesNumberingEngine {
 
     for (int i = 0; i < count; i++) {
       final pageNum = i + 1;
-      onProgress?.call(0.20 + (0.70 * (i / count)), 'Stamping Bates code on page $pageNum/$count...');
+      onProgress?.call(
+        0.20 + (0.70 * (i / count)),
+        'Stamping Bates code on page $pageNum/$count...',
+      );
 
       final currentSeq = startNumber + i;
       final padded = currentSeq.toString().padLeft(digitCount, '0');
@@ -399,17 +402,22 @@ class HeaderFooterEngine {
     String? outputTitle,
     void Function(double progress, String step)? onProgress,
   }) async {
-    onProgress?.call(0.10, 'Opening document for header & footer application...');
+    onProgress?.call(
+      0.10,
+      'Opening document for header & footer application...',
+    );
     final bytes = await file.readAsBytes();
     final doc = sf.PdfDocument(inputBytes: bytes);
     final count = doc.pages.count;
 
     final font = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, fontSize);
-    final brush = sf.PdfSolidBrush(sf.PdfColor(
-      (textColor.r * 255).round().clamp(0, 255),
-      (textColor.g * 255).round().clamp(0, 255),
-      (textColor.b * 255).round().clamp(0, 255),
-    ));
+    final brush = sf.PdfSolidBrush(
+      sf.PdfColor(
+        (textColor.r * 255).round().clamp(0, 255),
+        (textColor.g * 255).round().clamp(0, 255),
+        (textColor.b * 255).round().clamp(0, 255),
+      ),
+    );
 
     final dateStr = DateTime.now().toLocal().toString().split(' ').first;
 
@@ -422,7 +430,10 @@ class HeaderFooterEngine {
 
     for (int i = 0; i < count; i++) {
       final pageNum = i + 1;
-      onProgress?.call(0.20 + (0.70 * (i / count)), 'Formatting header & footer on page $pageNum/$count...');
+      onProgress?.call(
+        0.20 + (0.70 * (i / count)),
+        'Formatting header & footer on page $pageNum/$count...',
+      );
       final page = doc.pages[i];
       final pSize = page.size;
 
@@ -433,7 +444,17 @@ class HeaderFooterEngine {
       // 1. Header Left
       if (headerLeft?.trim().isNotEmpty == true) {
         final text = resolveMacros(headerLeft!.trim(), pageNum);
-        page.graphics.drawString(text, font, brush: brush, bounds: Rect.fromLTWH(margin, topY, pSize.width - 2 * margin, fontSize + 4));
+        page.graphics.drawString(
+          text,
+          font,
+          brush: brush,
+          bounds: Rect.fromLTWH(
+            margin,
+            topY,
+            pSize.width - 2 * margin,
+            fontSize + 4,
+          ),
+        );
       }
 
       // 2. Header Center
@@ -441,7 +462,12 @@ class HeaderFooterEngine {
         final text = resolveMacros(headerCenter!.trim(), pageNum);
         final tSize = font.measureString(text);
         final x = (pSize.width - tSize.width) / 2;
-        page.graphics.drawString(text, font, brush: brush, bounds: Rect.fromLTWH(x, topY, tSize.width, fontSize + 4));
+        page.graphics.drawString(
+          text,
+          font,
+          brush: brush,
+          bounds: Rect.fromLTWH(x, topY, tSize.width, fontSize + 4),
+        );
       }
 
       // 3. Header Right
@@ -449,13 +475,28 @@ class HeaderFooterEngine {
         final text = resolveMacros(headerRight!.trim(), pageNum);
         final tSize = font.measureString(text);
         final x = pSize.width - margin - tSize.width;
-        page.graphics.drawString(text, font, brush: brush, bounds: Rect.fromLTWH(x, topY, tSize.width, fontSize + 4));
+        page.graphics.drawString(
+          text,
+          font,
+          brush: brush,
+          bounds: Rect.fromLTWH(x, topY, tSize.width, fontSize + 4),
+        );
       }
 
       // 4. Footer Left
       if (footerLeft?.trim().isNotEmpty == true) {
         final text = resolveMacros(footerLeft!.trim(), pageNum);
-        page.graphics.drawString(text, font, brush: brush, bounds: Rect.fromLTWH(margin, bottomY, pSize.width - 2 * margin, fontSize + 4));
+        page.graphics.drawString(
+          text,
+          font,
+          brush: brush,
+          bounds: Rect.fromLTWH(
+            margin,
+            bottomY,
+            pSize.width - 2 * margin,
+            fontSize + 4,
+          ),
+        );
       }
 
       // 5. Footer Center
@@ -463,7 +504,12 @@ class HeaderFooterEngine {
         final text = resolveMacros(footerCenter!.trim(), pageNum);
         final tSize = font.measureString(text);
         final x = (pSize.width - tSize.width) / 2;
-        page.graphics.drawString(text, font, brush: brush, bounds: Rect.fromLTWH(x, bottomY, tSize.width, fontSize + 4));
+        page.graphics.drawString(
+          text,
+          font,
+          brush: brush,
+          bounds: Rect.fromLTWH(x, bottomY, tSize.width, fontSize + 4),
+        );
       }
 
       // 6. Footer Right
@@ -471,7 +517,12 @@ class HeaderFooterEngine {
         final text = resolveMacros(footerRight!.trim(), pageNum);
         final tSize = font.measureString(text);
         final x = pSize.width - margin - tSize.width;
-        page.graphics.drawString(text, font, brush: brush, bounds: Rect.fromLTWH(x, bottomY, tSize.width, fontSize + 4));
+        page.graphics.drawString(
+          text,
+          font,
+          brush: brush,
+          bounds: Rect.fromLTWH(x, bottomY, tSize.width, fontSize + 4),
+        );
       }
     }
 
@@ -526,7 +577,10 @@ class RemoveAnnotationsEngine {
 
     int totalRemoved = 0;
     for (int i = 0; i < count; i++) {
-      onProgress?.call(0.20 + (0.65 * (i / count)), 'Removing annotations on page ${i + 1}/$count...');
+      onProgress?.call(
+        0.20 + (0.65 * (i / count)),
+        'Removing annotations on page ${i + 1}/$count...',
+      );
       final page = doc.pages[i];
       try {
         final annotCount = page.annotations.count;
@@ -539,7 +593,10 @@ class RemoveAnnotationsEngine {
       } catch (_) {}
     }
 
-    onProgress?.call(0.90, 'Saving cleaned PDF document ($totalRemoved annotations removed)...');
+    onProgress?.call(
+      0.90,
+      'Saving cleaned PDF document ($totalRemoved annotations removed)...',
+    );
     final outBytes = doc.saveSync();
     doc.dispose();
 

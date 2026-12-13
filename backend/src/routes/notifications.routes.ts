@@ -90,3 +90,74 @@ notificationsRouter.post(
     }
   }
 );
+
+/**
+ * GET /api/notifications/user
+ * Returns user-specific in-app signature and workflow notifications.
+ */
+notificationsRouter.get("/user", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user!.id;
+    const email = (req.user!.email || "").trim().toLowerCase();
+    const notifications = await prisma.userNotification.findMany({
+      where: {
+        OR: [
+          { userId },
+          ...(email ? [{ recipientEmail: email }] : []),
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+    res.json({ success: true, data: notifications });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/notifications/user/mark-all-read
+ */
+notificationsRouter.post("/user/mark-all-read", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user!.id;
+    const email = (req.user!.email || "").trim().toLowerCase();
+    await prisma.userNotification.updateMany({
+      where: {
+        isRead: false,
+        OR: [
+          { userId },
+          ...(email ? [{ recipientEmail: email }] : []),
+        ],
+      },
+      data: { isRead: true },
+    });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * PATCH /api/notifications/user/:id/read
+ */
+notificationsRouter.patch("/user/:id/read", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user!.id;
+    const email = (req.user!.email || "").trim().toLowerCase();
+    const id = String(req.params.id);
+    await prisma.userNotification.updateMany({
+      where: {
+        id,
+        OR: [
+          { userId },
+          ...(email ? [{ recipientEmail: email }] : []),
+        ],
+      },
+      data: { isRead: true },
+    });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});

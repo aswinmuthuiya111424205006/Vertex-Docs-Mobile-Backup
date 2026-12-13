@@ -102,7 +102,8 @@ class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen> {
         ),
       );
     } else {
-      final msg = authProvider.errorMessage ?? 'Unable to resend verification code.';
+      final msg =
+          authProvider.errorMessage ?? 'Unable to resend verification code.';
       setState(() => _inlineError = msg);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -117,7 +118,8 @@ class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen> {
   Future<void> _handleVerifyOtp() async {
     if (_remainingSeconds <= 0) {
       setState(() {
-        _inlineError = 'Verification code has expired. Please resend a new code.';
+        _inlineError =
+            'Verification code has expired. Please resend a new code.';
       });
       return;
     }
@@ -138,14 +140,13 @@ class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen> {
     if (resetToken != null) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (ctx) => ResetPasswordScreen(
-            email: widget.email,
-            resetToken: resetToken,
-          ),
+          builder: (ctx) =>
+              ResetPasswordScreen(email: widget.email, resetToken: resetToken),
         ),
       );
     } else {
-      final msg = authProvider.errorMessage ?? 'Invalid or expired verification code.';
+      final msg =
+          authProvider.errorMessage ?? 'Invalid or expired verification code.';
       setState(() => _inlineError = msg);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -234,8 +235,8 @@ class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen> {
                         color: isExpired
                             ? AppColors.error.withAlpha(20)
                             : (AppColors.isDarkMode(context)
-                                ? AppColors.darkSecondaryCard
-                                : AppColors.lightBlue),
+                                  ? AppColors.darkSecondaryCard
+                                  : AppColors.lightBlue),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isExpired
@@ -380,8 +381,8 @@ class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen> {
                             _isResending
                                 ? 'Sending...'
                                 : _resendCooldown > 0
-                                    ? 'Resend OTP in ${_resendCooldown}s'
-                                    : 'Resend OTP',
+                                ? 'Resend OTP in ${_resendCooldown}s'
+                                : 'Resend OTP',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,

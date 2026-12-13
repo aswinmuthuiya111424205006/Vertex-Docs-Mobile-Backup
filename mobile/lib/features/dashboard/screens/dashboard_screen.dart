@@ -4,15 +4,16 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
-import '../../../shared/widgets/app_search_bar.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../ai_assistant/screens/vertex_ai_dashboard_screen.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../documents/providers/document_provider.dart';
+import '../../documents/providers/document_search_provider.dart';
 import '../../pdf_tools/screens/pdf_tools_screen.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../widgets/create_options_modal.dart';
 import '../widgets/dashboard_header.dart';
+import '../widgets/home_smart_search_section.dart';
 import '../widgets/quick_actions_row.dart';
 import '../widgets/recent_documents_section.dart';
 import '../widgets/storage_summary_card.dart';
@@ -27,8 +28,54 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _currentTabIndex = 0;
   final List<int> _tabHistory = [0];
-  final _searchController = TextEditingController();
   PdfToolCategory _toolsInitialCategory = PdfToolCategory.all;
+  DocumentSearchProvider? _fallbackSearchProvider;
+  String? _lastSyncedUserId;
+  int _lastSyncedDocHash = -1;
+
+  DocumentSearchProvider _resolveSearchProvider(BuildContext context) {
+    try {
+      return Provider.of<DocumentSearchProvider>(context, listen: false);
+    } catch (_) {
+      return _fallbackSearchProvider ??= DocumentSearchProvider();
+    }
+  }
+
+  void _syncSearchIndex(
+    DocumentProvider docProvider,
+    DocumentSearchProvider searchProvider,
+  ) {
+    final hash = Object.hashAll([
+      docProvider.currentUserId,
+      docProvider.documents.length,
+      ...docProvider.documents
+          .take(20)
+          .map(
+            (d) =>
+                '${d.id}:${d.title}:${d.updatedAt.millisecondsSinceEpoch}:${d.syncStatus.name}:${d.folder}',
+          ),
+      docProvider.favoriteDocumentIds.length,
+      docProvider.recentlyOpenedDocumentIds.length,
+    ]);
+    if (hash != _lastSyncedDocHash ||
+        _lastSyncedUserId != docProvider.currentUserId) {
+      _lastSyncedDocHash = hash;
+      final userChanged = _lastSyncedUserId != docProvider.currentUserId;
+      _lastSyncedUserId = docProvider.currentUserId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        searchProvider.syncDocuments(
+          docProvider.documents,
+          userId: docProvider.currentUserId,
+          favoriteIds: docProvider.favoriteDocumentIds,
+          recentlyOpenedIds: docProvider.recentlyOpenedDocumentIds,
+        );
+        if (userChanged) {
+          searchProvider.loadHistory(userId: docProvider.currentUserId);
+        }
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -50,7 +97,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _fallbackSearchProvider?.dispose();
     super.dispose();
   }
 
@@ -322,6 +369,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildHomeTab() {
     final docProvider = context.watch<DocumentProvider>();
+    final docSearchProvider = _resolveSearchProvider(context);
+    _syncSearchIndex(docProvider, docSearchProvider);
 
     if (docProvider.isLoading && docProvider.documents.isEmpty) {
       return const SafeArea(child: AppSkeletonDashboard());
@@ -347,38 +396,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 isSyncing: true,
               ),
 
-            // Modern Search Bar
-            AppSearchBar(
-              controller: _searchController,
-              hintText: context.l10n.searchPlaceholder,
-              onChanged: (val) {
-                // Handled on submission or filter
-              },
-              showFilterButton: true,
-              onFilterTap: () {
-                Navigator.of(context).pushNamed('/documents');
-              },
-              onClear: () {
-                docProvider.setSearchQuery('');
+            // Unified Smart Search + Preserved Dashboard Sections
+            ListenableBuilder(
+              listenable: docSearchProvider,
+              builder: (context, _) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    HomeSmartSearchSection(
+                      searchProvider: docSearchProvider,
+                      onOpenAllDocuments: () =>
+                          Navigator.of(context).pushNamed('/documents'),
+                    ),
+                    const SizedBox(height: 18),
+                    if (!docSearchProvider.isSearchActive) ...[
+                      // Storage Summary Cards (Local Vault & Cloud Vault)
+                      const StorageSummaryCard(),
+                      const SizedBox(height: 22),
+
+                      // Quick Actions & 7 Tool Categories
+                      QuickActionsRow(
+                        onNavigateToTab: (idx, [cat]) =>
+                            _onTabSelected(idx, cat),
+                      ),
+                      const SizedBox(height: 22),
+
+                      // Recent Documents Section
+                      RecentDocumentsSection(
+                        onViewAll: () =>
+                            Navigator.of(context).pushNamed('/documents'),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ],
+                );
               },
             ),
-            const SizedBox(height: 18),
-
-            // Storage Summary Cards (Local Vault & Cloud Vault)
-            const StorageSummaryCard(),
-            const SizedBox(height: 22),
-
-            // Quick Actions & 7 Tool Categories
-            QuickActionsRow(
-              onNavigateToTab: (idx, [cat]) => _onTabSelected(idx, cat),
-            ),
-            const SizedBox(height: 22),
-
-            // Recent Documents Section
-            RecentDocumentsSection(
-              onViewAll: () => Navigator.of(context).pushNamed('/documents'),
-            ),
-            const SizedBox(height: 24),
           ],
         ),
       ),

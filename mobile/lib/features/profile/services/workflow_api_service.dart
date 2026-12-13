@@ -22,7 +22,8 @@ class WorkflowApiService {
   /// Retrieves full workflow details and recent executions.
   static Future<WorkflowModel> getWorkflowDetails(String workflowId) async {
     final response = await ApiClient.get(ApiEndpoints.workflow(workflowId));
-    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+    if (response is Map<String, dynamic> &&
+        response['data'] is Map<String, dynamic>) {
       return WorkflowModel.fromJson(response['data'] as Map<String, dynamic>);
     }
     throw Exception('Failed to load workflow details');
@@ -45,7 +46,8 @@ class WorkflowApiService {
     if (teamId != null) body['teamId'] = teamId;
 
     final response = await ApiClient.post(ApiEndpoints.workflows, body: body);
-    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+    if (response is Map<String, dynamic> &&
+        response['data'] is Map<String, dynamic>) {
       return WorkflowModel.fromJson(response['data'] as Map<String, dynamic>);
     }
     throw Exception('Failed to create workflow');
@@ -69,7 +71,8 @@ class WorkflowApiService {
       ApiEndpoints.workflow(workflowId),
       body: body,
     );
-    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+    if (response is Map<String, dynamic> &&
+        response['data'] is Map<String, dynamic>) {
       return WorkflowModel.fromJson(response['data'] as Map<String, dynamic>);
     }
     throw Exception('Failed to update workflow');
@@ -85,24 +88,29 @@ class WorkflowApiService {
     String workflowId, {
     String? documentId,
   }) async {
-    final body = {
-      'documentId': documentId,
-    };
+    final body = {'documentId': documentId};
 
     final response = await ApiClient.post(
       ApiEndpoints.executeWorkflow(workflowId),
       body: body,
     );
 
-    if (response is Map<String, dynamic> && response['execution'] is Map<String, dynamic>) {
-      return WorkflowExecutionModel.fromJson(response['execution'] as Map<String, dynamic>);
+    if (response is Map<String, dynamic> &&
+        response['execution'] is Map<String, dynamic>) {
+      return WorkflowExecutionModel.fromJson(
+        response['execution'] as Map<String, dynamic>,
+      );
     }
     throw Exception('Failed to execute workflow');
   }
 
   /// Retrieves execution history and audit logs for a workflow.
-  static Future<List<WorkflowExecutionModel>> getWorkflowExecutions(String workflowId) async {
-    final response = await ApiClient.get(ApiEndpoints.workflowExecutions(workflowId));
+  static Future<List<WorkflowExecutionModel>> getWorkflowExecutions(
+    String workflowId,
+  ) async {
+    final response = await ApiClient.get(
+      ApiEndpoints.workflowExecutions(workflowId),
+    );
     if (response is Map<String, dynamic> && response['data'] is List) {
       return (response['data'] as List)
           .whereType<Map<String, dynamic>>()

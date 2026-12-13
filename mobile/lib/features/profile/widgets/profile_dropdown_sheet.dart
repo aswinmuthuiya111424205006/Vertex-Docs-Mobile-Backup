@@ -9,7 +9,7 @@ import '../screens/account_settings_screen.dart';
 import '../screens/signatures_management_sheet.dart';
 import '../screens/team_management_sheet.dart';
 import '../screens/workflows_management_sheet.dart';
-import '../screens/server_config_dialog.dart';
+import 'profile_avatar_widget.dart';
 
 class ProfileDropdownSheet extends StatelessWidget {
   const ProfileDropdownSheet({super.key});
@@ -108,30 +108,12 @@ class ProfileDropdownSheet extends StatelessWidget {
                     // Avatar
                     Stack(
                       children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x1F000000),
-                                blurRadius: 10,
-                                offset: Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Center(
-                            child: Text(
-                              name.isNotEmpty ? name[0].toUpperCase() : 'V',
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
+                        ProfileAvatarWidget(
+                          avatarUrl: user?.avatarUrl,
+                          displayName: name,
+                          email: email,
+                          size: 56,
+                          showBorder: true,
                         ),
                         Positioned(
                           bottom: 0,
@@ -349,16 +331,6 @@ class ProfileDropdownSheet extends StatelessWidget {
                       builder: (_) => const ComparePlansScreen(),
                     ),
                   );
-                },
-              ),
-              _buildMenuItem(
-                context,
-                icon: Icons.dns_rounded,
-                title: 'Server Configuration',
-                subtitle: 'Backend API connection diagnostics',
-                onTap: () {
-                  Navigator.of(context).pop();
-                  ServerConfigDialog.show(context);
                 },
               ),
               const Divider(height: 16),

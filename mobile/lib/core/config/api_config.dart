@@ -1,13 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// Connection mode for development & production environments.
-enum ConnectionMode {
-  production,
-  usb,
-  wifi,
-  emulator,
-  custom,
-}
+enum ConnectionMode { production, usb, wifi, emulator, custom }
 
 extension ConnectionModeExtension on ConnectionMode {
   String get label {
@@ -78,7 +72,9 @@ class ApiConfig {
   /// Returns true if Google OAuth Web Client ID is configured at build time
   static bool get isGoogleSignInConfigured {
     final id = googleWebClientId.trim();
-    return id.isNotEmpty && id != 'YOUR_WEB_CLIENT_ID' && !id.startsWith('YOUR_');
+    return id.isNotEmpty &&
+        id != 'YOUR_WEB_CLIENT_ID' &&
+        !id.startsWith('YOUR_');
   }
 
   static const String usbDefaultUrl = 'http://127.0.0.1:5000/api';

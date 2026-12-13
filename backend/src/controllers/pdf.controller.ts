@@ -4,6 +4,7 @@ import { PdfService, OrganizePageSpec } from "../services/pdf.service";
 import { PdfAdvancedService } from "../services/pdf-advanced.service";
 import { PdfEditingService } from "../services/pdf-editing.service";
 import { PdfSecurityService } from "../services/pdf-security.service";
+import { PdfConversionWorkerService } from "../services/pdf-conversion-worker.service";
 import { DocumentService } from "../services/document.service";
 import { AppError } from "../errors/app-error";
 
@@ -673,6 +674,78 @@ export class PdfController {
         totalRows: result.totalRows,
         sheetsConverted: result.sheetsConverted,
       });
+    } catch (err) {
+      next(err);
+    } finally {
+      await PdfController.cleanupFiles(req.file);
+    }
+  }
+
+  /**
+   * 13b. POST /api/pdf/office-to-pdf
+   * Ephemeral, consented high-fidelity conversion of DOC/DOCX/XLS/XLSX/PPT/PPTX
+   * to PDF via isolated LibreOffice worker. Streams PDF bytes directly without
+   * automatically saving to Cloud Vault.
+   */
+  public static async officeToPdf(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw new AppError(401, "Unauthorized", "User is not authenticated");
+
+      if (req.file) {
+        const rawConsent = req.body?.cloudUploadConsent ?? req.headers["x-cloud-upload-consent"];
+        const hasExplicitConsent =
+          rawConsent === true || String(rawConsent).trim().toLowerCase() === "true";
+        if (!hasExplicitConsent) {
+          throw new AppError(
+            403,
+            "ConsentRequired",
+            "Explicit user consent is required to upload a local document for server-side PDF conversion."
+          );
+        }
+      } else if (!req.body?.documentId) {
+        throw new AppError(
+          400,
+          "BadRequest",
+          "Either an Office document file upload ('file') with consent or a valid owned 'documentId' is required."
+        );
+      }
+
+      const { buffer, originalName } = await PdfController.getSourceBuffer(req);
+
+      const rawOrientation = String(req.body?.orientation || "").trim().toLowerCase();
+      const orientation =
+        rawOrientation === "landscape" || rawOrientation === "portrait"
+          ? rawOrientation
+          : undefined;
+      const fitToPage =
+        req.body?.fitToPage === "true" || req.body?.fitToPage === true;
+
+      const conversion = await PdfConversionWorkerService.convertOfficeToPdf({
+        buffer,
+        originalName,
+        userId: req.user.id,
+        orientation,
+        fitToPage,
+      });
+
+      const baseTitle =
+        originalName
+          .replace(/\.(docx|doc|xlsx|xls|pptx|ppt)$/i, "")
+          .replace(/[^\w.-]+/g, "_")
+          .replace(/^_+|_+$/g, "") || "converted";
+
+      res.status(200);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Length", String(conversion.pdfBuffer.length));
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${baseTitle}.pdf"`
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("X-Vertex-Page-Count", String(conversion.pageCount));
+      res.setHeader("X-Vertex-Engine", conversion.engine);
+      res.send(conversion.pdfBuffer);
     } catch (err) {
       next(err);
     } finally {

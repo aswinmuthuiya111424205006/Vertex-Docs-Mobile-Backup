@@ -34,7 +34,10 @@ class FileUtils {
   static int? estimatePdfPageCount(List<int> bytes) {
     try {
       final content = latin1.decode(bytes, allowInvalid: true);
-      final countRegex = RegExp(r'/Type\s*/Pages\b[^>]*?/Count\s+(\d+)', dotAll: true);
+      final countRegex = RegExp(
+        r'/Type\s*/Pages\b[^>]*?/Count\s+(\d+)',
+        dotAll: true,
+      );
       final countMatch = countRegex.firstMatch(content);
       if (countMatch != null) {
         final count = int.tryParse(countMatch.group(1)!);

@@ -110,6 +110,7 @@ async function runTestSuite() {
         },
         body: JSON.stringify({
           fullName: "Alexander Rivera, Ph.D.",
+          phoneNumber: "+1 555-019-2834",
           preferences: {
             theme: "dark",
             notifications: { push: true, email: true },
@@ -120,7 +121,16 @@ async function runTestSuite() {
       assert(updateProf.status === 200, `Update profile failed: ${updateProf.status}`);
       const updatedData = (await updateProf.json()) as any;
       assert(updatedData.data.fullName === "Alexander Rivera, Ph.D.", "Updated name mismatch");
-      assert(updatedData.data.preferences.theme === "dark", "Updated preferences mismatch");
+      assert(updatedData.data.phoneNumber === "+1 555-019-2834", "Updated phoneNumber mismatch");
+      assert(updatedData.data.preferences.theme === "light", "Theme must be enforced as light");
+
+      const loginHistRes = await fetch(`${baseUrl}/profile/login-history`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      assert(loginHistRes.status === 200, `Login history failed: ${loginHistRes.status}`);
+      const loginHistData = (await loginHistRes.json()) as any;
+      assert(Array.isArray(loginHistData.data), "Login history must return an array");
+      assert(loginHistData.data.length >= 1, "Login history should record current user logins");
 
       results.push({ name: "2. Profile Inspection & Preferences Update", passed: true });
     } catch (err: any) {

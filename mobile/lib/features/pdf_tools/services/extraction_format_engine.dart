@@ -9,8 +9,10 @@ import 'package:image/image.dart' as img;
 import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
+import '../../../core/storage/local_storage_service.dart';
 import '../../documents/models/document_model.dart';
 import 'local_pdf_service.dart';
+import 'offline_image_pdf_service.dart';
 
 // ============================================================================
 // MODELS & ENUMS FOR PHASE E: ADVANCED PDF EXTRACTION & FORMATTING
@@ -39,7 +41,9 @@ enum GrayscaleQuality {
 /// Thrown when Grayscale PDF conversion is cancelled by the user.
 class GrayscaleCancelledException implements Exception {
   final String message;
-  GrayscaleCancelledException([this.message = 'Grayscale conversion was cancelled.']);
+  GrayscaleCancelledException([
+    this.message = 'Grayscale conversion was cancelled.',
+  ]);
   @override
   String toString() => message;
 }
@@ -139,6 +143,7 @@ class PdfPagePngInfo {
   final int dpi;
   final int sizeBytes;
   final File file;
+  final String? checksumSha256;
 
   const PdfPagePngInfo({
     required this.pageNumber,
@@ -147,6 +152,7 @@ class PdfPagePngInfo {
     required this.dpi,
     required this.sizeBytes,
     required this.file,
+    this.checksumSha256,
   });
 }
 
@@ -157,6 +163,7 @@ class PdfToPngResult {
   final File? zipFile;
   final int totalPages;
   final int dpi;
+  final String? zipChecksumSha256;
 
   const PdfToPngResult({
     required this.imageFiles,
@@ -164,6 +171,7 @@ class PdfToPngResult {
     this.zipFile,
     required this.totalPages,
     required this.dpi,
+    this.zipChecksumSha256,
   });
 }
 
@@ -229,16 +237,18 @@ class ExtractionFormatEngine {
       final outFile = File('${vaultDir.path}/$imgFileName');
       await outFile.writeAsBytes(raw.bytes);
 
-      extracted.add(ExtractedImageItem(
-        index: imgIndex,
-        pageNumber: assignedPage,
-        width: raw.width > 0 ? raw.width : 400,
-        height: raw.height > 0 ? raw.height : 400,
-        format: ext.toUpperCase(),
-        sizeBytes: raw.bytes.length,
-        bytes: raw.bytes,
-        savedFile: outFile,
-      ));
+      extracted.add(
+        ExtractedImageItem(
+          index: imgIndex,
+          pageNumber: assignedPage,
+          width: raw.width > 0 ? raw.width : 400,
+          height: raw.height > 0 ? raw.height : 400,
+          format: ext.toUpperCase(),
+          sizeBytes: raw.bytes.length,
+          bytes: raw.bytes,
+          savedFile: outFile,
+        ),
+      );
 
       imgIndex++;
     }
@@ -250,7 +260,8 @@ class ExtractionFormatEngine {
       onProgress?.call(0.85, 'Bundling extracted images into ZIP archive...');
       final archive = Archive();
       for (final item in extracted) {
-        final entryName = 'extracted_image_p${item.pageNumber}_${item.index}.${item.format.toLowerCase()}';
+        final entryName =
+            'extracted_image_p${item.pageNumber}_${item.index}.${item.format.toLowerCase()}';
         archive.addFile(ArchiveFile(entryName, item.bytes.length, item.bytes));
       }
       final zipEncoder = ZipEncoder();
@@ -262,7 +273,10 @@ class ExtractionFormatEngine {
 
     onProgress?.call(1.0, 'Extraction complete!');
 
-    final totalBytes = extracted.fold<int>(0, (sum, item) => sum + item.sizeBytes);
+    final totalBytes = extracted.fold<int>(
+      0,
+      (sum, item) => sum + item.sizeBytes,
+    );
 
     return ExtractedImagesResult(
       images: extracted,
@@ -288,11 +302,15 @@ class ExtractionFormatEngine {
         // Find start of dictionary: preceding '<<'
         final dictStart = pdfString.lastIndexOf('<<', matchPos);
         // Find 'stream' keyword following the match
-        final streamMatch = RegExp(r'stream\r?\n').firstMatch(pdfString.substring(matchPos));
+        final streamMatch = RegExp(r'stream\r?\n')
+            .firstMatch(pdfString.substring(matchPos));
         if (dictStart == -1 || streamMatch == null) continue;
 
         final streamStart = matchPos + streamMatch.end;
-        final dictText = pdfString.substring(dictStart, matchPos + streamMatch.start);
+        final dictText = pdfString.substring(
+          dictStart,
+          matchPos + streamMatch.start,
+        );
 
         // Parse Width
         int width = 0;
@@ -305,34 +323,46 @@ class ExtractionFormatEngine {
         if (hMatch != null) height = int.tryParse(hMatch.group(1)!) ?? 0;
 
         // Check filter
-        final isJpg = dictText.contains('/DCTDecode') || dictText.contains('/DCT');
-        final isFlate = dictText.contains('/FlateDecode') || dictText.contains('/Fl');
+        final isJpg =
+            dictText.contains('/DCTDecode') || dictText.contains('/DCT');
+        final isFlate =
+            dictText.contains('/FlateDecode') || dictText.contains('/Fl');
 
         final endStreamIndex = pdfString.indexOf('endstream', streamStart);
         if (endStreamIndex == -1 || endStreamIndex <= streamStart) continue;
 
         int streamLen = endStreamIndex - streamStart;
-        if (pdfString.codeUnitAt(streamStart + streamLen - 1) == 10) streamLen--;
-        if (streamLen > 0 && pdfString.codeUnitAt(streamStart + streamLen - 1) == 13) streamLen--;
+        if (pdfString.codeUnitAt(streamStart + streamLen - 1) == 10)
+          streamLen--;
+        if (streamLen > 0 &&
+            pdfString.codeUnitAt(streamStart + streamLen - 1) == 13)
+          streamLen--;
 
         if (streamLen <= 0) continue;
 
-        final rawStreamBytes = bytes.sublist(streamStart, streamStart + streamLen);
+        final rawStreamBytes = bytes.sublist(
+          streamStart,
+          streamStart + streamLen,
+        );
 
         if (isJpg) {
           // Direct JPEG bitstream
-          results.add(_RawPdfImage(
-            bytes: rawStreamBytes,
-            format: 'jpg',
-            width: width,
-            height: height,
-            pageNumber: 1,
-          ));
+          results.add(
+            _RawPdfImage(
+              bytes: rawStreamBytes,
+              format: 'jpg',
+              width: width,
+              height: height,
+              pageNumber: 1,
+            ),
+          );
         } else if (isFlate) {
           // Decompress Flate stream
           Uint8List? decompressed;
           try {
-            decompressed = Uint8List.fromList(ZLibDecoder().decodeBytes(rawStreamBytes));
+            decompressed = Uint8List.fromList(
+              ZLibDecoder().decodeBytes(rawStreamBytes),
+            );
           } catch (_) {
             try {
               decompressed = Uint8List.fromList(zlib.decode(rawStreamBytes));
@@ -341,15 +371,22 @@ class ExtractionFormatEngine {
 
           if (decompressed != null && decompressed.isNotEmpty) {
             // Encode decompressed pixel samples into PNG
-            final pngBytes = _pixelDataToPng(decompressed, width, height, dictText);
+            final pngBytes = _pixelDataToPng(
+              decompressed,
+              width,
+              height,
+              dictText,
+            );
             if (pngBytes != null) {
-              results.add(_RawPdfImage(
-                bytes: pngBytes,
-                format: 'png',
-                width: width,
-                height: height,
-                pageNumber: 1,
-              ));
+              results.add(
+                _RawPdfImage(
+                  bytes: pngBytes,
+                  format: 'png',
+                  width: width,
+                  height: height,
+                  pageNumber: 1,
+                ),
+              );
             }
           }
         }
@@ -378,13 +415,15 @@ class ExtractionFormatEngine {
           if (bytes[j] == 0xFF && bytes[j + 1] == 0xD9) {
             final jpegBytes = bytes.sublist(i, j + 2);
             if (jpegBytes.length > 256) {
-              list.add(_RawPdfImage(
-                bytes: jpegBytes,
-                format: 'jpg',
-                width: 300,
-                height: 300,
-                pageNumber: 1,
-              ));
+              list.add(
+                _RawPdfImage(
+                  bytes: jpegBytes,
+                  format: 'jpg',
+                  width: 300,
+                  height: 300,
+                  pageNumber: 1,
+                ),
+              );
               i = j + 1; // Advance past this JPEG
             }
             break;
@@ -396,7 +435,12 @@ class ExtractionFormatEngine {
   }
 
   /// Encodes decompressed Flate pixel data into PNG
-  static Uint8List? _pixelDataToPng(Uint8List data, int width, int height, String dict) {
+  static Uint8List? _pixelDataToPng(
+    Uint8List data,
+    int width,
+    int height,
+    String dict,
+  ) {
     try {
       final isGray = dict.contains('/DeviceGray');
       final isCmyk = dict.contains('/DeviceCMYK');
@@ -406,7 +450,10 @@ class ExtractionFormatEngine {
       int bytesPerPixel = isGray ? 1 : (isCmyk ? 4 : 3);
       int h = height > 0
           ? height
-          : (data.length ~/ (w * bytesPerPixel + (hasPredictor ? 1 : 0))).clamp(1, 4000);
+          : (data.length ~/ (w * bytesPerPixel + (hasPredictor ? 1 : 0))).clamp(
+              1,
+              4000,
+            );
 
       final image = img.Image(width: w, height: h);
 
@@ -532,11 +579,7 @@ class ExtractionFormatEngine {
         }
       } else {
         // Normal 1:1 drawing for unselected pages
-        newPage.graphics.drawPdfTemplate(
-          tpl,
-          Offset.zero,
-          srcPage.size,
-        );
+        newPage.graphics.drawPdfTemplate(tpl, Offset.zero, srcPage.size);
       }
     }
 
@@ -548,8 +591,8 @@ class ExtractionFormatEngine {
     final dirSuffix = direction == FlipDirection.horizontal
         ? 'flipped_h'
         : direction == FlipDirection.vertical
-            ? 'flipped_v'
-            : 'flipped_both';
+        ? 'flipped_v'
+        : 'flipped_both';
 
     final baseName = outputTitle?.trim().isNotEmpty == true
         ? outputTitle!.trim()
@@ -634,7 +677,10 @@ class ExtractionFormatEngine {
         ? pageNumbers.where((p) => p >= 1 && p <= totalPages).toSet()
         : List.generate(totalPages, (i) => i + 1).toSet();
 
-    onProgress?.call(0.15, 'Preparing grayscale conversion pipeline ($dpi DPI)...');
+    onProgress?.call(
+      0.15,
+      'Preparing grayscale conversion pipeline ($dpi DPI)...',
+    );
 
     // Pre-extract embedded raster images if running in headless test fallback
     final isHeadlessTest = Platform.environment.containsKey('FLUTTER_TEST');
@@ -650,7 +696,9 @@ class ExtractionFormatEngine {
         final pageNum = i + 1;
 
         if (isCancelled?.call() == true) {
-          throw GrayscaleCancelledException('Grayscale conversion cancelled by user.');
+          throw GrayscaleCancelledException(
+            'Grayscale conversion cancelled by user.',
+          );
         }
 
         final currentProgress = 0.15 + (0.75 * (i / totalPages));
@@ -663,7 +711,8 @@ class ExtractionFormatEngine {
         final section = outputDoc.sections!.add();
         section.pageSettings.size = srcPage.size;
         section.pageSettings.margins.all = 0;
-        section.pageSettings.orientation = srcPage.size.width > srcPage.size.height
+        section.pageSettings.orientation =
+            srcPage.size.width > srcPage.size.height
             ? sf.PdfPageOrientation.landscape
             : sf.PdfPageOrientation.portrait;
         final newPage = section.pages.add();
@@ -691,7 +740,9 @@ class ExtractionFormatEngine {
               break;
             }
           } catch (e) {
-            debugPrint('Printing.raster unavailable on page $pageNum ($e). Using fallback rasterizer.');
+            debugPrint(
+              'Printing.raster unavailable on page $pageNum ($e). Using fallback rasterizer.',
+            );
           }
         }
 
@@ -705,7 +756,8 @@ class ExtractionFormatEngine {
           img.fill(pageImg, color: img.ColorRgb8(255, 255, 255));
 
           // Scan for raw embedded images on this page
-          final allRaws = rawEmbeddedImages ?? _extractRawImagesFromPdfBytes(bytes);
+          final allRaws =
+              rawEmbeddedImages ?? _extractRawImagesFromPdfBytes(bytes);
           final pageImages = allRaws.where((r) {
             if (r.pageNumber == pageNum) return true;
             if (allRaws.length == 1 && totalPages == 1) return true;
@@ -715,14 +767,28 @@ class ExtractionFormatEngine {
 
           // Check for color fills or background in PDF stream
           final pdfString = String.fromCharCodes(bytes);
-          final colorMatches = RegExp(r'([\d\.]+)\s+([\d\.]+)\s+([\d\.]+)\s+rg').allMatches(pdfString);
+          final colorMatches = RegExp(r'([\d\.]+)\s+([\d\.]+)\s+([\d\.]+)\s+rg')
+              .allMatches(pdfString);
           for (final cm in colorMatches) {
-            final cr = ((double.tryParse(cm.group(1)!) ?? 0) * 255).round().clamp(0, 255);
-            final cg = ((double.tryParse(cm.group(2)!) ?? 0) * 255).round().clamp(0, 255);
-            final cb = ((double.tryParse(cm.group(3)!) ?? 0) * 255).round().clamp(0, 255);
+            final cr = ((double.tryParse(cm.group(1)!) ?? 0) * 255)
+                .round()
+                .clamp(0, 255);
+            final cg = ((double.tryParse(cm.group(2)!) ?? 0) * 255)
+                .round()
+                .clamp(0, 255);
+            final cb = ((double.tryParse(cm.group(3)!) ?? 0) * 255)
+                .round()
+                .clamp(0, 255);
             if ((cr != cg || cg != cb) && (cr > 20 || cg > 20 || cb > 20)) {
               if (pageImages.isEmpty) {
-                img.fillRect(pageImg, x1: 0, y1: 0, x2: w, y2: h, color: img.ColorRgb8(cr, cg, cb));
+                img.fillRect(
+                  pageImg,
+                  x1: 0,
+                  y1: 0,
+                  x2: w,
+                  y2: h,
+                  color: img.ColorRgb8(cr, cg, cb),
+                );
                 break;
               }
             }
@@ -733,7 +799,8 @@ class ExtractionFormatEngine {
             for (final rawImg in pageImages) {
               final decodedRaw = img.decodeImage(rawImg.bytes);
               if (decodedRaw != null) {
-                if (decodedRaw.width >= w * 0.7 || decodedRaw.height >= h * 0.7) {
+                if (decodedRaw.width >= w * 0.7 ||
+                    decodedRaw.height >= h * 0.7) {
                   img.compositeImage(
                     pageImg,
                     decodedRaw,
@@ -757,7 +824,9 @@ class ExtractionFormatEngine {
           // Render text content onto canvas
           try {
             final extractor = sf.PdfTextExtractor(sourceDoc);
-            final text = extractor.extractText(startPageIndex: i, endPageIndex: i).trim();
+            final text = extractor
+                .extractText(startPageIndex: i, endPageIndex: i)
+                .trim();
             if (text.isNotEmpty) {
               final lines = text.split('\n').take(30);
               int yOffset = (40 * scale).round();
@@ -767,7 +836,9 @@ class ExtractionFormatEngine {
                 if (trimmed.isNotEmpty) {
                   img.drawString(
                     pageImg,
-                    trimmed.length > 70 ? '${trimmed.substring(0, 67)}...' : trimmed,
+                    trimmed.length > 70
+                        ? '${trimmed.substring(0, 67)}...'
+                        : trimmed,
                     font: img.arial14,
                     x: (25 * scale).round(),
                     y: yOffset,
@@ -882,25 +953,32 @@ class ExtractionFormatEngine {
 
       String pageText = '';
       try {
-        pageText = extractor.extractText(startPageIndex: i, endPageIndex: i).trim();
+        pageText = extractor
+            .extractText(startPageIndex: i, endPageIndex: i)
+            .trim();
       } catch (e) {
         debugPrint('Text extraction failed on page $pageNum: $e');
       }
 
-      final words = pageText.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+      final words = pageText
+          .split(RegExp(r'\s+'))
+          .where((w) => w.isNotEmpty)
+          .length;
       final chars = pageText.length;
       final hasText = pageText.isNotEmpty && words > 0;
 
       totalChars += chars;
       totalWords += words;
 
-      pageResults.add(PdfPageTextItem(
-        pageNumber: pageNum,
-        text: pageText,
-        characterCount: chars,
-        wordCount: words,
-        hasSelectableText: hasText,
-      ));
+      pageResults.add(
+        PdfPageTextItem(
+          pageNumber: pageNum,
+          text: pageText,
+          characterCount: chars,
+          wordCount: words,
+          hasSelectableText: hasText,
+        ),
+      );
 
       if (fullTextBuffer.isNotEmpty) {
         fullTextBuffer.write('\n\n--- Page $pageNum ---\n\n');
@@ -954,12 +1032,19 @@ class ExtractionFormatEngine {
   // --------------------------------------------------------------------------
 
   /// Converts PDF pages into crisp PNG raster images at customizable DPI resolution.
+  ///
+  /// Processes one page at a time sequentially to keep peak mobile RAM bounded,
+  /// checks managed vault quota beforehand, writes collision-safe files with
+  /// SHA-256 checksums, and guarantees temporary staging cleanup on both
+  /// success and failure.
   static Future<PdfToPngResult> pdfToPng({
     required File file,
     int dpi = 150, // 72, 150, 300
     List<int>? pageNumbers, // 1-based, null means all
     bool asZip = true,
+    bool keepIndividualImagesWhenZip = true,
     String? outputTitle,
+    int? currentUsedBytes,
     Function(double progress, String step)? onProgress,
   }) async {
     if (!file.existsSync()) {
@@ -968,6 +1053,11 @@ class ExtractionFormatEngine {
 
     onProgress?.call(0.1, 'Opening PDF for PNG conversion...');
     final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      throw const FormatException(
+        'Failed to load PDF document: file is empty.',
+      );
+    }
 
     sf.PdfDocument doc;
     try {
@@ -985,183 +1075,145 @@ class ExtractionFormatEngine {
     final targetPages = (pageNumbers != null && pageNumbers.isNotEmpty)
         ? pageNumbers.where((p) => p >= 1 && p <= totalPages).toList()
         : List.generate(totalPages, (i) => i + 1);
+    if (targetPages.isEmpty) {
+      doc.dispose();
+      throw ArgumentError('No valid page numbers selected for conversion.');
+    }
 
-    final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final estPerPage = max(
+      2048,
+      min(bytes.length ~/ max(1, totalPages), 65536),
+    );
+    try {
+      await LocalStorageService.ensureQuotaForOperation(
+        estimatedBytes: targetPages.length * estPerPage,
+        currentUsedBytes: currentUsedBytes,
+      );
+    } catch (_) {
+      doc.dispose();
+      rethrow;
+    }
+
     final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "");
+        ? LocalStorageService.sanitizeFileName(outputTitle!.trim())
+        : LocalStorageService.sanitizeFileName(
+            file.path
+                .split(RegExp(r"[\\/]"))
+                .last
+                .replaceAll(RegExp(r'\.pdf$', caseSensitive: false), ''),
+          );
 
     final imageFiles = <File>[];
     final imageInfos = <PdfPagePngInfo>[];
+    final committedFiles = <File>[];
     final archive = Archive();
+    final writeIndividualToVault = !asZip || keepIndividualImagesWhenZip;
+    Directory? tempStagingDir;
+    int batchWrittenBytes = 0;
 
-    // Try native rasterization via Printing first (on Android)
-    bool usedNativeRaster = false;
-    final isHeadlessTest = Platform.environment.containsKey('FLUTTER_TEST');
-    if (!isHeadlessTest) {
-      try {
-        final zeroBasedPages = targetPages.map((p) => p - 1).toList();
-        int pageIndex = 0;
-
-        await for (final raster in Printing.raster(
-          Uint8List.fromList(bytes),
-          pages: zeroBasedPages,
-          dpi: dpi.toDouble(),
-        )) {
-          final pageNum = targetPages[pageIndex];
-          final pngBytes = await raster.toPng();
-
-          final fileName = '${baseName}_page_${pageNum}_${dpi}dpi.png';
-          final pngFile = File('${vaultDir.path}/$timestamp-$fileName');
-          await pngFile.writeAsBytes(pngBytes, flush: true);
-
-          imageFiles.add(pngFile);
-          imageInfos.add(PdfPagePngInfo(
-            pageNumber: pageNum,
-            width: raster.width,
-            height: raster.height,
-            dpi: dpi,
-            sizeBytes: pngBytes.length,
-            file: pngFile,
-          ));
-
-          if (asZip) {
-            archive.addFile(ArchiveFile(fileName, pngBytes.length, pngBytes));
-          }
-
-          pageIndex++;
-          final progress = 0.2 + (0.65 * (pageIndex / targetPages.length));
-          onProgress?.call(progress, 'Rendered page $pageNum of ${targetPages.length}...');
-        }
-
-        if (imageFiles.length == targetPages.length) {
-          usedNativeRaster = true;
-        }
-      } catch (e) {
-        debugPrint('Printing.raster unavailable or failed ($e). Using high-fidelity fallback rasterizer.');
-      }
-    }
-
-    // High-fidelity fallback rasterizer if native Printing.raster is unavailable (e.g. headless unit tests)
-    if (!usedNativeRaster) {
-      onProgress?.call(0.3, 'Synthesizing high-resolution raster pages...');
+    try {
+      tempStagingDir = await LocalStorageService.stagingParentDirectory
+          .createTemp('vertex_pdf_to_png_');
       final extractor = sf.PdfTextExtractor(doc);
 
       for (int i = 0; i < targetPages.length; i++) {
         final pageNum = targetPages[i];
-        final progress = 0.3 + (0.55 * (i / targetPages.length));
-        onProgress?.call(progress, 'Rendering PNG for page $pageNum...');
-
-        final srcPage = doc.pages[pageNum - 1];
-        final scale = (dpi / 72.0).clamp(1.0, 4.0);
-        final w = (srcPage.size.width * scale).round().clamp(100, 3000);
-        final h = (srcPage.size.height * scale).round().clamp(100, 4000);
-
-        // Extract page text lines to render content onto canvas
-        String pageText = '';
-        try {
-          pageText = extractor.extractText(startPageIndex: pageNum - 1, endPageIndex: pageNum - 1).trim();
-        } catch (_) {}
-
-        final image = img.Image(width: w, height: h);
-        // Fill pure white page background
-        img.fill(image, color: img.ColorRgb8(255, 255, 255));
-
-        // Draw light page border
-        img.drawRect(
-          image,
-          x1: 0,
-          y1: 0,
-          x2: w - 1,
-          y2: h - 1,
-          color: img.ColorRgb8(220, 220, 230),
+        final progress = 0.15 + (0.72 * ((i + 1) / targetPages.length));
+        onProgress?.call(
+          progress,
+          'Rendering PNG for page $pageNum of ${targetPages.length}...',
         );
 
-        // Draw top accent banner (Vertex Docs Purple)
-        final bannerH = (12 * scale).round();
-        img.fillRect(
-          image,
-          x1: 0,
-          y1: 0,
-          x2: w,
-          y2: bannerH,
-          color: img.ColorRgb8(107, 78, 255), // Vertex Docs primary purple
+        final pageImg = await OfflineImagePdfService.rasterizeSinglePage(
+          pdfBytes: Uint8List.fromList(bytes),
+          doc: doc,
+          pageNumber: pageNum,
+          dpi: dpi,
+          sharedExtractor: extractor,
         );
-
-        // Draw header badge with Page Number and DPI
-        img.drawString(
-          image,
-          'VERTEX DOCS - PAGE $pageNum ($dpi DPI)',
-          font: img.arial14,
-          x: (16 * scale).round(),
-          y: (20 * scale).round(),
-          color: img.ColorRgb8(107, 78, 255),
+        final pngBytes = OfflineImagePdfService.encodePageImage(
+          pageImg,
+          format: 'png',
         );
+        final pageWidth = pageImg.width;
+        final pageHeight = pageImg.height;
 
-        // Draw preview lines from document text
-        final lines = pageText.split('\n').take(35).toList();
-        int yOffset = (45 * scale).round();
-        final lineHeight = (18 * scale).round();
-
-        for (final line in lines) {
-          if (yOffset + lineHeight >= h - 20) break;
-          final trimmed = line.trim();
-          if (trimmed.isNotEmpty) {
-            img.drawString(
-              image,
-              trimmed.length > 80 ? '${trimmed.substring(0, 77)}...' : trimmed,
-              font: img.arial14,
-              x: (20 * scale).round(),
-              y: yOffset,
-              color: img.ColorRgb8(40, 40, 50),
-            );
-          }
-          yOffset += lineHeight;
+        final pageFileName = '${baseName}_page_${pageNum}_${dpi}dpi.png';
+        if (asZip) {
+          archive.addFile(ArchiveFile(pageFileName, pngBytes.length, pngBytes));
         }
 
-        final pngBytes = Uint8List.fromList(img.encodePng(image));
-        final fileName = '${baseName}_page_${pageNum}_${dpi}dpi.png';
-        final pngFile = File('${vaultDir.path}/$timestamp-$fileName');
-        await pngFile.writeAsBytes(pngBytes, flush: true);
-
-        imageFiles.add(pngFile);
-        imageInfos.add(PdfPagePngInfo(
-          pageNumber: pageNum,
-          width: w,
-          height: h,
-          dpi: dpi,
-          sizeBytes: pngBytes.length,
-          file: pngFile,
-        ));
-
-        if (asZip) {
-          archive.addFile(ArchiveFile(fileName, pngBytes.length, pngBytes));
+        if (writeIndividualToVault) {
+          final writeRes = await LocalStorageService.writeBytesToManagedVault(
+            targetFileName: pageFileName,
+            bytes: pngBytes,
+            currentUsedBytes: currentUsedBytes != null
+                ? currentUsedBytes + batchWrittenBytes
+                : null,
+            sourceFileToPreserveCheck: file,
+          );
+          batchWrittenBytes += writeRes.fileSizeBytes;
+          committedFiles.add(writeRes.file);
+          imageFiles.add(writeRes.file);
+          imageInfos.add(
+            PdfPagePngInfo(
+              pageNumber: pageNum,
+              width: pageWidth,
+              height: pageHeight,
+              dpi: dpi,
+              sizeBytes: writeRes.fileSizeBytes,
+              file: writeRes.file,
+              checksumSha256: writeRes.checksumSha256,
+            ),
+          );
         }
       }
+
+      File? zipFile;
+      String? zipChecksum;
+      if (asZip && archive.isNotEmpty) {
+        onProgress?.call(0.92, 'Creating ZIP bundle of PNG pages...');
+        final zipEncoder = ZipEncoder();
+        final zipBytes = zipEncoder.encode(archive);
+        final zipWrite = await LocalStorageService.writeBytesToManagedVault(
+          targetFileName: '${baseName}_PNG_Images.zip',
+          bytes: zipBytes,
+          currentUsedBytes: currentUsedBytes != null
+              ? currentUsedBytes + batchWrittenBytes
+              : null,
+          sourceFileToPreserveCheck: file,
+        );
+        batchWrittenBytes += zipWrite.fileSizeBytes;
+        committedFiles.add(zipWrite.file);
+        zipFile = zipWrite.file;
+        zipChecksum = zipWrite.checksumSha256;
+      }
+
+      onProgress?.call(1.0, 'PNG conversion complete!');
+
+      return PdfToPngResult(
+        imageFiles: imageFiles,
+        imageInfos: imageInfos,
+        zipFile: zipFile,
+        totalPages: targetPages.length,
+        dpi: dpi,
+        zipChecksumSha256: zipChecksum,
+      );
+    } catch (_) {
+      for (final f in committedFiles) {
+        try {
+          if (f.existsSync()) f.deleteSync();
+        } catch (_) {}
+      }
+      rethrow;
+    } finally {
+      doc.dispose();
+      if (tempStagingDir != null && await tempStagingDir.exists()) {
+        try {
+          await tempStagingDir.delete(recursive: true);
+        } catch (_) {}
+      }
     }
-
-    doc.dispose();
-
-    File? zipFile;
-    if (asZip && archive.isNotEmpty) {
-      onProgress?.call(0.92, 'Creating ZIP bundle of PNG pages...');
-      final zipEncoder = ZipEncoder();
-      final zipBytes = zipEncoder.encode(archive);
-      final zipName = '${baseName}_PNG_Images_$timestamp.zip';
-      zipFile = File('${vaultDir.path}/$zipName');
-      await zipFile.writeAsBytes(zipBytes, flush: true);
-    }
-
-    onProgress?.call(1.0, 'PNG conversion complete!');
-
-    return PdfToPngResult(
-      imageFiles: imageFiles,
-      imageInfos: imageInfos,
-      zipFile: zipFile,
-      totalPages: imageFiles.length,
-      dpi: dpi,
-    );
   }
 }
 

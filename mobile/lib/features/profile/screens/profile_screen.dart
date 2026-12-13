@@ -15,11 +15,11 @@ import '../../subscription/screens/upgrade_to_pro_screen.dart';
 import '../../payments/presentation/screens/payment_history_screen.dart';
 import 'account_settings_screen.dart';
 import 'edit_profile_screen.dart';
-import 'server_config_dialog.dart';
 import 'signatures_management_sheet.dart';
 import 'team_management_sheet.dart';
 import 'workflows_management_sheet.dart';
 import '../../admin/screens/admin_dashboard_screen.dart';
+import '../widgets/profile_avatar_widget.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -36,9 +36,7 @@ class ProfileScreen extends StatelessWidget {
             Text(context.l10n.signOutConfirmTitle),
           ],
         ),
-        content: Text(
-          context.l10n.signOutConfirmMessage,
-        ),
+        content: Text(context.l10n.signOutConfirmMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
@@ -145,24 +143,50 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              _buildDetailRow(context, context.l10n.usedByVertexDocs, FileUtils.formatBytes(vaultBytes)),
+              _buildDetailRow(
+                context,
+                context.l10n.usedByVertexDocs,
+                FileUtils.formatBytes(vaultBytes),
+              ),
               const SizedBox(height: 6),
-              _buildDetailRow(context, context.l10n.remainingLocalQuota, FileUtils.formatBytes(remainingBytes)),
+              _buildDetailRow(
+                context,
+                context.l10n.remainingLocalQuota,
+                FileUtils.formatBytes(remainingBytes),
+              ),
               const SizedBox(height: 6),
-              _buildDetailRow(context, context.l10n.localVaultQuota, '${FileUtils.formatBytes(quotaBytes, 0)} (100 MiB)'),
+              _buildDetailRow(
+                context,
+                context.l10n.localVaultQuota,
+                '${FileUtils.formatBytes(quotaBytes, 0)} (100 MiB)',
+              ),
               const SizedBox(height: 6),
-              _buildDetailRow(context, context.l10n.pdfDocuments, context.l10n.pdfCountLabel(pdfCount)),
+              _buildDetailRow(
+                context,
+                context.l10n.pdfDocuments,
+                context.l10n.pdfCountLabel(pdfCount),
+              ),
               const SizedBox(height: 6),
-              _buildDetailRow(context, context.l10n.wordDocumentsAndDrafts, context.l10n.wordCountLabel(wordCount)),
+              _buildDetailRow(
+                context,
+                context.l10n.wordDocumentsAndDrafts,
+                context.l10n.wordCountLabel(wordCount),
+              ),
               const SizedBox(height: 6),
-              _buildDetailRow(context, context.l10n.storageLocation, context.l10n.storageLocationSandbox),
+              _buildDetailRow(
+                context,
+                context.l10n.storageLocation,
+                context.l10n.storageLocationSandbox,
+              ),
               const SizedBox(height: 20),
               ElevatedButton(
                 onPressed: () => Navigator.of(ctx).pop(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 child: Text(context.l10n.close),
@@ -214,22 +238,44 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              _buildDetailRow(context, context.l10n.transportSecurity, context.l10n.transportSecurityVal),
+              _buildDetailRow(
+                context,
+                context.l10n.transportSecurity,
+                context.l10n.transportSecurityVal,
+              ),
               const SizedBox(height: 6),
-              _buildDetailRow(context, context.l10n.authenticationLabel, context.l10n.authenticationVal),
+              _buildDetailRow(
+                context,
+                context.l10n.authenticationLabel,
+                context.l10n.authenticationVal,
+              ),
               const SizedBox(height: 6),
-              _buildDetailRow(context, context.l10n.tokenStorage, context.l10n.tokenStorageVal),
+              _buildDetailRow(
+                context,
+                context.l10n.tokenStorage,
+                context.l10n.tokenStorageVal,
+              ),
               const SizedBox(height: 6),
-              _buildDetailRow(context, context.l10n.localStorageLabel, context.l10n.localStorageVal),
+              _buildDetailRow(
+                context,
+                context.l10n.localStorageLabel,
+                context.l10n.localStorageVal,
+              ),
               const SizedBox(height: 6),
-              _buildDetailRow(context, context.l10n.databasePrinciple, context.l10n.databasePrincipleVal),
+              _buildDetailRow(
+                context,
+                context.l10n.databasePrinciple,
+                context.l10n.databasePrincipleVal,
+              ),
               const SizedBox(height: 20),
               ElevatedButton(
                 onPressed: () => Navigator.of(ctx).pop(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 child: Text(context.l10n.close),
@@ -241,7 +287,11 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  static Widget _buildDetailRow(BuildContext context, String label, String value) {
+  static Widget _buildDetailRow(
+    BuildContext context,
+    String label,
+    String value,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2.0),
       child: Row(
@@ -251,7 +301,10 @@ class ProfileScreen extends StatelessWidget {
             flex: 4,
             child: Text(
               label,
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context)),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondaryColor(context),
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -281,16 +334,7 @@ class ProfileScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.backgroundColor(context),
-      appBar: AppBar(
-        title: Text(context.l10n.profileSettings),
-        actions: [
-          IconButton(
-            tooltip: context.l10n.serverConnectivitySettings,
-            icon: const Icon(Icons.dns_rounded, size: 20),
-            onPressed: () => ServerConfigDialog.show(context),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(context.l10n.profileSettings)),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
         children: [
@@ -308,32 +352,16 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   Stack(
                     children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x1F000000),
-                              blurRadius: 12,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Text(
-                            user?.displayName.isNotEmpty == true
-                                ? user!.displayName[0].toUpperCase()
-                                : 'V',
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
+                      ProfileAvatarWidget(
+                        avatarUrl: user?.avatarUrl,
+                        displayName:
+                            (user?.displayName != null &&
+                                user!.displayName.trim().isNotEmpty)
+                            ? user.displayName
+                            : context.l10n.valuedUser,
+                        email: user?.email ?? '',
+                        size: 64,
+                        showBorder: true,
                       ),
                       Positioned(
                         bottom: 0,
@@ -359,7 +387,8 @@ class ProfileScreen extends StatelessWidget {
                           children: [
                             Flexible(
                               child: Text(
-                                (user?.displayName != null && user!.displayName.trim().isNotEmpty)
+                                (user?.displayName != null &&
+                                        user!.displayName.trim().isNotEmpty)
                                     ? user.displayName
                                     : context.l10n.valuedUser,
                                 maxLines: 1,
@@ -374,13 +403,20 @@ class ProfileScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
-                                color: isPro ? AppColors.goldAccent : Colors.white.withValues(alpha: 0.25),
+                                color: isPro
+                                    ? AppColors.goldAccent
+                                    : Colors.white.withValues(alpha: 0.25),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                isPro ? context.l10n.proBadge : context.l10n.freeBadge,
+                                isPro
+                                    ? context.l10n.proBadge
+                                    : context.l10n.freeBadge,
                                 style: const TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w900,
@@ -404,7 +440,11 @@ class ProfileScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.edit_rounded, color: Colors.white70, size: 20),
+                  const Icon(
+                    Icons.edit_rounded,
+                    color: Colors.white70,
+                    size: 20,
+                  ),
                 ],
               ),
             ),
@@ -426,7 +466,8 @@ class ProfileScreen extends StatelessWidget {
                 icon: Icons.admin_panel_settings_rounded,
                 color: AppColors.emeraldGreen,
                 title: 'Admin Console',
-                subtitle: 'Manage users, system metrics & audit logs (${user?.role})',
+                subtitle:
+                    'Manage users, system metrics & audit logs (${user?.role})',
                 onTap: () => AdminDashboardScreen.show(context),
               ),
             ),
@@ -474,7 +515,10 @@ class ProfileScreen extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           context.l10n.unlockCloudVaultPromo,
-                          style: const TextStyle(fontSize: 12, color: Color(0xFFB45309)),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFB45309),
+                          ),
                         ),
                       ],
                     ),
@@ -489,11 +533,22 @@ class ProfileScreen extends StatelessWidget {
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFD97706),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                       minimumSize: Size.zero,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
-                    child: Text(context.l10n.upgrade, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    child: Text(
+                      context.l10n.upgrade,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -519,7 +574,11 @@ class ProfileScreen extends StatelessWidget {
                   subtitle: context.l10n.accountSettingsDesc,
                   onTap: () => AccountSettingsScreen.show(context),
                 ),
-                Divider(height: 1, indent: 64, color: AppColors.borderColor(context)),
+                Divider(
+                  height: 1,
+                  indent: 64,
+                  color: AppColors.borderColor(context),
+                ),
                 _buildListOption(
                   context,
                   icon: Icons.people_alt_rounded,
@@ -528,7 +587,11 @@ class ProfileScreen extends StatelessWidget {
                   subtitle: context.l10n.teamWorkspaceDesc,
                   onTap: () => TeamManagementSheet.show(context),
                 ),
-                Divider(height: 1, indent: 64, color: AppColors.borderColor(context)),
+                Divider(
+                  height: 1,
+                  indent: 64,
+                  color: AppColors.borderColor(context),
+                ),
                 _buildListOption(
                   context,
                   icon: Icons.draw_rounded,
@@ -537,7 +600,11 @@ class ProfileScreen extends StatelessWidget {
                   subtitle: context.l10n.signaturesStampsDesc,
                   onTap: () => SignaturesManagementSheet.show(context),
                 ),
-                Divider(height: 1, indent: 64, color: AppColors.borderColor(context)),
+                Divider(
+                  height: 1,
+                  indent: 64,
+                  color: AppColors.borderColor(context),
+                ),
                 _buildListOption(
                   context,
                   icon: Icons.alt_route_rounded,
@@ -546,12 +613,18 @@ class ProfileScreen extends StatelessWidget {
                   subtitle: context.l10n.automatedWorkflowsDesc,
                   onTap: () => WorkflowsManagementSheet.show(context),
                 ),
-                Divider(height: 1, indent: 64, color: AppColors.borderColor(context)),
+                Divider(
+                  height: 1,
+                  indent: 64,
+                  color: AppColors.borderColor(context),
+                ),
                 _buildListOption(
                   context,
                   icon: Icons.credit_card_rounded,
                   color: isPro ? AppColors.goldAccent : AppColors.secondary,
-                  title: isPro ? context.l10n.manageSubscription : context.l10n.upgradeToPremium,
+                  title: isPro
+                      ? context.l10n.manageSubscription
+                      : context.l10n.upgradeToPremium,
                   subtitle: isPro
                       ? context.l10n.billingCycleDesc
                       : context.l10n.comparePlansDesc,
@@ -571,7 +644,11 @@ class ProfileScreen extends StatelessWidget {
                     }
                   },
                 ),
-                Divider(height: 1, indent: 64, color: AppColors.borderColor(context)),
+                Divider(
+                  height: 1,
+                  indent: 64,
+                  color: AppColors.borderColor(context),
+                ),
                 _buildListOption(
                   context,
                   icon: Icons.receipt_long_rounded,
@@ -607,10 +684,17 @@ class ProfileScreen extends StatelessWidget {
                   icon: Icons.inventory_2_rounded,
                   color: const Color(0xFF059669),
                   title: context.l10n.localVaultStorageAllocation,
-                  subtitle: context.l10n.usedOfDeviceQuota(FileUtils.formatBytes(docProvider.actualVaultUsageBytes)),
-                  onTap: () => _showStorageAllocationDetails(context, docProvider),
+                  subtitle: context.l10n.usedOfDeviceQuota(
+                    FileUtils.formatBytes(docProvider.actualVaultUsageBytes),
+                  ),
+                  onTap: () =>
+                      _showStorageAllocationDetails(context, docProvider),
                 ),
-                Divider(height: 1, indent: 64, color: AppColors.borderColor(context)),
+                Divider(
+                  height: 1,
+                  indent: 64,
+                  color: AppColors.borderColor(context),
+                ),
                 _buildListOption(
                   context,
                   icon: Icons.security_rounded,
@@ -618,15 +702,6 @@ class ProfileScreen extends StatelessWidget {
                   title: context.l10n.cryptographicSecurityPosture,
                   subtitle: context.l10n.securityPostureDesc,
                   onTap: () => _showSecurityStatusDetails(context),
-                ),
-                Divider(height: 1, indent: 64, color: AppColors.borderColor(context)),
-                _buildListOption(
-                  context,
-                  icon: Icons.dns_rounded,
-                  color: const Color(0xFF475569),
-                  title: context.l10n.backendApiConnection,
-                  subtitle: context.l10n.backendApiDesc,
-                  onTap: () => ServerConfigDialog.show(context),
                 ),
               ],
             ),
@@ -690,7 +765,9 @@ class ProfileScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: isDestructive ? AppColors.error : AppColors.textColor(context),
+                      color: isDestructive
+                          ? AppColors.error
+                          : AppColors.textColor(context),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -708,7 +785,9 @@ class ProfileScreen extends StatelessWidget {
             ),
             Icon(
               Icons.arrow_forward_ios_rounded,
-              color: isDestructive ? AppColors.error : AppColors.textSecondaryColor(context),
+              color: isDestructive
+                  ? AppColors.error
+                  : AppColors.textSecondaryColor(context),
               size: 16,
             ),
           ],

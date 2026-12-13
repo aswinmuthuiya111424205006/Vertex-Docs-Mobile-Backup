@@ -9,7 +9,12 @@ class UrlLauncherUtils {
     if (urlString.trim().isEmpty) return false;
     final uri = Uri.tryParse(urlString.trim());
     if (uri == null || !uri.hasScheme) return false;
-    return ['http', 'https', 'mailto', 'tel'].contains(uri.scheme.toLowerCase());
+    return [
+      'http',
+      'https',
+      'mailto',
+      'tel',
+    ].contains(uri.scheme.toLowerCase());
   }
 
   /// Launches an HTTPS website in external browser or in-app browser view
@@ -38,7 +43,8 @@ class UrlLauncherUtils {
     String body = '',
   }) async {
     final query = <String>[];
-    if (subject.isNotEmpty) query.add('subject=${Uri.encodeComponent(subject)}');
+    if (subject.isNotEmpty)
+      query.add('subject=${Uri.encodeComponent(subject)}');
     if (body.isNotEmpty) query.add('body=${Uri.encodeComponent(body)}');
 
     final uri = Uri.parse('mailto:$recipient?${query.join('&')}');

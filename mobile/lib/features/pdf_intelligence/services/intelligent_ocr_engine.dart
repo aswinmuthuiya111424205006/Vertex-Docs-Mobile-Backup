@@ -60,7 +60,9 @@ class IntelligentOcrEngine {
       }
 
       // Detect table indicators (e.g. repeated pipes, tabs, or multiple column alignments)
-      if (pageText.contains('|') || pageText.contains('\t') || RegExp(r'\s{4,}').hasMatch(pageText)) {
+      if (pageText.contains('|') ||
+          pageText.contains('\t') ||
+          RegExp(r'\s{4,}').hasMatch(pageText)) {
         tablePages.add(pageNum);
       }
     }
@@ -70,7 +72,9 @@ class IntelligentOcrEngine {
     final isMixed = scannedPages.isNotEmpty && digitalPages.isNotEmpty;
     final quality = scannedPages.isEmpty
         ? DocumentQuality.high
-        : (scannedPages.length > count / 2 ? DocumentQuality.medium : DocumentQuality.high);
+        : (scannedPages.length > count / 2
+              ? DocumentQuality.medium
+              : DocumentQuality.high);
 
     final recommendations = <String>[];
     if (scannedPages.isNotEmpty) {
@@ -108,7 +112,9 @@ class IntelligentOcrEngine {
   }
 
   /// Automatically samples document pages and identifies primary and secondary languages.
-  static Future<LanguageDetectionResult> autoDetectLanguage(File pdfFile) async {
+  static Future<LanguageDetectionResult> autoDetectLanguage(
+    File pdfFile,
+  ) async {
     final bytes = await pdfFile.readAsBytes();
     final doc = sf.PdfDocument(inputBytes: bytes);
     final count = doc.pages.count;
@@ -135,15 +141,21 @@ class IntelligentOcrEngine {
     // 2. If scanned without digital text, rasterize page 1 and run quick ML Kit probe
     try {
       Uint8List? pngBytes;
-      await for (final r in Printing.raster(bytes, pages: [0], dpi: 100)
-          .timeout(const Duration(seconds: 2), onTimeout: (sink) => sink.close())
-          .handleError((_) {})) {
+      await for (final r
+          in Printing.raster(bytes, pages: [0], dpi: 100)
+              .timeout(
+                const Duration(seconds: 2),
+                onTimeout: (sink) => sink.close(),
+              )
+              .handleError((_) {})) {
         pngBytes = await r.toPng();
         break;
       }
       if (pngBytes != null) {
         final tempDir = await getTemporaryDirectory();
-        final tempSampleFile = File('${tempDir.path}/ocr_lang_sample_${DateTime.now().millisecondsSinceEpoch}.png');
+        final tempSampleFile = File(
+          '${tempDir.path}/ocr_lang_sample_${DateTime.now().millisecondsSinceEpoch}.png',
+        );
         await tempSampleFile.writeAsBytes(pngBytes);
 
         final inputImage = InputImage.fromFile(tempSampleFile);
@@ -163,7 +175,9 @@ class IntelligentOcrEngine {
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('[IntelligentOcrEngine] Language detection image fallback warning: $e');
+        debugPrint(
+          '[IntelligentOcrEngine] Language detection image fallback warning: $e',
+        );
       }
     }
 
@@ -184,7 +198,8 @@ class IntelligentOcrEngine {
     required OcrMode mode,
     required List<OcrLanguage> languages,
     required OcrAdvancedOptions options,
-    Function(OcrStage stage, double progress, int currentPage, int totalPages)? onProgress,
+    Function(OcrStage stage, double progress, int currentPage, int totalPages)?
+    onProgress,
   }) async {
     final sw = Stopwatch()..start();
 
@@ -203,11 +218,14 @@ class IntelligentOcrEngine {
 
     // Stage 3: Language Confirmation
     onProgress?.call(OcrStage.detectingLanguages, 0.18, 0, totalPages);
-    final primaryLanguage = languages.isNotEmpty ? languages.first : OcrLanguage.english;
+    final primaryLanguage = languages.isNotEmpty
+        ? languages.first
+        : OcrLanguage.english;
 
     // Pick ML Kit Script based on primary language
     TextRecognitionScript script = TextRecognitionScript.latin;
-    if (primaryLanguage.script == 'devanagari' || languages.any((l) => l.script == 'devanagari')) {
+    if (primaryLanguage.script == 'devanagari' ||
+        languages.any((l) => l.script == 'devanagari')) {
       script = TextRecognitionScript.devanagiri;
     }
 
@@ -217,7 +235,9 @@ class IntelligentOcrEngine {
     // Prepare Searchable PDF Document
     final outputPdfDoc = sf.PdfDocument();
     final font = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 10);
-    final transparentBrush = sf.PdfSolidBrush(sf.PdfColor(0, 0, 0, 0)); // Invisible selectable text layer
+    final transparentBrush = sf.PdfSolidBrush(
+      sf.PdfColor(0, 0, 0, 0),
+    ); // Invisible selectable text layer
 
     final pageOutputs = <OcrPageOutput>[];
     final fullTextBuilder = StringBuffer();
@@ -229,7 +249,12 @@ class IntelligentOcrEngine {
     for (int i = 0; i < totalPages; i++) {
       final pageNum = i + 1;
       final currentProgress = 0.20 + (0.60 * (i / totalPages));
-      onProgress?.call(OcrStage.preparingPages, currentProgress, pageNum, totalPages);
+      onProgress?.call(
+        OcrStage.preparingPages,
+        currentProgress,
+        pageNum,
+        totalPages,
+      );
 
       final originalPage = originalDoc.pages[i];
       final pageWidth = originalPage.size.width;
@@ -242,7 +267,12 @@ class IntelligentOcrEngine {
 
       if (isScanned) {
         scannedCount++;
-        onProgress?.call(OcrStage.enhancingImages, currentProgress + 0.02, pageNum, totalPages);
+        onProgress?.call(
+          OcrStage.enhancingImages,
+          currentProgress + 0.02,
+          pageNum,
+          totalPages,
+        );
 
         // Rasterize page to high-res PNG image
         final dpi = mode == OcrMode.advanced ? options.dpi.toDouble() : 150.0;
@@ -251,30 +281,45 @@ class IntelligentOcrEngine {
         double rasterHeight = pageHeight;
 
         try {
-          await for (final r in Printing.raster(bytes, pages: [i], dpi: dpi)
-              .timeout(const Duration(seconds: 2), onTimeout: (sink) => sink.close())
-              .handleError((_) {})) {
+          await for (final r
+              in Printing.raster(bytes, pages: [i], dpi: dpi)
+                  .timeout(
+                    const Duration(seconds: 2),
+                    onTimeout: (sink) => sink.close(),
+                  )
+                  .handleError((_) {})) {
             pagePng = await r.toPng();
             rasterWidth = r.width.toDouble();
             rasterHeight = r.height.toDouble();
             break;
           }
         } catch (e) {
-          warnings.add('Printing raster unavailable on current environment: $e');
+          warnings.add(
+            'Printing raster unavailable on current environment: $e',
+          );
         }
 
         if (pagePng != null) {
-          final imgFile = File('${tempDir.path}/ocr_p_${pageNum}_${DateTime.now().millisecondsSinceEpoch}.png');
+          final imgFile = File(
+            '${tempDir.path}/ocr_p_${pageNum}_${DateTime.now().millisecondsSinceEpoch}.png',
+          );
           await imgFile.writeAsBytes(pagePng);
 
           // Stage 6: Recognizing Text via ML Kit
-          onProgress?.call(OcrStage.recognizingText, currentProgress + 0.04, pageNum, totalPages);
+          onProgress?.call(
+            OcrStage.recognizingText,
+            currentProgress + 0.04,
+            pageNum,
+            totalPages,
+          );
           final inputImage = InputImage.fromFile(imgFile);
           RecognizedText? recognized;
           try {
             recognized = await recognizer.processImage(inputImage);
           } catch (e) {
-            warnings.add('ML Kit OCR unavailable on current runtime environment ($e). Preserving scanned visual content.');
+            warnings.add(
+              'ML Kit OCR unavailable on current runtime environment ($e). Preserving scanned visual content.',
+            );
           }
 
           if (recognized != null) {
@@ -343,18 +388,25 @@ class IntelligentOcrEngine {
       } else {
         // Digital page: extract existing digital text and copy page vector structure
         try {
-          pageText = extractor.extractText(startPageIndex: i, endPageIndex: i).trim();
+          pageText = extractor
+              .extractText(startPageIndex: i, endPageIndex: i)
+              .trim();
         } catch (_) {}
 
         final words = pageText.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
         for (final w in words) {
-          wordBoxes.add(OcrWordBox(text: w, left: 0, top: 0, width: 0, height: 0));
+          wordBoxes.add(
+            OcrWordBox(text: w, left: 0, top: 0, width: 0, height: 0),
+          );
         }
 
         // Import existing digital vector page into output PDF
         final template = originalPage.createTemplate();
         final newPage = outputPdfDoc.pages.add();
-        newPage.graphics.drawPdfTemplate(template, const Rect.fromLTWH(0, 0, 0, 0).topLeft);
+        newPage.graphics.drawPdfTemplate(
+          template,
+          const Rect.fromLTWH(0, 0, 0, 0).topLeft,
+        );
       }
 
       final pageWordCount = wordBoxes.isNotEmpty
@@ -390,8 +442,12 @@ class IntelligentOcrEngine {
     outputPdfDoc.dispose();
 
     // Save Searchable PDF to application vault
-    final originalBaseName = pdfFile.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
-    final safeName = '${originalBaseName}_searchable_${DateTime.now().millisecondsSinceEpoch}.pdf';
+    final originalBaseName = pdfFile.path
+        .split(RegExp(r'[\\/]'))
+        .last
+        .replaceAll('.pdf', '');
+    final safeName =
+        '${originalBaseName}_searchable_${DateTime.now().millisecondsSinceEpoch}.pdf';
     final appDir = await getApplicationDocumentsDirectory();
     final vaultDir = Directory('${appDir.path}/vault');
     if (!await vaultDir.exists()) await vaultDir.create(recursive: true);
@@ -400,12 +456,20 @@ class IntelligentOcrEngine {
     await searchablePdfFile.writeAsBytes(outputPdfBytes);
 
     // Save Extracted TXT File
-    final txtFile = File('${vaultDir.path}/${originalBaseName}_extracted_${DateTime.now().millisecondsSinceEpoch}.txt');
+    final txtFile = File(
+      '${vaultDir.path}/${originalBaseName}_extracted_${DateTime.now().millisecondsSinceEpoch}.txt',
+    );
     await txtFile.writeAsString(fullTextBuilder.toString());
 
     // Save Extracted Word DOCX File
-    final docxFile = File('${vaultDir.path}/${originalBaseName}_word_${DateTime.now().millisecondsSinceEpoch}.docx');
-    final paragraphs = fullTextBuilder.toString().split('\n').where((l) => l.trim().isNotEmpty).toList();
+    final docxFile = File(
+      '${vaultDir.path}/${originalBaseName}_word_${DateTime.now().millisecondsSinceEpoch}.docx',
+    );
+    final paragraphs = fullTextBuilder
+        .toString()
+        .split('\n')
+        .where((l) => l.trim().isNotEmpty)
+        .toList();
     await DocxBuilder.saveDocxFile(
       targetFile: docxFile,
       title: '$originalBaseName (OCR Document)',
@@ -413,13 +477,20 @@ class IntelligentOcrEngine {
     );
 
     // Stage 9: Validating Searchable PDF Output
-    onProgress?.call(OcrStage.validatingSearchablePdf, 0.95, totalPages, totalPages);
+    onProgress?.call(
+      OcrStage.validatingSearchablePdf,
+      0.95,
+      totalPages,
+      totalPages,
+    );
     final verificationDoc = sf.PdfDocument(inputBytes: outputPdfBytes);
     final verifiedPageCount = verificationDoc.pages.count;
     verificationDoc.dispose();
 
     if (verifiedPageCount != totalPages) {
-      warnings.add('Searchable PDF page count ($verifiedPageCount) differs from source ($totalPages).');
+      warnings.add(
+        'Searchable PDF page count ($verifiedPageCount) differs from source ($totalPages).',
+      );
     }
 
     sw.stop();

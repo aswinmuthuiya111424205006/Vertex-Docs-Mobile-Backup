@@ -9,13 +9,35 @@ class EditorTabPanelBar extends StatelessWidget {
   final EditorTab activeTab;
   final ValueChanged<EditorTab> onTabSelected;
   final bool isPdfMode;
+  final bool useGroupedPdfCategories;
 
   const EditorTabPanelBar({
     super.key,
     required this.activeTab,
     required this.onTabSelected,
     this.isPdfMode = false,
+    this.useGroupedPdfCategories = false,
   });
+
+  static const List<Map<String, dynamic>> groupedPdfTabs = [
+    {'tab': EditorTab.home, 'label': 'View', 'icon': Icons.visibility_rounded},
+    {'tab': EditorTab.format, 'label': 'Edit', 'icon': Icons.edit_rounded},
+    {
+      'tab': EditorTab.annotate,
+      'label': 'Annotate',
+      'icon': Icons.brush_rounded,
+    },
+    {
+      'tab': EditorTab.insert,
+      'label': 'Insert',
+      'icon': Icons.add_circle_outline_rounded,
+    },
+    {
+      'tab': EditorTab.pages,
+      'label': 'Organize',
+      'icon': Icons.auto_awesome_mosaic_rounded,
+    },
+  ];
 
   static const List<Map<String, dynamic>> tabs = [
     {'tab': EditorTab.home, 'label': 'Home', 'icon': Icons.home_rounded},
@@ -55,6 +77,7 @@ class EditorTabPanelBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDarkMode(context);
+    final displayTabs = useGroupedPdfCategories ? groupedPdfTabs : tabs;
     return Container(
       height: 48,
       decoration: BoxDecoration(
@@ -71,10 +94,10 @@ class EditorTabPanelBar extends StatelessWidget {
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         scrollDirection: Axis.horizontal,
-        itemCount: tabs.length,
+        itemCount: displayTabs.length,
         separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (ctx, i) {
-          final item = tabs[i];
+          final item = displayTabs[i];
           final tab = item['tab'] as EditorTab;
           final isSelected = activeTab == tab;
 

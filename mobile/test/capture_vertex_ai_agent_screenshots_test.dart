@@ -47,7 +47,7 @@ void main() {
 
     // --- 1. LIGHT MODE ---
     final lightKey = GlobalKey();
-    final lightThemeProvider = ThemeProvider(initialMode: ThemeMode.light);
+    final lightThemeProvider = ThemeProvider();
     final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
 
     await tester.pumpWidget(
@@ -62,7 +62,6 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
           themeMode: ThemeMode.light,
           locale: const Locale('en'),
           supportedLocales: AppLocalizations.supportedLocales,
@@ -87,49 +86,6 @@ void main() {
       final bytes = byteData!.buffer.asUint8List();
       final lightFile = File('${outDir.path}\\vertex_ai_agent_light.png');
       await lightFile.writeAsBytes(bytes);
-    });
-
-    // --- 2. DARK MODE ---
-    final darkKey = GlobalKey();
-    final darkThemeProvider = ThemeProvider(initialMode: ThemeMode.dark);
-
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: darkThemeProvider),
-          ChangeNotifierProvider.value(value: localeProvider),
-          ChangeNotifierProvider(create: (_) => AuthProvider()),
-          ChangeNotifierProvider(create: (_) => DocumentProvider()),
-          ChangeNotifierProvider(create: (_) => AiAssistantProvider()),
-          ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: ThemeMode.dark,
-          locale: const Locale('en'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: RepaintBoundary(
-            key: darkKey,
-            child: VertexAiDashboardScreen(
-              initialDocument: sampleDoc,
-              animateHero: false,
-            ),
-          ),
-        ),
-      ),
-    );
-
-    await tester.pump(const Duration(milliseconds: 300));
-
-    await tester.runAsync(() async {
-      final boundary = darkKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 1.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      final bytes = byteData!.buffer.asUint8List();
-      final darkFile = File('${outDir.path}\\vertex_ai_agent_dark.png');
-      await darkFile.writeAsBytes(bytes);
     });
   });
 }

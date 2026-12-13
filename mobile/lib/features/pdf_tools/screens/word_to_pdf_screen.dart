@@ -5,11 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_exceptions.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../documents/providers/document_provider.dart';
 import '../services/pdf_conversion_api_service.dart';
 import '../widgets/document_picker_hero_card.dart';
 import '../widgets/fixed_bottom_action_bar.dart';
+import '../widgets/local_vault_pdf_picker_modal.dart';
+import '../widgets/office_conversion_mode_card.dart';
 import '../widgets/operation_insight_card.dart';
 import '../widgets/pdf_file_picker_header.dart';
 import '../widgets/pdf_success_result_sheet.dart';
@@ -30,8 +33,9 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
   File? _selectedFile;
   String? _fileName;
   int _fileSize = 0;
+  bool _useServerHighFidelity = true;
   bool _isProcessing = false;
-  String _processingStep = 'Parsing Word structure...';
+  String _processingStep = 'Preparing Word document...';
   double _processingProgress = 0.0;
   String? _errorMessage;
 
@@ -64,13 +68,49 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
     }
   }
 
+  Future<void> _pickFromVault() async {
+    final docs = await LocalVaultPdfPickerModal.show(
+      context,
+      allowedExtensions: const ['docx', 'doc'],
+      itemTypeLabel: 'Word Document',
+      allowMultiSelect: false,
+    );
+    if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+      await _loadFile(File(docs.first.storagePath!), docs.first.fileName);
+    }
+  }
+
+  void _chooseDocumentSource() {
+    showOfficeSourcePickerSheet(
+      context,
+      title: 'Select Word Document',
+      onPickFromDevice: _pickWordDocument,
+      onPickFromVault: _pickFromVault,
+    );
+  }
+
   Future<void> _executeConversion() async {
     if (_selectedFile == null) return;
 
+    final fileName = _fileName ?? 'Document.docx';
+    if (_useServerHighFidelity) {
+      final consented = await showOfficeUploadConsentDialog(
+        context,
+        fileName: fileName,
+        fileSizeBytes: _fileSize,
+        formatLabel: 'Word to PDF',
+      );
+      if (!consented || !mounted) return;
+    }
+
+    final docProvider = context.read<DocumentProvider>();
+
     setState(() {
       _isProcessing = true;
-      _processingStep = 'Parsing Microsoft Word document OpenXML streams...';
-      _processingProgress = 0.3;
+      _processingStep = _useServerHighFidelity
+          ? 'Uploading document with consent...'
+          : 'Generating offline text preview...';
+      _processingProgress = 0.2;
       _errorMessage = null;
     });
 
@@ -82,23 +122,26 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
           ) ??
           'Word_Document';
 
-      setState(() {
-        _processingStep = 'Synthesizing PDF layout, typography & styles...';
-        _processingProgress = 0.7;
-      });
-
       final result = await PdfConversionApiService.convertWordToPdf(
         file: _selectedFile!,
         outputTitle: title,
+        allowCloudUpload: _useServerHighFidelity,
+        cloudUploadConsent: _useServerHighFidelity,
+        fallbackToLocalOnError: false,
+        currentUsedBytes: docProvider.actualVaultUsageBytes,
+        onProgress: (stage, prog) {
+          if (mounted) {
+            setState(() {
+              _processingStep = stage;
+              _processingProgress = prog;
+            });
+          }
+        },
       );
 
-      setState(() {
-        _processingStep = 'Saving to Local Vault...';
-        _processingProgress = 0.95;
-      });
-
       if (mounted) {
-        context.read<DocumentProvider>().addDocument(result.document);
+        await docProvider.addDocument(result.document);
+        if (!mounted) return;
         setState(() => _isProcessing = false);
 
         PdfSuccessResultSheet.show(
@@ -106,9 +149,17 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Word to PDF Converted',
-          customNote:
-              'Document successfully converted with formatting preserved',
+          customNote: _useServerHighFidelity
+              ? 'Rendered by LibreOffice and saved locally to Vault'
+              : 'Offline quick text export saved to Local Vault',
         );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.message;
+          _isProcessing = false;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -149,13 +200,14 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
                   DocumentPickerHeroCard(
                     icon: Icons.description_rounded,
                     title: 'Word to PDF Converter',
-                    subtitle: 'Convert Microsoft Word (.docx, .doc) files into clean, searchable PDF documents while maintaining typography and layout.',
+                    subtitle: 'Convert Microsoft Word (.docx, .doc) files into clean, searchable PDF documents using server LibreOffice fidelity or quick offline text export.',
                     primaryButtonLabel: 'Select Word Document',
                     onSelectPressed: _pickWordDocument,
+                    onVaultPressed: _pickFromVault,
                     highlightPills: const [
                       'DOCX & DOC Support',
-                      'Preserve Fonts & Layout',
-                      '100% On-Device',
+                      'Tables, Headers & Images',
+                      'Server Fidelity or Offline',
                     ],
                   ),
                 if (_selectedFile != null) ...[
@@ -165,16 +217,17 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
                     fileSize: _fileSize,
                     pageCount: 1,
                     sourceLabel: 'Word Document',
-                    onChangeFile: _pickWordDocument,
+                    onChangeFile: _chooseDocumentSource,
                   ),
                   const SizedBox(height: 16),
                   OperationInsightCard(
                     title: 'Conversion Profile',
                     metrics: [
-                      const InsightMetricItem(
+                      InsightMetricItem(
                         icon: Icons.article_rounded,
                         label: 'Input Format',
-                        value: 'DOCX',
+                        value: (_fileName?.split('.').last ?? 'DOCX')
+                            .toUpperCase(),
                       ),
                       InsightMetricItem(
                         icon: Icons.data_usage_rounded,
@@ -189,54 +242,14 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceCardColor(context),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.borderColor(context)),
-                      boxShadow: AppColors.subtleShadow,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.wordBlueLight,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.description_rounded,
-                            color: AppColors.wordBlue,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'OpenXML Document Engine',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14.5,
-                                  color: AppColors.textColor(context),
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Full formatting preservation with on-device rendering',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondaryColor(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  OfficeConversionModeCard(
+                    useServerHighFidelity: _useServerHighFidelity,
+                    onChanged: (v) => setState(() {
+                      _useServerHighFidelity = v;
+                      _errorMessage = null;
+                    }),
+                    serverDescription: 'Uploads temporarily over HTTPS with your consent to headless LibreOffice. Preserves tables, headers, footers, page breaks & .doc files.',
+                    offlineDescription: 'Runs privately on-device with zero upload. Extracts basic .docx text/tables only (images, headers & legacy .doc require Server mode).',
                   ),
                   const SizedBox(height: 16),
                   if (_errorMessage != null)

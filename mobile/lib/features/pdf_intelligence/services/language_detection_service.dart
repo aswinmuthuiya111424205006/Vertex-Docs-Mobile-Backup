@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import '../models/ocr_models.dart';
 
 class LanguageDetectionService {
@@ -50,7 +51,8 @@ class LanguageDetectionService {
         confidence: 0.35,
         isMixedLanguage: false,
         detectedSample: '',
-        message: 'No recognizable alphabetic script found. Defaulting to English.',
+        message:
+            'No recognizable alphabetic script found. Defaulting to English.',
         isLowConfidence: true,
       );
     }
@@ -82,13 +84,17 @@ class LanguageDetectionService {
         ? min(0.98, max(0.70, (tamilRatio + devanagariRatio + latinRatio)))
         : min(0.99, max(0.75, (latinRatio > 0.8 ? 0.95 : 0.88)));
 
-    final previewSample = text.length > 120 ? '${text.substring(0, 120)}...' : text;
+    final previewSample = text.length > 120
+        ? '${text.substring(0, 120)}...'
+        : text;
 
     String msg;
     if (isMixed) {
-      msg = 'Mixed languages detected: ${detected.map((l) => l.name).join(' + ')} (${(confidence * 100).toInt()}% confidence).';
+      msg =
+          'Mixed languages detected: ${detected.map((l) => l.name).join(' + ')} (${(confidence * 100).toInt()}% confidence).';
     } else {
-      msg = 'Primary language detected: ${detected.first.name} (${(confidence * 100).toInt()}% confidence).';
+      msg =
+          'Primary language detected: ${detected.first.name} (${(confidence * 100).toInt()}% confidence).';
     }
 
     return LanguageDetectionResult(
@@ -103,7 +109,10 @@ class LanguageDetectionService {
 
   static OcrLanguage _identifyLatinLanguage(String text) {
     final lower = text.toLowerCase();
-    final words = lower.split(RegExp(r'[^a-zà-ÿ]+')).where((w) => w.length > 1).toList();
+    final words = lower
+        .split(RegExp(r'[^a-zà-ÿ]+'))
+        .where((w) => w.length > 1)
+        .toList();
 
     int enScore = 0;
     int esScore = 0;
@@ -127,18 +136,78 @@ class LanguageDetectionService {
   }
 
   static const _enStopwords = {
-    'the', 'and', 'is', 'in', 'to', 'of', 'for', 'with', 'that', 'this', 'on', 'at', 'from', 'by', 'as', 'are'
+    'the',
+    'and',
+    'is',
+    'in',
+    'to',
+    'of',
+    'for',
+    'with',
+    'that',
+    'this',
+    'on',
+    'at',
+    'from',
+    'by',
+    'as',
+    'are',
   };
 
   static const _esStopwords = {
-    'el', 'la', 'de', 'que', 'en', 'los', 'del', 'las', 'por', 'un', 'para', 'con', 'no', 'una', 'su', 'al'
+    'el',
+    'la',
+    'de',
+    'que',
+    'en',
+    'los',
+    'del',
+    'las',
+    'por',
+    'un',
+    'para',
+    'con',
+    'no',
+    'una',
+    'su',
+    'al',
   };
 
   static const _frStopwords = {
-    'le', 'de', 'un', 'à', 'être', 'et', 'en', 'avoir', 'que', 'pour', 'dans', 'ce', 'il', 'qui', 'ne', 'sur'
+    'le',
+    'de',
+    'un',
+    'à',
+    'être',
+    'et',
+    'en',
+    'avoir',
+    'que',
+    'pour',
+    'dans',
+    'ce',
+    'il',
+    'qui',
+    'ne',
+    'sur',
   };
 
   static const _deStopwords = {
-    'der', 'die', 'und', 'in', 'den', 'von', 'zu', 'das', 'mit', 'sich', 'des', 'auf', 'für', 'ist', 'im', 'dem'
+    'der',
+    'die',
+    'und',
+    'in',
+    'den',
+    'von',
+    'zu',
+    'das',
+    'mit',
+    'sich',
+    'des',
+    'auf',
+    'für',
+    'ist',
+    'im',
+    'dem',
   };
 }

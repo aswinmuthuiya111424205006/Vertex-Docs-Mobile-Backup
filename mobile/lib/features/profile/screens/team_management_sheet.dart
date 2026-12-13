@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../models/team_model.dart';
 import '../models/team_invitation_model.dart';
@@ -67,7 +68,9 @@ class _TeamManagementSheetState extends State<TeamManagementSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(accept ? 'Joined team successfully!' : 'Invitation declined.'),
+            content: Text(
+              accept ? 'Joined team successfully!' : 'Invitation declined.',
+            ),
             backgroundColor: accept ? AppColors.success : AppColors.secondary,
             behavior: SnackBarBehavior.floating,
           ),
@@ -168,10 +171,8 @@ class _TeamManagementSheetState extends State<TeamManagementSheet> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _TeamDetailsSheet(
-        teamId: teamSummary.id,
-        onTeamUpdated: _loadData,
-      ),
+      builder: (_) =>
+          _TeamDetailsSheet(teamId: teamSummary.id, onTeamUpdated: _loadData),
     );
   }
 
@@ -225,7 +226,11 @@ class _TeamManagementSheetState extends State<TeamManagementSheet> {
                       gradient: AppColors.primaryGradient,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.group_rounded, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.group_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   const Expanded(
@@ -243,14 +248,21 @@ class _TeamManagementSheetState extends State<TeamManagementSheet> {
                         SizedBox(height: 2),
                         Text(
                           'Collaborate securely on PDF vaults & permissions',
-                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
                     tooltip: 'Create Team',
-                    icon: const Icon(Icons.add_circle_rounded, color: AppColors.primary, size: 28),
+                    icon: const Icon(
+                      Icons.add_circle_rounded,
+                      color: AppColors.primary,
+                      size: 28,
+                    ),
                     onPressed: _showCreateTeamDialog,
                   ),
                 ],
@@ -259,184 +271,234 @@ class _TeamManagementSheetState extends State<TeamManagementSheet> {
             const Divider(height: 1),
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    )
                   : _errorMessage != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Text(
-                              _errorMessage!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: AppColors.error),
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.error),
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 16,
+                      ),
+                      children: [
+                        // Pending Invitations Section
+                        if (_pendingInvitations.isNotEmpty) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: AppColors.goldLight,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFFDE68A),
+                              ),
                             ),
-                          ),
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                          children: [
-                            // Pending Invitations Section
-                            if (_pendingInvitations.isNotEmpty) ...[
-                              Container(
-                                margin: const EdgeInsets.only(bottom: 16),
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: AppColors.goldLight,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFFFDE68A)),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
                                   children: [
-                                    Row(
+                                    const Icon(
+                                      Icons.mail_outline_rounded,
+                                      color: Color(0xFFB45309),
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Pending Team Invitations (${_pendingInvitations.length})',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF92400E),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                ..._pendingInvitations.map((inv) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Row(
                                       children: [
-                                        const Icon(Icons.mail_outline_rounded, color: Color(0xFFB45309), size: 20),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'Pending Team Invitations (${_pendingInvitations.length})',
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF92400E),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                inv.teamName,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 13,
+                                                ),
+                                              ),
+                                              Text(
+                                                'Invited by ${inv.inviterName} as ${inv.role}',
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                              ),
+                                            ],
                                           ),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(
+                                            Icons.check_circle_rounded,
+                                            color: AppColors.success,
+                                          ),
+                                          tooltip: 'Accept',
+                                          onPressed: () =>
+                                              _respondInvitation(inv.id, true),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(
+                                            Icons.cancel_rounded,
+                                            color: AppColors.error,
+                                          ),
+                                          tooltip: 'Decline',
+                                          onPressed: () =>
+                                              _respondInvitation(inv.id, false),
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 10),
-                                    ..._pendingInvitations.map((inv) {
-                                      return Padding(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    inv.teamName,
-                                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                                  ),
-                                                  Text(
-                                                    'Invited by ${inv.inviterName} as ${inv.role}',
-                                                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            IconButton(
-                                              icon: const Icon(Icons.check_circle_rounded, color: AppColors.success),
-                                              tooltip: 'Accept',
-                                              onPressed: () => _respondInvitation(inv.id, true),
-                                            ),
-                                            IconButton(
-                                              icon: const Icon(Icons.cancel_rounded, color: AppColors.error),
-                                              tooltip: 'Decline',
-                                              onPressed: () => _respondInvitation(inv.id, false),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ),
-                              ),
-                            ],
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
+                        ],
 
-                            // My Teams List
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        // My Teams List
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'MY TEAMS (${_teams.length})',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textSecondary,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: _showCreateTeamDialog,
+                              icon: const Icon(Icons.add, size: 16),
+                              label: const Text(
+                                'New Team',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (_teams.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.all(28),
+                            decoration: BoxDecoration(
+                              color: AppColors.background,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: const Column(
                               children: [
-                                Text(
-                                  'MY TEAMS (${_teams.length})',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textSecondary,
-                                    letterSpacing: 0.8,
-                                  ),
+                                Icon(
+                                  Icons.group_off_rounded,
+                                  color: AppColors.textMuted,
+                                  size: 36,
                                 ),
-                                TextButton.icon(
-                                  onPressed: _showCreateTeamDialog,
-                                  icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('New Team', style: TextStyle(fontSize: 12)),
+                                SizedBox(height: 10),
+                                Text(
+                                  'You are not a member of any teams yet.',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            if (_teams.isEmpty)
-                              Container(
-                                padding: const EdgeInsets.all(28),
-                                decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: const Column(
-                                  children: [
-                                    Icon(Icons.group_off_rounded, color: AppColors.textMuted, size: 36),
-                                    SizedBox(height: 10),
-                                    Text(
-                                      'You are not a member of any teams yet.',
-                                      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                          )
+                        else
+                          ..._teams.map((team) {
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.border),
+                                boxShadow: AppColors.subtleShadow,
+                              ),
+                              child: ListTile(
+                                onTap: () => _openTeamDetails(team),
+                                leading: CircleAvatar(
+                                  backgroundColor: AppColors.primary.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  child: Text(
+                                    team.name.isNotEmpty
+                                        ? team.name[0].toUpperCase()
+                                        : 'T',
+                                    style: const TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.bold,
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              )
-                            else
-                              ..._teams.map((team) {
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 12),
+                                title: Text(
+                                  team.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                    color: AppColors.text,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${team.memberCount} ${team.memberCount == 1 ? "member" : "members"}${team.description != null ? " • ${team.description}" : ""}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                trailing: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: AppColors.border),
-                                    boxShadow: AppColors.subtleShadow,
+                                    color: _getRoleColor(team.myRole)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: ListTile(
-                                    onTap: () => _openTeamDetails(team),
-                                    leading: CircleAvatar(
-                                      backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                                      child: Text(
-                                        team.name.isNotEmpty ? team.name[0].toUpperCase() : 'T',
-                                        style: const TextStyle(
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                    title: Text(
-                                      team.name,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                        color: AppColors.text,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      '${team.memberCount} ${team.memberCount == 1 ? "member" : "members"}${team.description != null ? " • ${team.description}" : ""}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                    ),
-                                    trailing: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: _getRoleColor(team.myRole).withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        team.myRole,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: _getRoleColor(team.myRole),
-                                        ),
-                                      ),
+                                  child: Text(
+                                    team.myRole,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: _getRoleColor(team.myRole),
                                     ),
                                   ),
-                                );
-                              }),
-                          ],
-                        ),
+                                ),
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
             ),
           ],
         ),
@@ -449,10 +511,7 @@ class _TeamDetailsSheet extends StatefulWidget {
   final String teamId;
   final VoidCallback onTeamUpdated;
 
-  const _TeamDetailsSheet({
-    required this.teamId,
-    required this.onTeamUpdated,
-  });
+  const _TeamDetailsSheet({required this.teamId, required this.onTeamUpdated});
 
   @override
   State<_TeamDetailsSheet> createState() => _TeamDetailsSheetState();
@@ -482,7 +541,10 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load team: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed to load team: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
@@ -496,7 +558,9 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text('Invite Team Member'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -553,7 +617,10 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
                 } catch (e) {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Failed to invite: $e'), backgroundColor: AppColors.error),
+                      SnackBar(
+                        content: Text('Failed to invite: $e'),
+                        backgroundColor: AppColors.error,
+                      ),
                     );
                   }
                 }
@@ -573,7 +640,9 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Text('Update Role for ${member.fullName ?? member.email}'),
           content: DropdownButtonFormField<String>(
             initialValue: currentRole,
@@ -596,7 +665,11 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
               onPressed: () async {
                 Navigator.of(ctx).pop();
                 try {
-                  await TeamApiService.updateMemberRole(widget.teamId, member.userId, currentRole);
+                  await TeamApiService.updateMemberRole(
+                    widget.teamId,
+                    member.userId,
+                    currentRole,
+                  );
                   if (mounted) {
                     _loadDetails();
                     widget.onTeamUpdated();
@@ -604,7 +677,10 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
                 } catch (e) {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Failed to update role: $e'), backgroundColor: AppColors.error),
+                      SnackBar(
+                        content: Text('Failed to update role: $e'),
+                        backgroundColor: AppColors.error,
+                      ),
                     );
                   }
                 }
@@ -618,7 +694,8 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
   }
 
   Future<void> _removeMember(TeamMemberModel member) async {
-    final isSelf = member.role == _team?.myRole && member.userId == _team?.ownerId;
+    final isSelf =
+        member.role == _team?.myRole && member.userId == _team?.ownerId;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -654,7 +731,10 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
@@ -694,7 +774,10 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete team: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed to delete team: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
@@ -715,7 +798,9 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
       child: SafeArea(
         top: false,
         child: _isLoading || _team == null
-            ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              )
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -732,12 +817,23 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                     child: Row(
                       children: [
                         CircleAvatar(
-                          backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                          child: Text(_team!.name[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                          backgroundColor: AppColors.primary.withValues(
+                            alpha: 0.15,
+                          ),
+                          child: Text(
+                            _team!.name[0].toUpperCase(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -746,11 +842,18 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
                             children: [
                               Text(
                                 _team!.name,
-                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.text),
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.text,
+                                ),
                               ),
                               Text(
                                 '${_team!.members.length} members • My Role: ${_team!.myRole}',
-                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             ],
                           ),
@@ -758,7 +861,10 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
                         if (canManage)
                           IconButton(
                             tooltip: 'Invite Member',
-                            icon: const Icon(Icons.person_add_rounded, color: AppColors.primary),
+                            icon: const Icon(
+                              Icons.person_add_rounded,
+                              color: AppColors.primary,
+                            ),
                             onPressed: _showInviteMemberDialog,
                           ),
                       ],
@@ -767,11 +873,18 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
                   const Divider(height: 1),
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 16,
+                      ),
                       children: [
                         const Text(
                           'TEAM MEMBERS',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                         const SizedBox(height: 10),
                         ..._team!.members.map((m) {
@@ -785,19 +898,46 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
                             child: ListTile(
                               leading: CircleAvatar(
                                 radius: 18,
-                                child: Text((m.fullName?.isNotEmpty == true ? m.fullName![0] : m.email[0]).toUpperCase()),
+                                child: Text(
+                                  (m.fullName?.isNotEmpty == true
+                                          ? m.fullName![0]
+                                          : m.email[0])
+                                      .toUpperCase(),
+                                ),
                               ),
-                              title: Text(m.fullName ?? m.email, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                              subtitle: Text('${m.email} • ${m.role}', style: const TextStyle(fontSize: 11)),
+                              title: Text(
+                                m.fullName ?? m.email,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${m.email} • ${m.role}',
+                                style: const TextStyle(fontSize: 11),
+                              ),
                               trailing: canManage && m.role != 'OWNER'
                                   ? PopupMenuButton<String>(
                                       onSelected: (action) {
-                                        if (action == 'role') _showChangeRoleDialog(m);
-                                        if (action == 'remove') _removeMember(m);
+                                        if (action == 'role')
+                                          _showChangeRoleDialog(m);
+                                        if (action == 'remove')
+                                          _removeMember(m);
                                       },
                                       itemBuilder: (_) => const [
-                                        PopupMenuItem(value: 'role', child: Text('Change Role')),
-                                        PopupMenuItem(value: 'remove', child: Text('Remove from Team', style: TextStyle(color: AppColors.error))),
+                                        PopupMenuItem(
+                                          value: 'role',
+                                          child: Text('Change Role'),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'remove',
+                                          child: Text(
+                                            'Remove from Team',
+                                            style: TextStyle(
+                                              color: AppColors.error,
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     )
                                   : null,
@@ -808,11 +948,19 @@ class _TeamDetailsSheetState extends State<_TeamDetailsSheet> {
                         if (_team!.myRole == 'OWNER')
                           OutlinedButton.icon(
                             onPressed: _deleteTeam,
-                            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
-                            label: const Text('Delete Team', style: TextStyle(color: AppColors.error)),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: AppColors.error,
+                            ),
+                            label: const Text(
+                              'Delete Team',
+                              style: TextStyle(color: AppColors.error),
+                            ),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: AppColors.error),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
                           ),
                       ],

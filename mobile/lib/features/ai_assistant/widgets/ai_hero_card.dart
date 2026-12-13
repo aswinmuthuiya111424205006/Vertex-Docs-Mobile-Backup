@@ -7,10 +7,7 @@ import 'vertex_ai_robot_illustration.dart';
 class AiHeroCard extends StatelessWidget {
   final bool animate;
 
-  const AiHeroCard({
-    super.key,
-    this.animate = true,
-  });
+  const AiHeroCard({super.key, this.animate = true});
 
   @override
   Widget build(BuildContext context) {
@@ -135,10 +132,7 @@ class AiHeroCard extends StatelessWidget {
                       const SizedBox(width: 10),
 
                       // Friendly AI Robot Illustration
-                      VertexAiRobotIllustration(
-                        size: 68,
-                        animate: animate,
-                      ),
+                      VertexAiRobotIllustration(size: 68, animate: animate),
                     ],
                   ),
 

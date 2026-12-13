@@ -19,16 +19,14 @@ healthRouter.get("/", async (_req: Request, res: Response) => {
   const startDb = Date.now();
 
   try {
-    await prisma.$queryRaw`SELECT 1`;
-    dbStatus = "connected";
-    dbLatencyMs = Date.now() - startDb;
-
-    // Inspect existing public tables
+    // Inspect existing public tables in one round trip (also verifies DB connectivity)
     const tableRows = await prisma.$queryRaw<Array<{ table_name: string }>>`
       SELECT table_name 
       FROM information_schema.tables 
       WHERE table_schema = 'public'
     `;
+    dbStatus = "connected";
+    dbLatencyMs = Date.now() - startDb;
     totalPublicTables = tableRows.length;
     const foundSet = new Set(tableRows.map((r) => r.table_name));
 
@@ -37,12 +35,12 @@ healthRouter.get("/", async (_req: Request, res: Response) => {
 
     // Inspect applied migrations count
     if (foundSet.has("_prisma_migrations")) {
-      const migrationRows = await prisma.$queryRaw<Array<{ migration_name: string }>>`
-        SELECT migration_name 
+      const countRows = await prisma.$queryRaw<Array<{ count: number }>>`
+        SELECT COUNT(*)::int AS count
         FROM "_prisma_migrations" 
         WHERE finished_at IS NOT NULL
       `;
-      migrationsApplied = migrationRows.length;
+      migrationsApplied = countRows[0]?.count ?? 0;
     }
   } catch (error: any) {
     dbStatus = "disconnected";
@@ -87,8 +85,6 @@ healthRouter.get("/live", (_req: Request, res: Response) => {
  */
 healthRouter.get("/ready", async (_req: Request, res: Response) => {
   try {
-    await prisma.$queryRaw`SELECT 1`;
-
     const requiredTables = ["users", "documents", "refresh_tokens"];
     const foundRows = await prisma.$queryRaw<Array<{ table_name: string }>>`
       SELECT table_name 

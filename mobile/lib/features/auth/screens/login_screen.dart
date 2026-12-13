@@ -11,7 +11,6 @@ import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/vertex_logo.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../pdf_tools/screens/edit_pdf_screen.dart';
-import '../../profile/screens/server_config_dialog.dart';
 import '../providers/auth_provider.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
@@ -229,17 +228,6 @@ class _LoginScreenState extends State<LoginScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         toolbarHeight: isCompact ? 38 : 46,
-        actions: [
-          IconButton(
-            tooltip: 'Server Connectivity Settings',
-            icon: Icon(
-              Icons.dns_rounded,
-              color: AppColors.textSecondaryColor(context),
-              size: 20,
-            ),
-            onPressed: () => ServerConfigDialog.show(context),
-          ),
-        ],
       ),
       body: SafeArea(
         child: Center(

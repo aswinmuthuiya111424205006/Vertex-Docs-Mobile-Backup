@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+
 import '../../../core/constants/app_colors.dart';
 
 /// Modal dialog for scanning document QR codes and sharing links.
 class QrScannerDialog extends StatefulWidget {
   final ValueChanged<String> onCodeScanned;
 
-  const QrScannerDialog({
-    super.key,
-    required this.onCodeScanned,
-  });
+  const QrScannerDialog({super.key, required this.onCodeScanned});
 
   static Future<String?> show(BuildContext context) async {
     String? scannedCode;
@@ -89,7 +87,10 @@ class _QrScannerDialogState extends State<QrScannerDialog> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(8),
@@ -108,7 +109,11 @@ class _QrScannerDialogState extends State<QrScannerDialog> {
                     radius: 18,
                     child: IconButton(
                       padding: EdgeInsets.zero,
-                      icon: const Icon(Icons.close, color: Colors.white, size: 20),
+                      icon: const Icon(
+                        Icons.close,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ),

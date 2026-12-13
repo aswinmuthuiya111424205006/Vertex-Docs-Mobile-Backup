@@ -9,12 +9,7 @@ class AiAgentHeader extends StatelessWidget {
   final VoidCallback? onHelp;
   final VoidCallback? onMenu;
 
-  const AiAgentHeader({
-    super.key,
-    this.onBack,
-    this.onHelp,
-    this.onMenu,
-  });
+  const AiAgentHeader({super.key, this.onBack, this.onHelp, this.onMenu});
 
   @override
   Widget build(BuildContext context) {

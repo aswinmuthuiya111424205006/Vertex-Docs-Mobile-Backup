@@ -37,7 +37,9 @@ class PdfShareEngine {
     String? textMessage,
   }) async {
     if (!file.existsSync()) {
-      throw ArgumentError('Target PDF file for sharing does not exist: ${file.path}');
+      throw ArgumentError(
+        'Target PDF file for sharing does not exist: ${file.path}',
+      );
     }
 
     final title = subject ?? file.path.split(RegExp(r"[\\/]")).last;
@@ -46,11 +48,7 @@ class PdfShareEngine {
     try {
       final xFile = XFile(file.path, mimeType: 'application/pdf', name: title);
       final result = await SharePlus.instance.share(
-        ShareParams(
-          files: [xFile],
-          subject: title,
-          text: message,
-        ),
+        ShareParams(files: [xFile], subject: title, text: message),
       );
       return result;
     } catch (e) {
@@ -76,7 +74,9 @@ class PdfShareEngine {
     try {
       sourceDoc = sf.PdfDocument(inputBytes: rawBytes);
     } catch (e) {
-      throw FormatException('Failed to load source PDF for page extraction: $e');
+      throw FormatException(
+        'Failed to load source PDF for page extraction: $e',
+      );
     }
 
     final totalPages = sourceDoc.pages.count;
@@ -85,11 +85,9 @@ class PdfShareEngine {
       throw StateError('Cannot extract pages from an empty document.');
     }
 
-    final validPages = pageNumbers
-        .where((p) => p >= 1 && p <= totalPages)
-        .toSet()
-        .toList()
-      ..sort();
+    final validPages =
+        pageNumbers.where((p) => p >= 1 && p <= totalPages).toSet().toList()
+          ..sort();
 
     if (validPages.isEmpty) {
       sourceDoc.dispose();

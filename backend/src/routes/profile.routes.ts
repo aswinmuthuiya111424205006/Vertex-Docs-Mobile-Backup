@@ -10,6 +10,7 @@ export const profileRouter = Router();
 profileRouter.use(authenticateToken);
 
 profileRouter.get("/", ProfileController.getProfile);
+profileRouter.get("/login-history", ProfileController.getLoginHistory);
 profileRouter.patch("/", validateBody(updateProfileSchema), ProfileController.updateProfile);
 profileRouter.post("/avatar", avatarUpload.single("avatar"), ProfileController.uploadAvatar);
 profileRouter.delete("/", ProfileController.deleteAccount);

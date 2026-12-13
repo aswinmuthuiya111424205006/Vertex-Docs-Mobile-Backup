@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../../core/theme/theme_provider.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/admin_api_service.dart';
@@ -411,9 +410,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final navIdx = bottomNavItems.indexWhere((m) => m.id == navTargetId);
     final selectedNavIndex = navIdx >= 0 ? navIdx : 0;
 
-    final themeProvider = context.watch<ThemeProvider>();
-    final isDark = AppColors.isDarkMode(context);
-
     return Scaffold(
       backgroundColor: AppColors.backgroundColor(context),
       drawer: Drawer(
@@ -510,14 +506,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             AdminDashboardHeader(
               user: user,
               moduleTitle: currentTitle,
-              isDark: isDark,
               onMenuTap: () => Scaffold.of(scaffoldCtx).openDrawer(),
               onNotificationsTap: user.hasAdminPermission('NOTIFICATIONS_VIEW')
                   ? () => _selectModule('notifications')
                   : null,
-              onToggleTheme: () => themeProvider.setThemeMode(
-                isDark ? ThemeMode.light : ThemeMode.dark,
-              ),
               onRefresh: () => _loadActiveModule(),
               onLogout: () => _handleLogout(auth),
             ),
@@ -955,10 +947,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final onlineCount = presence['onlineCount'] ?? 0;
     final offlineCount = presence['offlineCount'] ?? 0;
     final activeSessions = presence['activeSessionsCount'] ?? 0;
-    final onlineUsers =
-        (presence['onlineUsers'] as List<dynamic>? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
+    final onlineUsers = (presence['onlineUsers'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
 
     return Card(
       elevation: 0,
@@ -1081,10 +1072,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     BuildContext context,
     Map<String, dynamic> presence,
   ) {
-    final events =
-        (presence['recentAuthEvents'] as List<dynamic>? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
+    final events = (presence['recentAuthEvents'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1122,8 +1112,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             final color = eventType == 'LOGOUT'
                 ? const Color(0xFF0284C7)
                 : eventType == 'LOGIN_FAILED'
-                    ? AppColors.error
-                    : AppColors.emeraldGreen;
+                ? AppColors.error
+                : AppColors.emeraldGreen;
             return Card(
               elevation: 0,
               color: AppColors.surfaceCardColor(context),
@@ -1933,9 +1923,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(
-                                'Created $selectedRole for $email',
-                              ),
+                              content: Text('Created $selectedRole for $email'),
                             ),
                           );
                           _loadActiveModule();
@@ -2122,7 +2110,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       final h = _loginHistory[i];
                       final resultLabel = h.failureReason == 'LOGOUT'
                           ? 'LOGOUT'
-                          : (h.success ? 'SUCCESS' : (h.failureReason ?? 'FAILED'));
+                          : (h.success
+                                ? 'SUCCESS'
+                                : (h.failureReason ?? 'FAILED'));
                       return AdminActivityTile(
                         action: h.eventLabel,
                         actorEmail: h.email,

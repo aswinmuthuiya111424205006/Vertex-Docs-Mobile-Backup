@@ -265,6 +265,10 @@ export class EmailService {
     }
   }
 
+  public static signatureCompletionSendOverride:
+    | ((params: { toEmail: string; recipientName: string; documentTitle: string; downloadUrl: string }) => Promise<EmailSendResult>)
+    | null = null;
+
   /**
    * Sends a notification when a document signature request is fully executed and completed.
    */
@@ -274,6 +278,9 @@ export class EmailService {
     documentTitle: string,
     downloadUrl: string
   ): Promise<EmailSendResult> {
+    if (this.signatureCompletionSendOverride) {
+      return this.signatureCompletionSendOverride({ toEmail, recipientName, documentTitle, downloadUrl });
+    }
     if (!this.isConfigured()) {
       if (process.env.NODE_ENV !== "test") {
         console.warn(
@@ -335,6 +342,106 @@ export class EmailService {
         delivered: false,
         reason: `SMTP dispatch error: ${err.message}`,
       };
+    }
+  }
+
+  public static signatureOtpSendOverride:
+    | ((params: { toEmail: string; recipientName: string; documentTitle: string; otpCode: string }) => Promise<EmailSendResult>)
+    | null = null;
+
+  public static signatureStatusSendOverride:
+    | ((params: { toEmail: string; recipientName: string; documentTitle: string; eventType: string; summary: string }) => Promise<EmailSendResult>)
+    | null = null;
+
+  /**
+   * Sends a one-time verification code to authorize recipient access to a protected signing link.
+   */
+  public static async sendSignatureOtpEmail(
+    toEmail: string,
+    recipientName: string,
+    documentTitle: string,
+    otpCode: string
+  ): Promise<EmailSendResult> {
+    if (this.signatureOtpSendOverride) {
+      return this.signatureOtpSendOverride({ toEmail, recipientName, documentTitle, otpCode });
+    }
+    if (!this.isConfigured()) {
+      return {
+        delivered: false,
+        status: "FAILED",
+        reason: "SMTP is not configured in server environment.",
+      };
+    }
+    try {
+      const port = parseInt(process.env.SMTP_PORT || "587", 10);
+      const secure = process.env.SMTP_SECURE === "true" || port === 465;
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port,
+        secure,
+        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      });
+      const fromAddress =
+        process.env.EMAIL_FROM || "Vertex Docs Signatures <signatures@vertexdocs.com>";
+      const info = await transporter.sendMail({
+        from: fromAddress,
+        to: toEmail,
+        subject: `Verification Code (${otpCode}) for signing "${documentTitle}"`,
+        text: `Hello ${recipientName},\n\nYour Vertex Docs signature verification code for "${documentTitle}" is: ${otpCode}\n\nThis code expires in 10 minutes. Do not share it with anyone.\n`,
+        html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #E2E8F0;border-radius:12px;">
+          <h2 style="color:#4F46E5;margin:0 0 8px 0;">Signing Verification Code</h2>
+          <p style="color:#1E293B;">Hello <strong>${recipientName}</strong>,</p>
+          <p style="color:#1E293B;">Use this one-time security code to verify your identity before reviewing and signing <strong>"${documentTitle}"</strong>:</p>
+          <div style="text-align:center;margin:24px 0;"><span style="display:inline-block;padding:14px 28px;font-size:28px;letter-spacing:6px;font-weight:800;background:#EEF2FF;color:#3730A3;border-radius:10px;">${otpCode}</span></div>
+          <p style="color:#64748B;font-size:13px;">Expires in 10 minutes. If you did not expect this document, ignore this email.</p>
+        </div>`,
+      });
+      return { delivered: true, status: "ACCEPTED", messageId: info.messageId };
+    } catch (err: any) {
+      return { delivered: false, status: "FAILED", reason: `SMTP dispatch error: ${err.message}` };
+    }
+  }
+
+  /**
+   * Sends a workflow status notification email (viewed, partial sign, declined, expired, created).
+   */
+  public static async sendSignatureStatusEmail(
+    toEmail: string,
+    recipientName: string,
+    documentTitle: string,
+    eventType: string,
+    summary: string
+  ): Promise<EmailSendResult> {
+    if (this.signatureStatusSendOverride) {
+      return this.signatureStatusSendOverride({ toEmail, recipientName, documentTitle, eventType, summary });
+    }
+    if (!this.isConfigured()) {
+      return {
+        delivered: false,
+        status: "FAILED",
+        reason: "SMTP is not configured in server environment.",
+      };
+    }
+    try {
+      const port = parseInt(process.env.SMTP_PORT || "587", 10);
+      const secure = process.env.SMTP_SECURE === "true" || port === 465;
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port,
+        secure,
+        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      });
+      const fromAddress =
+        process.env.EMAIL_FROM || "Vertex Docs Signatures <signatures@vertexdocs.com>";
+      const info = await transporter.sendMail({
+        from: fromAddress,
+        to: toEmail,
+        subject: `Signature Update [${eventType}]: "${documentTitle}"`,
+        text: `Hello ${recipientName},\n\n${summary}\n\nDocument: ${documentTitle}\nVertex Docs Signatures`,
+      });
+      return { delivered: true, status: "ACCEPTED", messageId: info.messageId };
+    } catch (err: any) {
+      return { delivered: false, status: "FAILED", reason: `SMTP dispatch error: ${err.message}` };
     }
   }
 }

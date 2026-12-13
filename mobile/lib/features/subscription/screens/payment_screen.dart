@@ -12,10 +12,7 @@ import 'payment_success_screen.dart';
 class PaymentScreen extends StatefulWidget {
   final SubscriptionPlanModel selectedPlan;
 
-  const PaymentScreen({
-    super.key,
-    required this.selectedPlan,
-  });
+  const PaymentScreen({super.key, required this.selectedPlan});
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -81,12 +78,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
         orderId: _checkoutOrder!.orderId,
         paymentId: paymentId,
         signature: signature,
-        sandboxVerification: sandboxMode || !_checkoutOrder!.isGatewayConfigured,
+        sandboxVerification:
+            sandboxMode || !_checkoutOrder!.isGatewayConfigured,
       );
 
       if (!success) {
         throw Exception(
-            subProvider.errorMessage ?? 'Payment verification failed on server.');
+          subProvider.errorMessage ?? 'Payment verification failed on server.',
+        );
       }
 
       // Refresh auth profile and document providers so new quota (5 GB) is immediately live
@@ -124,9 +123,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.backgroundColor(context),
-      appBar: AppBar(
-        title: const Text('Complete Payment'),
-      ),
+      appBar: AppBar(title: const Text('Complete Payment')),
       body: SafeArea(
         child: Column(
           children: [
@@ -145,13 +142,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           color: AppColors.errorSoft,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: AppColors.error.withValues(alpha: 0.3)),
+                            color: AppColors.error.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.error_outline_rounded,
-                                color: AppColors.error, size: 20),
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              color: AppColors.error,
+                              size: 20,
+                            ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
@@ -173,7 +174,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.borderColor(context)),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0510264B),
@@ -206,16 +209,22 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                         : '1 Month Access • 5 GB Cloud Vault',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.textSecondaryColor(context),
+                                      color: AppColors.textSecondaryColor(
+                                        context,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).brightness == Brightness.dark
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
                                       ? const Color(0xFF281C56)
                                       : AppColors.royalBlueSoft,
                                   borderRadius: BorderRadius.circular(20),
@@ -231,16 +240,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               ),
                             ],
                           ),
-                          Divider(height: 28, color: AppColors.borderColor(context)),
-                          _buildPriceLine(context, 'Plan Subscription', '₹$basePrice'),
-                          _buildPriceLine(context, 'Taxes & GST (Included)', '₹0'),
+                          Divider(
+                            height: 28,
+                            color: AppColors.borderColor(context),
+                          ),
+                          _buildPriceLine(
+                            context,
+                            'Plan Subscription',
+                            '₹$basePrice',
+                          ),
+                          _buildPriceLine(
+                            context,
+                            'Taxes & GST (Included)',
+                            '₹0',
+                          ),
                           if (_checkoutOrder != null) ...[
                             const SizedBox(height: 4),
-                            _buildPriceLine(context, 'Order Reference',
-                                _checkoutOrder!.orderId,
-                                isSmall: true),
+                            _buildPriceLine(
+                              context,
+                              'Order Reference',
+                              _checkoutOrder!.orderId,
+                              isSmall: true,
+                            ),
                           ],
-                          Divider(height: 24, color: AppColors.borderColor(context)),
+                          Divider(
+                            height: 24,
+                            color: AppColors.borderColor(context),
+                          ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -319,8 +345,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           children: [
                             const Row(
                               children: [
-                                Icon(Icons.info_outline_rounded,
-                                    color: Color(0xFFB45309), size: 18),
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  color: Color(0xFFB45309),
+                                  size: 18,
+                                ),
                                 SizedBox(width: 8),
                                 Text(
                                   'Payment Gateway Notice',
@@ -348,13 +377,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                   : () => _processPayment(sandboxMode: true),
                               style: OutlinedButton.styleFrom(
                                 side: const BorderSide(
-                                    color: Color(0xFFD97706), width: 1.5),
+                                  color: Color(0xFFD97706),
+                                  width: 1.5,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                               ),
-                              icon: const Icon(Icons.bolt_rounded,
-                                  color: Color(0xFFD97706), size: 18),
+                              icon: const Icon(
+                                Icons.bolt_rounded,
+                                color: Color(0xFFD97706),
+                                size: 18,
+                              ),
                               label: const Text(
                                 'Test Verified Sandbox Activation',
                                 style: TextStyle(
@@ -373,8 +407,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.lock_rounded,
-                            size: 14, color: AppColors.textMuted),
+                        const Icon(
+                          Icons.lock_rounded,
+                          size: 14,
+                          color: AppColors.textMuted,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           '256-Bit SSL Encrypted • PCI-DSS Compliant',
@@ -396,7 +433,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               decoration: BoxDecoration(
                 color: AppColors.surfaceCardColor(context),
-                border: Border(top: BorderSide(color: AppColors.borderColor(context))),
+                border: Border(
+                  top: BorderSide(color: AppColors.borderColor(context)),
+                ),
               ),
               child: ElevatedButton(
                 onPressed: _isLoading
@@ -416,8 +455,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.white),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
                         ),
                       )
                     : Row(
@@ -442,7 +482,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _buildPriceLine(BuildContext context, String label, String value, {bool isSmall = false}) {
+  Widget _buildPriceLine(
+    BuildContext context,
+    String label,
+    String value, {
+    bool isSmall = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -490,7 +535,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
           color: AppColors.surfaceCardColor(context),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? AppColors.accentViolet : AppColors.borderColor(context),
+            color: isSelected
+                ? AppColors.accentViolet
+                : AppColors.borderColor(context),
             width: isSelected ? 2 : 1,
           ),
           boxShadow: isSelected
@@ -543,7 +590,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? AppColors.accentViolet : AppColors.borderColor(context),
+                  color: isSelected
+                      ? AppColors.accentViolet
+                      : AppColors.borderColor(context),
                   width: 2,
                 ),
               ),

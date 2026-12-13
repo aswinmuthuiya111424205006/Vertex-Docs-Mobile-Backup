@@ -5,9 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/documents/models/document_model.dart';
 import '../../features/pdf_tools/screens/multi_pdf_viewer_screen.dart';
 import '../constants/app_colors.dart';
+import '../constants/file_type_registry.dart';
 import '../models/external_pdf_file.dart';
+
+enum TabOpenStatus { opened, focusedExisting, limitReached, invalidFile }
 
 /// Manages incoming Android `ACTION_VIEW`, `ACTION_SEND`, and `ACTION_SEND_MULTIPLE`
 /// PDF intents, handles cold-start and warm-start delivery, validates actual PDF
@@ -27,6 +31,8 @@ class ExternalPdfIntentService extends ChangeNotifier {
   /// Global navigator key attached to [VertexDocsApp]'s [MaterialApp].
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
+
+  static const int maxOpenTabs = 10;
 
   bool _initialized = false;
   bool _navigationReady = false;
@@ -57,6 +63,7 @@ class ExternalPdfIntentService extends ChangeNotifier {
   List<ExternalPdfFile> get openTabs => List.unmodifiable(_openTabs);
   int get activeTabIndex => _activeTabIndex;
   bool get isViewerOpen => _isViewerOpen;
+  bool get isTabLimitReached => _openTabs.length >= maxOpenTabs;
   ExternalPdfFile? get pendingSaveAfterLogin => _pendingSaveAfterLogin;
   bool get isNavigationReady => _navigationReady;
 
@@ -172,11 +179,175 @@ class ExternalPdfIntentService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Closes all open document tabs and resets viewer state.
+  void closeAllTabs() {
+    _openTabs.clear();
+    _activeTabIndex = 0;
+    _isViewerOpen = false;
+    notifyListeners();
+  }
+
+  /// Safely closes any open tab referencing [filePath] (e.g. before deletion).
+  void closeTabForPath(String? filePath) {
+    if (filePath == null || filePath.isEmpty) return;
+    final idx = _openTabs.indexWhere(
+      (t) => t.file.path == filePath || t.sourceUri == filePath,
+    );
+    if (idx != -1) {
+      closeTab(idx);
+    }
+  }
+
+  /// Opens a local [file] (from library, viewer, or Save to Vertex Docs) in
+  /// the multi-document tab workspace, enforcing [maxOpenTabs].
+  Future<TabOpenStatus> openFileInTab(
+    BuildContext context, {
+    required File file,
+    String? title,
+    DocumentModel? document,
+    ExternalPdfFile? externalPdf,
+  }) async {
+    if (!file.existsSync()) {
+      if (context.mounted) {
+        _showContextError(context, 'Document file not found.');
+      }
+      return TabOpenStatus.invalidFile;
+    }
+    final size = file.lengthSync();
+    if (size <= 0) {
+      if (context.mounted) {
+        _showContextError(
+          context,
+          'Cannot open document: File is empty (0 bytes).',
+        );
+      }
+      return TabOpenStatus.invalidFile;
+    }
+
+    final fileName =
+        title ??
+        (document != null ? document.fileName : file.uri.pathSegments.last);
+    final docTab =
+        externalPdf ??
+        ExternalPdfFile(
+          filePath: file.path,
+          fileName: ExternalPdfFile.sanitizeFileName(
+            fileName,
+            fallbackExt: FileTypeRegistry.extractExtension(file.path).isNotEmpty
+                ? FileTypeRegistry.extractExtension(file.path)
+                : 'pdf',
+          ),
+          mimeType: document?.mimeType.isNotEmpty == true
+              ? document!.mimeType
+              : FileTypeRegistry.getMimeType(file.path),
+          fileSizeBytes: size,
+          sourceAction: document != null ? 'library' : 'in_app',
+          sourceUri: file.path,
+          eventId:
+              'tab_${file.path.hashCode}_${DateTime.now().microsecondsSinceEpoch}',
+          receivedAt: DateTime.now(),
+        );
+
+    final existingIdx = _findExistingTabIndex(docTab);
+    if (existingIdx != -1) {
+      _activeTabIndex = existingIdx;
+      if (_isViewerOpen) {
+        notifyListeners();
+      } else if (context.mounted) {
+        _isViewerOpen = true;
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const MultiPdfViewerScreen()),
+          ),
+        );
+      }
+      return TabOpenStatus.focusedExisting;
+    }
+
+    if (_openTabs.length >= maxOpenTabs) {
+      const msg =
+          'Maximum of $maxOpenTabs open documents reached. Close a tab before opening another.';
+      _errorController.add(msg);
+      if (context.mounted) {
+        _showContextError(context, msg);
+      }
+      return TabOpenStatus.limitReached;
+    }
+
+    _openTabs.add(docTab);
+    _activeTabIndex = _openTabs.length - 1;
+    if (_isViewerOpen) {
+      notifyListeners();
+    } else if (context.mounted) {
+      _isViewerOpen = true;
+      unawaited(
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const MultiPdfViewerScreen())),
+      );
+    }
+    return TabOpenStatus.opened;
+  }
+
+  int _findExistingTabIndex(ExternalPdfFile candidate) {
+    return _openTabs.indexWhere((tab) {
+      if (candidate.sourceUri != null &&
+          candidate.sourceUri!.isNotEmpty &&
+          tab.sourceUri == candidate.sourceUri) {
+        return true;
+      }
+      return tab.file.path == candidate.file.path;
+    });
+  }
+
+  void _showContextError(BuildContext context, String message) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppColors.error,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
+
   /// Called when [MultiPdfViewerScreen] is popped/disposed.
   void markViewerClosed() {
     _openTabs.clear();
     _activeTabIndex = 0;
     _isViewerOpen = false;
+  }
+
+  /// Validates that [file] exists, is non-empty, has a supported extension,
+  /// and matches expected magic bytes for binary formats.
+  static Future<bool> validateDocumentFile(File file, String fileName) async {
+    try {
+      if (!await file.exists()) return false;
+      final length = await file.length();
+      if (length <= 0) return false;
+
+      final ext = FileTypeRegistry.extractExtension(fileName);
+      if (!ExternalPdfFile.supportedExtensions.contains(ext)) {
+        return false;
+      }
+      if (ext == 'pdf') {
+        return await validatePdfFile(file);
+      }
+      if (ext == 'docx' || ext == 'xlsx' || ext == 'pptx') {
+        if (length < 2) return false;
+        final raf = await file.open(mode: FileMode.read);
+        try {
+          final header = await raf.read(2);
+          return header.length == 2 && header[0] == 0x50 && header[1] == 0x4B;
+        } finally {
+          await raf.close();
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Validates that [file] exists, is non-empty, and begins with the `%PDF` magic header.
@@ -238,11 +409,19 @@ class ExternalPdfIntentService extends ChangeNotifier {
       return null;
     }
 
-    // Validate actual PDF content on disk
-    final isValid = await validatePdfFile(pdfFile.file);
+    // Validate supported format and actual file content on disk
+    final ext = FileTypeRegistry.extractExtension(pdfFile.fileName);
+    if (!ExternalPdfFile.supportedExtensions.contains(ext)) {
+      _emitError('Unsupported document format: "${pdfFile.fileName}".');
+      return null;
+    }
+
+    final isValid = await validateDocumentFile(pdfFile.file, pdfFile.fileName);
     if (!isValid) {
       _emitError(
-        'Invalid PDF document: "${pdfFile.fileName}" is corrupted or not a valid PDF.',
+        pdfFile.isPdf
+            ? 'Invalid PDF document: "${pdfFile.fileName}" is corrupted or not a valid PDF.'
+            : 'Invalid or unreadable document: "${pdfFile.fileName}".',
       );
       return null;
     }
@@ -270,17 +449,15 @@ class ExternalPdfIntentService extends ChangeNotifier {
     }
 
     // Reuse existing tab if the exact same source URI or file path is already open
-    final existingIdx = _openTabs.indexWhere((tab) {
-      if (externalPdf.sourceUri != null &&
-          externalPdf.sourceUri!.isNotEmpty &&
-          tab.sourceUri == externalPdf.sourceUri) {
-        return true;
-      }
-      return tab.file.path == externalPdf.file.path;
-    });
+    final existingIdx = _findExistingTabIndex(externalPdf);
 
     if (existingIdx != -1) {
       _activeTabIndex = existingIdx;
+    } else if (_openTabs.length >= maxOpenTabs) {
+      _emitError(
+        'Maximum of $maxOpenTabs open documents reached. Close a tab before opening another.',
+      );
+      return;
     } else {
       _openTabs.add(externalPdf);
       _activeTabIndex = _openTabs.length - 1;

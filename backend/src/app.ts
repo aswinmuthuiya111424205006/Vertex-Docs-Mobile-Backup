@@ -1,4 +1,5 @@
 import express, { Application, Request, Response, NextFunction } from "express";
+import compression from "compression";
 import cors from "cors";
 import helmet from "helmet";
 import multer from "multer";
@@ -20,6 +21,7 @@ import { ocrRouter } from "./routes/ocr.routes";
 import { ollamaRouter } from "./routes/ollama.routes";
 import { adminRouter } from "./routes/admin.routes";
 import { notificationsRouter } from "./routes/notifications.routes";
+import { officeRouter, wopiRouter } from "./routes/wopi.routes";
 import { env } from "./config/environment";
 import { AppError } from "./errors/app-error";
 import { UsageLimitError } from "./errors/usage-limit-error";
@@ -36,7 +38,38 @@ app.set("trust proxy", 1);
 
 // Security middlewares
 app.use(helmet());
-app.use(requestTimeout(60000));
+
+// Response compression (skip SSE streams, file downloads, and payloads < 1 KB)
+app.use(
+  compression({
+    threshold: 1024,
+    filter: (req: Request, res: Response) => {
+      if (req.headers["x-no-compression"]) {
+        return false;
+      }
+      const accept = String(req.headers.accept || "");
+      const contentType = String(res.getHeader("Content-Type") || "");
+      const path = req.path || "";
+      if (
+        accept.includes("text/event-stream") ||
+        contentType.includes("text/event-stream") ||
+        path.startsWith("/api/admin/events") ||
+        path.startsWith("/api/wopi/")
+      ) {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  })
+);
+const standardRequestTimeout = requestTimeout(60000);
+const officeConversionRequestTimeout = requestTimeout(90000);
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if ((req.path || "").startsWith("/api/pdf/office-to-pdf")) {
+    return officeConversionRequestTimeout(req, res, next);
+  }
+  return standardRequestTimeout(req, res, next);
+});
 app.use(globalApiLimiter);
 
 const corsOrigin =
@@ -126,6 +159,8 @@ app.use("/api/ocr", ocrRouter);
 app.use("/api/ollama", ollamaRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/notifications", notificationsRouter);
+app.use("/api/office", officeRouter);
+app.use("/wopi", wopiRouter);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {

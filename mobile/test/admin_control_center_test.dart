@@ -378,7 +378,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.light,
             home: const AdminDashboardScreen(),
           ),
         ),
@@ -390,7 +390,7 @@ void main() {
     });
 
     testWidgets(
-      'SUPER_ADMIN renders AdminDashboardScreen in Dark and Light mode and captures screenshots',
+      'SUPER_ADMIN renders AdminDashboardScreen in Light mode and captures screenshot',
       (tester) async {
         tester.view.physicalSize = const Size(540, 1080);
         tester.view.devicePixelRatio = 1.0;
@@ -440,7 +440,6 @@ void main() {
                 key: key,
                 child: MaterialApp(
                   theme: AppTheme.lightTheme,
-                  darkTheme: AppTheme.darkTheme,
                   themeMode: tp.themeMode,
                   home: AdminDashboardScreen(
                     enableAutoRefresh: false,
@@ -452,9 +451,6 @@ void main() {
           ),
         );
 
-        await tester.runAsync(
-          () => themeProvider.setThemeMode(ThemeMode.light),
-        );
         await tester.pumpAndSettle();
         expect(find.text('Overview'), findsOneWidget);
 
@@ -471,21 +467,6 @@ void main() {
             );
             File('${outDir.path}\\admin_mobile_light.png')
                 .writeAsBytesSync(bytesLight!.buffer.asUint8List());
-          });
-
-          await tester.runAsync(
-            () => themeProvider.setThemeMode(ThemeMode.dark),
-          );
-          await tester.pumpAndSettle();
-          await tester.runAsync(() async {
-            final boundaryDark =
-                key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-            final imgDark = await boundaryDark.toImage(pixelRatio: 1.0);
-            final bytesDark = await imgDark.toByteData(
-              format: ui.ImageByteFormat.png,
-            );
-            File('${outDir.path}\\admin_mobile_dark.png')
-                .writeAsBytesSync(bytesDark!.buffer.asUint8List());
           });
         }
       },

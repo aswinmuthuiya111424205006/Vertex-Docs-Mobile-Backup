@@ -26,6 +26,7 @@ import 'api_exceptions.dart';
 class DioClient {
   static Dio? _dio;
   static final Connectivity _connectivity = Connectivity();
+  static PackageInfo? _cachedPackageInfo;
   static bool _isRefreshing = false;
   static final List<Completer<String?>> _refreshQueue = [];
 
@@ -40,12 +41,10 @@ class DioClient {
 
     final options = BaseOptions(
       baseUrl: cleanBase,
-      connectTimeout: const Duration(seconds: 20),
+      connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 45),
       sendTimeout: const Duration(seconds: 60),
-      headers: {
-        'Accept': 'application/json',
-      },
+      headers: {'Accept': 'application/json'},
       responseType: ResponseType.json,
       validateStatus: (status) => status != null && status < 500,
     );
@@ -79,15 +78,17 @@ class DioClient {
             }
           }
 
-          // Attach App Metadata
+          // Attach App Metadata (cached once per process)
           try {
-            final pkg = await PackageInfo.fromPlatform();
-            options.headers['X-App-Version'] = pkg.version;
-            options.headers['X-Build-Number'] = pkg.buildNumber;
+            _cachedPackageInfo ??= await PackageInfo.fromPlatform();
+            options.headers['X-App-Version'] = _cachedPackageInfo!.version;
+            options.headers['X-Build-Number'] = _cachedPackageInfo!.buildNumber;
           } catch (_) {}
 
           if (kDebugMode) {
-            debugPrint('[DioClient] ${options.method} ${options.baseUrl}${options.path}');
+            debugPrint(
+              '[DioClient] ${options.method} ${options.baseUrl}${options.path}',
+            );
           }
 
           return handler.next(options);
@@ -96,7 +97,8 @@ class DioClient {
           // Check for 401 Unauthorized in response
           if (response.statusCode == 401) {
             final reqOptions = response.requestOptions;
-            final isLoginOrRefresh = reqOptions.path.contains(ApiEndpoints.login) ||
+            final isLoginOrRefresh =
+                reqOptions.path.contains(ApiEndpoints.login) ||
                 reqOptions.path.contains(ApiEndpoints.refresh);
 
             if (!isLoginOrRefresh) {
@@ -120,7 +122,9 @@ class DioClient {
         },
         onError: (DioException err, handler) {
           if (kDebugMode) {
-            debugPrint('[DioClient Error] ${err.type} on ${err.requestOptions.uri}: ${err.message}');
+            debugPrint(
+              '[DioClient Error] ${err.type} on ${err.requestOptions.uri}: ${err.message}',
+            );
           }
           return handler.next(err);
         },
@@ -132,7 +136,9 @@ class DioClient {
 
   /// Refreshes base URL when user changes server settings
   static Future<void> updateBaseUrl(String newUrl) async {
-    final clean = newUrl.endsWith('/') ? newUrl.substring(0, newUrl.length - 1) : newUrl;
+    final clean = newUrl.endsWith('/')
+        ? newUrl.substring(0, newUrl.length - 1)
+        : newUrl;
     if (_dio != null) {
       _dio!.options.baseUrl = clean;
     }
@@ -151,7 +157,7 @@ class DioClient {
     }
   }
 
-  /// Thread-safe token refresh coordinator
+  /// Thread-safe token refresh coordinator sharing [ApiClient.refreshAccessToken].
   static Future<String?> _handleTokenRefresh() async {
     if (_isRefreshing) {
       final completer = Completer<String?>();
@@ -162,46 +168,11 @@ class DioClient {
     _isRefreshing = true;
 
     try {
-      final refreshToken = await TokenStorage.getRefreshToken();
-      if (refreshToken == null || refreshToken.isEmpty) {
-        _isRefreshing = false;
-        _flushQueue(null);
-        return null;
-      }
-
-      final baseUrl = await PreferenceStorage.getBaseUrl();
-      final dioTemp = Dio(BaseOptions(
-        baseUrl: baseUrl,
-        connectTimeout: const Duration(seconds: 15),
-      ));
-
-      final res = await dioTemp.post(
-        ApiEndpoints.refresh,
-        data: {'refreshToken': refreshToken},
-        options: Options(headers: {'Content-Type': 'application/json'}),
-      );
-
-      if (res.statusCode == 200 && res.data != null) {
-        final data = res.data is Map ? res.data['data'] : null;
-        if (data is Map && data['accessToken'] != null) {
-          final newAccess = data['accessToken'].toString();
-          final newRefresh = data['refreshToken']?.toString() ?? refreshToken;
-
-          await TokenStorage.saveTokens(
-            accessToken: newAccess,
-            refreshToken: newRefresh,
-          );
-
-          _isRefreshing = false;
-          _flushQueue(newAccess);
-          return newAccess;
-        }
-      }
-
+      final ok = await ApiClient.refreshAccessToken();
+      final newAccess = ok ? await TokenStorage.getAccessToken() : null;
       _isRefreshing = false;
-      _flushQueue(null);
-      await TokenStorage.clearTokens();
-      return null;
+      _flushQueue(newAccess);
+      return newAccess;
     } catch (_) {
       _isRefreshing = false;
       _flushQueue(null);
@@ -480,7 +451,9 @@ class DioClient {
       if (data.containsKey('message')) message = data['message'].toString();
       if (data.containsKey('errors') && data['errors'] is List) {
         errors = data['errors'] as List<dynamic>;
-        if (errors.isNotEmpty && errors.first is Map && errors.first['message'] != null) {
+        if (errors.isNotEmpty &&
+            errors.first is Map &&
+            errors.first['message'] != null) {
           message = errors.first['message'].toString();
         }
       }

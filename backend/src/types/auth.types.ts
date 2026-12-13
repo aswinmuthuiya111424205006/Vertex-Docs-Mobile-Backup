@@ -15,10 +15,15 @@ export interface SafeUserProfile {
   id: string;
   email: string;
   fullName: string | null;
+  phoneNumber?: string | null;
   role: string;
   isActive: boolean;
   adminPermissions?: string[];
   avatarUrl?: string | null;
+  authProvider?: string;
+  hasPassword?: boolean;
+  googleLinked?: boolean;
+  twoFactorSupported?: boolean;
   preferences?: any;
   storagePlan: string;
   subscriptionStatus: string;
@@ -49,8 +54,12 @@ export interface LoginResponse extends AuthTokensResponse {
     id: string;
     email: string;
     fullName: string | null;
+    phoneNumber?: string | null;
     role: string;
     adminPermissions?: string[];
+    authProvider?: string;
+    hasPassword?: boolean;
+    googleLinked?: boolean;
     storagePlan: string;
     subscriptionStatus: string;
     hasCloudAccess: boolean;

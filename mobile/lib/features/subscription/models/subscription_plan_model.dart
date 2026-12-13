@@ -43,7 +43,8 @@ class SubscriptionPlanModel {
       storageQuotaLabel: json['storageQuotaLabel'] as String? ?? 'Local Only',
       popular: json['popular'] as bool? ?? false,
       savingsBadge: json['savingsBadge'] as String?,
-      features: (json['features'] as List<dynamic>?)
+      features:
+          (json['features'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],

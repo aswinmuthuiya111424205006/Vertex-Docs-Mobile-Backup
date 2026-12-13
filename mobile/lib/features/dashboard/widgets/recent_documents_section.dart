@@ -82,7 +82,10 @@ class RecentDocumentsSection extends StatelessWidget {
                   Text(
                     context.l10n.noDocumentsInVaultSubtitle,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: AppColors.textSecondaryColor(context)),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondaryColor(context),
+                    ),
                   ),
                 ],
               ),

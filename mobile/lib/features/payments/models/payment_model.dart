@@ -27,7 +27,8 @@ class PaymentOrderModel {
     return PaymentOrderModel(
       orderId: json['orderId'] as String? ?? '',
       amount: (json['amount'] as num?)?.toInt() ?? 0,
-      amountRupees: (json['amountRupees'] as num?)?.toInt() ??
+      amountRupees:
+          (json['amountRupees'] as num?)?.toInt() ??
           ((json['amount'] as num?)?.toInt() ?? 0) ~/ 100,
       currency: json['currency'] as String? ?? 'INR',
       keyId: json['keyId'] as String?,
@@ -40,17 +41,17 @@ class PaymentOrderModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'orderId': orderId,
-        'amount': amount,
-        'amountRupees': amountRupees,
-        'currency': currency,
-        'keyId': keyId,
-        'planId': planId,
-        'planName': planName,
-        'isGatewayConfigured': isGatewayConfigured,
-        'receipt': receipt,
-        'notes': notes,
-      };
+    'orderId': orderId,
+    'amount': amount,
+    'amountRupees': amountRupees,
+    'currency': currency,
+    'keyId': keyId,
+    'planId': planId,
+    'planName': planName,
+    'isGatewayConfigured': isGatewayConfigured,
+    'receipt': receipt,
+    'notes': notes,
+  };
 }
 
 class PaymentTransactionModel {
@@ -88,13 +89,15 @@ class PaymentTransactionModel {
     required this.updatedAt,
   });
 
-  bool get isCaptured => status.toUpperCase() == 'CAPTURED' || status.toUpperCase() == 'SUCCESS';
+  bool get isCaptured =>
+      status.toUpperCase() == 'CAPTURED' || status.toUpperCase() == 'SUCCESS';
   bool get isPending => status.toUpperCase() == 'PENDING';
   bool get isFailed => status.toUpperCase() == 'FAILED';
 
   factory PaymentTransactionModel.fromJson(Map<String, dynamic> json) {
     final rawAmount = (json['amount'] as num?)?.toInt() ?? 0;
-    final rawRupees = (json['amountRupees'] as num?)?.toInt() ?? (rawAmount ~/ 100);
+    final rawRupees =
+        (json['amountRupees'] as num?)?.toInt() ?? (rawAmount ~/ 100);
 
     return PaymentTransactionModel(
       id: json['id'] as String? ?? '',
@@ -120,22 +123,22 @@ class PaymentTransactionModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'orderId': orderId,
-        'paymentId': paymentId,
-        'amount': amount,
-        'amountRupees': amountRupees,
-        'currency': currency,
-        'status': status,
-        'planId': planId,
-        'planName': planName,
-        'billingCycle': billingCycle,
-        'paymentMethod': paymentMethod,
-        'receipt': receipt,
-        'errorMessage': errorMessage,
-        'createdAt': createdAt.toIso8601String(),
-        'updatedAt': updatedAt.toIso8601String(),
-      };
+    'id': id,
+    'orderId': orderId,
+    'paymentId': paymentId,
+    'amount': amount,
+    'amountRupees': amountRupees,
+    'currency': currency,
+    'status': status,
+    'planId': planId,
+    'planName': planName,
+    'billingCycle': billingCycle,
+    'paymentMethod': paymentMethod,
+    'receipt': receipt,
+    'errorMessage': errorMessage,
+    'createdAt': createdAt.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 }
 
 class PaymentVerificationResultModel {
@@ -158,7 +161,9 @@ class PaymentVerificationResultModel {
     return PaymentVerificationResultModel(
       success: json['success'] as bool? ?? false,
       message: json['message'] as String? ?? 'Payment processed',
-      payment: paymentMap != null ? PaymentTransactionModel.fromJson(paymentMap) : null,
+      payment: paymentMap != null
+          ? PaymentTransactionModel.fromJson(paymentMap)
+          : null,
       subscription: data['subscription'] as Map<String, dynamic>?,
     );
   }

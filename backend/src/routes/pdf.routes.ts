@@ -17,7 +17,7 @@ function mapPdfPathToOp(path: string): DocumentOperationType {
   if (path.includes("compress")) return "PDF_COMPRESS";
   if (path.includes("scan")) return "PDF_SCAN";
   if (path.includes("hwp")) return "HWP_TO_PDF";
-  if (path.includes("word-to-pdf") || path.includes("docx-to-pdf")) return "WORD_TO_PDF";
+  if (path.includes("word-to-pdf") || path.includes("docx-to-pdf") || path.includes("office-to-pdf")) return "WORD_TO_PDF";
   if (path.includes("pdf-to-word") || path.includes("to-docx")) return "PDF_TO_WORD";
   if (path.includes("translate")) return "PDF_TRANSLATE";
   if (path.includes("ocr")) return "PDF_OCR";
@@ -133,6 +133,13 @@ pdfRouter.post(
   "/excel-to-pdf",
   documentUpload.single("file"),
   PdfController.excelToPdf
+);
+
+// 13b. POST /api/pdf/office-to-pdf - Ephemeral high-fidelity LibreOffice Office-to-PDF stream
+pdfRouter.post(
+  "/office-to-pdf",
+  documentUpload.single("file"),
+  PdfController.officeToPdf
 );
 
 // 14. POST /api/pdf/html-to-pdf - Convert HTML content or files to PDF

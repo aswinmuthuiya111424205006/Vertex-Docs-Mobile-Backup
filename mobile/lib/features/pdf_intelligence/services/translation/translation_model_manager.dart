@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
+
 import '../../models/pdf_translation_model.dart';
 
 /// Manages Google ML Kit on-device translation models (availability, download, deletion).
@@ -12,7 +13,8 @@ class TranslationModelManager {
   static Future<bool> Function(String bcpCode)? isModelDownloadedOverride;
 
   @visibleForTesting
-  static Future<bool> Function(String bcpCode, bool isWifiRequired)? downloadModelOverride;
+  static Future<bool> Function(String bcpCode, bool isWifiRequired)?
+  downloadModelOverride;
 
   @visibleForTesting
   static Future<bool> Function(String bcpCode)? deleteModelOverride;

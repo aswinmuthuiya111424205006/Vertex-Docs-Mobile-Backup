@@ -290,6 +290,20 @@ async function runCloudStorageTestSuite() {
       assert(crossListRes.status === 200, `Expected 200, got ${crossListRes.status}`);
       assert(crossListData.documents.length === 0, "User B library does not contain User A files");
 
+      const crossSearchRes = await fetch(`${baseUrl}/documents?q=test`, {
+        headers: { Authorization: `Bearer ${tokenSubUserB}` },
+      });
+      const crossSearchData = (await crossSearchRes.json()) as any;
+      assert(crossSearchRes.status === 200, `Expected 200 for cross-user query, got ${crossSearchRes.status}`);
+      assert(crossSearchData.documents.length === 0, "User B cloud search never leaks User A files");
+
+      const ownNoMatchRes = await fetch(`${baseUrl}/documents?q=__nonexistent_xyz_999__`, {
+        headers: { Authorization: `Bearer ${tokenSubUserA}` },
+      });
+      const ownNoMatchData = (await ownNoMatchRes.json()) as any;
+      assert(ownNoMatchRes.status === 200, `Expected 200 for User A filtered search, got ${ownNoMatchRes.status}`);
+      assert(ownNoMatchData.documents.length === 0, "Filtered cloud query excludes non-matching documents");
+
       results.push({ name: "5. Cross-user multi-tenancy isolation", passed: true });
       console.log("PASS: 5. Cross-user multi-tenancy isolation");
     } catch (err: any) {

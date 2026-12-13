@@ -82,7 +82,7 @@ void main() {
 
     final repaintKey = GlobalKey();
     final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
-    final themeProvider = ThemeProvider(initialMode: ThemeMode.light);
+    final themeProvider = ThemeProvider();
 
     await tester.pumpWidget(
       MultiProvider(

@@ -20,6 +20,8 @@ class AppRadius {
   static final BorderRadius roundedInput = BorderRadius.circular(input);
   static final BorderRadius roundedCard = BorderRadius.circular(card);
   static final BorderRadius roundedCardLarge = BorderRadius.circular(cardLarge);
-  static const BorderRadius roundedSheet = BorderRadius.vertical(top: Radius.circular(bottomSheet));
+  static const BorderRadius roundedSheet = BorderRadius.vertical(
+    top: Radius.circular(bottomSheet),
+  );
   static final BorderRadius roundedPill = BorderRadius.circular(pill);
 }

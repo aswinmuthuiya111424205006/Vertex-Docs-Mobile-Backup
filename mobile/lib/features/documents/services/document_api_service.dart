@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/api_endpoints.dart';
@@ -59,8 +60,7 @@ class CloudStorageUsage {
       documentCount: 0,
       hasCloudAccess: false,
       subscriptionStatus: 'FREE',
-      message:
-          'Cloud Vault is available with a subscription. Upgrade your plan to access cloud storage.',
+      message: 'Cloud Vault is available with a subscription. Upgrade your plan to access cloud storage.',
     );
   }
 }
@@ -98,8 +98,7 @@ class DocumentApiService {
       String mime = 'application/octet-stream';
       if (isPdf) mime = 'application/pdf';
       if (isWord) {
-        mime =
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       }
 
       onProgress?.call(0.1);
@@ -135,9 +134,7 @@ class DocumentApiService {
         final putResponse = await http
             .put(
               Uri.parse(resolvedUploadUrl),
-              headers: {
-                'Content-Type': mime,
-              },
+              headers: {'Content-Type': mime},
               body: fileBytes,
             )
             .timeout(const Duration(seconds: 120));
@@ -153,9 +150,7 @@ class DocumentApiService {
         // Phase 3: Confirm upload with API Gateway
         final confirmResponse = await ApiClient.post(
           ApiEndpoints.confirmUpload,
-          body: {
-            'uploadToken': uploadToken,
-          },
+          body: {'uploadToken': uploadToken},
         );
 
         if (confirmResponse is Map && confirmResponse.containsKey('document')) {
@@ -175,8 +170,7 @@ class DocumentApiService {
         throw ApiException(
           statusCode: 413,
           errorType: 'STORAGE_QUOTA_EXCEEDED',
-          message:
-              'Storage quota exceeded (100 MiB limit for Free tier). Please delete older documents or upgrade to Pro.',
+          message: 'Storage quota exceeded (100 MiB limit for Free tier). Please delete older documents or upgrade to Pro.',
         );
       }
       // If upload-ticket endpoint returns 404 or 501, fallback to legacy multipart upload
@@ -269,14 +263,14 @@ class DocumentApiService {
     if (response is Map && response.containsKey('document')) {
       final docMap = response['document'] as Map<String, dynamic>;
       final document = DocumentModel.fromJson(docMap);
-      final totalPages =
-          docMap['totalPages'] is int ? docMap['totalPages'] as int : 0;
+      final totalPages = docMap['totalPages'] is int
+          ? docMap['totalPages'] as int
+          : 0;
       final downloadUrl = docMap['downloadUrl']?.toString();
 
       return {
         'message':
-            response['message']?.toString() ??
-            'Documents merged successfully',
+            response['message']?.toString() ?? 'Documents merged successfully',
         'document': document,
         'totalPages': totalPages,
         'downloadUrl': downloadUrl,
@@ -286,16 +280,19 @@ class DocumentApiService {
     throw Exception('Unexpected server response format during PDF merge.');
   }
 
-  /// Fetches the user's remote documents from PostgreSQL.
-  static Future<List<DocumentModel>> fetchUserDocuments() async {
+  /// Fetches the user's remote documents from PostgreSQL (metadata only,
+  /// optionally filtered server-side by [query] strictly for authenticated user).
+  static Future<List<DocumentModel>> fetchUserDocuments({String? query}) async {
     try {
-      final response = await ApiClient.get(ApiEndpoints.documents);
+      final cleanQuery = query?.trim();
+      final endpoint = (cleanQuery != null && cleanQuery.isNotEmpty)
+          ? '${ApiEndpoints.documents}?q=${Uri.encodeQueryComponent(cleanQuery)}'
+          : ApiEndpoints.documents;
+      final response = await ApiClient.get(endpoint);
       if (response is Map && response.containsKey('documents')) {
         final list = response['documents'] as List<dynamic>;
         return list
-            .map(
-              (item) => DocumentModel.fromJson(item as Map<String, dynamic>),
-            )
+            .map((item) => DocumentModel.fromJson(item as Map<String, dynamic>))
             .toList();
       }
       return [];
@@ -305,6 +302,12 @@ class DocumentApiService {
       }
       rethrow;
     }
+  }
+
+  /// Searches cloud document metadata for [query] via the authenticated backend
+  /// without downloading file payloads.
+  static Future<List<DocumentModel>> searchCloudMetadata(String query) {
+    return fetchUserDocuments(query: query);
   }
 
   /// Securely downloads document bytes from the backend and writes to local file path.

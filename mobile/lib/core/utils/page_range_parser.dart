@@ -5,11 +5,17 @@ class PageRangeParser {
     if (input.trim().isEmpty || maxPages <= 0) return [];
 
     final Set<int> result = {};
-    final parts = input.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty);
+    final parts = input
+        .split(',')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty);
 
     for (final part in parts) {
       if (part.contains('-')) {
-        final bounds = part.split('-').map((s) => int.tryParse(s.trim())).toList();
+        final bounds = part
+            .split('-')
+            .map((s) => int.tryParse(s.trim()))
+            .toList();
         if (bounds.length == 2 && bounds[0] != null && bounds[1] != null) {
           final start = bounds[0]!;
           final end = bounds[1]!;
@@ -36,12 +42,18 @@ class PageRangeParser {
     if (input.trim().isEmpty || maxPages <= 0) return [];
 
     final List<List<int>> groups = [];
-    final parts = input.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty);
+    final parts = input
+        .split(',')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty);
 
     for (final part in parts) {
       final group = <int>[];
       if (part.contains('-')) {
-        final bounds = part.split('-').map((s) => int.tryParse(s.trim())).toList();
+        final bounds = part
+            .split('-')
+            .map((s) => int.tryParse(s.trim()))
+            .toList();
         if (bounds.length == 2 && bounds[0] != null && bounds[1] != null) {
           final start = bounds[0]!;
           final end = bounds[1]!;
@@ -71,25 +83,34 @@ class PageRangeParser {
       return 'Please enter page numbers or ranges (e.g. 1-3, 5)';
     }
 
-    final parts = input.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty);
+    final parts = input
+        .split(',')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty);
     if (parts.isEmpty) return 'Invalid range format';
 
     for (final part in parts) {
       if (part.contains('-')) {
-        final bounds = part.split('-').map((s) => int.tryParse(s.trim())).toList();
+        final bounds = part
+            .split('-')
+            .map((s) => int.tryParse(s.trim()))
+            .toList();
         if (bounds.length != 2 || bounds[0] == null || bounds[1] == null) {
           return 'Invalid range syntax in "$part"';
         }
         final start = bounds[0]!;
         final end = bounds[1]!;
         if (start < 1) return 'Page numbers must start from 1';
-        if (end > maxPages) return 'Page $end exceeds document length ($maxPages pages)';
-        if (start > end) return 'Range start ($start) cannot be greater than end ($end)';
+        if (end > maxPages)
+          return 'Page $end exceeds document length ($maxPages pages)';
+        if (start > end)
+          return 'Range start ($start) cannot be greater than end ($end)';
       } else {
         final p = int.tryParse(part);
         if (p == null) return 'Invalid page number "$part"';
         if (p < 1) return 'Page numbers must start from 1';
-        if (p > maxPages) return 'Page $p exceeds document length ($maxPages pages)';
+        if (p > maxPages)
+          return 'Page $p exceeds document length ($maxPages pages)';
       }
     }
 

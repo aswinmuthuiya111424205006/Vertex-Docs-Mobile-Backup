@@ -2,7 +2,8 @@ enum SigningOrder {
   parallel,
   sequential;
 
-  String get apiValue => this == SigningOrder.parallel ? 'PARALLEL' : 'SEQUENTIAL';
+  String get apiValue =>
+      this == SigningOrder.parallel ? 'PARALLEL' : 'SEQUENTIAL';
 
   static SigningOrder fromString(String? val) {
     if (val?.toUpperCase() == 'SEQUENTIAL') return SigningOrder.sequential;
@@ -153,47 +154,76 @@ class SignatureRecipientItem {
   final String id;
   final String name;
   final String email;
+  final String? phoneNumber;
   final int orderIndex;
   final String? tokenHash;
+  final String? signingToken;
   final RecipientStatus status;
   final DateTime? viewedAt;
   final DateTime? signedAt;
+  final DateTime? otpVerifiedAt;
+  final DateTime? consentAcceptedAt;
   final String? declineReason;
+
+  String? get effectiveToken =>
+      (signingToken != null && signingToken!.isNotEmpty)
+      ? signingToken
+      : tokenHash;
 
   SignatureRecipientItem({
     required this.id,
     required this.name,
     required this.email,
+    this.phoneNumber,
     this.orderIndex = 0,
     this.tokenHash,
+    this.signingToken,
     this.status = RecipientStatus.pending,
     this.viewedAt,
     this.signedAt,
+    this.otpVerifiedAt,
+    this.consentAcceptedAt,
     this.declineReason,
   });
 
   factory SignatureRecipientItem.fromJson(Map<String, dynamic> json) {
+    final tok =
+        (json['signingToken'] as String?) ?? (json['tokenHash'] as String?);
     return SignatureRecipientItem(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
+      phoneNumber: json['phoneNumber'] as String?,
       orderIndex: json['orderIndex'] as int? ?? 0,
-      tokenHash: json['tokenHash'] as String?,
+      tokenHash: tok,
+      signingToken: tok,
       status: RecipientStatus.fromString(json['status'] as String?),
-      viewedAt: json['viewedAt'] != null ? DateTime.tryParse(json['viewedAt'] as String) : null,
-      signedAt: json['signedAt'] != null ? DateTime.tryParse(json['signedAt'] as String) : null,
+      viewedAt: json['viewedAt'] != null
+          ? DateTime.tryParse(json['viewedAt'] as String)
+          : null,
+      signedAt: json['signedAt'] != null
+          ? DateTime.tryParse(json['signedAt'] as String)
+          : null,
+      otpVerifiedAt: json['otpVerifiedAt'] != null
+          ? DateTime.tryParse(json['otpVerifiedAt'] as String)
+          : null,
+      consentAcceptedAt: json['consentAcceptedAt'] != null
+          ? DateTime.tryParse(json['consentAcceptedAt'] as String)
+          : null,
       declineReason: json['declineReason'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'email': email,
-        'orderIndex': orderIndex,
-        'tokenHash': tokenHash,
-        'status': status.apiValue,
-      };
+    'id': id,
+    'name': name,
+    'email': email,
+    if (phoneNumber != null && phoneNumber!.trim().isNotEmpty)
+      'phoneNumber': phoneNumber!.trim(),
+    'orderIndex': orderIndex,
+    'tokenHash': effectiveToken,
+    'status': status.apiValue,
+  };
 }
 
 class SignatureFieldItem {
@@ -238,23 +268,25 @@ class SignatureFieldItem {
       normalizedHeight: (json['normalizedHeight'] as num?)?.toDouble() ?? 0.08,
       isRequired: json['isRequired'] as bool? ?? true,
       value: json['value'] as String?,
-      signedAt: json['signedAt'] != null ? DateTime.tryParse(json['signedAt'] as String) : null,
+      signedAt: json['signedAt'] != null
+          ? DateTime.tryParse(json['signedAt'] as String)
+          : null,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'recipientId': recipientId,
-        'recipientEmail': recipientEmail,
-        'fieldType': fieldType.apiValue,
-        'pageIndex': pageIndex,
-        'normalizedX': normalizedX,
-        'normalizedY': normalizedY,
-        'normalizedWidth': normalizedWidth,
-        'normalizedHeight': normalizedHeight,
-        'isRequired': isRequired,
-        'value': value,
-      };
+    'id': id,
+    'recipientId': recipientId,
+    'recipientEmail': recipientEmail,
+    'fieldType': fieldType.apiValue,
+    'pageIndex': pageIndex,
+    'normalizedX': normalizedX,
+    'normalizedY': normalizedY,
+    'normalizedWidth': normalizedWidth,
+    'normalizedHeight': normalizedHeight,
+    'isRequired': isRequired,
+    'value': value,
+  };
 }
 
 class SignatureAuditLogItem {
@@ -318,7 +350,8 @@ class EmailDeliveryItem {
       recipientId: json['recipientId'] as String? ?? '',
       email: json['email'] as String? ?? '',
       name: json['name'] as String? ?? '',
-      status: (json['status'] as String?) ?? (delivered ? 'ACCEPTED' : 'FAILED'),
+      status:
+          (json['status'] as String?) ?? (delivered ? 'ACCEPTED' : 'FAILED'),
       delivered: delivered,
       messageId: json['messageId'] as String?,
       reason: json['reason'] as String?,
@@ -350,13 +383,92 @@ class EmailDeliverySummary {
   }
 }
 
+class SignatureEventItem {
+  final String id;
+  final String eventType;
+  final String actorEmail;
+  final String? actorName;
+  final String? message;
+  final String? ipAddress;
+  final DateTime createdAt;
+
+  SignatureEventItem({
+    required this.id,
+    required this.eventType,
+    required this.actorEmail,
+    this.actorName,
+    this.message,
+    this.ipAddress,
+    required this.createdAt,
+  });
+
+  factory SignatureEventItem.fromJson(Map<String, dynamic> json) {
+    return SignatureEventItem(
+      id: json['id'] as String? ?? '',
+      eventType: json['eventType'] as String? ?? '',
+      actorEmail: json['actorEmail'] as String? ?? '',
+      actorName: json['actorName'] as String?,
+      message: json['message'] as String?,
+      ipAddress: json['ipAddress'] as String?,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+}
+
+class UserNotificationItem {
+  final String id;
+  final String type;
+  final String title;
+  final String body;
+  final String? requestId;
+  final bool isRead;
+  final DateTime createdAt;
+
+  UserNotificationItem({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.body,
+    this.requestId,
+    this.isRead = false,
+    required this.createdAt,
+  });
+
+  factory UserNotificationItem.fromJson(Map<String, dynamic> json) {
+    return UserNotificationItem(
+      id: json['id'] as String? ?? '',
+      type: json['type'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      body: json['body'] as String? ?? '',
+      requestId: json['requestId'] as String?,
+      isRead: json['isRead'] == true,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+}
+
 class SignatureRequestItem {
   final String id;
+  final String? senderName;
+  final String? senderEmail;
+  final String? documentId;
+  final String? completedDocumentId;
   final String title;
   final String? message;
   final String originalFileName;
   final SigningOrder signingOrder;
   final RequestStatus status;
+  final String direction; // SENT | RECEIVED
+  final SignatureRecipientItem? myRecipient;
+  final bool allowGuestSigning;
+  final bool requireOtpVerification;
+  final String? originalSha256;
+  final String? signedSha256;
+  final int documentVersion;
   final DateTime? expiresAt;
   final DateTime? completedAt;
   final DateTime createdAt;
@@ -364,16 +476,28 @@ class SignatureRequestItem {
   final List<SignatureRecipientItem> recipients;
   final List<SignatureFieldItem> fields;
   final List<SignatureAuditLogItem> auditLogs;
+  final List<SignatureEventItem> events;
   final List<EmailDeliveryItem> emailDelivery;
   final EmailDeliverySummary? emailSummary;
 
   SignatureRequestItem({
     required this.id,
+    this.senderName,
+    this.senderEmail,
+    this.documentId,
+    this.completedDocumentId,
     required this.title,
     this.message,
     required this.originalFileName,
     this.signingOrder = SigningOrder.parallel,
     this.status = RequestStatus.draft,
+    this.direction = 'SENT',
+    this.myRecipient,
+    this.allowGuestSigning = true,
+    this.requireOtpVerification = false,
+    this.originalSha256,
+    this.signedSha256,
+    this.documentVersion = 1,
     this.expiresAt,
     this.completedAt,
     required this.createdAt,
@@ -381,6 +505,7 @@ class SignatureRequestItem {
     this.recipients = const [],
     this.fields = const [],
     this.auditLogs = const [],
+    this.events = const [],
     this.emailDelivery = const [],
     this.emailSummary,
   });
@@ -405,35 +530,79 @@ class SignatureRequestItem {
   factory SignatureRequestItem.fromJson(Map<String, dynamic> json) {
     return SignatureRequestItem(
       id: json['id'] as String? ?? '',
+      senderName: json['senderName'] as String?,
+      senderEmail: json['senderEmail'] as String?,
+      documentId: json['documentId'] as String?,
+      completedDocumentId: json['completedDocumentId'] as String?,
       title: json['title'] as String? ?? 'Untitled Request',
       message: json['message'] as String?,
       originalFileName: json['originalFileName'] as String? ?? 'document.pdf',
       signingOrder: SigningOrder.fromString(json['signingOrder'] as String?),
       status: RequestStatus.fromString(json['status'] as String?),
-      expiresAt: json['expiresAt'] != null ? DateTime.tryParse(json['expiresAt'] as String) : null,
-      completedAt: json['completedAt'] != null ? DateTime.tryParse(json['completedAt'] as String) : null,
+      direction: (json['direction'] as String?) ?? 'SENT',
+      myRecipient: json['myRecipient'] is Map<String, dynamic>
+          ? SignatureRecipientItem.fromJson(
+              json['myRecipient'] as Map<String, dynamic>,
+            )
+          : null,
+      allowGuestSigning: json['allowGuestSigning'] != false,
+      requireOtpVerification: json['requireOtpVerification'] == true,
+      originalSha256: json['originalSha256'] as String?,
+      signedSha256: json['signedSha256'] as String?,
+      documentVersion: (json['documentVersion'] as num?)?.toInt() ?? 1,
+      expiresAt: json['expiresAt'] != null
+          ? DateTime.tryParse(json['expiresAt'] as String)
+          : null,
+      completedAt: json['completedAt'] != null
+          ? DateTime.tryParse(json['completedAt'] as String)
+          : null,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now()
           : DateTime.now(),
-      updatedAt: json['updatedAt'] != null ? DateTime.tryParse(json['updatedAt'] as String) : null,
-      recipients: (json['recipients'] as List<dynamic>?)
-              ?.map((r) => SignatureRecipientItem.fromJson(r as Map<String, dynamic>))
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.tryParse(json['updatedAt'] as String)
+          : null,
+      recipients:
+          (json['recipients'] as List<dynamic>?)
+              ?.map(
+                (r) =>
+                    SignatureRecipientItem.fromJson(r as Map<String, dynamic>),
+              )
               .toList() ??
           [],
-      fields: (json['fields'] as List<dynamic>?)
-              ?.map((f) => SignatureFieldItem.fromJson(f as Map<String, dynamic>))
+      fields:
+          (json['fields'] as List<dynamic>?)
+              ?.map(
+                (f) => SignatureFieldItem.fromJson(f as Map<String, dynamic>),
+              )
               .toList() ??
           [],
-      auditLogs: (json['auditLogs'] as List<dynamic>?)
-              ?.map((a) => SignatureAuditLogItem.fromJson(a as Map<String, dynamic>))
+      auditLogs:
+          (json['auditLogs'] as List<dynamic>?)
+              ?.map(
+                (a) =>
+                    SignatureAuditLogItem.fromJson(a as Map<String, dynamic>),
+              )
               .toList() ??
           [],
-      emailDelivery: (json['emailDelivery'] as List<dynamic>?)
-              ?.map((e) => EmailDeliveryItem.fromJson(e as Map<String, dynamic>))
+      events:
+          (json['events'] as List<dynamic>?)
+              ?.map(
+                (e) => SignatureEventItem.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          [],
+      emailDelivery:
+          (json['emailDelivery'] as List<dynamic>?)
+              ?.map(
+                (e) => EmailDeliveryItem.fromJson(e as Map<String, dynamic>),
+              )
               .toList() ??
           [],
       emailSummary: json['emailSummary'] is Map<String, dynamic>
-          ? EmailDeliverySummary.fromJson(json['emailSummary'] as Map<String, dynamic>)
+          ? EmailDeliverySummary.fromJson(
+              json['emailSummary'] as Map<String, dynamic>,
+            )
           : null,
     );
   }
@@ -443,8 +612,17 @@ class RecipientSigningContext {
   final String requestId;
   final String title;
   final String? message;
+  final String originalFileName;
+  final String senderName;
   final RequestStatus status;
   final SigningOrder signingOrder;
+  final bool allowGuestSigning;
+  final bool requireOtpVerification;
+  final bool otpVerified;
+  final String? originalSha256;
+  final String? signedSha256;
+  final int documentVersion;
+  final String? instructions;
   final DateTime? expiresAt;
   final SignatureRecipientItem recipient;
   final List<SignatureFieldItem> fields;
@@ -454,8 +632,17 @@ class RecipientSigningContext {
     required this.requestId,
     required this.title,
     this.message,
+    this.originalFileName = 'document.pdf',
+    this.senderName = 'Vertex Docs Sender',
     required this.status,
     required this.signingOrder,
+    this.allowGuestSigning = true,
+    this.requireOtpVerification = false,
+    this.otpVerified = true,
+    this.originalSha256,
+    this.signedSha256,
+    this.documentVersion = 1,
+    this.instructions,
     this.expiresAt,
     required this.recipient,
     required this.fields,
@@ -467,16 +654,36 @@ class RecipientSigningContext {
       requestId: json['requestId'] as String? ?? '',
       title: json['title'] as String? ?? '',
       message: json['message'] as String?,
+      originalFileName: json['originalFileName'] as String? ?? 'document.pdf',
+      senderName: json['senderName'] as String? ?? 'Vertex Docs Sender',
       status: RequestStatus.fromString(json['status'] as String?),
       signingOrder: SigningOrder.fromString(json['signingOrder'] as String?),
-      expiresAt: json['expiresAt'] != null ? DateTime.tryParse(json['expiresAt'] as String) : null,
-      recipient: SignatureRecipientItem.fromJson(json['recipient'] as Map<String, dynamic>),
-      fields: (json['fields'] as List<dynamic>?)
-              ?.map((f) => SignatureFieldItem.fromJson(f as Map<String, dynamic>))
+      allowGuestSigning: json['allowGuestSigning'] != false,
+      requireOtpVerification: json['requireOtpVerification'] == true,
+      otpVerified: json['otpVerified'] != false,
+      originalSha256: json['originalSha256'] as String?,
+      signedSha256: json['signedSha256'] as String?,
+      documentVersion: (json['documentVersion'] as num?)?.toInt() ?? 1,
+      instructions: json['instructions'] as String?,
+      expiresAt: json['expiresAt'] != null
+          ? DateTime.tryParse(json['expiresAt'] as String)
+          : null,
+      recipient: SignatureRecipientItem.fromJson(
+        json['recipient'] as Map<String, dynamic>,
+      ),
+      fields:
+          (json['fields'] as List<dynamic>?)
+              ?.map(
+                (f) => SignatureFieldItem.fromJson(f as Map<String, dynamic>),
+              )
               .toList() ??
           [],
-      allRecipients: (json['allRecipients'] as List<dynamic>?)
-              ?.map((r) => SignatureRecipientItem.fromJson(r as Map<String, dynamic>))
+      allRecipients:
+          (json['allRecipients'] as List<dynamic>?)
+              ?.map(
+                (r) =>
+                    SignatureRecipientItem.fromJson(r as Map<String, dynamic>),
+              )
               .toList() ??
           [],
     );

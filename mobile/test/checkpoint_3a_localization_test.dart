@@ -132,7 +132,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      final themeProvider = ThemeProvider(initialMode: ThemeMode.light);
+      final themeProvider = ThemeProvider();
       final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
 
       await tester.pumpWidget(
@@ -192,7 +192,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      final themeProvider = ThemeProvider(initialMode: ThemeMode.light);
+      final themeProvider = ThemeProvider();
       final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
 
       await tester.pumpWidget(
@@ -255,7 +255,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      final themeProvider = ThemeProvider(initialMode: ThemeMode.light);
+      final themeProvider = ThemeProvider();
       final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
 
       await tester.pumpWidget(
@@ -283,30 +283,24 @@ void main() {
 
       // English
       expect(find.text('Edit Profile'), findsOneWidget);
-      expect(find.text('Personal Info'), findsOneWidget);
       expect(find.text('Full Name'), findsOneWidget);
-      expect(find.text('Application Preferences'), findsOneWidget);
-      expect(find.text('Save Profile Changes'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
 
       // Tamil
       await localeProvider.setLanguageCode('ta');
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('சுயவிவரத்தைத் திருத்து'), findsOneWidget);
-      expect(find.text('தனிப்பட்ட தகவல்'), findsOneWidget);
       expect(find.text('முழுப் பெயர்'), findsOneWidget);
-      expect(find.text('பயன்பாட்டு விருப்பத்தேர்வுகள்'), findsOneWidget);
-      expect(find.text('சுயவிவர மாற்றங்களைச் சேமி'), findsOneWidget);
+      expect(find.text('ரத்துசெய்'), findsOneWidget);
 
       // Hindi
       await localeProvider.setLanguageCode('hi');
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('प्रोफ़ाइल संपादित करें'), findsOneWidget);
-      expect(find.text('व्यक्तिगत जानकारी'), findsOneWidget);
       expect(find.text('पूरा नाम'), findsOneWidget);
-      expect(find.text('एप्लिकेशन प्राथमिकताएं'), findsOneWidget);
-      expect(find.text('प्रोफ़ाइल परिवर्तन सहेजें'), findsOneWidget);
+      expect(find.text('रद्द करें'), findsOneWidget);
     });
   });
 }

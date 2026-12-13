@@ -7,7 +7,6 @@ import '../providers/subscription_provider.dart';
 import 'compare_plans_screen.dart';
 import '../services/in_app_purchase_service.dart';
 import '../../payments/presentation/screens/payment_screen.dart';
-import '../../profile/screens/server_config_dialog.dart';
 
 class UpgradeToProScreen extends StatefulWidget {
   const UpgradeToProScreen({super.key});
@@ -66,21 +65,6 @@ class _UpgradeToProScreenState extends State<UpgradeToProScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(
-              Icons.dns_rounded,
-              color: Colors.white70,
-              size: 20,
-            ),
-            tooltip: 'Server Connectivity Settings',
-            onPressed: () async {
-              final sub = context.read<SubscriptionProvider>();
-              await ServerConfigDialog.show(context);
-              if (mounted) {
-                sub.loadPlans();
-              }
-            },
-          ),
           TextButton(
             onPressed: () async {
               ScaffoldMessenger.of(context).showSnackBar(

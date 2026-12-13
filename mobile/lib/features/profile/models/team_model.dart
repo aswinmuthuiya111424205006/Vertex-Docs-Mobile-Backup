@@ -75,7 +75,8 @@ class TeamModel {
       description: json['description'] as String?,
       avatarUrl: json['avatarUrl'] as String?,
       ownerId: json['ownerId'] as String? ?? '',
-      myRole: json['myRole'] as String? ?? (json['role'] as String? ?? 'MEMBER'),
+      myRole:
+          json['myRole'] as String? ?? (json['role'] as String? ?? 'MEMBER'),
       memberCount: (json['memberCount'] as num?)?.toInt() ?? membersList.length,
       members: membersList,
       createdAt: json['createdAt'] != null

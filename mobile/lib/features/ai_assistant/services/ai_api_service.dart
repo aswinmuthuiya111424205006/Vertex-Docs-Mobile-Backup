@@ -26,10 +26,7 @@ class AiApiService {
     String inputType = 'text',
     String? language,
   }) async {
-    final body = <String, dynamic>{
-      'message': message,
-      'inputType': inputType,
-    };
+    final body = <String, dynamic>{'message': message, 'inputType': inputType};
     if (conversationId != null) body['conversationId'] = conversationId;
     if (documentContext != null) body['documentContext'] = documentContext;
     if (voiceDurationSeconds != null && voiceDurationSeconds > 0) {
@@ -61,18 +58,18 @@ class AiApiService {
     String? status,
   }) async {
     final queryParams = <String>[];
-    if (query != null && query.isNotEmpty) queryParams.add('query=${Uri.encodeComponent(query)}');
-    if (category != null && category.isNotEmpty) queryParams.add('category=${Uri.encodeComponent(category)}');
-    if (status != null && status.isNotEmpty) queryParams.add('status=${Uri.encodeComponent(status)}');
+    if (query != null && query.isNotEmpty)
+      queryParams.add('query=${Uri.encodeComponent(query)}');
+    if (category != null && category.isNotEmpty)
+      queryParams.add('category=${Uri.encodeComponent(category)}');
+    if (status != null && status.isNotEmpty)
+      queryParams.add('status=${Uri.encodeComponent(status)}');
 
     final endpoint = queryParams.isEmpty
         ? ApiEndpoints.assistantFeatures
         : '${ApiEndpoints.assistantFeatures}?${queryParams.join('&')}';
 
-    final response = await ApiClient.get(
-      endpoint,
-      requiresAuth: true,
-    );
+    final response = await ApiClient.get(endpoint, requiresAuth: true);
 
     return (response['data'] as List<dynamic>?) ?? [];
   }
@@ -123,10 +120,7 @@ class AiApiService {
 
   /// Permanently deletes a conversation
   static Future<void> deleteConversation(String id) async {
-    await ApiClient.delete(
-      ApiEndpoints.aiConversation(id),
-      requiresAuth: true,
-    );
+    await ApiClient.delete(ApiEndpoints.aiConversation(id), requiresAuth: true);
   }
 
   /// Posts a user message and returns the persisted user message and AI pending response

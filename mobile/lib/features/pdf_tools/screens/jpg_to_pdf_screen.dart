@@ -58,7 +58,7 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
     } catch (_) {
       final files = await FilePicker.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['jpg', 'jpeg', 'png'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
       );
       if (files.isNotEmpty) {
         setState(() {
@@ -88,12 +88,14 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
         _processingProgress = 0.7;
       });
 
+      final docProvider = context.read<DocumentProvider>();
       final result = await LocalPdfService.jpgToPdf(
         _images,
         orientation: _orientation,
         pageSize: _pageSize,
         margins: _margins,
         fit: _fit,
+        currentUsedBytes: docProvider.actualVaultUsageBytes,
       );
 
       setState(() {
@@ -102,9 +104,10 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
       });
 
       if (mounted) {
-        context.read<DocumentProvider>().addDocument(result.document);
+        await docProvider.addDocument(result.document);
         setState(() => _isProcessing = false);
 
+        if (!mounted) return;
         PdfSuccessResultSheet.show(
           context,
           document: result.document,
@@ -538,6 +541,10 @@ class _JpgToPdfScreenState extends State<JpgToPdfScreen> {
                       child: Text('Fit to Page'),
                     ),
                     DropdownMenuItem(value: 'cover', child: Text('Fill Page')),
+                    DropdownMenuItem(
+                      value: 'original',
+                      child: Text('Original Size'),
+                    ),
                   ],
                   onChanged: (v) => setState(() => _fit = v!),
                 ),

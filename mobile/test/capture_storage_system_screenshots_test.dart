@@ -40,7 +40,7 @@ void main() {
     }
 
     final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
-    final themeProvider = ThemeProvider(initialMode: ThemeMode.light);
+    final themeProvider = ThemeProvider();
 
     // Mock User
     final testUser = UserModel(

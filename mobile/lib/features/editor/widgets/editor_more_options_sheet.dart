@@ -24,6 +24,8 @@ class EditorMoreOptionsSheet extends StatelessWidget {
   final DateTime lastModified;
   final bool isPdfMode;
   final ValueChanged<EditorMoreAction> onAction;
+  final VoidCallback? onCloudSync;
+  final String? cloudSyncLabel;
 
   const EditorMoreOptionsSheet({
     super.key,
@@ -35,6 +37,8 @@ class EditorMoreOptionsSheet extends StatelessWidget {
     required this.lastModified,
     this.isPdfMode = false,
     required this.onAction,
+    this.onCloudSync,
+    this.cloudSyncLabel,
   });
 
   static Future<void> show(
@@ -47,6 +51,8 @@ class EditorMoreOptionsSheet extends StatelessWidget {
     required DateTime lastModified,
     bool isPdfMode = false,
     required ValueChanged<EditorMoreAction> onAction,
+    VoidCallback? onCloudSync,
+    String? cloudSyncLabel,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -61,6 +67,8 @@ class EditorMoreOptionsSheet extends StatelessWidget {
         lastModified: lastModified,
         isPdfMode: isPdfMode,
         onAction: onAction,
+        onCloudSync: onCloudSync,
+        cloudSyncLabel: cloudSyncLabel,
       ),
     );
   }
@@ -154,6 +162,60 @@ class EditorMoreOptionsSheet extends StatelessWidget {
                 subtitle: 'Create a duplicate version in your local vault',
                 action: EditorMoreAction.saveCopy,
               ),
+              if (onCloudSync != null)
+                InkWell(
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onCloudSync!();
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.cloud_sync_rounded,
+                          size: 20,
+                          color: JmEditorTheme.forestGreen,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Cloud Sync',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textColor(context),
+                                ),
+                              ),
+                              Text(
+                                cloudSyncLabel != null &&
+                                        cloudSyncLabel!.isNotEmpty
+                                    ? 'Status: $cloudSyncLabel'
+                                    : 'Sync document with Vertex Cloud Vault',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondaryColor(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: JmEditorTheme.borderStrong,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               _buildTile(
                 context,
                 icon: Icons.picture_as_pdf_rounded,

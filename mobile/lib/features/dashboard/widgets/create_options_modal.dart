@@ -28,12 +28,12 @@ class CreateOptionsModal extends StatelessWidget {
     final maxHeight = mediaQuery.size.height * 0.88;
 
     return Container(
-      constraints: BoxConstraints(
-        maxHeight: maxHeight,
-      ),
+      constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: BoxDecoration(
         color: AppColors.surfaceCardColor(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.bottomSheet)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.bottomSheet),
+        ),
       ),
       child: SafeArea(
         top: false,

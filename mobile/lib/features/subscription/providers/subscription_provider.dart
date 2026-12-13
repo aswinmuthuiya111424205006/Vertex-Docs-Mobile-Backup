@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/subscription_info_model.dart';
 import '../models/subscription_plan_model.dart';
 import '../models/subscription_transaction_model.dart';
@@ -57,10 +58,8 @@ class SubscriptionProvider extends ChangeNotifier {
         // Default select the popular Yearly plan or Monthly
         _selectedPlan = _plans.firstWhere(
           (p) => p.popular,
-          orElse: () => _plans.firstWhere(
-            (p) => !p.isFree,
-            orElse: () => _plans.first,
-          ),
+          orElse: () =>
+              _plans.firstWhere((p) => !p.isFree, orElse: () => _plans.first),
         );
       }
       notifyListeners();
@@ -106,7 +105,9 @@ class SubscriptionProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await SubscriptionApiService.createCheckout(planId: planId);
+      final response = await SubscriptionApiService.createCheckout(
+        planId: planId,
+      );
       return response;
     } catch (e) {
       _errorMessage = e.toString();
@@ -152,8 +153,9 @@ class SubscriptionProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final updated =
-          await SubscriptionApiService.cancelSubscription(reason: reason);
+      final updated = await SubscriptionApiService.cancelSubscription(
+        reason: reason,
+      );
       _subscriptionInfo = updated;
       return true;
     } catch (e) {

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
 
@@ -74,19 +75,22 @@ class AdminDashboardStats {
       activeUsers: (kpis['activeUsers'] as num?)?.toInt() ?? 0,
       suspendedUsers: (kpis['suspendedUsers'] as num?)?.toInt() ?? 0,
       newRegistrations: (kpis['newRegistrations'] as num?)?.toInt() ?? 0,
-      freeUsers: (kpis['freeSubscriptions'] as num?)?.toInt() ??
+      freeUsers:
+          (kpis['freeSubscriptions'] as num?)?.toInt() ??
           (plan['free'] as num?)?.toInt() ??
           0,
       premiumUsers: premium,
       proUsers: pro,
       enterpriseUsers: (plan['enterprise'] as num?)?.toInt() ?? 0,
-      verifiedRevenuePaise: (kpis['verifiedRevenuePaise'] as num?)?.toInt() ?? 0,
+      verifiedRevenuePaise:
+          (kpis['verifiedRevenuePaise'] as num?)?.toInt() ?? 0,
       successfulPayments: (kpis['successfulPayments'] as num?)?.toInt() ?? 0,
       failedPayments: (kpis['failedPayments'] as num?)?.toInt() ?? 0,
       totalDocuments: (kpis['totalDocuments'] as num?)?.toInt() ?? 0,
       totalStorageBytes:
           int.tryParse((kpis['totalStorageBytes'] ?? '0').toString()) ?? 0,
-      completedDocumentOps: (kpis['completedDocumentOps'] as num?)?.toInt() ?? 0,
+      completedDocumentOps:
+          (kpis['completedDocumentOps'] as num?)?.toInt() ?? 0,
       failedDocumentOps: (kpis['failedDocumentOps'] as num?)?.toInt() ?? 0,
       aiRequests: (kpis['aiRequests'] as num?)?.toInt() ?? 0,
       databaseStatus: sys['databaseStatus']?.toString() ?? 'UNKNOWN',
@@ -145,7 +149,8 @@ class AdminUserItem {
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,
       useCustomPermissions: json['useCustomPermissions'] == true,
-      customPermissions: (json['customPermissions'] as List<dynamic>?)
+      customPermissions:
+          (json['customPermissions'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],
@@ -279,7 +284,11 @@ class AdminApiService {
         .toList();
   }
 
-  Future<void> updateUserStatus(String userId, bool isActive, {String? reason}) async {
+  Future<void> updateUserStatus(
+    String userId,
+    bool isActive, {
+    String? reason,
+  }) async {
     await ApiClient.patch(
       ApiEndpoints.adminUserStatus(userId),
       body: {'isActive': isActive, 'reason': ?reason},
@@ -362,10 +371,16 @@ class AdminApiService {
       _getDataMap(ApiEndpoints.adminSystemHealth);
 
   Future<List<AdminAuditLogItem>> getAuditLogs({int limit = 50}) async {
-    final data = await _getDataMap('${ApiEndpoints.adminAuditLogs}?limit=$limit');
+    final data = await _getDataMap(
+      '${ApiEndpoints.adminAuditLogs}?limit=$limit',
+    );
     final items = data['items'] as List<dynamic>? ?? [];
     return items
-        .map((item) => AdminAuditLogItem.fromJson(Map<String, dynamic>.from(item as Map)))
+        .map(
+          (item) => AdminAuditLogItem.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
         .toList();
   }
 
@@ -439,7 +454,10 @@ class AdminApiService {
     );
   }
 
-  Future<void> updateOwnPassword(String currentPassword, String newPassword) async {
+  Future<void> updateOwnPassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
     await ApiClient.patch(
       ApiEndpoints.adminSettingsPassword,
       body: {'currentPassword': currentPassword, 'newPassword': newPassword},

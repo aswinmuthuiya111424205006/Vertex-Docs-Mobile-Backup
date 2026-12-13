@@ -22,6 +22,7 @@ class _SplashScreenState extends State<SplashScreen>
   late AnimationController _animController;
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -53,18 +54,10 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkAuthAndNavigate() async {
-    final startTime = DateTime.now();
+    if (_hasNavigated) return;
     final isAuthenticated = await context.read<AuthProvider>().initializeAuth();
 
-    // Natural frame timing without artificial delays
-    final elapsed = DateTime.now().difference(startTime);
-    if (elapsed.inMilliseconds < 350) {
-      await Future.delayed(
-        Duration(milliseconds: 350 - elapsed.inMilliseconds),
-      );
-    }
-
-    if (!mounted) return;
+    if (!mounted || _hasNavigated) return;
 
     if (isAuthenticated) {
       final biometricEnabled = await BiometricService.isBiometricLockEnabled();
@@ -72,29 +65,31 @@ class _SplashScreenState extends State<SplashScreen>
         final authed = await BiometricService.authenticate(
           reason: 'Authenticate with biometrics to unlock Vertex Docs Vault',
         );
-        if (!authed && mounted) {
+        if (!authed && mounted && !_hasNavigated) {
+          _hasNavigated = true;
           Navigator.of(context).pushReplacementNamed('/login');
           return;
         }
       }
 
-      if (!mounted) return;
+      if (!mounted || _hasNavigated) return;
       final user = context.read<AuthProvider>().currentUser;
       if (user != null) {
         final docProvider = context.read<DocumentProvider>();
-        docProvider.setUserId(user.id);
         docProvider.updateSubscriptionStatus(
           user.hasCloudAccess,
           user.storagePlan,
         );
-        unawaited(docProvider.loadDocuments(user.id));
+        unawaited(docProvider.setUserId(user.id));
       }
       final targetRoute = (user != null && user.isAdmin)
           ? '/admin'
           : '/dashboard';
+      _hasNavigated = true;
       Navigator.of(context).pushReplacementNamed(targetRoute);
       ExternalPdfIntentService.instance.markNavigationReady();
     } else {
+      _hasNavigated = true;
       Navigator.of(context).pushReplacementNamed('/login');
       ExternalPdfIntentService.instance.markNavigationReady();
     }
@@ -103,7 +98,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: AppColors.background,
       body: Stack(
         children: [
           // Ambient Gradient Accents
@@ -117,7 +112,7 @@ class _SplashScreenState extends State<SplashScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.darkPrimary.withValues(alpha: 0.25),
+                    AppColors.primary.withValues(alpha: 0.12),
                     Colors.transparent,
                   ],
                 ),
@@ -134,7 +129,7 @@ class _SplashScreenState extends State<SplashScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.darkSecondary.withValues(alpha: 0.25),
+                    AppColors.emeraldGreen.withValues(alpha: 0.12),
                     Colors.transparent,
                   ],
                 ),
@@ -159,7 +154,7 @@ class _SplashScreenState extends State<SplashScreen>
                         child: const VertexLogo(
                           size: 96,
                           showText: true,
-                          isDark: true,
+                          isDark: false,
                         ),
                       ),
                     ),
@@ -177,14 +172,14 @@ class _SplashScreenState extends State<SplashScreen>
                             width: 140,
                             height: 3.5,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.1),
+                              color: AppColors.border,
                               borderRadius: BorderRadius.circular(2),
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(2),
                               child: const LinearProgressIndicator(
                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                  AppColors.darkPrimary,
+                                  AppColors.primary,
                                 ),
                                 backgroundColor: Colors.transparent,
                               ),
@@ -198,7 +193,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 width: 7,
                                 height: 7,
                                 decoration: const BoxDecoration(
-                                  color: AppColors.darkPrimary,
+                                  color: AppColors.primary,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -206,7 +201,7 @@ class _SplashScreenState extends State<SplashScreen>
                               const Text(
                                 'Enterprise PDF Platform v1.0',
                                 style: TextStyle(
-                                  color: AppColors.darkTextSecondary,
+                                  color: AppColors.textSecondary,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   letterSpacing: 0.3,

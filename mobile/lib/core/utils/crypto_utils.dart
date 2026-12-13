@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:crypto/crypto.dart';
 
 /// Cryptographic utilities for document integrity, SHA-256 checksums,
@@ -24,7 +25,10 @@ class CryptoUtils {
   }
 
   /// Verifies whether a given file matches an expected SHA-256 checksum.
-  static Future<bool> verifyFileChecksum(File file, String expectedChecksum) async {
+  static Future<bool> verifyFileChecksum(
+    File file,
+    String expectedChecksum,
+  ) async {
     final computed = await calculateFileSha256(file);
     return computed.toLowerCase() == expectedChecksum.toLowerCase().trim();
   }

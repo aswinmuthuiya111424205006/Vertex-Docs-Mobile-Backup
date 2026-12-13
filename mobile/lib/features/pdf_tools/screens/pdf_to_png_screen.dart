@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/storage/local_storage_service.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
 import '../../preview/screens/png_gallery_viewer_screen.dart';
@@ -145,6 +146,7 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
     });
 
     try {
+      final docProvider = context.read<DocumentProvider>();
       final res = await ExtractionFormatEngine.pdfToPng(
         file: _selectedFile!,
         dpi: _selectedDpi,
@@ -153,6 +155,7 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
             : null,
         asZip: _asZip,
         outputTitle: _outputTitleController.text.trim(),
+        currentUsedBytes: docProvider.actualVaultUsageBytes,
         onProgress: (prog, step) {
           if (mounted) {
             setState(() {
@@ -197,19 +200,31 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
           ? _outputTitleController.text.trim()
           : (_fileName?.replaceAll('.pdf', '') ?? 'Rendered_Pages');
 
+      final now = DateTime.now();
+      final userId = docProvider.currentUserId;
+
       for (final info in result.imageInfos) {
         if (!_registeredFilePaths.contains(info.file.path)) {
           final fileName = info.file.path.split(RegExp(r'[\\/]')).last;
+          final checksum =
+              info.checksumSha256 ??
+              await LocalStorageService.calculateSha256(info.file);
           final doc = DocumentModel(
             id: 'vault-png-${info.file.path.hashCode.abs()}',
             title: '$baseTitle - Page ${info.pageNumber}',
             fileName: fileName,
+            originalFileName: fileName,
+            storedFileName: fileName,
+            fileExtension: 'png',
             mimeType: 'image/png',
             fileSizeBytes: info.sizeBytes,
+            checksumSha256: checksum,
             storagePath: info.file.path,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
+            createdAt: now,
+            updatedAt: now,
+            importedAt: now,
             syncStatus: SyncStatus.localOnly,
+            userId: userId,
           );
           await docProvider.addDocument(doc);
           _registeredFilePaths.add(info.file.path);
@@ -221,16 +236,25 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
           !_registeredFilePaths.contains(result.zipFile!.path)) {
         final zipFile = result.zipFile!;
         final zipName = zipFile.path.split(RegExp(r'[\\/]')).last;
+        final zipChecksum =
+            result.zipChecksumSha256 ??
+            await LocalStorageService.calculateSha256(zipFile);
         final zipDoc = DocumentModel(
           id: 'vault-zip-${zipFile.path.hashCode.abs()}',
           title: '$baseTitle (ZIP Archive)',
           fileName: zipName,
+          originalFileName: zipName,
+          storedFileName: zipName,
+          fileExtension: 'zip',
           mimeType: 'application/zip',
           fileSizeBytes: zipFile.lengthSync(),
+          checksumSha256: zipChecksum,
           storagePath: zipFile.path,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
+          createdAt: now,
+          updatedAt: now,
+          importedAt: now,
           syncStatus: SyncStatus.localOnly,
+          userId: userId,
         );
         await docProvider.addDocument(zipDoc);
         _registeredFilePaths.add(zipFile.path);

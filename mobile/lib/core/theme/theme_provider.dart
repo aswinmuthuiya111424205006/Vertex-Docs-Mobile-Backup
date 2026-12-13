@@ -2,85 +2,30 @@ import 'package:flutter/material.dart';
 
 import '../storage/preference_storage.dart';
 
-/// Centralized Theme Provider for Vertex Docs Mobile.
+/// Permanent Light-Mode Theme Provider for JM Vertex Docs Mobile.
 ///
-/// Single source of truth for application theme mode:
-/// - Light ([ThemeMode.light])
-/// - Dark ([ThemeMode.dark])
-/// - System ([ThemeMode.system])
-///
-/// Automatically persists user selection to [PreferenceStorage]
-/// and notifies listening widgets across the entire app.
+/// Dark Mode and System Theme switching have been permanently removed so all
+/// screens, dialogs, sheets, viewers, and editors render consistently with
+/// the Light Material 3 theme. Any legacy saved preference is automatically
+/// migrated to Light Mode on initialization.
 class ThemeProvider with ChangeNotifier {
-  ThemeMode _themeMode = ThemeMode.system;
   bool _isInitialized = false;
 
-  ThemeMode get themeMode => _themeMode;
+  ThemeMode get themeMode => ThemeMode.light;
   bool get isInitialized => _isInitialized;
+  String get themeModeName => 'light';
 
-  ThemeProvider({ThemeMode? initialMode}) {
-    if (initialMode != null) {
-      _themeMode = initialMode;
-      _isInitialized = true;
-    } else {
-      _loadThemeMode();
-    }
+  ThemeProvider() {
+    _migrateLegacyPreference();
   }
 
-  /// Loads saved theme mode from [PreferenceStorage] asynchronously.
-  Future<void> _loadThemeMode() async {
+  Future<void> _migrateLegacyPreference() async {
     try {
-      _themeMode = await PreferenceStorage.getThemeMode();
-    } catch (_) {
-      _themeMode = ThemeMode.system;
-    }
+      await PreferenceStorage.enforceLightModeMigration();
+    } catch (_) {}
     _isInitialized = true;
     notifyListeners();
   }
 
-  /// Sets the application theme mode, notifies listeners immediately,
-  /// and persists the setting across app restarts.
-  Future<void> setThemeMode(ThemeMode mode) async {
-    if (_themeMode == mode) return;
-    _themeMode = mode;
-    notifyListeners();
-    try {
-      await PreferenceStorage.setThemeMode(mode);
-    } catch (_) {}
-  }
-
-  /// String representation compatible with API preferences: 'system', 'light', 'dark'.
-  String get themeModeName {
-    switch (_themeMode) {
-      case ThemeMode.light:
-        return 'light';
-      case ThemeMode.dark:
-        return 'dark';
-      case ThemeMode.system:
-        return 'system';
-    }
-  }
-
-  /// Convenience method to set theme mode using a string identifier.
-  Future<void> setThemeModeByName(String name) async {
-    switch (name.toLowerCase()) {
-      case 'light':
-        await setThemeMode(ThemeMode.light);
-        break;
-      case 'dark':
-        await setThemeMode(ThemeMode.dark);
-        break;
-      case 'system':
-      default:
-        await setThemeMode(ThemeMode.system);
-        break;
-    }
-  }
-
-  /// Determines whether the active interface is dark, accounting for system mode.
-  bool isDarkMode(BuildContext context) {
-    if (_themeMode == ThemeMode.dark) return true;
-    if (_themeMode == ThemeMode.light) return false;
-    return MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-  }
+  bool isDarkMode(BuildContext context) => false;
 }

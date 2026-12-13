@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
+
 import '../../models/pdf_translation_model.dart';
 import 'translation_model_manager.dart';
 import 'translation_provider.dart';
@@ -14,7 +15,7 @@ class OfflineTranslationProvider implements PdfTranslationProvider {
   final TranslationModelManager modelManager;
 
   OfflineTranslationProvider({TranslationModelManager? modelManager})
-      : modelManager = modelManager ?? TranslationModelManager();
+    : modelManager = modelManager ?? TranslationModelManager();
 
   @visibleForTesting
   static OnDeviceTranslatorRunner? translatorRunnerOverride;
@@ -29,7 +30,10 @@ class OfflineTranslationProvider implements PdfTranslationProvider {
   Future<bool> isAvailable() async => true;
 
   @override
-  bool supportsLanguagePair(SupportedLanguage source, SupportedLanguage target) {
+  bool supportsLanguagePair(
+    SupportedLanguage source,
+    SupportedLanguage target,
+  ) {
     return source.offlineSupported &&
         target.offlineSupported &&
         source.mlKitLanguage != null &&
@@ -65,7 +69,10 @@ class OfflineTranslationProvider implements PdfTranslationProvider {
           );
         }
         onStatus?.call('Downloading ${lang.name} offline model...');
-        final ok = await modelManager.downloadModel(lang, isWifiRequired: false);
+        final ok = await modelManager.downloadModel(
+          lang,
+          isWifiRequired: false,
+        );
         if (!ok) {
           throw MissingOfflineModelException(
             lang,
@@ -98,19 +105,26 @@ class OfflineTranslationProvider implements PdfTranslationProvider {
   }) async {
     final startTime = DateTime.now();
 
-    await ensureModelsReady(sourceLanguage, targetLanguage, downloadIfMissing: false);
+    await ensureModelsReady(
+      sourceLanguage,
+      targetLanguage,
+      downloadIfMissing: false,
+    );
 
     final srcMl = sourceLanguage.mlKitLanguage!;
     final tgtMl = targetLanguage.mlKitLanguage!;
 
-    final textToTranslate = (mode == TranslationMode.selectedText &&
+    final textToTranslate =
+        (mode == TranslationMode.selectedText &&
             selectedText != null &&
             selectedText.trim().isNotEmpty)
         ? selectedText.trim()
         : extractedText.trim();
 
     if (textToTranslate.isEmpty) {
-      throw const ProviderTranslationException('No text provided for offline translation.');
+      throw const ProviderTranslationException(
+        'No text provided for offline translation.',
+      );
     }
 
     // Preserve page markers and paragraph structure while chunking safely
@@ -138,9 +152,15 @@ class OfflineTranslationProvider implements PdfTranslationProvider {
         final para = paragraphs[i].trim();
         if (para.isEmpty) continue;
 
-        final pageHeaderMatch = RegExp(r'^(<!--\s*Page\s+\d+\s*-->|---\s*Page\s+\d+\s*---)\s*').firstMatch(para);
-        final pageHeader = pageHeaderMatch != null ? pageHeaderMatch.group(0)!.trim() : '';
-        final body = pageHeaderMatch != null ? para.substring(pageHeaderMatch.end).trim() : para;
+        final pageHeaderMatch = RegExp(
+          r'^(<!--\s*Page\s+\d+\s*-->|---\s*Page\s+\d+\s*---)\s*',
+        ).firstMatch(para);
+        final pageHeader = pageHeaderMatch != null
+            ? pageHeaderMatch.group(0)!.trim()
+            : '';
+        final body = pageHeaderMatch != null
+            ? para.substring(pageHeaderMatch.end).trim()
+            : para;
 
         if (body.isEmpty) {
           translatedParagraphs.add(pageHeader);
@@ -154,13 +174,17 @@ class OfflineTranslationProvider implements PdfTranslationProvider {
           );
         }
 
-        final combined = pageHeader.isNotEmpty ? '$pageHeader\n$translatedBody' : translatedBody;
+        final combined = pageHeader.isNotEmpty
+            ? '$pageHeader\n$translatedBody'
+            : translatedBody;
         translatedParagraphs.add(combined);
         sideBySide.add(
           SideBySideEntry(
             original: para,
             translated: combined,
-            pageNumber: pageReferences.isNotEmpty ? pageReferences[i % pageReferences.length] : 1,
+            pageNumber: pageReferences.isNotEmpty
+                ? pageReferences[i % pageReferences.length]
+                : 1,
           ),
         );
       }
@@ -170,7 +194,9 @@ class OfflineTranslationProvider implements PdfTranslationProvider {
 
     final translatedText = translatedParagraphs.join('\n\n').trim();
     if (translatedText.isEmpty) {
-      throw const ProviderTranslationException('Offline translation produced empty text.');
+      throw const ProviderTranslationException(
+        'Offline translation produced empty text.',
+      );
     }
 
     final durationMs = DateTime.now().difference(startTime).inMilliseconds;

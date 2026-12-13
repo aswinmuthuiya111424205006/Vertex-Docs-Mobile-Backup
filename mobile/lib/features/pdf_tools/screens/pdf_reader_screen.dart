@@ -23,7 +23,8 @@ class PdfReaderScreen extends StatefulWidget {
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
 }
 
-class _PdfReaderScreenState extends State<PdfReaderScreen> {
+class _PdfReaderScreenState extends State<PdfReaderScreen>
+    with SingleTickerProviderStateMixin {
   File? _selectedFile;
   String? _fileName;
   int _fileSize = 0;
@@ -32,9 +33,19 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   String _sourceLabel = 'Phone Storage';
 
   // Reading settings
+  static const double _minZoomScale = 0.8;
+  static const double _maxZoomScale = 2.5;
   bool _isContinuousMode = true;
-  bool _isDarkMode = false;
   double _zoomLevel = 1.0; // 0.8x to 2.5x
+  final TransformationController _transformController =
+      TransformationController();
+  final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(1.0);
+  final Set<int> _activePointers = <int>{};
+  int _pointerCount = 0;
+  Offset? _doubleTapLocalPos;
+  late final AnimationController _zoomAnimController;
+  Animation<Matrix4>? _zoomAnimation;
+  final GlobalKey _readerViewportKey = GlobalKey();
 
   // Search state
   bool _isSearching = false;
@@ -56,6 +67,18 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   void initState() {
     super.initState();
+    _zoomAnimController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 220),
+        )..addListener(() {
+          final anim = _zoomAnimation;
+          if (anim != null) {
+            _transformController.value = anim.value;
+            _syncZoomFromController();
+          }
+        });
+    _transformController.addListener(_onTransformChanged);
     _loadRecents();
     if (widget.initialFile != null) {
       _loadFile(
@@ -67,9 +90,147 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   @override
+  void deactivate() {
+    _activePointers.clear();
+    _pointerCount = 0;
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
+    _transformController.removeListener(_onTransformChanged);
+    _zoomAnimController.dispose();
+    _zoomNotifier.dispose();
+    _transformController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onTransformChanged() {
+    final scale = _transformController.value.getMaxScaleOnAxis().clamp(
+      _minZoomScale,
+      _maxZoomScale,
+    );
+    if ((scale - _zoomNotifier.value).abs() > 0.005) {
+      _zoomNotifier.value = scale;
+    }
+  }
+
+  void _syncZoomFromController({bool rebuildCanvas = false}) {
+    final scale = _transformController.value.getMaxScaleOnAxis().clamp(
+      _minZoomScale,
+      _maxZoomScale,
+    );
+    _zoomLevel = scale;
+    _zoomNotifier.value = scale;
+    if (rebuildCanvas && mounted) {
+      setState(() {});
+    }
+  }
+
+  Size _getReaderViewportSize() {
+    final box =
+        _readerViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) {
+      return box.size;
+    }
+    return MediaQuery.of(context).size;
+  }
+
+  Matrix4 _buildFocalZoomMatrix(
+    double targetScale,
+    Offset focalPoint,
+    Size viewportSize,
+  ) {
+    final clampedScale = targetScale.clamp(_minZoomScale, _maxZoomScale);
+    if ((clampedScale - 1.0).abs() <= 0.005) {
+      return Matrix4.identity();
+    }
+    if (clampedScale < 1.0) {
+      final double dx = (viewportSize.width * (1.0 - clampedScale)) / 2.0;
+      final double dy = (viewportSize.height * (1.0 - clampedScale)) / 2.0;
+      return Matrix4.identity()
+        ..translateByDouble(dx, dy, 0.0, 1.0)
+        ..scaleByDouble(clampedScale, clampedScale, 1.0, 1.0);
+    }
+    final double maxTx = viewportSize.width * (clampedScale - 1.0);
+    final double maxTy = viewportSize.height * (clampedScale - 1.0);
+    final double tx = (-focalPoint.dx * (clampedScale - 1.0)).clamp(
+      -maxTx,
+      0.0,
+    );
+    final double ty = (-focalPoint.dy * (clampedScale - 1.0)).clamp(
+      -maxTy,
+      0.0,
+    );
+    return Matrix4.identity()
+      ..translateByDouble(tx, ty, 0.0, 1.0)
+      ..scaleByDouble(clampedScale, clampedScale, 1.0, 1.0);
+  }
+
+  void _setZoomLevelImmediate(double targetScale) {
+    _zoomAnimController.stop();
+    final clamped = targetScale.clamp(_minZoomScale, _maxZoomScale);
+    final viewportSize = _getReaderViewportSize();
+    final center = Offset(viewportSize.width / 2, viewportSize.height / 2);
+    setState(() {
+      _zoomLevel = clamped;
+      _zoomNotifier.value = clamped;
+      _transformController.value = _buildFocalZoomMatrix(
+        clamped,
+        center,
+        viewportSize,
+      );
+    });
+  }
+
+  void _handleDoubleTapZoom() {
+    final currentScale = _transformController.value.getMaxScaleOnAxis();
+    if (currentScale > 1.05) {
+      _zoomAnimController.stop();
+      _zoomAnimation =
+          Matrix4Tween(
+            begin: _transformController.value.clone(),
+            end: Matrix4.identity(),
+          ).animate(
+            CurvedAnimation(
+              parent: _zoomAnimController,
+              curve: Curves.easeOutCubic,
+            ),
+          );
+      _zoomLevel = 1.0;
+      _zoomNotifier.value = 1.0;
+      _zoomAnimController.forward(from: 0.0).whenComplete(() {
+        if (mounted) _syncZoomFromController(rebuildCanvas: true);
+      });
+      return;
+    }
+    const double targetScale = 2.0;
+    final viewportSize = _getReaderViewportSize();
+    final focal =
+        _doubleTapLocalPos ??
+        Offset(viewportSize.width / 2, viewportSize.height / 2);
+    final targetMatrix = _buildFocalZoomMatrix(
+      targetScale,
+      focal,
+      viewportSize,
+    );
+    _zoomAnimController.stop();
+    _zoomAnimation =
+        Matrix4Tween(
+          begin: _transformController.value.clone(),
+          end: targetMatrix,
+        ).animate(
+          CurvedAnimation(
+            parent: _zoomAnimController,
+            curve: Curves.easeOutCubic,
+          ),
+        );
+    _zoomLevel = targetScale;
+    _zoomNotifier.value = targetScale;
+    _zoomAnimController.forward(from: 0.0).whenComplete(() {
+      if (mounted) _syncZoomFromController(rebuildCanvas: true);
+    });
   }
 
   Future<void> _loadRecents() async {
@@ -442,14 +603,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _isDarkMode
-          ? const Color(0xFF121212)
-          : AppColors.surface,
+      backgroundColor: AppColors.surface,
       appBar: ToolAppBar(
         title: 'PDF Reader',
         subtitle: _selectedFile != null
             ? 'Page $_currentPage of $_pageCount'
-            : 'Smooth viewing, text search & night mode',
+            : 'Smooth viewing, search & outline navigation',
         actions: [
           IconButton(
             icon: const Icon(Icons.folder_open_rounded),
@@ -486,7 +645,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         DocumentPickerHeroCard(
           icon: Icons.chrome_reader_mode_rounded,
           title: 'Open PDF Document',
-          subtitle: 'Experience smooth page scrolling, continuous viewing, full-text search, outline navigation, and dark reading mode.',
+          subtitle: 'Experience smooth page scrolling, continuous viewing, full-text search, and outline navigation.',
           onSelectPressed: _chooseFileSource,
         ),
         if (_recents.isNotEmpty) ...[
@@ -535,7 +694,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   Widget _buildReaderToolbar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      color: _isDarkMode ? const Color(0xFF1E1E1E) : Colors.white,
+      color: Colors.white,
       child: Row(
         children: [
           IconButton(
@@ -568,43 +727,39 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 setState(() => _isContinuousMode = !_isContinuousMode),
           ),
           IconButton(
-            icon: Icon(
-              _isDarkMode ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-              color: _isDarkMode ? Colors.amber : Colors.grey.shade700,
-            ),
-            tooltip: _isDarkMode ? 'Night Mode Active' : 'Switch to Dark Mode',
-            onPressed: () => setState(() => _isDarkMode = !_isDarkMode),
-          ),
-          IconButton(
             icon: const Icon(Icons.text_fields_rounded),
             tooltip: 'View & Copy Text',
             onPressed: _showPageTextModal,
           ),
           const Spacer(),
           // Zoom level badge / actions
-          IconButton(
-            icon: const Icon(Icons.zoom_out_rounded, size: 20),
-            onPressed: _zoomLevel > 0.8
-                ? () => setState(
-                    () => _zoomLevel = (_zoomLevel - 0.2).clamp(0.8, 2.5),
-                  )
-                : null,
-          ),
-          Text(
-            '${(_zoomLevel * 100).toInt()}%',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: _isDarkMode ? Colors.white70 : Colors.black87,
+          ValueListenableBuilder<double>(
+            valueListenable: _zoomNotifier,
+            builder: (_, zoom, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.zoom_out_rounded, size: 20),
+                  onPressed: zoom > _minZoomScale
+                      ? () => _setZoomLevelImmediate(zoom - 0.2)
+                      : null,
+                ),
+                Text(
+                  '${(zoom * 100).toInt()}%',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.zoom_in_rounded, size: 20),
+                  onPressed: zoom < _maxZoomScale
+                      ? () => _setZoomLevelImmediate(zoom + 0.2)
+                      : null,
+                ),
+              ],
             ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.zoom_in_rounded, size: 20),
-            onPressed: _zoomLevel < 2.5
-                ? () => setState(
-                    () => _zoomLevel = (_zoomLevel + 0.2).clamp(0.8, 2.5),
-                  )
-                : null,
           ),
         ],
       ),
@@ -614,21 +769,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   Widget _buildSearchBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: _isDarkMode ? const Color(0xFF2A2A2A) : Colors.grey.shade100,
+      color: Colors.grey.shade100,
       child: Row(
         children: [
           Expanded(
             child: TextField(
               controller: _searchController,
               autofocus: true,
-              style: TextStyle(
-                color: _isDarkMode ? Colors.white : Colors.black,
-              ),
+              style: const TextStyle(color: Colors.black),
               decoration: InputDecoration(
                 hintText: 'Search words in PDF...',
-                hintStyle: TextStyle(
-                  color: _isDarkMode ? Colors.white54 : Colors.grey.shade500,
-                ),
+                hintStyle: TextStyle(color: Colors.grey.shade500),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -651,10 +802,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           else if (_searchResults.isNotEmpty) ...[
             Text(
               '${_activeSearchIndex + 1}/${_searchResults.length}',
-              style: TextStyle(
-                fontSize: 12,
-                color: _isDarkMode ? Colors.white70 : Colors.grey.shade700,
-              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
             ),
             IconButton(
               icon: const Icon(Icons.arrow_upward_rounded, size: 18),
@@ -675,208 +823,259 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   Widget _buildReaderCanvas() {
-    return Container(
-      color: _isDarkMode ? const Color(0xFF181818) : const Color(0xFFF3F4F6),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const pageAspect = 595.0 / 842.0;
-          final baseW = constraints.maxWidth - 32;
-          final baseH = baseW / pageAspect;
+    final bool isMultiTouch = _pointerCount >= 2;
+    final bool isZoomed = _zoomLevel > 1.02;
+    final bool enableViewerPan = isMultiTouch || isZoomed;
+    final bool enableScrollPhysics = !isMultiTouch && !isZoomed;
 
-          final canvasW = baseW * _zoomLevel;
-          final canvasH = baseH * _zoomLevel;
+    return Listener(
+      onPointerDown: (event) {
+        final int prevCount = _activePointers.length;
+        _activePointers.add(event.pointer);
+        final int nextCount = _activePointers.length;
+        if ((prevCount < 2) != (nextCount < 2)) {
+          setState(() => _pointerCount = nextCount);
+        } else {
+          _pointerCount = nextCount;
+        }
+      },
+      onPointerUp: (event) {
+        final int prevCount = _activePointers.length;
+        _activePointers.remove(event.pointer);
+        final int nextCount = _activePointers.length;
+        if ((prevCount < 2) != (nextCount < 2)) {
+          setState(() => _pointerCount = nextCount);
+        } else {
+          _pointerCount = nextCount;
+        }
+      },
+      onPointerCancel: (event) {
+        final int prevCount = _activePointers.length;
+        _activePointers.remove(event.pointer);
+        final int nextCount = _activePointers.length;
+        if ((prevCount < 2) != (nextCount < 2)) {
+          setState(() => _pointerCount = nextCount);
+        } else {
+          _pointerCount = nextCount;
+        }
+      },
+      child: Container(
+        key: _readerViewportKey,
+        color: const Color(0xFFF3F4F6),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const pageAspect = 595.0 / 842.0;
+            final canvasW = constraints.maxWidth - 32;
+            final canvasH = canvasW / pageAspect;
 
-          if (_isContinuousMode) {
-            return ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              itemCount: _pageCount,
-              itemBuilder: (context, index) {
-                final pageNum = index + 1;
-                return Center(
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    width: canvasW,
-                    height: canvasH,
-                    decoration: BoxDecoration(
-                      color: _isDarkMode
-                          ? const Color(0xFF262626)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                      border: Border.all(
-                        color: _currentPage == pageNum
-                            ? AppColors.primary
-                            : AppColors.border,
-                        width: _currentPage == pageNum ? 2 : 1,
-                      ),
-                    ),
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          top: 12,
-                          right: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'Page $pageNum',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: _isDarkMode
-                                    ? Colors.white70
-                                    : Colors.black54,
+            final Widget innerContent = _isContinuousMode
+                ? ListView.builder(
+                    physics: enableScrollPhysics
+                        ? const BouncingScrollPhysics()
+                        : const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    itemCount: _pageCount,
+                    itemBuilder: (context, index) {
+                      final pageNum = index + 1;
+                      return Center(
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          width: canvasW,
+                          height: canvasH,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.1),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
                               ),
+                            ],
+                            border: Border.all(
+                              color: _currentPage == pageNum
+                                  ? AppColors.primary
+                                  : AppColors.border,
+                              width: _currentPage == pageNum ? 2 : 1,
                             ),
                           ),
-                        ),
-                        // Reader text representation
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.menu_book_rounded,
-                                  size: 40,
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.4,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  _fileName ?? 'PDF Document',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                    color: _isDarkMode
-                                        ? Colors.white
-                                        : Colors.black87,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Tap View & Copy Text on top bar for selectable full-text inspection.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: _isDarkMode
-                                        ? Colors.white54
-                                        : Colors.grey.shade600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            );
-          } else {
-            // Single page view with swipe gesture
-            return GestureDetector(
-              onHorizontalDragEnd: (details) {
-                if (details.primaryVelocity != null) {
-                  if (details.primaryVelocity! < -200 &&
-                      _currentPage < _pageCount) {
-                    _onPageChanged(_currentPage + 1);
-                  } else if (details.primaryVelocity! > 200 &&
-                      _currentPage > 1) {
-                    _onPageChanged(_currentPage - 1);
-                  }
-                }
-              },
-              child: Center(
-                child: Container(
-                  width: canvasW,
-                  height: canvasH,
-                  decoration: BoxDecoration(
-                    color: _isDarkMode ? const Color(0xFF262626) : Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                    border: Border.all(color: AppColors.primary, width: 2),
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: 12,
-                        right: 12,
-                        child: Text(
-                          'Page $_currentPage / $_pageCount',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: _isDarkMode
-                                ? Colors.white70
-                                : Colors.black54,
-                          ),
-                        ),
-                      ),
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          child: Stack(
                             children: [
-                              Icon(
-                                Icons.auto_stories_rounded,
-                                size: 48,
-                                color: AppColors.primary.withValues(alpha: 0.5),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                _fileName ?? 'Document',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                  color: _isDarkMode
-                                      ? Colors.white
-                                      : Colors.black87,
+                              Positioned(
+                                top: 12,
+                                right: 12,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.05),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    'Page $pageNum',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.black54,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Swipe left/right or use navigation bar below to turn pages.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: _isDarkMode
-                                      ? Colors.white54
-                                      : Colors.grey.shade600,
+                              // Reader text representation
+                              Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.menu_book_rounded,
+                                        size: 40,
+                                        color: AppColors.primary.withValues(
+                                          alpha: 0.4,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        _fileName ?? 'PDF Document',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: Colors.black87,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Tap View & Copy Text on top bar for selectable full-text inspection.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey.shade600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
+                      );
+                    },
+                  )
+                : GestureDetector(
+                    onHorizontalDragEnd: isZoomed
+                        ? null
+                        : (details) {
+                            if (details.primaryVelocity != null) {
+                              if (details.primaryVelocity! < -200 &&
+                                  _currentPage < _pageCount) {
+                                _onPageChanged(_currentPage + 1);
+                              } else if (details.primaryVelocity! > 200 &&
+                                  _currentPage > 1) {
+                                _onPageChanged(_currentPage - 1);
+                              }
+                            }
+                          },
+                    child: Center(
+                      child: Container(
+                        width: canvasW,
+                        height: canvasH,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                          border: Border.all(
+                            color: AppColors.primary,
+                            width: 2,
+                          ),
+                        ),
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              top: 12,
+                              right: 12,
+                              child: Text(
+                                'Page $_currentPage / $_pageCount',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ),
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.auto_stories_rounded,
+                                      size: 48,
+                                      color: AppColors.primary.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      _fileName ?? 'Document',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        color: Colors.black87,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Swipe left/right or use navigation bar below to turn pages.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+
+            return GestureDetector(
+              onDoubleTapDown: (details) {
+                final box =
+                    _readerViewportKey.currentContext?.findRenderObject()
+                        as RenderBox?;
+                _doubleTapLocalPos = box != null
+                    ? box.globalToLocal(details.globalPosition)
+                    : details.localPosition;
+              },
+              onDoubleTap: _handleDoubleTapZoom,
+              child: InteractiveViewer(
+                transformationController: _transformController,
+                minScale: _minZoomScale,
+                maxScale: _maxZoomScale,
+                panEnabled: enableViewerPan,
+                scaleEnabled: true,
+                onInteractionStart: (_) => _zoomAnimController.stop(),
+                onInteractionEnd: (_) =>
+                    _syncZoomFromController(rebuildCanvas: true),
+                child: innerContent,
               ),
             );
-          }
-        },
+          },
+        ),
       ),
     );
   }
@@ -884,7 +1083,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   Widget _buildReaderFooter() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: _isDarkMode ? const Color(0xFF1E1E1E) : Colors.white,
+      color: Colors.white,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -903,10 +1102,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 children: [
                   Text(
                     'Page $_currentPage of $_pageCount',
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
-                      color: _isDarkMode ? Colors.white : Colors.black87,
+                      color: Colors.black87,
                     ),
                   ),
                   const SizedBox(width: 4),

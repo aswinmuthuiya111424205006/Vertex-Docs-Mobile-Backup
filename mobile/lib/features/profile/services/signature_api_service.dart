@@ -30,8 +30,11 @@ class SignatureApiService {
     };
 
     final response = await ApiClient.post(ApiEndpoints.signatures, body: body);
-    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
-      return SavedSignatureModel.fromJson(response['data'] as Map<String, dynamic>);
+    if (response is Map<String, dynamic> &&
+        response['data'] is Map<String, dynamic>) {
+      return SavedSignatureModel.fromJson(
+        response['data'] as Map<String, dynamic>,
+      );
     }
     throw Exception('Failed to save signature');
   }
@@ -50,8 +53,11 @@ class SignatureApiService {
       ApiEndpoints.signature(signatureId),
       body: body,
     );
-    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
-      return SavedSignatureModel.fromJson(response['data'] as Map<String, dynamic>);
+    if (response is Map<String, dynamic> &&
+        response['data'] is Map<String, dynamic>) {
+      return SavedSignatureModel.fromJson(
+        response['data'] as Map<String, dynamic>,
+      );
     }
     throw Exception('Failed to update signature');
   }

@@ -4,27 +4,37 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/config/api_config.dart';
+import '../../../core/constants/api_endpoints.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_client.dart';
+import '../../documents/providers/document_provider.dart';
 import '../models/signature_request_models.dart';
 import '../services/signature_request_service.dart';
+import '../widgets/cloud_vault_pdf_picker_modal.dart';
 import '../widgets/document_picker_hero_card.dart';
 import '../widgets/local_vault_pdf_picker_modal.dart';
 import '../widgets/pdf_source_selection_sheet.dart';
+import '../widgets/signature_field_placement_sheet.dart';
 import '../widgets/tool_app_bar.dart';
 import 'recipient_signing_screen.dart';
 
 class RequestSignaturesScreen extends StatefulWidget {
   final File? initialFile;
   final String? initialFileName;
+  final String? initialDocumentId;
 
   const RequestSignaturesScreen({
     super.key,
     this.initialFile,
     this.initialFileName,
+    this.initialDocumentId,
   });
 
   @override
@@ -40,15 +50,17 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
   Timer? _pollingTimer;
 
   // Wizard state
-  File? _selectedFile;
   Uint8List? _fileBytes;
   String? _fileName;
+  String? _documentId;
   int _pageCount = 1;
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _messageController = TextEditingController();
 
   SigningOrder _signingOrder = SigningOrder.parallel;
   int _expiresInDays = 14;
+  bool _allowGuestSigning = true;
+  bool _requireOtpVerification = false;
 
   final List<SignatureRecipientItem> _recipients = [];
   final List<SignatureFieldItem> _fields = [];
@@ -56,6 +68,7 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
   // Temporary recipient controllers
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
 
   bool _isSubmitting = false;
 
@@ -70,6 +83,7 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
   String? _dashboardError;
   DateTime? _lastSyncedAt;
   String _statusFilter = 'ALL';
+  String _dashboardScope = 'sent'; // sent | received
 
   @override
   void initState() {
@@ -77,6 +91,7 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
     WidgetsBinding.instance.addObserver(this);
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_handleTabChange);
+    _documentId = widget.initialDocumentId;
 
     if (widget.initialFile != null) {
       _loadFile(widget.initialFile!, widget.initialFileName ?? 'document.pdf');
@@ -131,27 +146,36 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
     _messageController.dispose();
     _nameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadFile(File file, String name) async {
+  Future<void> _loadBytesAndInfo(
+    Uint8List bytes,
+    String name, {
+    String? documentId,
+  }) async {
+    final doc = sf.PdfDocument(inputBytes: bytes);
+    final count = doc.pages.count;
+    doc.dispose();
+
+    setState(() {
+      _fileBytes = bytes;
+      _fileName = name;
+      _documentId = documentId;
+      _pageCount = count > 0 ? count : 1;
+      if (_titleController.text.isEmpty) {
+        _titleController.text = name
+            .replaceAll('.pdf', '')
+            .replaceAll('_', ' ');
+      }
+    });
+  }
+
+  Future<void> _loadFile(File file, String name, {String? documentId}) async {
     try {
       final bytes = await file.readAsBytes();
-      final doc = sf.PdfDocument(inputBytes: bytes);
-      final count = doc.pages.count;
-      doc.dispose();
-
-      setState(() {
-        _selectedFile = file;
-        _fileBytes = bytes;
-        _fileName = name;
-        _pageCount = count;
-        if (_titleController.text.isEmpty) {
-          _titleController.text = name
-              .replaceAll('.pdf', '')
-              .replaceAll('_', ' ');
-        }
-      });
+      await _loadBytesAndInfo(bytes, name, documentId: documentId);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -160,15 +184,53 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
   }
 
   Future<void> _pickPdfSource() async {
-    final choice = await PdfSourceSelectionSheet.show(context);
+    final choice = await PdfSourceSelectionSheet.show(
+      context,
+      includeCloudVault: true,
+    );
     if (choice == null || !mounted) return;
 
     if (choice == PdfSourceChoice.localVault) {
       final docs = await LocalVaultPdfPickerModal.show(context);
       if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
-        final file = File(docs.first.storagePath!);
+        final doc = docs.first;
+        final file = File(doc.storagePath!);
         if (await file.exists()) {
-          await _loadFile(file, docs.first.fileName);
+          await _loadFile(
+            file,
+            doc.fileName,
+            documentId: doc.isCloudAvailable ? doc.id : null,
+          );
+        }
+      }
+    } else if (choice == PdfSourceChoice.cloudStorage) {
+      final doc = await CloudVaultPdfPickerModal.show(context);
+      if (doc == null || !mounted) return;
+      if (doc.storagePath != null && await File(doc.storagePath!).exists()) {
+        await _loadFile(
+          File(doc.storagePath!),
+          doc.fileName,
+          documentId: doc.id,
+        );
+        return;
+      }
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Loading Cloud PDF preview...')),
+        );
+        final bytes = await ApiClient.downloadBytes(
+          ApiEndpoints.downloadDocument(doc.id),
+        );
+        if (mounted) {
+          await _loadBytesAndInfo(bytes, doc.fileName, documentId: doc.id);
+        }
+      } catch (e) {
+        if (mounted) {
+          messenger.showSnackBar(
+            SnackBar(content: Text('Could not download cloud PDF: $e')),
+          );
         }
       }
     } else if (choice == PdfSourceChoice.deviceStorage) {
@@ -201,6 +263,7 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
   void _addRecipient() {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
 
     if (name.isEmpty || email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -234,6 +297,7 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
         id: 'rec_${DateTime.now().millisecondsSinceEpoch}',
         name: name,
         email: email,
+        phoneNumber: phone.isNotEmpty ? phone : null,
         orderIndex: _recipients.length,
       );
       _recipients.add(newRecipient);
@@ -268,7 +332,32 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
 
       _nameController.clear();
       _emailController.clear();
+      _phoneController.clear();
     });
+  }
+
+  Future<void> _openFieldPlacement() async {
+    if (_fileBytes == null || _recipients.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Select a PDF and add at least one recipient first.'),
+        ),
+      );
+      return;
+    }
+    final updated = await SignatureFieldPlacementSheet.show(
+      context,
+      pdfBytes: _fileBytes!,
+      recipients: _recipients,
+      initialFields: _fields,
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        _fields
+          ..clear()
+          ..addAll(updated);
+      });
+    }
   }
 
   void _removeRecipient(int index) {
@@ -283,7 +372,7 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
   Future<void> _submitRequest() async {
     if (_isSubmitting) return;
 
-    if (_fileBytes == null || _fileName == null) {
+    if ((_fileBytes == null && _documentId == null) || _fileName == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select a PDF document first.')),
       );
@@ -301,7 +390,7 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
 
     try {
       final request = await SignatureRequestService.createRequest(
-        fileBytes: _fileBytes!,
+        fileBytes: _fileBytes,
         fileName: _fileName!,
         title: _titleController.text.trim().isNotEmpty
             ? _titleController.text.trim()
@@ -309,6 +398,9 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
         message: _messageController.text.trim(),
         signingOrder: _signingOrder,
         expiresInDays: _expiresInDays,
+        documentId: _documentId,
+        allowGuestSigning: _allowGuestSigning,
+        requireOtpVerification: _requireOtpVerification,
         recipients: _recipients,
         fields: _fields,
       );
@@ -572,6 +664,7 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
     try {
       final list = await SignatureRequestService.listRequests(
         statusFilter: _statusFilter,
+        scope: _dashboardScope,
       );
       if (!mounted) return;
       setState(() {
@@ -587,6 +680,209 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
         _dashboardError = e.toString();
       });
     }
+  }
+
+  Future<void> _downloadCompletedPdf(SignatureRequestItem req) async {
+    try {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Downloading completed signed PDF...')),
+      );
+      final bytes = await SignatureRequestService.downloadPdfBytes(
+        req.id,
+        type: 'completed',
+        token: req.myRecipient?.effectiveToken,
+      );
+      final dir = await getTemporaryDirectory();
+      final cleanName = req.originalFileName.replaceAll(
+        RegExp(r'[^a-zA-Z0-9._-]'),
+        '_',
+      );
+      final file = File(
+        '${dir.path}${Platform.pathSeparator}Signed_$cleanName',
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      await OpenFilex.open(file.path);
+      if (mounted) {
+        context.read<DocumentProvider>().loadDocuments();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Download failed: $e')));
+      }
+    }
+  }
+
+  Future<void> _showAddRecipientDialog(SignatureRequestItem req) async {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+
+    final added = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text('Add Recipient'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Full Name'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email Address'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Phone Number (Optional)',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final name = nameCtrl.text.trim();
+              final email = emailCtrl.text.trim();
+              if (name.isEmpty || email.isEmpty) return;
+              try {
+                await SignatureRequestService.addRecipients(
+                  requestId: req.id,
+                  recipients: [
+                    SignatureRecipientItem(
+                      id: '',
+                      name: name,
+                      email: email,
+                      phoneNumber: phoneCtrl.text.trim().isNotEmpty
+                          ? phoneCtrl.text.trim()
+                          : null,
+                      orderIndex: req.recipients.length,
+                    ),
+                  ],
+                  fields: [
+                    SignatureFieldItem(
+                      id: '',
+                      recipientId: '',
+                      recipientEmail: email,
+                      fieldType: SignatureFieldType.signature,
+                      pageIndex: 0,
+                      normalizedX: 0.1,
+                      normalizedY: 0.78,
+                      normalizedWidth: 0.35,
+                      normalizedHeight: 0.09,
+                    ),
+                  ],
+                );
+                if (dCtx.mounted) Navigator.of(dCtx).pop(true);
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Could not add recipient: $e')),
+                  );
+                }
+              }
+            },
+            child: const Text('Add & Invite'),
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+    phoneCtrl.dispose();
+    if (added == true && mounted) {
+      await _loadDashboardRequests();
+    }
+  }
+
+  Future<void> _showNotificationsSheet() async {
+    List<UserNotificationItem> items = [];
+    try {
+      items = await SignatureRequestService.fetchUserNotifications();
+    } catch (_) {}
+    if (!mounted) return;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
+        ),
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Signature Activity Notifications',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await SignatureRequestService.markAllNotificationsRead();
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                  },
+                  child: const Text('Mark All Read'),
+                ),
+              ],
+            ),
+            const Divider(),
+            Expanded(
+              child: items.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'No recent signature notifications.',
+                        style: TextStyle(color: Color(0xFF64748B)),
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, idx) {
+                        final n = items[idx];
+                        return ListTile(
+                          leading: Icon(
+                            n.isRead
+                                ? Icons.notifications_none
+                                : Icons.notifications_active,
+                            color: n.isRead ? Colors.grey : AppColors.primary,
+                          ),
+                          title: Text(
+                            n.title,
+                            style: TextStyle(
+                              fontWeight: n.isRead
+                                  ? FontWeight.w500
+                                  : FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${n.body}\n${n.createdAt.toLocal().toString().split('.').first}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showRequestDetailsSheet(SignatureRequestItem req) {
@@ -643,11 +939,44 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Order: ${req.signingOrder == SigningOrder.parallel ? "Parallel" : "Sequential"} • Created: ${req.createdAt.toLocal().toString().split(' ').first}',
+                    'Order: ${req.signingOrder == SigningOrder.parallel ? "Parallel" : "Sequential"} • v${req.documentVersion} • Created: ${req.createdAt.toLocal().toString().split(' ').first}',
                     style: const TextStyle(
                       color: Color(0xFF64748B),
                       fontSize: 13,
                     ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      Chip(
+                        label: Text(
+                          req.allowGuestSigning
+                              ? 'Guest Signing On'
+                              : 'Auth Required',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      Chip(
+                        label: Text(
+                          req.requireOtpVerification
+                              ? 'Email OTP Verified'
+                              : 'Link Auth',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      if (req.signedSha256 != null)
+                        Chip(
+                          label: Text(
+                            'SHA-256: ${req.signedSha256!.substring(0, 10)}...',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
                   ),
                   const Divider(height: 24),
 
@@ -846,48 +1175,71 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
                   const SizedBox(height: 20),
 
                   // Actions
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      if (req.status != RequestStatus.completed &&
-                          req.status != RequestStatus.cancelled) ...[
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              await SignatureRequestService.sendReminder(
-                                req.id,
-                              );
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Reminders sent to pending recipients.',
-                                  ),
-                                ),
-                              );
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                              _loadDashboardRequests();
-                            },
-                            icon: const Icon(Icons.alarm, size: 16),
-                            label: const Text('Send Reminder'),
+                      if (req.status == RequestStatus.completed)
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            _downloadCompletedPdf(req);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                          ),
+                          icon: const Icon(
+                            Icons.download_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                          label: const Text(
+                            'Download Signed PDF',
+                            style: TextStyle(color: Colors.white),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              await SignatureRequestService.cancelRequest(
-                                req.id,
-                              );
-                              if (!mounted) return;
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                              _loadDashboardRequests();
-                            },
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFFEF4444),
-                            ),
-                            icon: const Icon(Icons.cancel, size: 16),
-                            label: const Text('Cancel'),
+                      if (req.direction == 'SENT' &&
+                          req.status != RequestStatus.completed &&
+                          req.status != RequestStatus.cancelled &&
+                          req.status != RequestStatus.declined &&
+                          req.status != RequestStatus.expired) ...[
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            _showAddRecipientDialog(req);
+                          },
+                          icon: const Icon(Icons.person_add_alt_1, size: 16),
+                          label: const Text('Add Signer'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await SignatureRequestService.sendReminder(req.id);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Reminders sent to pending recipients.',
+                                ),
+                              ),
+                            );
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                            _loadDashboardRequests();
+                          },
+                          icon: const Icon(Icons.alarm, size: 16),
+                          label: const Text('Send Reminder'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await SignatureRequestService.cancelRequest(req.id);
+                            if (!mounted) return;
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                            _loadDashboardRequests();
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFEF4444),
                           ),
+                          icon: const Icon(Icons.cancel, size: 16),
+                          label: const Text('Cancel'),
                         ),
                       ],
                     ],
@@ -964,9 +1316,9 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
           // Step 1: Document Picker
           DocumentPickerHeroCard(
             title: _fileName ?? 'Select PDF Document',
-            subtitle: _selectedFile != null
+            subtitle: _fileBytes != null || _documentId != null
                 ? '$_pageCount page(s) ready for recipient signing'
-                : 'Choose from device storage or cloud vault',
+                : 'Choose from Local Vault, Cloud Storage, or phone',
             icon: Icons.picture_as_pdf,
             onSelectPressed: _pickPdfSource,
           ),
@@ -1157,6 +1509,22 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    hintText: 'Phone Number (Optional)',
+                    prefixIcon: const Icon(Icons.phone_outlined, size: 18),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
                 if (_recipients.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   const Divider(),
@@ -1184,7 +1552,7 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '${r.name} (${r.email})',
+                              '${r.name} (${r.email})${r.phoneNumber != null ? ' • ${r.phoneNumber}' : ''}',
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -1203,8 +1571,71 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
                       ),
                     );
                   }),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _fileBytes != null ? _openFieldPlacement : null,
+                    icon: const Icon(
+                      Icons.edit_location_alt_outlined,
+                      size: 18,
+                    ),
+                    label: Text(
+                      'Place & Customize Fields (${_fields.length})',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 ],
               ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Security & Verification Controls
+          Material(
+            color: AppColors.surfaceCardColor(context),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: AppColors.borderColor(context)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Column(
+                children: [
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Allow Guest Signing',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Recipients can sign via invitation link without creating an account',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    value: _allowGuestSigning,
+                    onChanged: (v) => setState(() => _allowGuestSigning = v),
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Require Email OTP Verification',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Send a 6-digit verification passcode before unlocking document',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    value: _requireOtpVerification,
+                    onChanged: (v) =>
+                        setState(() => _requireOtpVerification = v),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 18),
@@ -1245,6 +1676,8 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
                   value: _expiresInDays,
                   underline: const SizedBox(),
                   items: const [
+                    DropdownMenuItem(value: 1, child: Text('1 Day')),
+                    DropdownMenuItem(value: 3, child: Text('3 Days')),
                     DropdownMenuItem(value: 7, child: Text('7 Days')),
                     DropdownMenuItem(
                       value: 14,
@@ -1304,13 +1737,57 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
   Widget _buildTrackRequestsTab() {
     return Column(
       children: [
+        // Sent vs Received Scope Switcher
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  label: const Center(child: Text('Sent Requests')),
+                  selected: _dashboardScope == 'sent',
+                  onSelected: (_) {
+                    if (_dashboardScope != 'sent') {
+                      setState(() => _dashboardScope = 'sent');
+                      _loadDashboardRequests();
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ChoiceChip(
+                  label: const Center(child: Text('Received Requests')),
+                  selected: _dashboardScope == 'received',
+                  onSelected: (_) {
+                    if (_dashboardScope != 'received') {
+                      setState(() => _dashboardScope = 'received');
+                      _loadDashboardRequests();
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                icon: const Icon(
+                  Icons.notifications_outlined,
+                  color: AppColors.primary,
+                ),
+                tooltip: 'Signature Notifications',
+                onPressed: _showNotificationsSheet,
+              ),
+            ],
+          ),
+        ),
+
         // Filter Chips Bar
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Row(
             children: [
               _buildFilterChip('ALL', 'All'),
+              _buildFilterChip('PENDING', 'Pending Signatures'),
               _buildFilterChip('SENT', 'Sent'),
               _buildFilterChip('VIEWED', 'Viewed'),
               _buildFilterChip('PARTIALLY_SIGNED', 'Partially Signed'),
@@ -1533,12 +2010,61 @@ class _RequestSignaturesScreenState extends State<RequestSignaturesScreen>
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Recipients: $signedCount/${req.recipients.length} signed  •  ${req.originalFileName}',
+                                req.direction == 'RECEIVED'
+                                    ? 'From: ${req.senderName ?? req.senderEmail ?? 'Sender'}  •  $signedCount/${req.recipients.length} signed  •  ${req.originalFileName}'
+                                    : 'Recipients: $signedCount/${req.recipients.length} signed  •  ${req.originalFileName}',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondaryColor(context),
                                 ),
                               ),
+                              if (req.direction == 'RECEIVED' &&
+                                  req.myRecipient?.effectiveToken != null &&
+                                  req.myRecipient!.status !=
+                                      RecipientStatus.signed &&
+                                  req.status != RequestStatus.cancelled &&
+                                  req.status != RequestStatus.expired &&
+                                  req.status != RequestStatus.declined) ...[
+                                const SizedBox(height: 8),
+                                ElevatedButton.icon(
+                                  onPressed: () {
+                                    Navigator.of(context)
+                                        .push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                RecipientSigningScreen(
+                                                  tokenHash: req
+                                                      .myRecipient!
+                                                      .effectiveToken!,
+                                                  initialDocumentTitle:
+                                                      req.title,
+                                                ),
+                                          ),
+                                        )
+                                        .then((_) => _loadDashboardRequests());
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.draw_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                  label: const Text(
+                                    'Review & Sign',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
                               if (req.recipients.isNotEmpty) ...[
                                 const SizedBox(height: 6),
                                 Wrap(

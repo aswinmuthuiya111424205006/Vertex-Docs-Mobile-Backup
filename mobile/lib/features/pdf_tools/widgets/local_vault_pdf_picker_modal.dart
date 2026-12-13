@@ -10,22 +10,35 @@ import '../../documents/providers/document_provider.dart';
 
 class LocalVaultPdfPickerModal extends StatefulWidget {
   final List<String> alreadySelectedPaths;
+  final List<String>? allowedExtensions;
+  final String? itemTypeLabel;
+  final bool allowMultiSelect;
 
   const LocalVaultPdfPickerModal({
     super.key,
     this.alreadySelectedPaths = const [],
+    this.allowedExtensions,
+    this.itemTypeLabel,
+    this.allowMultiSelect = true,
   });
 
   static Future<List<DocumentModel>?> show(
     BuildContext context, {
     List<String> alreadySelectedPaths = const [],
+    List<String>? allowedExtensions,
+    String? itemTypeLabel,
+    bool allowMultiSelect = true,
   }) {
     return showModalBottomSheet<List<DocumentModel>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) =>
-          LocalVaultPdfPickerModal(alreadySelectedPaths: alreadySelectedPaths),
+      builder: (_) => LocalVaultPdfPickerModal(
+        alreadySelectedPaths: alreadySelectedPaths,
+        allowedExtensions: allowedExtensions,
+        itemTypeLabel: itemTypeLabel,
+        allowMultiSelect: allowMultiSelect,
+      ),
     );
   }
 
@@ -45,13 +58,27 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
     super.dispose();
   }
 
+  bool _matchesFilter(DocumentModel doc) {
+    final exts = widget.allowedExtensions;
+    if (exts == null || exts.isEmpty) {
+      return doc.isPdf;
+    }
+    final normalizedExt = (doc.fileExtension ?? '').toLowerCase();
+    final lowerName = doc.fileName.toLowerCase();
+    return exts.any((raw) {
+      final clean = raw.toLowerCase().replaceAll('.', '');
+      return normalizedExt == clean || lowerName.endsWith('.$clean');
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final docProvider = context.watch<DocumentProvider>();
+    final label = widget.itemTypeLabel ?? 'PDF';
 
-    // Filter PDFs available locally in app-private storage
+    // Filter matching documents available locally in app-private storage
     final localPdfs = docProvider.documents.where((doc) {
-      if (!doc.isPdf) return false;
+      if (!_matchesFilter(doc)) return false;
       if (!doc.isLocallyAvailable) return false;
       if (doc.storagePath == null || !File(doc.storagePath!).existsSync()) {
         return false;
@@ -66,7 +93,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
     }).toList();
 
     final allLocalPdfs = docProvider.documents
-        .where((d) => d.isPdf && d.isLocallyAvailable)
+        .where((d) => _matchesFilter(d) && d.isLocallyAvailable)
         .toList();
 
     return Container(
@@ -126,7 +153,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                           ),
                         ),
                         Text(
-                          '${allLocalPdfs.length} Local PDF ${allLocalPdfs.length == 1 ? "document" : "documents"} available',
+                          '${allLocalPdfs.length} Local $label ${allLocalPdfs.length == 1 ? "document" : "documents"} available',
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondaryColor(context),
@@ -155,7 +182,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                 style: TextStyle(color: AppColors.textColor(context)),
                 onChanged: (val) => setState(() => _searchQuery = val.trim()),
                 decoration: InputDecoration(
-                  hintText: 'Search local vault PDFs...',
+                  hintText: 'Search local vault ${label}s...',
                   hintStyle: TextStyle(
                     color: AppColors.textSecondaryColor(context),
                   ),
@@ -194,7 +221,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
             ),
 
             // Selection Controls Bar
-            if (localPdfs.isNotEmpty)
+            if (localPdfs.isNotEmpty && widget.allowMultiSelect)
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -266,8 +293,8 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                             const SizedBox(height: 14),
                             Text(
                               _searchQuery.isNotEmpty
-                                  ? 'No local PDFs match "$_searchQuery"'
-                                  : 'No PDFs in Local Vault yet',
+                                  ? 'No local ${label}s match "$_searchQuery"'
+                                  : 'No ${label}s in Local Vault yet',
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
@@ -276,7 +303,7 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Import PDF files or create documents to store them in your Local Vault.',
+                              'Import $label files or create documents to store them in your Local Vault.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -313,7 +340,11 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                             borderRadius: BorderRadius.circular(12),
                             onTap: () {
                               setState(() {
-                                if (isSelected) {
+                                if (!widget.allowMultiSelect) {
+                                  _selectedDocIds
+                                    ..clear()
+                                    ..add(doc.id);
+                                } else if (isSelected) {
                                   _selectedDocIds.remove(doc.id);
                                 } else {
                                   _selectedDocIds.add(doc.id);
@@ -347,7 +378,12 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                                     ),
                                     onChanged: (checked) {
                                       setState(() {
-                                        if (checked == true) {
+                                        if (!widget.allowMultiSelect) {
+                                          _selectedDocIds.clear();
+                                          if (checked == true) {
+                                            _selectedDocIds.add(doc.id);
+                                          }
+                                        } else if (checked == true) {
                                           _selectedDocIds.add(doc.id);
                                         } else {
                                           _selectedDocIds.remove(doc.id);
@@ -357,18 +393,26 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                                   ),
                                   const SizedBox(width: 4),
 
-                                  // PDF Icon
+                                  // File Type Icon
                                   Container(
                                     padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
-                                      color: AppColors.pdfRed.withValues(
-                                        alpha: 0.14,
-                                      ),
+                                      color:
+                                          (doc.isPdf
+                                                  ? AppColors.pdfRed
+                                                  : AppColors.primaryColor(
+                                                      context,
+                                                    ))
+                                              .withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
-                                    child: const Icon(
-                                      Icons.picture_as_pdf_rounded,
-                                      color: AppColors.pdfRed,
+                                    child: Icon(
+                                      doc.isPdf
+                                          ? Icons.picture_as_pdf_rounded
+                                          : Icons.description_rounded,
+                                      color: doc.isPdf
+                                          ? AppColors.pdfRed
+                                          : AppColors.primaryColor(context),
                                       size: 22,
                                     ),
                                   ),
@@ -482,8 +526,8 @@ class _LocalVaultPdfPickerModalState extends State<LocalVaultPdfPickerModal> {
                 ),
                 child: Text(
                   _selectedDocIds.isNotEmpty
-                      ? 'Add ${_selectedDocIds.length} Selected ${_selectedDocIds.length == 1 ? "PDF" : "PDFs"}'
-                      : 'Select PDF Documents',
+                      ? 'Add ${_selectedDocIds.length} Selected ${_selectedDocIds.length == 1 ? label : "${label}s"}'
+                      : 'Select $label ${widget.allowMultiSelect ? "Documents" : "Document"}',
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,

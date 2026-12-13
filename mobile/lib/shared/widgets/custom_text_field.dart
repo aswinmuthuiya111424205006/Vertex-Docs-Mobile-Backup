@@ -56,12 +56,14 @@ class CustomTextField extends StatelessWidget {
         TextFormField(
           controller: controller,
           keyboardType: keyboardType,
-          textCapitalization: isPassword || keyboardType == TextInputType.emailAddress
+          textCapitalization:
+              isPassword || keyboardType == TextInputType.emailAddress
               ? TextCapitalization.none
               : textCapitalization,
           obscureText: isPassword && !isPasswordVisible,
           enableSuggestions: !isPassword,
-          autocorrect: !isPassword && keyboardType != TextInputType.emailAddress,
+          autocorrect:
+              !isPassword && keyboardType != TextInputType.emailAddress,
           validator: validator,
           maxLines: maxLines,
           readOnly: readOnly,
@@ -86,11 +88,17 @@ class CustomTextField extends StatelessWidget {
               vertical: 16,
             ),
             prefixIcon: prefixIcon != null
-                ? Icon(prefixIcon, color: AppColors.primaryColor(context), size: 20)
+                ? Icon(
+                    prefixIcon,
+                    color: AppColors.primaryColor(context),
+                    size: 20,
+                  )
                 : null,
             suffixIcon: isPassword
                 ? IconButton(
-                    tooltip: isPasswordVisible ? 'Hide password' : 'Show password',
+                    tooltip: isPasswordVisible
+                        ? 'Hide password'
+                        : 'Show password',
                     icon: Icon(
                       isPasswordVisible
                           ? Icons.visibility_off_rounded
@@ -111,7 +119,10 @@ class CustomTextField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: AppColors.primaryColor(context), width: 2),
+              borderSide: BorderSide(
+                color: AppColors.primaryColor(context),
+                width: 2,
+              ),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),

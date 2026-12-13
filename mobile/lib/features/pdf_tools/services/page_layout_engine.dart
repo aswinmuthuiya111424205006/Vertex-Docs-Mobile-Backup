@@ -19,11 +19,7 @@ enum NUpLayout {
   nineUp, // 9 pages per sheet (3x3)
 }
 
-enum SheetOrientation {
-  auto,
-  portrait,
-  landscape,
-}
+enum SheetOrientation { auto, portrait, landscape }
 
 enum BookletReadingOrder {
   leftToRight, // Western, standard
@@ -128,13 +124,22 @@ class NUpPdfEngine {
       isLandscape = cols > rows;
     }
 
-    final sheetW = isLandscape ? max(baseSheetSize.width, baseSheetSize.height) : min(baseSheetSize.width, baseSheetSize.height);
-    final sheetH = isLandscape ? min(baseSheetSize.width, baseSheetSize.height) : max(baseSheetSize.width, baseSheetSize.height);
+    final sheetW = isLandscape
+        ? max(baseSheetSize.width, baseSheetSize.height)
+        : min(baseSheetSize.width, baseSheetSize.height);
+    final sheetH = isLandscape
+        ? min(baseSheetSize.width, baseSheetSize.height)
+        : max(baseSheetSize.width, baseSheetSize.height);
 
     final outputDoc = sf.PdfDocument();
     outputDoc.pageSettings.margins.all = 0;
-    outputDoc.pageSettings.orientation = isLandscape ? sf.PdfPageOrientation.landscape : sf.PdfPageOrientation.portrait;
-    outputDoc.pageSettings.size = Size(min(sheetW, sheetH), max(sheetW, sheetH));
+    outputDoc.pageSettings.orientation = isLandscape
+        ? sf.PdfPageOrientation.landscape
+        : sf.PdfPageOrientation.portrait;
+    outputDoc.pageSettings.size = Size(
+      min(sheetW, sheetH),
+      max(sheetW, sheetH),
+    );
 
     final totalSheets = (count / pagesPerSheet).ceil();
 
@@ -181,10 +186,17 @@ class NUpPdfEngine {
         final offsetY = cellY + (cellH - drawH) / 2;
 
         if (drawBorders) {
-          g.drawRectangle(pen: borderPen, bounds: Rect.fromLTWH(cellX, cellY, cellW, cellH));
+          g.drawRectangle(
+            pen: borderPen,
+            bounds: Rect.fromLTWH(cellX, cellY, cellW, cellH),
+          );
         }
 
-        g.drawPdfTemplate(template, Offset(offsetX, offsetY), Size(drawW, drawH));
+        g.drawPdfTemplate(
+          template,
+          Offset(offsetX, offsetY),
+          Size(drawW, drawH),
+        );
       }
     }
 
@@ -248,10 +260,14 @@ class BookletEngine {
 
     // Pad to multiple of 4
     final totalBookletPages = ((origCount + 3) ~/ 4) * 4;
-    final totalSheets = totalBookletPages ~/ 4; // Each sheet has front & back (2 spreads)
+    final totalSheets =
+        totalBookletPages ~/ 4; // Each sheet has front & back (2 spreads)
     final totalSpreads = totalSheets * 2;
 
-    onProgress?.call(0.20, 'Padding to $totalBookletPages pages ($totalSpreads printer spreads)...');
+    onProgress?.call(
+      0.20,
+      'Padding to $totalBookletPages pages ($totalSpreads printer spreads)...',
+    );
 
     // Create templates for all original pages
     final templates = <int, sf.PdfTemplate>{};
@@ -287,9 +303,16 @@ class BookletEngine {
     final outputDoc = sf.PdfDocument();
     outputDoc.pageSettings.margins.all = 0;
     outputDoc.pageSettings.orientation = sf.PdfPageOrientation.landscape;
-    outputDoc.pageSettings.size = Size(sheetH, sheetW); // Syncfusion landscape setup
+    outputDoc.pageSettings.size = Size(
+      sheetH,
+      sheetW,
+    ); // Syncfusion landscape setup
 
-    final foldGuidePen = sf.PdfPen(sf.PdfColor(200, 200, 200), width: 0.5, dashStyle: sf.PdfDashStyle.dash);
+    final foldGuidePen = sf.PdfPen(
+      sf.PdfColor(200, 200, 200),
+      width: 0.5,
+      dashStyle: sf.PdfDashStyle.dash,
+    );
 
     // Build saddle-stitch imposition sequence
     // For each sheet k in 0..totalSheets-1:
@@ -312,10 +335,28 @@ class BookletEngine {
       }
 
       final frontPage = outputDoc.pages.add();
-      _drawBookletHalf(frontPage.graphics, templates, frontLeft, 0, halfW, sheetH);
-      _drawBookletHalf(frontPage.graphics, templates, frontRight, halfW, halfW, sheetH);
+      _drawBookletHalf(
+        frontPage.graphics,
+        templates,
+        frontLeft,
+        0,
+        halfW,
+        sheetH,
+      );
+      _drawBookletHalf(
+        frontPage.graphics,
+        templates,
+        frontRight,
+        halfW,
+        halfW,
+        sheetH,
+      );
       if (drawFoldGuide) {
-        frontPage.graphics.drawLine(foldGuidePen, Offset(halfW, 0), Offset(halfW, sheetH));
+        frontPage.graphics.drawLine(
+          foldGuidePen,
+          Offset(halfW, 0),
+          Offset(halfW, sheetH),
+        );
       }
 
       // --- 2. BACK SPREAD ---
@@ -329,10 +370,28 @@ class BookletEngine {
       }
 
       final backPage = outputDoc.pages.add();
-      _drawBookletHalf(backPage.graphics, templates, backLeft, 0, halfW, sheetH);
-      _drawBookletHalf(backPage.graphics, templates, backRight, halfW, halfW, sheetH);
+      _drawBookletHalf(
+        backPage.graphics,
+        templates,
+        backLeft,
+        0,
+        halfW,
+        sheetH,
+      );
+      _drawBookletHalf(
+        backPage.graphics,
+        templates,
+        backRight,
+        halfW,
+        halfW,
+        sheetH,
+      );
       if (drawFoldGuide) {
-        backPage.graphics.drawLine(foldGuidePen, Offset(halfW, 0), Offset(halfW, sheetH));
+        backPage.graphics.drawLine(
+          foldGuidePen,
+          Offset(halfW, 0),
+          Offset(halfW, sheetH),
+        );
       }
     }
 
@@ -412,7 +471,10 @@ class DeskewPdfEngine {
       final lines = <sf.TextLine>[];
 
       for (int i = 0; i < sampleCount; i++) {
-        final pageLines = extractor.extractTextLines(startPageIndex: i, endPageIndex: i);
+        final pageLines = extractor.extractTextLines(
+          startPageIndex: i,
+          endPageIndex: i,
+        );
         lines.addAll(pageLines);
       }
 
@@ -465,7 +527,10 @@ class DeskewPdfEngine {
 
     for (int i = 0; i < count; i++) {
       final pageNum = i + 1;
-      onProgress?.call(0.20 + (0.70 * (i / count)), 'Deskewing page $pageNum/$count (${angleDegrees.toStringAsFixed(1)}°)...');
+      onProgress?.call(
+        0.20 + (0.70 * (i / count)),
+        'Deskewing page $pageNum/$count (${angleDegrees.toStringAsFixed(1)}°)...',
+      );
 
       final srcPage = doc.pages[i];
       final origW = srcPage.size.width;
@@ -473,7 +538,9 @@ class DeskewPdfEngine {
       final tpl = srcPage.createTemplate();
 
       final isLandscape = origW > origH;
-      outputDoc.pageSettings.orientation = isLandscape ? sf.PdfPageOrientation.landscape : sf.PdfPageOrientation.portrait;
+      outputDoc.pageSettings.orientation = isLandscape
+          ? sf.PdfPageOrientation.landscape
+          : sf.PdfPageOrientation.portrait;
       outputDoc.pageSettings.size = Size(min(origW, origH), max(origW, origH));
 
       final outPage = outputDoc.pages.add();
@@ -500,7 +567,11 @@ class DeskewPdfEngine {
       // Draw centered template scaled to avoid clipping
       final drawW = origW * scale;
       final drawH = origH * scale;
-      g.drawPdfTemplate(tpl, Offset(-drawW / 2, -drawH / 2), Size(drawW, drawH));
+      g.drawPdfTemplate(
+        tpl,
+        Offset(-drawW / 2, -drawH / 2),
+        Size(drawW, drawH),
+      );
       g.restore();
     }
 
@@ -581,7 +652,10 @@ class ResizePdfEngine {
 
     for (int i = 0; i < count; i++) {
       final pageNum = i + 1;
-      onProgress?.call(0.20 + (0.70 * (i / count)), 'Resizing page $pageNum/$count...');
+      onProgress?.call(
+        0.20 + (0.70 * (i / count)),
+        'Resizing page $pageNum/$count...',
+      );
 
       final srcPage = doc.pages[i];
       final origW = srcPage.size.width;
@@ -602,8 +676,13 @@ class ResizePdfEngine {
       }
 
       final isTargetLandscape = targetW > targetH;
-      outputDoc.pageSettings.orientation = isTargetLandscape ? sf.PdfPageOrientation.landscape : sf.PdfPageOrientation.portrait;
-      outputDoc.pageSettings.size = Size(min(targetW, targetH), max(targetW, targetH));
+      outputDoc.pageSettings.orientation = isTargetLandscape
+          ? sf.PdfPageOrientation.landscape
+          : sf.PdfPageOrientation.portrait;
+      outputDoc.pageSettings.size = Size(
+        min(targetW, targetH),
+        max(targetW, targetH),
+      );
 
       final outPage = outputDoc.pages.add();
       final g = outPage.graphics;
@@ -718,7 +797,9 @@ class ReversePageOrderEngine {
       final srcPage = doc.pages[srcIdx];
       final isLandscape = srcPage.size.width > srcPage.size.height;
 
-      outputDoc.pageSettings.orientation = isLandscape ? sf.PdfPageOrientation.landscape : sf.PdfPageOrientation.portrait;
+      outputDoc.pageSettings.orientation = isLandscape
+          ? sf.PdfPageOrientation.landscape
+          : sf.PdfPageOrientation.portrait;
       outputDoc.pageSettings.size = Size(
         min(srcPage.size.width, srcPage.size.height),
         max(srcPage.size.width, srcPage.size.height),

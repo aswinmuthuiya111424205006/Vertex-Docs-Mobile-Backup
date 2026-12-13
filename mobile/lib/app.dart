@@ -12,8 +12,10 @@ import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/register_screen.dart';
 import 'features/dashboard/screens/dashboard_screen.dart';
 import 'features/documents/providers/document_provider.dart';
+import 'features/documents/providers/document_search_provider.dart';
 import 'features/documents/screens/documents_screen.dart';
 import 'features/editor/screens/word_editor_screen.dart';
+import 'features/pdf_tools/providers/tool_search_provider.dart';
 import 'features/pdf_tools/screens/pdf_tools_screen.dart';
 import 'features/splash/screens/splash_screen.dart';
 import 'features/subscription/providers/subscription_provider.dart';
@@ -51,10 +53,9 @@ class _AuthRouteObserver extends NavigatorObserver {
 }
 
 class VertexDocsApp extends StatefulWidget {
-  final ThemeMode? initialThemeMode;
   final Locale? initialLocale;
 
-  const VertexDocsApp({super.key, this.initialThemeMode, this.initialLocale});
+  const VertexDocsApp({super.key, this.initialLocale});
 
   @override
   State<VertexDocsApp> createState() => _VertexDocsAppState();
@@ -74,14 +75,14 @@ class _VertexDocsAppState extends State<VertexDocsApp> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => ThemeProvider(initialMode: widget.initialThemeMode),
-        ),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(
           create: (_) => LocaleProvider(initialLocale: widget.initialLocale),
         ),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => DocumentProvider()),
+        ChangeNotifierProvider(create: (_) => DocumentSearchProvider()),
+        ChangeNotifierProvider(create: (_) => ToolSearchProvider()),
         ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
         ChangeNotifierProvider(create: (_) => AiAssistantProvider()),
         ChangeNotifierProvider(create: (_) => PaymentProvider()),
@@ -91,6 +92,7 @@ class _VertexDocsAppState extends State<VertexDocsApp> {
           AuthProvider.onUserLoggedOut = () {
             if (!appContext.mounted) return;
             appContext.read<DocumentProvider>().clear();
+            appContext.read<DocumentSearchProvider>().clear();
             appContext.read<SubscriptionProvider>().clear();
             appContext.read<AiAssistantProvider>().clear();
             appContext.read<PaymentProvider>().clear();
@@ -113,16 +115,15 @@ class _VertexDocsAppState extends State<VertexDocsApp> {
               });
             }
           };
-          return Consumer2<ThemeProvider, LocaleProvider>(
-            builder: (context, themeProvider, localeProvider, child) {
+          return Consumer<LocaleProvider>(
+            builder: (context, localeProvider, child) {
               return MaterialApp(
                 navigatorKey: ExternalPdfIntentService.navigatorKey,
                 navigatorObservers: [_routeObserver],
                 title: 'Vertex Docs',
                 debugShowCheckedModeBanner: false,
                 theme: AppTheme.lightTheme,
-                darkTheme: AppTheme.darkTheme,
-                themeMode: themeProvider.themeMode,
+                themeMode: ThemeMode.light,
                 locale: localeProvider.locale,
                 supportedLocales: AppLocalizations.supportedLocales,
                 localizationsDelegates: AppLocalizations.localizationsDelegates,

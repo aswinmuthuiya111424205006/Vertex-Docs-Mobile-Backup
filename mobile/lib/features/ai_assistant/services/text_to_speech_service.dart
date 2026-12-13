@@ -1,13 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
-enum TtsState {
-  playing,
-  stopped,
-  paused,
-  continued,
-}
+enum TtsState { playing, stopped, paused, continued }
 
 /// Centralized Text-to-Speech (TTS) Service for JM Doxs AI Assistant
 ///
@@ -30,10 +26,12 @@ class TextToSpeechService {
   final String _language = 'en-US';
 
   // Streams for reactive UI updates
-  final StreamController<TtsState> _stateController = StreamController<TtsState>.broadcast();
+  final StreamController<TtsState> _stateController =
+      StreamController<TtsState>.broadcast();
   Stream<TtsState> get stateStream => _stateController.stream;
 
-  final StreamController<String?> _messageIdController = StreamController<String?>.broadcast();
+  final StreamController<String?> _messageIdController =
+      StreamController<String?>.broadcast();
   Stream<String?> get messageIdStream => _messageIdController.stream;
 
   TtsState get state => _state;
@@ -178,7 +176,10 @@ class TextToSpeechService {
   String _stripMarkdown(String text) {
     var result = text;
     // Remove code blocks
-    result = result.replaceAll(RegExp(r'```[\s\S]*?```'), ' Code snippet omitted. ');
+    result = result.replaceAll(
+      RegExp(r'```[\s\S]*?```'),
+      ' Code snippet omitted. ',
+    );
     // Remove inline code
     result = result.replaceAll(RegExp(r'`([^`]+)`'), r'$1');
     // Remove image tags

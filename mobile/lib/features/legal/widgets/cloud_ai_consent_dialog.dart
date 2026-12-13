@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 
 class CloudAiConsentDialog extends StatelessWidget {
   final String? documentTitle;
 
-  const CloudAiConsentDialog({
-    super.key,
-    this.documentTitle,
-  });
+  const CloudAiConsentDialog({super.key, this.documentTitle});
 
   static Future<bool> show(
     BuildContext context, {
@@ -93,32 +91,28 @@ class CloudAiConsentDialog extends StatelessWidget {
                   _buildDisclosureItem(
                     icon: Icons.hub_rounded,
                     title: 'Providers',
-                    description:
-                        'Processed via Google Gemini API & OpenAI API services.',
+                    description: 'Processed via Google Gemini API & OpenAI API services.',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 10),
                   _buildDisclosureItem(
                     icon: Icons.shield_outlined,
                     title: 'Data Usage',
-                    description:
-                        'Handled according to applicable provider API data usage terms. We do not train models on your private documents.',
+                    description: 'Handled according to applicable provider API data usage terms. We do not train models on your private documents.',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 10),
                   _buildDisclosureItem(
                     icon: Icons.lock_outline_rounded,
                     title: 'Transport Security',
-                    description:
-                        'Encrypted in transit using standard HTTPS/TLS and processed ephemerally to fulfill your request.',
+                    description: 'Encrypted in transit using standard HTTPS/TLS and processed ephemerally to fulfill your request.',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 10),
                   _buildDisclosureItem(
                     icon: Icons.dns_rounded,
                     title: 'Self-Hosted AI',
-                    description:
-                        'When self-hosted models (Ollama) are active on JM Doxs backend servers, processing occurs internally without third-party transmission.',
+                    description: 'When self-hosted models (Ollama) are active on JM Doxs backend servers, processing occurs internally without third-party transmission.',
                     isDark: isDark,
                   ),
                 ],
@@ -130,7 +124,9 @@ class CloudAiConsentDialog extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontStyle: FontStyle.italic,
-                color: isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary,
+                color: isDark
+                    ? const Color(0xFF94A3B8)
+                    : AppColors.textSecondary,
               ),
             ),
           ],
@@ -151,15 +147,14 @@ class CloudAiConsentDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(true),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           ),
           child: const Text(
             'Enable Cloud AI',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
         ),
       ],
@@ -175,11 +170,7 @@ class CloudAiConsentDialog extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          icon,
-          size: 16,
-          color: AppColors.primary,
-        ),
+        Icon(icon, size: 16, color: AppColors.primary),
         const SizedBox(width: 8),
         Expanded(
           child: RichText(

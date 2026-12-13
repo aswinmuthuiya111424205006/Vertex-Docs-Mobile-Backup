@@ -8,9 +8,7 @@ class PaymentApiService {
     required String planId,
     Map<String, String>? notes,
   }) async {
-    final body = <String, dynamic>{
-      'planId': planId,
-    };
+    final body = <String, dynamic>{'planId': planId};
     if (notes != null) {
       body['notes'] = notes;
     }
@@ -58,8 +56,10 @@ class PaymentApiService {
       if (data == null) return [];
 
       return data
-          .map((item) =>
-              PaymentTransactionModel.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) =>
+                PaymentTransactionModel.fromJson(item as Map<String, dynamic>),
+          )
           .toList();
     } catch (_) {
       return [];

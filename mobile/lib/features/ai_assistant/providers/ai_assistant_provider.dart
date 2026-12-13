@@ -12,11 +12,7 @@ import '../services/ai_tool_orchestrator.dart';
 import '../services/ollama_api_service.dart';
 import '../services/speech_recognition_service.dart';
 
-enum AiProviderType {
-  ollama,
-  gemini,
-  openai,
-}
+enum AiProviderType { ollama, gemini, openai }
 
 extension AiProviderTypeExtension on AiProviderType {
   String get displayName {
@@ -90,26 +86,26 @@ class AiAssistantProvider extends ChangeNotifier {
   UsageLimitReachedException? get quotaLimitError => _quotaLimitError;
   bool get isLimitReached => isLocalAi
       ? _ollamaRemainingQuota <= 0
-      : (_quotaLimitError != null || (_usage != null && _usage!.messageLimitReached));
-  bool get isVoiceLimitReached =>
-      _usage != null && _usage!.voiceLimitReached;
+      : (_quotaLimitError != null ||
+            (_usage != null && _usage!.messageLimitReached));
+  bool get isVoiceLimitReached => _usage != null && _usage!.voiceLimitReached;
 
   // Ollama & Provider Getters
   AiProviderType get selectedProvider => _selectedProvider;
   String get activeModelName => _selectedProvider == AiProviderType.ollama
-      ? (_activeModelName.toLowerCase().contains('qwen') ? 'Qwen3 1.7B' : _activeModelName)
+      ? (_activeModelName.toLowerCase().contains('qwen')
+            ? 'Qwen3 1.7B'
+            : _activeModelName)
       : (_selectedProvider == AiProviderType.gemini
-          ? 'Gemini 1.5 Flash'
-          : 'GPT-4o Mini');
+            ? 'Gemini 1.5 Flash'
+            : 'GPT-4o Mini');
   bool get isLocalAi => _selectedProvider == AiProviderType.ollama;
   bool get useStreaming => _useStreaming;
   bool get isOllamaOnline => _isOllamaOnline;
-  int get remainingQuota => isLocalAi
-      ? _ollamaRemainingQuota
-      : (_usage?.messagesRemaining ?? 20);
-  int get dailyMessageLimit => isLocalAi
-      ? _ollamaDailyLimit
-      : (_usage?.dailyMessageLimit ?? 20);
+  int get remainingQuota =>
+      isLocalAi ? _ollamaRemainingQuota : (_usage?.messagesRemaining ?? 20);
+  int get dailyMessageLimit =>
+      isLocalAi ? _ollamaDailyLimit : (_usage?.dailyMessageLimit ?? 20);
 
   void setSelectedProvider(AiProviderType provider) {
     _selectedProvider = provider;
@@ -214,7 +210,8 @@ class AiAssistantProvider extends ChangeNotifier {
     try {
       final ollamaStatus = await OllamaApiService.getOllamaStatus();
       final statusStr = ollamaStatus['status']?.toString().toLowerCase();
-      _isOllamaOnline = (ollamaStatus['isOnline'] == true ||
+      _isOllamaOnline =
+          (ollamaStatus['isOnline'] == true ||
           statusStr == 'ok' ||
           statusStr == 'ready' ||
           ollamaStatus['ollamaReady'] == true);
@@ -225,10 +222,12 @@ class AiAssistantProvider extends ChangeNotifier {
       }
       if (ollamaStatus['quota'] is Map) {
         final q = ollamaStatus['quota'] as Map<String, dynamic>;
-        _ollamaRemainingQuota = (q['remainingToday'] as num?)?.toInt() ??
+        _ollamaRemainingQuota =
+            (q['remainingToday'] as num?)?.toInt() ??
             (q['remaining'] as num?)?.toInt() ??
             _ollamaRemainingQuota;
-        _ollamaDailyLimit = (q['dailyLimit'] as num?)?.toInt() ??
+        _ollamaDailyLimit =
+            (q['dailyLimit'] as num?)?.toInt() ??
             (q['limit'] as num?)?.toInt() ??
             _ollamaDailyLimit;
       }
@@ -391,7 +390,8 @@ class AiAssistantProvider extends ChangeNotifier {
     // Check client-side quota guard
     if (_ollamaRemainingQuota <= 0) {
       _quotaLimitError = UsageLimitReachedException(
-        message: 'Daily Ollama AI quota reached (0/$_ollamaDailyLimit remaining). Resets at midnight UTC.',
+        message:
+            'Daily Ollama AI quota reached (0/$_ollamaDailyLimit remaining). Resets at midnight UTC.',
         limitType: 'MESSAGES',
         used: _ollamaDailyLimit,
         limit: _ollamaDailyLimit,
@@ -458,9 +458,7 @@ class AiAssistantProvider extends ChangeNotifier {
             onStageChange: (stage) {
               final idx = _messages.indexWhere((m) => m.id == assistantMsgId);
               if (idx != -1) {
-                _messages[idx] = _messages[idx].copyWith(
-                  executionStage: stage,
-                );
+                _messages[idx] = _messages[idx].copyWith(executionStage: stage);
                 notifyListeners();
               }
             },
@@ -481,7 +479,8 @@ class AiAssistantProvider extends ChangeNotifier {
                 toolCall: {
                   'toolId': execResult.toolId,
                   'toolName': execResult.toolName,
-                  'originalSize': execResult.originalFileSize ?? inputFile.lengthSync(),
+                  'originalSize':
+                      execResult.originalFileSize ?? inputFile.lengthSync(),
                   'outputSize': execResult.outputFileSize,
                   'reductionPercentage': execResult.reductionPercentage,
                   'status': 'COMPLETED',
@@ -500,15 +499,14 @@ class AiAssistantProvider extends ChangeNotifier {
                 content: '❌ ${execResult.errorMessage}',
                 status: 'FAILED',
                 executionStage: null,
-                toolCall: {
-                  'toolId': toolIntent.toolId,
-                  'status': 'FAILED',
-                },
+                toolCall: {'toolId': toolIntent.toolId, 'status': 'FAILED'},
               );
             }
           }
-          _ollamaRemainingQuota =
-              (_ollamaRemainingQuota - 1).clamp(0, _ollamaDailyLimit);
+          _ollamaRemainingQuota = (_ollamaRemainingQuota - 1).clamp(
+            0,
+            _ollamaDailyLimit,
+          );
         } catch (e) {
           final idx = _messages.indexWhere((m) => m.id == assistantMsgId);
           if (idx != -1) {
@@ -554,23 +552,34 @@ class AiAssistantProvider extends ChangeNotifier {
     final historyPayload = <Map<String, String>>[];
     final systemBuffer = StringBuffer();
     systemBuffer.writeln(
-        'You are JM Vertex Docs AI Assistant powered by local Qwen3 1.7B on Vertex Docs Mobile.');
+      'You are JM Vertex Docs AI Assistant powered by local Qwen3 1.7B on Vertex Docs Mobile.',
+    );
     systemBuffer.writeln(
-        'You are an intelligent document companion with 74 built-in PDF tools.');
+      'You are an intelligent document companion with 74 built-in PDF tools.',
+    );
     systemBuffer.writeln(
-        'Tools include: PDF Conversion (Word, Excel, PowerPoint, JPG, PNG, HTML, TXT, EPUB), Merge, Split, Compress, OCR, Watermark, Password Protect/Unlock, Translate, Form Fill, and Sign.');
+      'Tools include: PDF Conversion (Word, Excel, PowerPoint, JPG, PNG, HTML, TXT, EPUB), Merge, Split, Compress, OCR, Watermark, Password Protect/Unlock, Translate, Form Fill, and Sign.',
+    );
     systemBuffer.writeln(
-        'Assist the user with document reading, content analysis, question answering, and task automation.');
+      'Assist the user with document reading, content analysis, question answering, and task automation.',
+    );
     systemBuffer.writeln(
-        'Respond politely, concisely, and helpfully. Never echo back the user\'s message.');
+      'Respond politely, concisely, and helpfully. Never echo back the user\'s message.',
+    );
     if (hasAttachedDocument) {
-      systemBuffer.writeln('Currently attached document: "$_attachedDocumentTitle" (${_attachedDocumentLocalPath != null ? "local file" : "cloud file"}).');
-      if (_attachedDocumentLocalPath != null && _attachedDocumentLocalPath!.isNotEmpty) {
+      systemBuffer.writeln(
+        'Currently attached document: "$_attachedDocumentTitle" (${_attachedDocumentLocalPath != null ? "local file" : "cloud file"}).',
+      );
+      if (_attachedDocumentLocalPath != null &&
+          _attachedDocumentLocalPath!.isNotEmpty) {
         try {
           final file = File(_attachedDocumentLocalPath!);
-          if (file.existsSync() && _attachedDocumentLocalPath!.toLowerCase().endsWith('.pdf')) {
+          if (file.existsSync() &&
+              _attachedDocumentLocalPath!.toLowerCase().endsWith('.pdf')) {
             final bytes = await file.readAsBytes();
-            final pagesMap = await LocalPdfIntelligenceService.extractPagesText(bytes);
+            final pagesMap = await LocalPdfIntelligenceService.extractPagesText(
+              bytes,
+            );
             if (pagesMap.isNotEmpty) {
               systemBuffer.writeln('\n--- BEGIN ATTACHED DOCUMENT EXTRACT ---');
               int charCount = 0;
@@ -579,7 +588,9 @@ class AiAssistantProvider extends ChangeNotifier {
                 if (entry.value.trim().isNotEmpty) {
                   systemBuffer.writeln('[Page ${entry.key}]');
                   final chunk = entry.value.trim();
-                  final safeChunk = chunk.length > 800 ? '${chunk.substring(0, 800)}...' : chunk;
+                  final safeChunk = chunk.length > 800
+                      ? '${chunk.substring(0, 800)}...'
+                      : chunk;
                   systemBuffer.writeln(safeChunk);
                   charCount += safeChunk.length;
                 }
@@ -594,11 +605,14 @@ class AiAssistantProvider extends ChangeNotifier {
     }
     historyPayload.add({'role': 'system', 'content': systemBuffer.toString()});
 
-    final recentTurns = _messages.length > 8 ? _messages.sublist(_messages.length - 8) : _messages;
+    final recentTurns = _messages.length > 8
+        ? _messages.sublist(_messages.length - 8)
+        : _messages;
     for (final m in recentTurns) {
       if (m.sender == 'USER' && m.id != userMsg.id) {
         historyPayload.add({'role': 'user', 'content': m.content});
-      } else if (m.sender == 'ASSISTANT' && !m.id.startsWith('quota_reached_')) {
+      } else if (m.sender == 'ASSISTANT' &&
+          !m.id.startsWith('quota_reached_')) {
         historyPayload.add({'role': 'assistant', 'content': m.content});
       }
     }
@@ -623,11 +637,15 @@ class AiAssistantProvider extends ChangeNotifier {
       final streamStartTime = DateTime.now();
 
       if (kDebugMode) {
-        debugPrint('[AI-DIAGNOSTIC] Initiating Ollama SSE stream: Model=$_activeModelName, Provider=${_selectedProvider.name}, CleanPrompt="$cleanText"');
+        debugPrint(
+          '[AI-DIAGNOSTIC] Initiating Ollama SSE stream: Model=$_activeModelName, Provider=${_selectedProvider.name}, CleanPrompt="$cleanText"',
+        );
       }
 
       try {
-        await for (final event in OllamaApiService.streamChat(messages: historyPayload)) {
+        await for (final event in OllamaApiService.streamChat(
+          messages: historyPayload,
+        )) {
           if (event.error != null) {
             throw Exception(event.error);
           }
@@ -642,14 +660,18 @@ class AiAssistantProvider extends ChangeNotifier {
           if (idx != -1) {
             _messages[idx] = _messages[idx].copyWith(
               content: contentBuffer.toString(),
-              thinking: thinkingBuffer.isNotEmpty ? thinkingBuffer.toString() : null,
+              thinking: thinkingBuffer.isNotEmpty
+                  ? thinkingBuffer.toString()
+                  : null,
               isStreaming: !event.isDone,
             );
             notifyListeners();
           }
         }
 
-        final durationMs = DateTime.now().difference(streamStartTime).inMilliseconds;
+        final durationMs = DateTime.now()
+            .difference(streamStartTime)
+            .inMilliseconds;
         final idx = _messages.indexWhere((m) => m.id == assistantMsgId);
         if (idx != -1) {
           String finalContent = contentBuffer.toString().trim();
@@ -669,15 +691,22 @@ class AiAssistantProvider extends ChangeNotifier {
           );
         }
 
-        _ollamaRemainingQuota = (_ollamaRemainingQuota - 1).clamp(0, _ollamaDailyLimit);
+        _ollamaRemainingQuota = (_ollamaRemainingQuota - 1).clamp(
+          0,
+          _ollamaDailyLimit,
+        );
         _isOllamaOnline = true;
 
         if (kDebugMode) {
-          debugPrint('[AI-DIAGNOSTIC] Ollama Stream Completed in ${durationMs}ms: ContentLength=${contentBuffer.length}, RemainingQuota=$_ollamaRemainingQuota/$_ollamaDailyLimit');
+          debugPrint(
+            '[AI-DIAGNOSTIC] Ollama Stream Completed in ${durationMs}ms: ContentLength=${contentBuffer.length}, RemainingQuota=$_ollamaRemainingQuota/$_ollamaDailyLimit',
+          );
         }
       } catch (e) {
         if (kDebugMode) {
-          debugPrint('[AI-DIAGNOSTIC] Stream encountered issue, falling back to HTTP chat: $e');
+          debugPrint(
+            '[AI-DIAGNOSTIC] Stream encountered issue, falling back to HTTP chat: $e',
+          );
         }
 
         // Seamless Fallback: attempt non-streaming chat via local backend
@@ -694,7 +723,9 @@ class AiAssistantProvider extends ChangeNotifier {
             replyText = 'Hello! I am your Vertex Docs AI Assistant powered by Qwen3 1.7B. How can I assist you with your documents today?';
           }
 
-          final tool = res['toolCall'] as Map<String, dynamic>? ?? _detectConversionIntent(cleanText, replyText);
+          final tool =
+              res['toolCall'] as Map<String, dynamic>? ??
+              _detectConversionIntent(cleanText, replyText);
           final idx = _messages.indexWhere((m) => m.id == assistantMsgId);
           if (idx != -1) {
             _messages[idx] = _messages[idx].copyWith(
@@ -705,16 +736,25 @@ class AiAssistantProvider extends ChangeNotifier {
             );
           }
 
-          _ollamaRemainingQuota = (_ollamaRemainingQuota - 1).clamp(0, _ollamaDailyLimit);
+          _ollamaRemainingQuota = (_ollamaRemainingQuota - 1).clamp(
+            0,
+            _ollamaDailyLimit,
+          );
           _isOllamaOnline = true;
           _errorMessage = null;
         } catch (fallbackErr) {
-          final errText = fallbackErr.toString().replaceFirst('Exception: ', '');
+          final errText = fallbackErr.toString().replaceFirst(
+            'Exception: ',
+            '',
+          );
           String friendlyError = errText;
-          if (errText.contains('503') || errText.toLowerCase().contains('connect') || errText.toLowerCase().contains('offline')) {
+          if (errText.contains('503') ||
+              errText.toLowerCase().contains('connect') ||
+              errText.toLowerCase().contains('offline')) {
             _isOllamaOnline = false;
             friendlyError = '⚠️ Ollama is unreachable through the backend. Ensure local backend and Ollama are active.';
-          } else if (errText.contains('504') || errText.toLowerCase().contains('timeout')) {
+          } else if (errText.contains('504') ||
+              errText.toLowerCase().contains('timeout')) {
             friendlyError = '⚠️ Request timed out. Please try a more specific or concise prompt.';
           }
 
@@ -736,11 +776,15 @@ class AiAssistantProvider extends ChangeNotifier {
       // Non-streaming fallback
       final reqStartTime = DateTime.now();
       if (kDebugMode) {
-        debugPrint('[AI-DIAGNOSTIC] Sending Ollama HTTP POST: Model=$_activeModelName, Provider=${_selectedProvider.name}');
+        debugPrint(
+          '[AI-DIAGNOSTIC] Sending Ollama HTTP POST: Model=$_activeModelName, Provider=${_selectedProvider.name}',
+        );
       }
       try {
         final res = await OllamaApiService.sendChat(messages: historyPayload);
-        final durationMs = DateTime.now().difference(reqStartTime).inMilliseconds;
+        final durationMs = DateTime.now()
+            .difference(reqStartTime)
+            .inMilliseconds;
         final msgMap = res['message'] as Map<String, dynamic>?;
         String replyText = msgMap?['content']?.toString().trim() ?? '';
         final thinking = msgMap?['thinking']?.toString().trim();
@@ -753,22 +797,32 @@ class AiAssistantProvider extends ChangeNotifier {
           replyText = 'Hello! I am your Vertex Docs AI Assistant powered by Qwen3 1.7B. How can I assist you with your documents today?';
         }
 
-        final tool = res['toolCall'] as Map<String, dynamic>? ?? _detectConversionIntent(cleanText, replyText);
+        final tool =
+            res['toolCall'] as Map<String, dynamic>? ??
+            _detectConversionIntent(cleanText, replyText);
 
-        final qRemaining = (res['quotaRemaining'] as num?)?.toInt() ??
+        final qRemaining =
+            (res['quotaRemaining'] as num?)?.toInt() ??
             (res['quota'] is Map
-                ? ((res['quota']['remainingToday'] ?? res['quota']['remaining']) as num?)?.toInt()
+                ? ((res['quota']['remainingToday'] ?? res['quota']['remaining'])
+                          as num?)
+                      ?.toInt()
                 : null);
 
         if (qRemaining != null) {
           _ollamaRemainingQuota = qRemaining.clamp(0, _ollamaDailyLimit);
         } else {
-          _ollamaRemainingQuota = (_ollamaRemainingQuota - 1).clamp(0, _ollamaDailyLimit);
+          _ollamaRemainingQuota = (_ollamaRemainingQuota - 1).clamp(
+            0,
+            _ollamaDailyLimit,
+          );
         }
         _isOllamaOnline = true;
 
         if (kDebugMode) {
-          debugPrint('[AI-DIAGNOSTIC] Ollama Chat Response in ${durationMs}ms: ReplyLength=${replyText.length}, RemainingQuota=$_ollamaRemainingQuota/$_ollamaDailyLimit');
+          debugPrint(
+            '[AI-DIAGNOSTIC] Ollama Chat Response in ${durationMs}ms: ReplyLength=${replyText.length}, RemainingQuota=$_ollamaRemainingQuota/$_ollamaDailyLimit',
+          );
         }
 
         final assistantMsg = AiMessageModel(
@@ -787,10 +841,13 @@ class AiAssistantProvider extends ChangeNotifier {
         if (kDebugMode) {
           debugPrint('[AI-DIAGNOSTIC] Ollama Non-Streaming Error: $errText');
         }
-        if (errText.contains('503') || errText.toLowerCase().contains('offline')) {
+        if (errText.contains('503') ||
+            errText.toLowerCase().contains('offline')) {
           _isOllamaOnline = false;
-          _errorMessage = 'Local Ollama service is unreachable through the backend.';
-        } else if (errText.contains('504') || errText.toLowerCase().contains('timeout')) {
+          _errorMessage =
+              'Local Ollama service is unreachable through the backend.';
+        } else if (errText.contains('504') ||
+            errText.toLowerCase().contains('timeout')) {
           _errorMessage = 'Ollama timed out generating a response.';
         } else {
           _errorMessage = errText;
@@ -811,7 +868,8 @@ class AiAssistantProvider extends ChangeNotifier {
     // Check client-side quota guard
     if (_usage != null && _usage!.messageLimitReached) {
       _quotaLimitError = UsageLimitReachedException(
-        message: 'Daily AI message quota exceeded (${_usage!.messagesUsed}/${_usage!.dailyMessageLimit}). Upgrade to Pro for 200 messages/day.',
+        message:
+            'Daily AI message quota exceeded (${_usage!.messagesUsed}/${_usage!.dailyMessageLimit}). Upgrade to Pro for 200 messages/day.',
         limitType: 'MESSAGES',
         used: _usage!.messagesUsed,
         limit: _usage!.dailyMessageLimit,
@@ -862,7 +920,8 @@ class AiAssistantProvider extends ChangeNotifier {
         conversationId: _currentConversation?.id,
         documentContext: docContext,
         voiceDurationSeconds: voiceDurationSeconds ?? _lastVoiceDurationSeconds,
-        inputType: inputType ??
+        inputType:
+            inputType ??
             ((voiceDurationSeconds ?? _lastVoiceDurationSeconds) > 0
                 ? 'voice'
                 : 'text'),
@@ -891,26 +950,28 @@ class AiAssistantProvider extends ChangeNotifier {
           plan: usageMap['plan'] as String? ?? (_usage?.plan ?? 'FREE'),
           tierName: _usage?.tierName ?? 'Free Tier',
           date: _usage?.date ?? '',
-          messagesUsed: (usageMap['messagesUsed'] as num?)?.toInt() ??
+          messagesUsed:
+              (usageMap['messagesUsed'] as num?)?.toInt() ??
               ((_usage?.messagesUsed ?? 0) + 1),
           messagesRemaining:
               (usageMap['messagesRemaining'] as num?)?.toInt() ??
-                  ((_usage?.messagesRemaining ?? 20) - 1),
+              ((_usage?.messagesRemaining ?? 20) - 1),
           dailyMessageLimit:
               (usageMap['dailyMessageLimit'] as num?)?.toInt() ?? 20,
           messageLimitReached:
               ((usageMap['messagesRemaining'] as num?)?.toInt() ?? 1) <= 0,
           voiceMinutesUsed:
               (usageMap['voiceMinutesUsed'] as num?)?.toDouble() ??
-                  (_usage?.voiceMinutesUsed ?? 0.0),
+              (_usage?.voiceMinutesUsed ?? 0.0),
           voiceMinutesRemaining:
               (usageMap['voiceMinutesRemaining'] as num?)?.toDouble() ??
-                  (_usage?.voiceMinutesRemaining ?? 5.0),
+              (_usage?.voiceMinutesRemaining ?? 5.0),
           dailyVoiceMinutes:
               (usageMap['dailyVoiceMinutes'] as num?)?.toDouble() ?? 5.0,
           voiceLimitReached:
-              ((usageMap['voiceMinutesRemaining'] as num?)?.toDouble() ?? 1.0) <=
-                  0.0,
+              ((usageMap['voiceMinutesRemaining'] as num?)?.toDouble() ??
+                  1.0) <=
+              0.0,
           recommendationsUsed: _usage?.recommendationsUsed ?? 0,
           dailyRecommendations: _usage?.dailyRecommendations ?? 20,
           summariesUsed: _usage?.summariesUsed ?? 0,
@@ -919,7 +980,7 @@ class AiAssistantProvider extends ChangeNotifier {
           dailyWorkflows: _usage?.dailyWorkflows ?? 2,
           resetAt: usageMap['resetAt'] != null
               ? (DateTime.tryParse(usageMap['resetAt'].toString()) ??
-                  DateTime.now().add(const Duration(hours: 12)))
+                    DateTime.now().add(const Duration(hours: 12)))
               : DateTime.now().add(const Duration(hours: 12)),
           upgradeAvailable: usageMap['upgradeAvailable'] as bool? ?? true,
         );
@@ -953,11 +1014,14 @@ class AiAssistantProvider extends ChangeNotifier {
       // Extract the assistant's genuine response
       // Root Cause Fix: Never echo data['message'] if it matches the user's input
       String assistantContent = '';
-      if (data['explanation'] is String && (data['explanation'] as String).trim().isNotEmpty) {
+      if (data['explanation'] is String &&
+          (data['explanation'] as String).trim().isNotEmpty) {
         assistantContent = (data['explanation'] as String).trim();
-      } else if (data['content'] is String && (data['content'] as String).trim().isNotEmpty) {
+      } else if (data['content'] is String &&
+          (data['content'] as String).trim().isNotEmpty) {
         assistantContent = (data['content'] as String).trim();
-      } else if (data['reply'] is String && (data['reply'] as String).trim().isNotEmpty) {
+      } else if (data['reply'] is String &&
+          (data['reply'] as String).trim().isNotEmpty) {
         assistantContent = (data['reply'] as String).trim();
       } else if (data['message'] is String &&
           (data['message'] as String).trim().isNotEmpty &&
@@ -968,7 +1032,9 @@ class AiAssistantProvider extends ChangeNotifier {
       }
 
       if (kDebugMode) {
-        debugPrint('[AI-DIAGNOSTIC] Cloud Assistant Response: CleanContentLength=${assistantContent.length}, Intent=${data['detectedIntent']}');
+        debugPrint(
+          '[AI-DIAGNOSTIC] Cloud Assistant Response: CleanContentLength=${assistantContent.length}, Intent=${data['detectedIntent']}',
+        );
       }
 
       // Add assistant response
@@ -982,9 +1048,10 @@ class AiAssistantProvider extends ChangeNotifier {
         workflowSteps: (data['workflowSteps'] as List<dynamic>?)
             ?.whereType<Map<String, dynamic>>()
             .toList(),
-        clarificationQuestions: (data['clarificationQuestions'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList(),
+        clarificationQuestions:
+            (data['clarificationQuestions'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList(),
         createdAt: DateTime.now(),
       );
 
@@ -999,7 +1066,8 @@ class AiAssistantProvider extends ChangeNotifier {
           id: 'quota_reached_${DateTime.now().millisecondsSinceEpoch}',
           conversationId: _currentConversation?.id ?? '',
           sender: 'ASSISTANT',
-          content: '⚠️ ${e.message}\n\nYou can upgrade to Vertex Pro to unlock higher limits, voice recognition up to 60 minutes/day, and unlimited history.',
+          content:
+              '⚠️ ${e.message}\n\nYou can upgrade to Vertex Pro to unlock higher limits, voice recognition up to 60 minutes/day, and unlimited history.',
           navigationRoute: '/subscription/upgrade',
           createdAt: DateTime.now(),
         ),
@@ -1014,9 +1082,15 @@ class AiAssistantProvider extends ChangeNotifier {
   }
 
   /// Detects document conversion intentions in user queries or assistant answers
-  Map<String, dynamic>? _detectConversionIntent(String userText, String assistantReply) {
+  Map<String, dynamic>? _detectConversionIntent(
+    String userText,
+    String assistantReply,
+  ) {
     final text = '${userText.toLowerCase()} ${assistantReply.toLowerCase()}';
-    if (text.contains('pdf to word') || text.contains('convert to docx') || text.contains('convert to word') || text.contains('pdf-to-word')) {
+    if (text.contains('pdf to word') ||
+        text.contains('convert to docx') ||
+        text.contains('convert to word') ||
+        text.contains('pdf-to-word')) {
       return {
         'toolId': 'pdf_to_word',
         'label': 'Convert PDF to Word (DOCX)',
@@ -1024,7 +1098,9 @@ class AiAssistantProvider extends ChangeNotifier {
         'targetFormat': 'docx',
       };
     }
-    if (text.contains('word to pdf') || text.contains('convert docx to pdf') || text.contains('word-to-pdf')) {
+    if (text.contains('word to pdf') ||
+        text.contains('convert docx to pdf') ||
+        text.contains('word-to-pdf')) {
       return {
         'toolId': 'word_to_pdf',
         'label': 'Convert Word to PDF',
@@ -1032,7 +1108,10 @@ class AiAssistantProvider extends ChangeNotifier {
         'targetFormat': 'pdf',
       };
     }
-    if (text.contains('image to pdf') || text.contains('jpg to pdf') || text.contains('png to pdf') || text.contains('convert image')) {
+    if (text.contains('image to pdf') ||
+        text.contains('jpg to pdf') ||
+        text.contains('png to pdf') ||
+        text.contains('convert image')) {
       return {
         'toolId': 'jpg_to_pdf',
         'label': 'Convert Image to PDF',
@@ -1040,7 +1119,9 @@ class AiAssistantProvider extends ChangeNotifier {
         'targetFormat': 'pdf',
       };
     }
-    if (text.contains('pdf to excel') || text.contains('convert to xlsx') || text.contains('convert to excel')) {
+    if (text.contains('pdf to excel') ||
+        text.contains('convert to xlsx') ||
+        text.contains('convert to excel')) {
       return {
         'toolId': 'pdf_to_excel',
         'label': 'Convert PDF to Excel (XLSX)',
@@ -1048,7 +1129,10 @@ class AiAssistantProvider extends ChangeNotifier {
         'targetFormat': 'xlsx',
       };
     }
-    if (text.contains('pdf to ppt') || text.contains('pdf to powerpoint') || text.contains('convert to slides') || text.contains('convert to presentation')) {
+    if (text.contains('pdf to ppt') ||
+        text.contains('pdf to powerpoint') ||
+        text.contains('convert to slides') ||
+        text.contains('convert to presentation')) {
       return {
         'toolId': 'pdf_to_powerpoint',
         'label': 'Convert PDF to PowerPoint (PPTX)',
@@ -1089,8 +1173,7 @@ class AiAssistantProvider extends ChangeNotifier {
           id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
           conversationId: _currentConversation?.id ?? '',
           sender: 'ASSISTANT',
-          content:
-              'Please attach a document first using the "+" button below to perform this operation.',
+          content: 'Please attach a document first using the "+" button below to perform this operation.',
           createdAt: DateTime.now(),
         ),
       );
@@ -1123,9 +1206,7 @@ class AiAssistantProvider extends ChangeNotifier {
         onStageChange: (stage) {
           final idx = _messages.indexWhere((m) => m.id == assistantMsgId);
           if (idx != -1) {
-            _messages[idx] = _messages[idx].copyWith(
-              executionStage: stage,
-            );
+            _messages[idx] = _messages[idx].copyWith(executionStage: stage);
             notifyListeners();
           }
         },
@@ -1145,7 +1226,8 @@ class AiAssistantProvider extends ChangeNotifier {
             toolCall: {
               'toolId': execResult.toolId,
               'toolName': execResult.toolName,
-              'originalSize': execResult.originalFileSize ?? targetFile.lengthSync(),
+              'originalSize':
+                  execResult.originalFileSize ?? targetFile.lengthSync(),
               'outputSize': execResult.outputFileSize,
               'reductionPercentage': execResult.reductionPercentage,
               'status': 'COMPLETED',
@@ -1164,10 +1246,7 @@ class AiAssistantProvider extends ChangeNotifier {
             content: '❌ Operation failed: ${execResult.errorMessage}',
             status: 'FAILED',
             executionStage: null,
-            toolCall: {
-              'toolId': toolId,
-              'status': 'FAILED',
-            },
+            toolCall: {'toolId': toolId, 'status': 'FAILED'},
           );
         }
       }

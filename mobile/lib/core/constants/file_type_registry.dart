@@ -50,9 +50,10 @@ class FileTypeRegistry {
     ),
     'xlsx': FileTypeInfo(
       extension: 'xlsx',
-      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      mimeType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       displayName: 'Excel Spreadsheet',
-      isEditableInApp: false,
+      isEditableInApp: true,
       isViewableInApp: true,
       icon: Icons.table_chart_rounded,
     ),
@@ -60,7 +61,7 @@ class FileTypeRegistry {
       extension: 'xls',
       mimeType: 'application/vnd.ms-excel',
       displayName: 'Excel Spreadsheet (Legacy)',
-      isEditableInApp: false,
+      isEditableInApp: true,
       isViewableInApp: true,
       icon: Icons.table_chart_rounded,
     ),
@@ -68,16 +69,16 @@ class FileTypeRegistry {
       extension: 'pptx',
       mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       displayName: 'PowerPoint Presentation',
-      isEditableInApp: false,
-      isViewableInApp: false,
+      isEditableInApp: true,
+      isViewableInApp: true,
       icon: Icons.slideshow_rounded,
     ),
     'ppt': FileTypeInfo(
       extension: 'ppt',
       mimeType: 'application/vnd.ms-powerpoint',
       displayName: 'PowerPoint Presentation (Legacy)',
-      isEditableInApp: false,
-      isViewableInApp: false,
+      isEditableInApp: true,
+      isViewableInApp: true,
       icon: Icons.slideshow_rounded,
     ),
     'txt': FileTypeInfo(
@@ -127,6 +128,46 @@ class FileTypeRegistry {
       isEditableInApp: false,
       isViewableInApp: true,
       icon: Icons.image_rounded,
+    ),
+    'gif': FileTypeInfo(
+      extension: 'gif',
+      mimeType: 'image/gif',
+      displayName: 'GIF Image',
+      isEditableInApp: false,
+      isViewableInApp: true,
+      icon: Icons.gif_box_rounded,
+    ),
+    'rtf': FileTypeInfo(
+      extension: 'rtf',
+      mimeType: 'application/rtf',
+      displayName: 'Rich Text Format',
+      isEditableInApp: false,
+      isViewableInApp: true,
+      icon: Icons.text_fields_rounded,
+    ),
+    'odt': FileTypeInfo(
+      extension: 'odt',
+      mimeType: 'application/vnd.oasis.opendocument.text',
+      displayName: 'OpenDocument Text',
+      isEditableInApp: false,
+      isViewableInApp: true,
+      icon: Icons.description_outlined,
+    ),
+    'ods': FileTypeInfo(
+      extension: 'ods',
+      mimeType: 'application/vnd.oasis.opendocument.spreadsheet',
+      displayName: 'OpenDocument Spreadsheet',
+      isEditableInApp: false,
+      isViewableInApp: true,
+      icon: Icons.table_chart_outlined,
+    ),
+    'html': FileTypeInfo(
+      extension: 'html',
+      mimeType: 'text/html',
+      displayName: 'HTML Web Document',
+      isEditableInApp: false,
+      isViewableInApp: true,
+      icon: Icons.code_rounded,
     ),
     'zip': FileTypeInfo(
       extension: 'zip',
@@ -181,6 +222,28 @@ class FileTypeRegistry {
     return ext == 'doc' || ext == 'docx';
   }
 
+  /// Checks if file is an Excel spreadsheet (XLS/XLSX)
+  static bool isExcel(String pathOrExt) {
+    final ext = extractExtension(pathOrExt);
+    return ext == 'xls' || ext == 'xlsx';
+  }
+
+  /// Checks if file is a PowerPoint presentation (PPT/PPTX)
+  static bool isPowerPoint(String pathOrExt) {
+    final ext = extractExtension(pathOrExt);
+    return ext == 'ppt' || ext == 'pptx';
+  }
+
+  /// Checks if file is supported by the Collabora Office editor (DOC/DOCX/XLS/XLSX/PPT/PPTX)
+  static bool isCollaboraOfficeFormat(String pathOrExt) {
+    return isWord(pathOrExt) || isExcel(pathOrExt) || isPowerPoint(pathOrExt);
+  }
+
+  /// Checks if file is an Excel or PowerPoint document (XLS/XLSX/PPT/PPTX)
+  static bool isSpreadsheetOrPresentation(String pathOrExt) {
+    return isExcel(pathOrExt) || isPowerPoint(pathOrExt);
+  }
+
   /// Checks if file is an Image (JPG/JPEG/PNG/WEBP)
   static bool isImage(String pathOrExt) {
     final ext = extractExtension(pathOrExt);
@@ -188,5 +251,6 @@ class FileTypeRegistry {
   }
 
   /// Checks if file is an Archive (ZIP)
-  static bool isArchive(String pathOrExt) => extractExtension(pathOrExt) == 'zip';
+  static bool isArchive(String pathOrExt) =>
+      extractExtension(pathOrExt) == 'zip';
 }

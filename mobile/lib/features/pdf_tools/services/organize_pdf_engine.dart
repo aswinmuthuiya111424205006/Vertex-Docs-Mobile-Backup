@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
+
 import 'local_pdf_service.dart';
 
 /// Validation diagnostics and metrics for an input PDF file
@@ -72,14 +74,15 @@ class OrganizePdfEngine {
 
       // Check for %PDF- signature in first 1024 bytes
       final headerLength = bytes.length < 1024 ? bytes.length : 1024;
-      final headerSnippet = String.fromCharCodes(bytes.sublist(0, headerLength));
+      final headerSnippet = String.fromCharCodes(
+        bytes.sublist(0, headerLength),
+      );
       if (!headerSnippet.contains('%PDF-')) {
         return PdfValidationResult(
           isValid: false,
           sizeBytes: bytes.length,
           isCorrupted: true,
-          errorMessage:
-              'Invalid PDF format. The file header does not contain a valid %PDF signature.',
+          errorMessage: 'Invalid PDF format. The file header does not contain a valid %PDF signature.',
         );
       }
 
@@ -110,8 +113,7 @@ class OrganizePdfEngine {
             isValid: false,
             sizeBytes: bytes.length,
             isEncrypted: true,
-            errorMessage:
-                'This PDF is password-protected. Please unlock it using the Unlock PDF tool first.',
+            errorMessage: 'This PDF is password-protected. Please unlock it using the Unlock PDF tool first.',
           );
         }
 
@@ -133,14 +135,22 @@ class OrganizePdfEngine {
 
   /// Safely renders a thumbnail image (PNG bytes) for a specific page using Printing rasterizer.
   /// Gracefully catches exceptions in tests or environments without native printing plugins.
-  static Future<Uint8List?> renderPageThumbnail(File file, int pageIndex, {int dpi = 72}) async {
+  static Future<Uint8List?> renderPageThumbnail(
+    File file,
+    int pageIndex, {
+    int dpi = 72,
+  }) async {
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
       return null;
     }
     try {
       if (!await file.exists()) return null;
       final bytes = await file.readAsBytes();
-      await for (final page in Printing.raster(bytes, pages: [pageIndex], dpi: dpi.toDouble())) {
+      await for (final page in Printing.raster(
+        bytes,
+        pages: [pageIndex],
+        dpi: dpi.toDouble(),
+      )) {
         return await page.toPng();
       }
     } catch (_) {
@@ -151,7 +161,9 @@ class OrganizePdfEngine {
 
   /// Analyzes a PDF file and returns details for each page
   static Future<List<OrganizePageDetail>> inspectPages(File file) async {
-    final bytes = file.existsSync() ? file.readAsBytesSync() : await file.readAsBytes();
+    final bytes = file.existsSync()
+        ? file.readAsBytesSync()
+        : await file.readAsBytes();
     final sf.PdfDocument doc = sf.PdfDocument(inputBytes: bytes);
     final count = doc.pages.count;
 
@@ -175,15 +187,17 @@ class OrganizePdfEngine {
           break;
       }
 
-      result.add(OrganizePageDetail(
-        index: i,
-        originalPageIndex: i,
-        width: size.width,
-        height: size.height,
-        rotation: rot,
-        isDeleted: false,
-        isDuplicate: false,
-      ));
+      result.add(
+        OrganizePageDetail(
+          index: i,
+          originalPageIndex: i,
+          width: size.width,
+          height: size.height,
+          rotation: rot,
+          isDeleted: false,
+          isDuplicate: false,
+        ),
+      );
     }
     doc.dispose();
     return result;
@@ -223,7 +237,9 @@ class OrganizePdfEngine {
     final result = await LocalPdfService.organizePdf(
       file: file,
       pages: activeSelected,
-      outputTitle: outputTitle ?? '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_extracted',
+      outputTitle:
+          outputTitle ??
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_extracted',
     );
     onProgress?.call(1.0, 'Extraction complete.');
     return result;

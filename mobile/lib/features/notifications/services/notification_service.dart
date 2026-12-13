@@ -23,7 +23,9 @@ class NotificationService {
   }) async {
     if (_isInitialized) return;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const darwinSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -45,9 +47,10 @@ class NotificationService {
     );
 
     // Create high-importance Android notification channel
-    final androidImplementation =
-        _notifications.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+    final androidImplementation = _notifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
 
     if (androidImplementation != null) {
       const channel = AndroidNotificationChannel(
@@ -111,9 +114,7 @@ class NotificationService {
   }
 
   /// Displays upload completion
-  static Future<void> showUploadComplete({
-    required String fileName,
-  }) async {
+  static Future<void> showUploadComplete({required String fileName}) async {
     await showNotification(
       id: fileName.hashCode.abs() % 100000,
       title: 'Document Uploaded',
@@ -126,11 +127,7 @@ class NotificationService {
     required String title,
     required String message,
   }) async {
-    await showNotification(
-      id: 99999,
-      title: title,
-      body: message,
-    );
+    await showNotification(id: 99999, title: title, body: message);
   }
 
   /// Cancels an active notification by id

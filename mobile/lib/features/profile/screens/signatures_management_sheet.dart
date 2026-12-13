@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../models/saved_signature_model.dart';
 import '../services/signature_api_service.dart';
@@ -18,7 +20,8 @@ class SignaturesManagementSheet extends StatefulWidget {
   }
 
   @override
-  State<SignaturesManagementSheet> createState() => _SignaturesManagementSheetState();
+  State<SignaturesManagementSheet> createState() =>
+      _SignaturesManagementSheetState();
 }
 
 class _SignaturesManagementSheetState extends State<SignaturesManagementSheet> {
@@ -61,9 +64,7 @@ class _SignaturesManagementSheetState extends State<SignaturesManagementSheet> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _CreateSignatureSheet(
-        onSignatureSaved: _loadSignatures,
-      ),
+      builder: (_) => _CreateSignatureSheet(onSignatureSaved: _loadSignatures),
     );
   }
 
@@ -76,7 +77,10 @@ class _SignaturesManagementSheetState extends State<SignaturesManagementSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to set default: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed to set default: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
@@ -117,7 +121,10 @@ class _SignaturesManagementSheetState extends State<SignaturesManagementSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to rename: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed to rename: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
@@ -154,7 +161,10 @@ class _SignaturesManagementSheetState extends State<SignaturesManagementSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed to delete: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
@@ -164,12 +174,15 @@ class _SignaturesManagementSheetState extends State<SignaturesManagementSheet> {
     if (imageData.startsWith('data:image')) {
       try {
         final commaIdx = imageData.indexOf(',');
-        final base64Str = commaIdx != -1 ? imageData.substring(commaIdx + 1) : imageData;
+        final base64Str = commaIdx != -1
+            ? imageData.substring(commaIdx + 1)
+            : imageData;
         final bytes = base64Decode(base64Str);
         return Image.memory(
           bytes,
           fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => const Icon(Icons.draw_rounded, color: AppColors.primary),
+          errorBuilder: (_, _, _) =>
+              const Icon(Icons.draw_rounded, color: AppColors.primary),
         );
       } catch (_) {
         return const Icon(Icons.draw_rounded, color: AppColors.primary);
@@ -215,7 +228,11 @@ class _SignaturesManagementSheetState extends State<SignaturesManagementSheet> {
                       gradient: AppColors.primaryGradient,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.draw_rounded, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.draw_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   const Expanded(
@@ -233,14 +250,21 @@ class _SignaturesManagementSheetState extends State<SignaturesManagementSheet> {
                         SizedBox(height: 2),
                         Text(
                           'Stored encrypted & ready for 1-tap PDF signing',
-                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
                     tooltip: 'Create Signature',
-                    icon: const Icon(Icons.add_circle_rounded, color: AppColors.primary, size: 28),
+                    icon: const Icon(
+                      Icons.add_circle_rounded,
+                      color: AppColors.primary,
+                      size: 28,
+                    ),
                     onPressed: _showCreateSignatureDialog,
                   ),
                 ],
@@ -249,151 +273,181 @@ class _SignaturesManagementSheetState extends State<SignaturesManagementSheet> {
             const Divider(height: 1),
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    )
                   : _errorMessage != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Text(
-                              _errorMessage!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: AppColors.error),
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.error),
+                        ),
+                      ),
+                    )
+                  : _signatures.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.gesture_rounded,
+                              size: 48,
+                              color: AppColors.textMuted,
                             ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'No Saved Signatures Yet',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.text,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Draw or upload a signature once and stamp documents in one tap.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            ElevatedButton.icon(
+                              onPressed: _showCreateSignatureDialog,
+                              icon: const Icon(Icons.edit_rounded, size: 18),
+                              label: const Text('Draw Signature'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 16,
+                      ),
+                      itemCount: _signatures.length,
+                      itemBuilder: (ctx, index) {
+                        final sig = _signatures[index];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: sig.isDefault
+                                  ? AppColors.primary
+                                  : AppColors.border,
+                              width: sig.isDefault ? 1.5 : 1.0,
+                            ),
+                            boxShadow: AppColors.subtleShadow,
                           ),
-                        )
-                      : _signatures.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(32),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 80,
+                                height: 50,
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: _buildSignatureThumbnail(sig.imageData),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
                                 child: Column(
-                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.gesture_rounded, size: 48, color: AppColors.textMuted),
-                                    const SizedBox(height: 12),
-                                    const Text(
-                                      'No Saved Signatures Yet',
-                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.text),
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            sig.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppColors.text,
+                                            ),
+                                          ),
+                                        ),
+                                        if (sig.isDefault) ...[
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primary,
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: const Text(
+                                              'DEFAULT',
+                                              style: TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w900,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
-                                    const SizedBox(height: 6),
-                                    const Text(
-                                      'Draw or upload a signature once and stamp documents in one tap.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                                    ),
-                                    const SizedBox(height: 20),
-                                    ElevatedButton.icon(
-                                      onPressed: _showCreateSignatureDialog,
-                                      icon: const Icon(Icons.edit_rounded, size: 18),
-                                      label: const Text('Draw Signature'),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'Type: ${sig.signatureType} • Saved ${sig.createdAt.toLocal().toString().substring(0, 10)}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                              itemCount: _signatures.length,
-                              itemBuilder: (ctx, index) {
-                                final sig = _signatures[index];
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: sig.isDefault ? AppColors.primary : AppColors.border,
-                                      width: sig.isDefault ? 1.5 : 1.0,
+                              PopupMenuButton<String>(
+                                onSelected: (action) {
+                                  if (action == 'default') _setDefault(sig);
+                                  if (action == 'rename') _renameSignature(sig);
+                                  if (action == 'delete') _deleteSignature(sig);
+                                },
+                                itemBuilder: (_) => [
+                                  if (!sig.isDefault)
+                                    const PopupMenuItem(
+                                      value: 'default',
+                                      child: Text('Set as Default'),
                                     ),
-                                    boxShadow: AppColors.subtleShadow,
+                                  const PopupMenuItem(
+                                    value: 'rename',
+                                    child: Text('Rename'),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 80,
-                                        height: 50,
-                                        padding: const EdgeInsets.all(6),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.background,
-                                          borderRadius: BorderRadius.circular(10),
-                                          border: Border.all(color: AppColors.border),
-                                        ),
-                                        child: _buildSignatureThumbnail(sig.imageData),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Flexible(
-                                                  child: Text(
-                                                    sig.title,
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                      fontSize: 15,
-                                                      fontWeight: FontWeight.w800,
-                                                      color: AppColors.text,
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (sig.isDefault) ...[
-                                                  const SizedBox(width: 6),
-                                                  Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                    decoration: BoxDecoration(
-                                                      color: AppColors.primary,
-                                                      borderRadius: BorderRadius.circular(6),
-                                                    ),
-                                                    child: const Text(
-                                                      'DEFAULT',
-                                                      style: TextStyle(
-                                                        fontSize: 9,
-                                                        fontWeight: FontWeight.w900,
-                                                        color: Colors.white,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              'Type: ${sig.signatureType} • Saved ${sig.createdAt.toLocal().toString().substring(0, 10)}',
-                                              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      PopupMenuButton<String>(
-                                        onSelected: (action) {
-                                          if (action == 'default') _setDefault(sig);
-                                          if (action == 'rename') _renameSignature(sig);
-                                          if (action == 'delete') _deleteSignature(sig);
-                                        },
-                                        itemBuilder: (_) => [
-                                          if (!sig.isDefault)
-                                            const PopupMenuItem(
-                                              value: 'default',
-                                              child: Text('Set as Default'),
-                                            ),
-                                          const PopupMenuItem(
-                                            value: 'rename',
-                                            child: Text('Rename'),
-                                          ),
-                                          const PopupMenuItem(
-                                            value: 'delete',
-                                            child: Text('Delete', style: TextStyle(color: AppColors.error)),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text(
+                                      'Delete',
+                                      style: TextStyle(color: AppColors.error),
+                                    ),
                                   ),
-                                );
-                              },
-                            ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -470,7 +524,10 @@ class _CreateSignatureSheetState extends State<_CreateSignatureSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save signature: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed to save signature: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -498,7 +555,11 @@ class _CreateSignatureSheetState extends State<_CreateSignatureSheet> {
           children: [
             const Text(
               'Draw Your Signature',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.text),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.text,
+              ),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -514,7 +575,9 @@ class _CreateSignatureSheetState extends State<_CreateSignatureSheet> {
               decoration: BoxDecoration(
                 color: const Color(0xFFF8F9FE),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.3),
+                ),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -544,9 +607,13 @@ class _CreateSignatureSheetState extends State<_CreateSignatureSheet> {
                     Checkbox(
                       value: _isDefault,
                       activeColor: AppColors.primary,
-                      onChanged: (val) => setState(() => _isDefault = val ?? false),
+                      onChanged: (val) =>
+                          setState(() => _isDefault = val ?? false),
                     ),
-                    const Text('Set as Default', style: TextStyle(fontSize: 13)),
+                    const Text(
+                      'Set as Default',
+                      style: TextStyle(fontSize: 13),
+                    ),
                   ],
                 ),
               ],
@@ -558,7 +625,10 @@ class _CreateSignatureSheetState extends State<_CreateSignatureSheet> {
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
                     )
                   : const Text('Save Signature'),
             ),

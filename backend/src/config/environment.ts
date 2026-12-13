@@ -86,6 +86,11 @@ const envSchema = z.object({
     .default(false),
   // Google OAuth 2.0 / OpenID Connect
   GOOGLE_WEB_CLIENT_ID: z.string().optional().default(""),
+  // Isolated Native LibreOffice Conversion Worker (Optional — separate host)
+  OFFICE_CONVERTER_URL: z.string().optional().default(""),
+  OFFICE_CONVERTER_SECRET: z.string().optional().default(""),
+  OFFICE_CONVERTER_TIMEOUT_MS: z.coerce.number().int().positive().default(65000),
+  OFFICE_CONVERTER_MAX_RESPONSE_BYTES: z.coerce.number().int().positive().default(52428800),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === "production") {
     const otpSecret = (data.OTP_HMAC_SECRET || "").trim();

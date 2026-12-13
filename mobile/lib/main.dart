@@ -10,40 +10,38 @@ import 'features/notifications/services/notification_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize external PDF intent bridge (Open With / Share Sheet)
-  try {
-    await ExternalPdfIntentService.instance.initialize();
-  } catch (_) {}
-
-  // Initialize background notification handling
-  try {
-    await NotificationService.initialize();
-  } catch (_) {}
-
-  // Load persisted theme mode and language to avoid startup flicker
-  ThemeMode initialThemeMode = ThemeMode.system;
+  // Run independent startup initializers concurrently while preserving
+  // migration -> language-read ordering and per-task error isolation.
   Locale initialLocale = const Locale('en');
-  try {
-    initialThemeMode = await PreferenceStorage.getThemeMode();
-    final langCode = await PreferenceStorage.getLanguageCode();
-    initialLocale = Locale(langCode);
-  } catch (_) {}
+  await Future.wait<void>([
+    () async {
+      try {
+        await ExternalPdfIntentService.instance.initialize();
+      } catch (_) {}
+    }(),
+    () async {
+      try {
+        await NotificationService.initialize();
+      } catch (_) {}
+    }(),
+    () async {
+      try {
+        await PreferenceStorage.enforceLightModeMigration();
+        final langCode = await PreferenceStorage.getLanguageCode();
+        initialLocale = Locale(langCode);
+      } catch (_) {}
+    }(),
+  ]);
 
-  // Set system UI styling matching initial theme mode
-  final isDarkInitial = initialThemeMode == ThemeMode.dark;
+  // Set system UI styling permanently to Light Mode
   SystemChrome.setSystemUIOverlayStyle(
-    SystemUiOverlayStyle(
+    const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: isDarkInitial ? Brightness.light : Brightness.dark,
-      systemNavigationBarColor: isDarkInitial ? AppColors.darkSurface : AppColors.surfaceWhite,
-      systemNavigationBarIconBrightness: isDarkInitial ? Brightness.light : Brightness.dark,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: AppColors.surfaceWhite,
+      systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );
 
-  runApp(
-    VertexDocsApp(
-      initialThemeMode: initialThemeMode,
-      initialLocale: initialLocale,
-    ),
-  );
+  runApp(VertexDocsApp(initialLocale: initialLocale));
 }

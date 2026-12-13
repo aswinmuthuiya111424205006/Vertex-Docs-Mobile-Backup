@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -182,9 +183,12 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
     final isMultiDoc = allDocs.length > 1;
 
     // Compression savings
-    final hasSavings = originalFileSizeBytes != null &&
+    final hasSavings =
+        originalFileSizeBytes != null &&
         originalFileSizeBytes! > document.fileSizeBytes;
-    final savedBytes = hasSavings ? (originalFileSizeBytes! - document.fileSizeBytes) : 0;
+    final savedBytes = hasSavings
+        ? (originalFileSizeBytes! - document.fileSizeBytes)
+        : 0;
     final savingsPercent = hasSavings
         ? ((savedBytes / originalFileSizeBytes!) * 100).round()
         : 0;
@@ -234,7 +238,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.darkTextPrimary : JmEditorTheme.forestGreen,
+                color: isDark
+                    ? AppColors.darkTextPrimary
+                    : JmEditorTheme.forestGreen,
                 letterSpacing: -0.2,
               ),
             ),
@@ -244,7 +250,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
-                color: isDark ? AppColors.darkTextSecondary : JmEditorTheme.textMuted,
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : JmEditorTheme.textMuted,
                 height: 1.3,
               ),
             ),
@@ -254,7 +262,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurfaceMuted : JmEditorTheme.surfaceMuted,
+                color: isDark
+                    ? AppColors.darkSurfaceMuted
+                    : JmEditorTheme.surfaceMuted,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.borderColor(context)),
               ),
@@ -274,7 +284,8 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                         child: (isImage && exists)
                             ? Image.file(file, fit: BoxFit.cover)
                             : Icon(
-                                typeInfo?.icon ?? Icons.insert_drive_file_rounded,
+                                typeInfo?.icon ??
+                                    Icons.insert_drive_file_rounded,
                                 color: JmEditorTheme.neonGreen,
                                 size: 28,
                               ),
@@ -307,22 +318,40 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const Divider(height: 20, thickness: 1, color: JmEditorTheme.border),
+                  const Divider(
+                    height: 20,
+                    thickness: 1,
+                    color: JmEditorTheme.border,
+                  ),
 
                   // Metadata breakdown table
                   _buildMetaRow('Operation', operationName),
-                  if (originalFileName != null && originalFileName != document.fileName)
+                  if (originalFileName != null &&
+                      originalFileName != document.fileName)
                     _buildMetaRow('Original File', originalName),
                   _buildMetaRow('Output File', document.fileName),
-                  _buildMetaRow('MIME Type', typeInfo?.mimeType ?? document.mimeType),
+                  _buildMetaRow(
+                    'MIME Type',
+                    typeInfo?.mimeType ?? document.mimeType,
+                  ),
                   if (pageCount > 0)
-                    _buildMetaRow('Pages', '$pageCount page${pageCount > 1 ? "s" : ""}'),
+                    _buildMetaRow(
+                      'Pages',
+                      '$pageCount page${pageCount > 1 ? "s" : ""}',
+                    ),
                   if (imageCount != null && imageCount! > 0)
-                    _buildMetaRow('Images', '$imageCount image${imageCount! > 1 ? "s" : ""}'),
+                    _buildMetaRow(
+                      'Images',
+                      '$imageCount image${imageCount! > 1 ? "s" : ""}',
+                    ),
                   if (customMetrics != null)
                     for (final entry in customMetrics!.entries)
                       _buildMetaRow(entry.key, entry.value),
-                  _buildMetaRow('Status', 'Success • Verified Integrity', isStatus: true),
+                  _buildMetaRow(
+                    'Status',
+                    'Success • Verified Integrity',
+                    isStatus: true,
+                  ),
                 ],
               ),
             ),
@@ -331,15 +360,24 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
             // Optional: Compression Metrics Card
             if (hasSavings) ...[
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: JmEditorTheme.emerald.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: JmEditorTheme.emerald.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: JmEditorTheme.emerald.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.speed_rounded, color: JmEditorTheme.emerald, size: 20),
+                    const Icon(
+                      Icons.speed_rounded,
+                      color: JmEditorTheme.emerald,
+                      size: 20,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -357,7 +395,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                             'From ${FileUtils.formatBytes(originalFileSizeBytes!)} down to ${FileUtils.formatBytes(document.fileSizeBytes)}',
                             style: TextStyle(
                               fontSize: 11,
-                              color: JmEditorTheme.emerald.withValues(alpha: 0.8),
+                              color: JmEditorTheme.emerald.withValues(
+                                alpha: 0.8,
+                              ),
                             ),
                           ),
                         ],
@@ -372,15 +412,24 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
             // Optional: Security / Encryption Badge
             if (securityNote != null) ...[
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFF003B20).withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF003B20).withValues(alpha: 0.2)),
+                  border: Border.all(
+                    color: const Color(0xFF003B20).withValues(alpha: 0.2),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.shield_rounded, size: 16, color: Color(0xFF003B20)),
+                    const Icon(
+                      Icons.shield_rounded,
+                      size: 16,
+                      color: Color(0xFF003B20),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -424,9 +473,13 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                     final d = allDocs[idx];
                     return ListTile(
                       dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 0,
+                      ),
                       leading: Icon(
-                        FileTypeRegistry.lookup(d.fileName)?.icon ?? Icons.insert_drive_file,
+                        FileTypeRegistry.lookup(d.fileName)?.icon ??
+                            Icons.insert_drive_file,
                         size: 20,
                         color: JmEditorTheme.forestGreen,
                       ),
@@ -434,14 +487,24 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                         d.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       subtitle: Text(
                         FileUtils.formatBytes(d.fileSizeBytes),
-                        style: const TextStyle(fontSize: 10, color: JmEditorTheme.textMuted),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: JmEditorTheme.textMuted,
+                        ),
                       ),
                       trailing: IconButton(
-                        icon: const Icon(Icons.open_in_new_rounded, size: 16, color: JmEditorTheme.forestGreen),
+                        icon: const Icon(
+                          Icons.open_in_new_rounded,
+                          size: 16,
+                          color: JmEditorTheme.forestGreen,
+                        ),
                         tooltip: 'Open in JM Doxs',
                         onPressed: () {
                           if (!isFullScreen) Navigator.of(context).pop();
@@ -461,11 +524,17 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: JmEditorTheme.emerald.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: JmEditorTheme.emerald.withValues(alpha: 0.25)),
+                border: Border.all(
+                  color: JmEditorTheme.emerald.withValues(alpha: 0.25),
+                ),
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.lock_outline_rounded, size: 16, color: JmEditorTheme.emerald),
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 16,
+                    color: JmEditorTheme.emerald,
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -496,7 +565,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
               icon: Icon(
                 isPdf
                     ? Icons.draw_rounded
-                    : (isWord ? Icons.edit_note_rounded : Icons.visibility_rounded),
+                    : (isWord
+                          ? Icons.edit_note_rounded
+                          : Icons.visibility_rounded),
                 size: 20,
                 color: Colors.white,
               ),
@@ -530,29 +601,53 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                     onPressed: () {
                       if (isMultiDoc) {
                         final validFiles = allDocs
-                            .where((d) => d.storagePath != null && File(d.storagePath!).existsSync())
+                            .where(
+                              (d) =>
+                                  d.storagePath != null &&
+                                  File(d.storagePath!).existsSync(),
+                            )
                             .map((d) => XFile(d.storagePath!))
                             .toList();
                         if (validFiles.isNotEmpty) {
                           SharePlus.instance.share(
-                            ShareParams(files: validFiles, text: '$operationName Results (${validFiles.length} files)'),
+                            ShareParams(
+                              files: validFiles,
+                              text:
+                                  '$operationName Results (${validFiles.length} files)',
+                            ),
                           );
                         }
                       } else if (exists) {
                         SharePlus.instance.share(
-                          ShareParams(files: [XFile(file.path)], text: document.title),
+                          ShareParams(
+                            files: [XFile(file.path)],
+                            text: document.title,
+                          ),
                         );
                       }
                     },
-                    icon: const Icon(Icons.share_outlined, size: 16, color: JmEditorTheme.forestGreen),
+                    icon: const Icon(
+                      Icons.share_outlined,
+                      size: 16,
+                      color: JmEditorTheme.forestGreen,
+                    ),
                     label: Text(
                       isMultiDoc ? 'Share All' : 'Share',
-                      style: const TextStyle(color: JmEditorTheme.forestGreen, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        color: JmEditorTheme.forestGreen,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: JmEditorTheme.forestGreen, width: 1.2),
+                      side: const BorderSide(
+                        color: JmEditorTheme.forestGreen,
+                        width: 1.2,
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -569,15 +664,28 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                         );
                       }
                     },
-                    icon: const Icon(Icons.open_in_browser_rounded, size: 16, color: JmEditorTheme.forestGreen),
+                    icon: const Icon(
+                      Icons.open_in_browser_rounded,
+                      size: 16,
+                      color: JmEditorTheme.forestGreen,
+                    ),
                     label: const Text(
                       'Another App',
-                      style: TextStyle(color: JmEditorTheme.forestGreen, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        color: JmEditorTheme.forestGreen,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: JmEditorTheme.forestGreen, width: 1.2),
+                      side: const BorderSide(
+                        color: JmEditorTheme.forestGreen,
+                        width: 1.2,
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -591,12 +699,24 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _handleSaveCopy(context, file),
-                    icon: const Icon(Icons.download_rounded, size: 16, color: JmEditorTheme.forestGreen),
-                    label: const Text('Save Copy', style: TextStyle(color: JmEditorTheme.forestGreen, fontSize: 12)),
+                    icon: const Icon(
+                      Icons.download_rounded,
+                      size: 16,
+                      color: JmEditorTheme.forestGreen,
+                    ),
+                    label: const Text(
+                      'Save Copy',
+                      style: TextStyle(
+                        color: JmEditorTheme.forestGreen,
+                        fontSize: 12,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: JmEditorTheme.border),
                       padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 ),
@@ -604,12 +724,24 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _handleRename(context),
-                    icon: const Icon(Icons.drive_file_rename_outline, size: 16, color: JmEditorTheme.forestGreen),
-                    label: const Text('Rename', style: TextStyle(color: JmEditorTheme.forestGreen, fontSize: 12)),
+                    icon: const Icon(
+                      Icons.drive_file_rename_outline,
+                      size: 16,
+                      color: JmEditorTheme.forestGreen,
+                    ),
+                    label: const Text(
+                      'Rename',
+                      style: TextStyle(
+                        color: JmEditorTheme.forestGreen,
+                        fontSize: 12,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: JmEditorTheme.border),
                       padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 ),
@@ -617,7 +749,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
             ),
 
             // Optional: Compress Again action (if PDF > 150 KB and not just compressed)
-            if (isPdf && document.fileSizeBytes > 150 * 1024 && operationName != 'Compress PDF') ...[
+            if (isPdf &&
+                document.fileSizeBytes > 150 * 1024 &&
+                operationName != 'Compress PDF') ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () {
@@ -628,15 +762,27 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                     ),
                   );
                 },
-                icon: const Icon(Icons.compress_rounded, size: 16, color: JmEditorTheme.emerald),
+                icon: const Icon(
+                  Icons.compress_rounded,
+                  size: 16,
+                  color: JmEditorTheme.emerald,
+                ),
                 label: const Text(
                   'Compress to Reduce Size',
-                  style: TextStyle(color: JmEditorTheme.emerald, fontWeight: FontWeight.w600, fontSize: 12),
+                  style: TextStyle(
+                    color: JmEditorTheme.emerald,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: JmEditorTheme.emerald.withValues(alpha: 0.4)),
+                  side: BorderSide(
+                    color: JmEditorTheme.emerald.withValues(alpha: 0.4),
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ],
@@ -648,15 +794,25 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                 if (!isFullScreen) Navigator.of(context).pop();
                 CloudMigrationSheet.show(context, documents: allDocs);
               },
-              icon: Icon(Icons.cloud_upload_outlined, size: 16, color: AppColors.primaryColor(context)),
+              icon: Icon(
+                Icons.cloud_upload_outlined,
+                size: 16,
+                color: AppColors.primaryColor(context),
+              ),
               label: Text(
                 'Move / Back Up to Cloud Vault',
-                style: TextStyle(color: AppColors.primaryColor(context), fontWeight: FontWeight.w600, fontSize: 12),
+                style: TextStyle(
+                  color: AppColors.primaryColor(context),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
               ),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: AppColors.borderColor(context)),
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -668,7 +824,8 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
                   onReturnToTools!();
                 } else if (!isFullScreen) {
                   Navigator.of(context).pop(); // dismiss sheet
-                  Navigator.of(context).pop(); // exit tool screen to tool selection
+                  Navigator.of(context)
+                      .pop(); // exit tool screen to tool selection
                 } else {
                   Navigator.of(context).pop();
                 }
@@ -691,7 +848,9 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
       return Scaffold(
         backgroundColor: AppColors.backgroundColor(context),
         appBar: AppBar(
-          backgroundColor: isDark ? AppColors.darkSurface : JmEditorTheme.forestGreen,
+          backgroundColor: isDark
+              ? AppColors.darkSurface
+              : JmEditorTheme.forestGreen,
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.close_rounded, color: Colors.white),
@@ -699,7 +858,11 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
           ),
           title: Text(
             '$operationName Result',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 17,
+            ),
           ),
         ),
         body: content,
@@ -734,44 +897,55 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
       builder: (context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 95,
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 11, color: AppColors.textSecondaryColor(context), fontWeight: FontWeight.w600),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 95,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondaryColor(context),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-          ),
-          Expanded(
-            child: isStatus
-                ? Row(
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(color: AppColors.primaryColor(context), shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          value,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+            Expanded(
+              child: isStatus
+                  ? Row(
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
                             color: AppColors.primaryColor(context),
+                            shape: BoxShape.circle,
                           ),
                         ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            value,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryColor(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textColor(context),
+                        fontWeight: FontWeight.w500,
                       ),
-                    ],
-                  )
-                : Text(
-                    value,
-                    style: TextStyle(fontSize: 11.5, color: AppColors.textColor(context), fontWeight: FontWeight.w500),
-                  ),
-          ),
-        ],
-      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -830,14 +1004,19 @@ class UniversalOperationSuccessScreen extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-            style: FilledButton.styleFrom(backgroundColor: JmEditorTheme.forestGreen),
+            style: FilledButton.styleFrom(
+              backgroundColor: JmEditorTheme.forestGreen,
+            ),
             child: const Text('Save'),
           ),
         ],
       ),
     );
 
-    if (newName != null && newName.isNotEmpty && newName != document.title && context.mounted) {
+    if (newName != null &&
+        newName.isNotEmpty &&
+        newName != document.title &&
+        context.mounted) {
       final updated = document.copyWith(title: newName);
       await context.read<DocumentProvider>().updateDocument(updated);
       if (context.mounted) {

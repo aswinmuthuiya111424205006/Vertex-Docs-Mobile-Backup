@@ -119,63 +119,47 @@ class AppColors {
   ); // Selected Navigation (#00E676)
   static const Color darkError = Color(0xFFFF5252); // Dark Error (#FF5252)
 
-  // Theme-Aware Helpers
-  static bool isDarkMode(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark;
+  // Permanent Light Mode Helpers (Dark Mode removed app-wide)
+  static bool isDarkMode(BuildContext context) => false;
 
-  static Color surfaceColor(BuildContext context) =>
-      isDarkMode(context) ? darkSurface : surface;
+  static Color surfaceColor(BuildContext context) => surface;
 
-  static Color surfaceCardColor(BuildContext context) =>
-      isDarkMode(context) ? darkSurfaceCard : surfaceCard;
+  static Color surfaceCardColor(BuildContext context) => surfaceCard;
 
-  static Color elevatedSurfaceColor(BuildContext context) =>
-      isDarkMode(context) ? darkElevatedSurface : surfaceMuted;
+  static Color elevatedSurfaceColor(BuildContext context) => surfaceMuted;
 
-  static Color secondaryCardColor(BuildContext context) =>
-      isDarkMode(context) ? darkSecondaryCard : surfaceCard;
+  static Color secondaryCardColor(BuildContext context) => surfaceCard;
 
-  static Color backgroundColor(BuildContext context) =>
-      isDarkMode(context) ? darkBackground : background;
+  static Color backgroundColor(BuildContext context) => background;
 
-  static Color textColor(BuildContext context) =>
-      isDarkMode(context) ? darkTextPrimary : text;
+  static Color textColor(BuildContext context) => text;
 
-  static Color textSecondaryColor(BuildContext context) =>
-      isDarkMode(context) ? darkTextSecondary : textSecondary;
+  static Color textSecondaryColor(BuildContext context) => textSecondary;
 
-  static Color textMutedColor(BuildContext context) =>
-      isDarkMode(context) ? darkTextMuted : textMuted;
+  static Color textMutedColor(BuildContext context) => textMuted;
 
-  static Color borderColor(BuildContext context) =>
-      isDarkMode(context) ? darkBorder : border;
+  static Color borderColor(BuildContext context) => border;
 
-  static Color primaryColor(BuildContext context) =>
-      isDarkMode(context) ? darkPrimary : primary;
+  static Color primaryColor(BuildContext context) => primary;
 
-  static Color secondaryColor(BuildContext context) =>
-      isDarkMode(context) ? darkSecondary : secondary;
+  static Color secondaryColor(BuildContext context) => secondary;
 
-  static Color accentColor(BuildContext context) =>
-      isDarkMode(context) ? darkAccent : accent;
+  static Color accentColor(BuildContext context) => accent;
 
-  static Color errorColor(BuildContext context) =>
-      isDarkMode(context) ? darkError : error;
+  static Color errorColor(BuildContext context) => error;
 
   static Color selectedNavigationColor(BuildContext context) =>
-      isDarkMode(context) ? darkSelectedNavigation : selectedNavigation;
+      selectedNavigation;
 
-  static Color surfaceMutedColor(BuildContext context) =>
-      isDarkMode(context) ? darkSurfaceMuted : surfaceMuted;
+  static Color surfaceMutedColor(BuildContext context) => surfaceMuted;
 
-  static Color inputFillColor(BuildContext context) =>
-      isDarkMode(context) ? darkSurfaceMuted : surfaceMuted;
+  static Color inputFillColor(BuildContext context) => surfaceMuted;
 
   static Color disabledBackgroundColor(BuildContext context) =>
-      isDarkMode(context) ? darkDisabledBackground : disabledBackground;
+      disabledBackground;
 
   static Color disabledForegroundColor(BuildContext context) =>
-      isDarkMode(context) ? darkDisabledForeground : disabledForeground;
+      disabledForeground;
 
   // Borders & Dividers
   static const Color borderSubtle = Color(0xFFE8F2EC);

@@ -40,10 +40,7 @@ class PdfBookmarkInfo {
   final String title;
   final int pageIndex; // 1-based
 
-  const PdfBookmarkInfo({
-    required this.title,
-    required this.pageIndex,
-  });
+  const PdfBookmarkInfo({required this.title, required this.pageIndex});
 }
 
 /// Comprehensive pre-split analysis of the source document.
@@ -168,8 +165,9 @@ class SplitPdfEngine {
       );
     }
 
-    final bytes =
-        file.existsSync() ? file.readAsBytesSync() : await file.readAsBytes();
+    final bytes = file.existsSync()
+        ? file.readAsBytesSync()
+        : await file.readAsBytes();
     if (bytes.isEmpty) {
       return SplitDocumentAnalysis(
         file: file,
@@ -194,7 +192,8 @@ class SplitPdfEngine {
         document = sf.PdfDocument(inputBytes: bytes);
       }
     } catch (e) {
-      final isProtected = e.toString().contains('password') ||
+      final isProtected =
+          e.toString().contains('password') ||
           e.toString().contains('encrypted') ||
           e.toString().contains('Secured');
       return SplitDocumentAnalysis(
@@ -234,7 +233,9 @@ class SplitPdfEngine {
           final idx = document.pages.indexOf(destPage);
           if (idx >= 0) pageIndex = idx + 1;
         }
-        bookmarksInfo.add(PdfBookmarkInfo(title: bm.title, pageIndex: pageIndex));
+        bookmarksInfo.add(
+          PdfBookmarkInfo(title: bm.title, pageIndex: pageIndex),
+        );
       }
     } catch (_) {
       // Outlines not supported or absent
@@ -300,7 +301,9 @@ class SplitPdfEngine {
     List<PdfBookmarkInfo>? bookmarks,
   }) {
     if (totalPages <= 0) return const [];
-    final sanitizedBase = baseTitle.trim().isNotEmpty ? baseTitle.trim() : 'Document';
+    final sanitizedBase = baseTitle.trim().isNotEmpty
+        ? baseTitle.trim()
+        : 'Document';
 
     switch (strategy) {
       case SplitStrategy.everyPage:
@@ -319,7 +322,9 @@ class SplitPdfEngine {
         final groups = PageRangeParser.parseGroups(rangeString, totalPages);
         final plans = <SplitChunkPlan>[];
         for (int i = 0; i < groups.length; i++) {
-          final grp = groups[i].where((p) => p >= 1 && p <= totalPages).toList();
+          final grp = groups[i]
+              .where((p) => p >= 1 && p <= totalPages)
+              .toList();
           if (grp.isEmpty) continue;
           final partNum = i + 1;
           final rangeSuffix = grp.length == 1
@@ -330,7 +335,8 @@ class SplitPdfEngine {
               partNumber: partNum,
               pageNumbers: grp,
               suggestedTitle: '$sanitizedBase (Part $partNum)',
-              suggestedFileName: '${sanitizedBase}_Part_${partNum}_$rangeSuffix.pdf',
+              suggestedFileName:
+                  '${sanitizedBase}_Part_${partNum}_$rangeSuffix.pdf',
             ),
           );
         }
@@ -343,13 +349,16 @@ class SplitPdfEngine {
         for (int start = 1; start <= totalPages; start += interval) {
           final end = min(start + interval - 1, totalPages);
           final pages = [for (int p = start; p <= end; p++) p];
-          final rangeSuffix = pages.length == 1 ? 'p$start' : 'pages_$start-$end';
+          final rangeSuffix = pages.length == 1
+              ? 'p$start'
+              : 'pages_$start-$end';
           plans.add(
             SplitChunkPlan(
               partNumber: partNum,
               pageNumbers: pages,
               suggestedTitle: '$sanitizedBase (Part $partNum)',
-              suggestedFileName: '${sanitizedBase}_Part_${partNum}_$rangeSuffix.pdf',
+              suggestedFileName:
+                  '${sanitizedBase}_Part_${partNum}_$rangeSuffix.pdf',
             ),
           );
           partNum++;
@@ -358,7 +367,9 @@ class SplitPdfEngine {
 
       case SplitStrategy.selectedPages:
         if (selectedPages == null || selectedPages.isEmpty) return const [];
-        final validPages = selectedPages.where((p) => p >= 1 && p <= totalPages).toList()..sort();
+        final validPages =
+            selectedPages.where((p) => p >= 1 && p <= totalPages).toList()
+              ..sort();
         return List.generate(validPages.length, (i) {
           final p = validPages[i];
           final partNum = i + 1;
@@ -398,7 +409,8 @@ class SplitPdfEngine {
               partNumber: partNum,
               pageNumbers: pages,
               suggestedTitle: '$sanitizedBase - $cleanTitle',
-              suggestedFileName: '${sanitizedBase}_Part_${partNum}_$cleanTitle.pdf',
+              suggestedFileName:
+                  '${sanitizedBase}_Part_${partNum}_$cleanTitle.pdf',
             ),
           );
         }
@@ -420,7 +432,9 @@ class SplitPdfEngine {
     final startTime = DateTime.now();
 
     if (plans.isEmpty) {
-      throw Exception('Split plan is empty. Please configure valid pages or ranges.');
+      throw Exception(
+        'Split plan is empty. Please configure valid pages or ranges.',
+      );
     }
 
     final exists = file.existsSync();
@@ -429,16 +443,19 @@ class SplitPdfEngine {
     }
 
     onProgress?.call(0.05, 'Reading source document...');
-    if (isCancelled?.call() ?? false) throw Exception('Operation cancelled by user.');
+    if (isCancelled?.call() ?? false)
+      throw Exception('Operation cancelled by user.');
 
-    final bytes =
-        file.existsSync() ? file.readAsBytesSync() : await file.readAsBytes();
+    final bytes = file.existsSync()
+        ? file.readAsBytesSync()
+        : await file.readAsBytes();
     if (bytes.isEmpty) {
       throw Exception('Source PDF is empty or corrupt.');
     }
 
     onProgress?.call(0.10, 'Initializing PDF parser engine...');
-    if (isCancelled?.call() ?? false) throw Exception('Operation cancelled by user.');
+    if (isCancelled?.call() ?? false)
+      throw Exception('Operation cancelled by user.');
 
     sf.PdfDocument sourceDoc;
     if (password != null && password.isNotEmpty) {
@@ -504,12 +521,15 @@ class SplitPdfEngine {
         // Verify output file on disk
         final verifiedSize = await targetFile.length();
         if (verifiedSize == 0) {
-          throw Exception('Failed to generate part $safeFileName (empty file written).');
+          throw Exception(
+            'Failed to generate part $safeFileName (empty file written).',
+          );
         }
 
         // Verify that the generated file opens and contains the expected page count
-        final sf.PdfDocument verificationDoc =
-            sf.PdfDocument(inputBytes: await targetFile.readAsBytes());
+        final sf.PdfDocument verificationDoc = sf.PdfDocument(
+          inputBytes: await targetFile.readAsBytes(),
+        );
         final verifiedPages = verificationDoc.pages.count;
         verificationDoc.dispose();
 
@@ -550,7 +570,9 @@ class SplitPdfEngine {
       totalInputSizeBytes: bytes.length,
       totalOutputSizeBytes: totalOutputSizeBytes,
       durationMs: durationMs,
-      strategy: plans.first.pageNumbers.length == 1 && plans.length == totalSourcePages
+      strategy:
+          plans.first.pageNumbers.length == 1 &&
+              plans.length == totalSourcePages
           ? SplitStrategy.everyPage
           : SplitStrategy.customRanges,
       chunkDescriptions: chunkDescriptions,

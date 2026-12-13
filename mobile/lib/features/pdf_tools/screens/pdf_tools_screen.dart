@@ -1,9 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../../shared/widgets/app_search_bar.dart';
 import '../../ai_assistant/screens/ai_chat_screen.dart';
+import '../../ai_assistant/services/speech_recognition_service.dart';
+import '../../../core/search/search_filter_controller.dart';
+import '../../../core/search/unified_search_service.dart';
+import '../services/smart_tool_search_engine.dart';
+import '../services/tool_search_preferences.dart';
+import '../widgets/smart_tool_filter_sheet.dart';
+import '../widgets/smart_tool_search_bar.dart';
+import '../widgets/smart_tool_search_panel.dart';
 import '../../editor/screens/word_editor_screen.dart';
 import '../../pdf_intelligence/screens/ai_document_history_screen.dart';
 import '../../pdf_intelligence/screens/ai_pdf_summarizer_screen.dart';
@@ -125,32 +133,58 @@ class PdfToolsScreen extends StatefulWidget {
 class _PdfToolsScreenState extends State<PdfToolsScreen> {
   late PdfToolCategory _selectedCategory;
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
+  final SmartToolSearchEngine<PdfToolModel> _searchEngine =
+      SmartToolSearchEngine<PdfToolModel>();
+  final SearchDebouncer _searchDebouncer = SearchDebouncer(
+    delay: const Duration(milliseconds: 220),
+  );
+  final SearchFilterController<ToolSearchFilter> _filterController =
+      SearchFilterController<ToolSearchFilter>(
+        allFilterValue: ToolSearchFilter.allTools,
+      );
+
   String _searchQuery = '';
+  bool _showAllSearchResults = false;
+  bool _isSearchFocused = false;
+  bool _isVoiceListening = false;
+  Set<ToolSearchFilter> get _activeFilters => _filterController.selectedFilters
+      .where((f) => f != ToolSearchFilter.allTools)
+      .toSet();
+  set _activeFilters(Set<ToolSearchFilter> next) {
+    _filterController.setFilters(next);
+  }
+
   Set<String> _favoriteToolTitles = {};
   List<String> _recentToolTitles = [];
-
-  static const String _favKey = 'vertex_pdf_tools_favorites_v2';
-  static const String _recKey = 'vertex_pdf_tools_recent_v2';
+  List<String> _recentSearches = [];
+  Map<String, int> _toolUsageCounts = {};
+  bool _searchHistoryEnabled = true;
 
   @override
   void initState() {
     super.initState();
     _selectedCategory = widget.initialCategory;
+    _searchFocusNode.addListener(_handleSearchFocusChange);
     _loadPreferences();
   }
 
+  void _handleSearchFocusChange() {
+    if (mounted && _isSearchFocused != _searchFocusNode.hasFocus) {
+      setState(() => _isSearchFocused = _searchFocusNode.hasFocus);
+    }
+  }
+
   Future<void> _loadPreferences() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final favList = prefs.getStringList(_favKey) ?? [];
-      final recList = prefs.getStringList(_recKey) ?? [];
-      if (mounted) {
-        setState(() {
-          _favoriteToolTitles = favList.toSet();
-          _recentToolTitles = recList;
-        });
-      }
-    } catch (_) {}
+    final snapshot = await ToolSearchPreferences.loadAll();
+    if (!mounted) return;
+    setState(() {
+      _favoriteToolTitles = snapshot.favoriteTitles;
+      _recentToolTitles = snapshot.recentToolTitles;
+      _recentSearches = snapshot.recentSearches;
+      _toolUsageCounts = snapshot.usageCounts;
+      _searchHistoryEnabled = snapshot.historyEnabled;
+    });
   }
 
   Future<void> _toggleFavorite(String toolTitle) async {
@@ -161,28 +195,156 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         _favoriteToolTitles.add(toolTitle);
       }
     });
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_favKey, _favoriteToolTitles.toList());
-    } catch (_) {}
+    await ToolSearchPreferences.saveFavorites(_favoriteToolTitles);
   }
 
   Future<void> _recordToolUsage(String toolTitle) async {
     setState(() {
       _recentToolTitles.remove(toolTitle);
       _recentToolTitles.insert(0, toolTitle);
-      if (_recentToolTitles.length > 6) {
-        _recentToolTitles = _recentToolTitles.sublist(0, 6);
+      if (_recentToolTitles.length > ToolSearchPreferences.maxRecentTools) {
+        _recentToolTitles = _recentToolTitles.sublist(
+          0,
+          ToolSearchPreferences.maxRecentTools,
+        );
+      }
+      _toolUsageCounts[toolTitle] = (_toolUsageCounts[toolTitle] ?? 0) + 1;
+    });
+    if (_searchQuery.trim().isNotEmpty) {
+      unawaited(_recordSearchTerm(_searchQuery.trim()));
+    }
+    await Future.wait([
+      ToolSearchPreferences.saveRecentTools(_recentToolTitles),
+      ToolSearchPreferences.saveUsageCounts(_toolUsageCounts),
+    ]);
+  }
+
+  Future<void> _recordSearchTerm(String query) async {
+    final updated = await ToolSearchPreferences.recordSearchQuery(
+      query,
+      historyEnabled: _searchHistoryEnabled,
+    );
+    if (mounted) {
+      setState(() => _recentSearches = updated);
+    }
+  }
+
+  void _onSearchInputChanged(String val) {
+    _searchDebouncer.cancel();
+    if (val.trim().isEmpty) {
+      if (_searchQuery.isNotEmpty || _showAllSearchResults) {
+        setState(() {
+          _searchQuery = '';
+          _showAllSearchResults = false;
+        });
+      } else {
+        setState(() {});
+      }
+      return;
+    }
+    _searchDebouncer.run(() {
+      if (!mounted) return;
+      setState(() {
+        _searchQuery = val;
+        _showAllSearchResults = false;
+      });
+    });
+  }
+
+  void _applySearchImmediately(String val, {bool recordHistory = true}) {
+    _searchDebouncer.cancel();
+    if (_searchController.text != val) {
+      _searchController.text = val;
+      _searchController.selection = TextSelection.collapsed(offset: val.length);
+    }
+    setState(() {
+      _searchQuery = val;
+      _showAllSearchResults = false;
+    });
+    if (recordHistory && val.trim().isNotEmpty) {
+      _recordSearchTerm(val.trim());
+    }
+  }
+
+  void _clearSearchAndFilters({bool clearCategory = false}) {
+    _searchDebouncer.cancel();
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _showAllSearchResults = false;
+      if (clearCategory) {
+        _selectedCategory = PdfToolCategory.all;
+        _activeFilters = {};
       }
     });
+  }
+
+  Future<void> _openFilterSheet() async {
+    _searchFocusNode.unfocus();
+    final updated = await SmartToolFilterSheet.show(
+      context,
+      activeFilters: _activeFilters,
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        _activeFilters = updated;
+        _showAllSearchResults = false;
+      });
+    }
+  }
+
+  Future<void> _toggleVoiceSearch() async {
+    final speech = SpeechRecognitionService();
+    if (_isVoiceListening) {
+      await speech.stopListening();
+      if (mounted) setState(() => _isVoiceListening = false);
+      return;
+    }
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_recKey, _recentToolTitles);
-    } catch (_) {}
+      final available = await speech.initialize(
+        onStatus: (status) {
+          if (mounted && (status == 'done' || status == 'notListening')) {
+            setState(() => _isVoiceListening = false);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _isVoiceListening = false);
+        },
+      );
+      if (!available || !mounted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Voice recognition is unavailable on this device.'),
+            ),
+          );
+        }
+        return;
+      }
+      setState(() => _isVoiceListening = true);
+      await speech.startListening(
+        onResult: (words, isFinal) {
+          if (!mounted) return;
+          _applySearchImmediately(words, recordHistory: isFinal);
+          if (isFinal) {
+            setState(() => _isVoiceListening = false);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _isVoiceListening = false);
+        },
+      );
+    } catch (_) {
+      if (mounted) setState(() => _isVoiceListening = false);
+    }
   }
 
   @override
   void dispose() {
+    _searchDebouncer.dispose();
+    _filterController.dispose();
+    _searchFocusNode.removeListener(_handleSearchFocusChange);
+    _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -1394,7 +1556,7 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
       ),
       PdfToolModel(
         title: 'PDF Reader',
-        subtitle: 'Smooth viewing, text search & night mode',
+        subtitle: 'Smooth viewing, text search & outlines',
         categoryName: 'Organize PDF',
         badge: 'ACTIVE TOOL',
         isActive: true,
@@ -1514,20 +1676,45 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
   @override
   Widget build(BuildContext context) {
     final allTools = _buildToolsList(context);
+    final isDark = AppColors.isDarkMode(context);
+    final hasQuery = _searchQuery.trim().isNotEmpty;
+    final hasFilters = _activeFilters.isNotEmpty;
+    final isSmartSearchActive = hasQuery || hasFilters;
 
-    // Filter by category and search query
-    final filteredTools = allTools.where((tool) {
-      final matchesCategory = _isCategoryMatched(tool, _selectedCategory);
+    final descriptors = allTools
+        .map(
+          (t) => SearchableToolDescriptor<PdfToolModel>(
+            payload: t,
+            title: t.title,
+            description: t.subtitle,
+            categoryName: t.categoryName,
+            category: t.category,
+            badge: t.badge,
+          ),
+        )
+        .toList();
 
-      final query = _searchQuery.trim().toLowerCase();
-      final matchesQuery =
-          query.isEmpty ||
-          tool.title.toLowerCase().contains(query) ||
-          tool.subtitle.toLowerCase().contains(query) ||
-          tool.badge.toLowerCase().contains(query);
+    final searchResponse = isSmartSearchActive
+        ? _searchEngine.search(
+            tools: descriptors,
+            query: _searchQuery,
+            activeFilters: _activeFilters,
+            favoriteTitles: _favoriteToolTitles,
+            recentTitles: _recentToolTitles,
+            usageCounts: _toolUsageCounts,
+          )
+        : null;
 
-      return matchesCategory && matchesQuery;
-    }).toList();
+    // Filter by selected category when not using category-free smart search or combined
+    final categoryFilteredTools = allTools
+        .where((tool) => _isCategoryMatched(tool, _selectedCategory))
+        .toList();
+
+    final smartResults =
+        searchResponse?.results
+            .where((r) => _isCategoryMatched(r.tool, _selectedCategory))
+            .toList() ??
+        const <ToolSearchResult<PdfToolModel>>[];
 
     // Map recent tools
     final recentTools = _recentToolTitles
@@ -1539,6 +1726,17 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
         )
         .where((t) => _recentToolTitles.contains(t.title))
         .toList();
+
+    final popularTools = _searchEngine.getPopularTools(
+      descriptors,
+      usageCounts: _toolUsageCounts,
+      limit: 6,
+    );
+
+    final displayedSmartResults =
+        (!_showAllSearchResults && smartResults.length > 5)
+        ? smartResults.take(5).toList()
+        : smartResults;
 
     return Scaffold(
       backgroundColor: AppColors.backgroundColor(context),
@@ -1564,30 +1762,122 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
           return ListView(
             padding: const EdgeInsets.symmetric(vertical: 12.0),
             children: [
-              // Search PDF Tools Input Bar
+              // Redesigned Material 3 Smart Search Bar
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: AppSearchBar(
+                child: SmartToolSearchBar(
                   controller: _searchController,
-                  hintText:
-                      'Search all ${allTools.length} tools (e.g. merge, compress, protect)...',
-                  onChanged: (val) {
-                    setState(() {
-                      _searchQuery = val;
-                    });
-                  },
-                  onClear: () {
-                    setState(() {
-                      _searchController.clear();
-                      _searchQuery = '';
-                    });
-                  },
+                  focusNode: _searchFocusNode,
+                  hintText: 'Search tools, actions or file formats...',
+                  activeFilterCount: _activeFilters.length,
+                  isListening: _isVoiceListening,
+                  onChanged: _onSearchInputChanged,
+                  onSubmitted: (val) => _applySearchImmediately(val),
+                  onClear: () => _clearSearchAndFilters(),
+                  onFilterTap: _openFilterSheet,
+                  onVoiceTap: _toggleVoiceSearch,
                 ),
               ),
+
+              // Active Filter Chips Summary
+              if (hasFilters) ...[
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Row(
+                    children: [
+                      ..._activeFilters.map((f) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: InputChip(
+                            label: Text(
+                              f.label,
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                            onDeleted: () {
+                              setState(() {
+                                _activeFilters = Set<ToolSearchFilter>.from(
+                                  _activeFilters,
+                                )..remove(f);
+                              });
+                            },
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        );
+                      }),
+                      TextButton(
+                        onPressed: () {
+                          setState(() => _activeFilters = {});
+                        },
+                        child: const Text(
+                          'Clear All',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              // Empty Focused Suggestions Panel
+              if (_isSearchFocused && !isSmartSearchActive)
+                SmartSearchSuggestionsPanel(
+                  recentSearches: _recentSearches,
+                  historyEnabled: _searchHistoryEnabled,
+                  onSelectSearch: (q) => _applySearchImmediately(q),
+                  onRemoveSearch: (q) async {
+                    final updated =
+                        await ToolSearchPreferences.removeSearchQuery(q);
+                    if (mounted) setState(() => _recentSearches = updated);
+                  },
+                  onClearHistory: () async {
+                    await ToolSearchPreferences.clearRecentSearches();
+                    if (mounted) setState(() => _recentSearches = []);
+                  },
+                  onToggleHistoryPrivacy: (enabled) async {
+                    await ToolSearchPreferences.setHistoryEnabled(enabled);
+                    if (mounted) {
+                      setState(() {
+                        _searchHistoryEnabled = enabled;
+                        if (!enabled) _recentSearches = [];
+                      });
+                    }
+                  },
+                  recentTools: recentTools
+                      .map(
+                        (t) => (
+                          title: t.title,
+                          icon: t.icon,
+                          color: t.color,
+                          onTap: t.onTap,
+                        ),
+                      )
+                      .toList(),
+                  popularTools: popularTools
+                      .map(
+                        (p) => (
+                          title: p.payload.title,
+                          icon: p.payload.icon,
+                          color: p.payload.color,
+                          onTap: p.payload.onTap,
+                        ),
+                      )
+                      .toList(),
+                  onSelectCategory: (cat) {
+                    _searchFocusNode.unfocus();
+                    setState(() => _selectedCategory = cat);
+                  },
+                ),
+
               const SizedBox(height: 14),
 
-              // Recently Used Tools Carousel (if any exist)
-              if (recentTools.isNotEmpty && _searchQuery.isEmpty) ...[
+              // Recently Used Tools Carousel (when not actively searching/filtering)
+              if (recentTools.isNotEmpty &&
+                  !isSmartSearchActive &&
+                  !_isSearchFocused) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
                   child: Row(
@@ -1723,8 +2013,232 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Empty Search Results State
-              if (filteredTools.isEmpty)
+              // Smart Search Results or Browse Grid
+              if (isSmartSearchActive) ...[
+                if (smartResults.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 32,
+                      horizontal: 20,
+                    ),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.search_off_rounded,
+                            size: 52,
+                            color: AppColors.textMutedColor(context)
+                                .withValues(alpha: 0.7),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No matching tools found.',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textColor(context),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          if (searchResponse != null &&
+                              searchResponse.suggestedToolNames.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              'Similar tools:',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSecondaryColor(context),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: searchResponse.suggestedToolNames
+                                  .map(
+                                    (name) => ActionChip(
+                                      label: Text(
+                                        name,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                      onPressed: () =>
+                                          _applySearchImmediately(name),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                          if (searchResponse != null &&
+                              searchResponse
+                                  .alternativeKeywords
+                                  .isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              'Try keywords:',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSecondaryColor(context),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: searchResponse.alternativeKeywords
+                                  .map(
+                                    (kw) => ActionChip(
+                                      label: Text(
+                                        kw,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                      onPressed: () =>
+                                          _applySearchImmediately(kw),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                          if (searchResponse != null &&
+                              searchResponse.relatedCategories.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              'Related categories: ${searchResponse.relatedCategories.join(' • ')}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondaryColor(context),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: () =>
+                                _clearSearchAndFilters(clearCategory: true),
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('Clear Search'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryColor(context),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${smartResults.length} matching ${smartResults.length == 1 ? 'tool' : 'tools'}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSecondaryColor(context),
+                              ),
+                            ),
+                            Text(
+                              'Instant local index',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textMutedColor(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ...() {
+                          final widgets = <Widget>[];
+                          String? lastHeading;
+                          for (final res in displayedSmartResults) {
+                            final heading = _sectionHeadingForTool(res.tool);
+                            if (heading != lastHeading) {
+                              lastHeading = heading;
+                              widgets.add(
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 6,
+                                    bottom: 6,
+                                  ),
+                                  child: Text(
+                                    heading,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.1,
+                                      color: isDark
+                                          ? AppColors.darkTextSecondary
+                                          : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            widgets.add(
+                              SmartSearchResultCard(
+                                title: res.tool.title,
+                                description: res.tool.subtitle,
+                                categoryName: res.tool.categoryName,
+                                icon: res.tool.icon,
+                                accentColor: res.tool.color,
+                                isOnline: res.isOnline,
+                                isFavorite: _favoriteToolTitles.contains(
+                                  res.tool.title,
+                                ),
+                                matchReason: res.matchReason,
+                                highlightTerms: res.matchedTerms.isNotEmpty
+                                    ? res.matchedTerms
+                                    : _searchQuery
+                                          .trim()
+                                          .split(RegExp(r'\s+'))
+                                          .where((t) => t.isNotEmpty)
+                                          .toList(),
+                                onOpenTool: res.tool.onTap,
+                                onToggleFavorite: () =>
+                                    _toggleFavorite(res.tool.title),
+                              ),
+                            );
+                          }
+                          return widgets;
+                        }(),
+                        if (!_showAllSearchResults && smartResults.length > 5)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                setState(() => _showAllSearchResults = true);
+                              },
+                              icon: const Icon(Icons.expand_more_rounded),
+                              label: Text(
+                                'View all ${smartResults.length} results',
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primaryColor(
+                                  context,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ] else if (categoryFilteredTools.isEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     vertical: 40,
@@ -1735,40 +2249,26 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.search_off_rounded,
+                          Icons.star_border_rounded,
                           size: 52,
                           color: AppColors.textMutedColor(context)
                               .withValues(alpha: 0.7),
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'No PDF Tools Match Your Search',
+                          'No matching tools found.',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textColor(context),
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Try searching for "merge", "compress", "rotate" or clear search filter.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondaryColor(context),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         ElevatedButton.icon(
-                          onPressed: () {
-                            setState(() {
-                              _searchController.clear();
-                              _searchQuery = '';
-                              _selectedCategory = PdfToolCategory.all;
-                            });
-                          },
+                          onPressed: () =>
+                              _clearSearchAndFilters(clearCategory: true),
                           icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: const Text('Clear Filter & Search'),
+                          label: const Text('Clear Search'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primaryColor(context),
                             foregroundColor: Colors.white,
@@ -1787,7 +2287,7 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: _groupToolsPreservingOrder(filteredTools)
+                    children: _groupToolsPreservingOrder(categoryFilteredTools)
                         .asMap()
                         .entries
                         .map((entry) {
@@ -2011,7 +2511,7 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    Expanded(
+                    Flexible(
                       child: Text(
                         tool.categoryName,
                         style: TextStyle(
@@ -2024,23 +2524,27 @@ class _PdfToolsScreenState extends State<PdfToolsScreen> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tool.badgeColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        tool.badge == 'ACTIVE LOCAL TOOL'
-                            ? 'LOCAL'
-                            : tool.badge,
-                        style: TextStyle(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w800,
-                          color: tool.badgeColor,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tool.badgeColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          tool.badge == 'ACTIVE LOCAL TOOL'
+                              ? 'LOCAL'
+                              : tool.badge,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                            color: tool.badgeColor,
+                          ),
                         ),
                       ),
                     ),

@@ -37,8 +37,9 @@ class ChatBubble extends StatelessWidget {
 
   Widget _buildUserBubble(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bubbleColor =
-        isDark ? const Color(0xFF00C853) : const Color(0xFFDCFCE7);
+    final bubbleColor = isDark
+        ? const Color(0xFF00C853)
+        : const Color(0xFFDCFCE7);
     final borderColor = isDark
         ? const Color(0xFF39FF00).withValues(alpha: 0.35)
         : const Color(0xFFBBF7D0);
@@ -93,17 +94,10 @@ class ChatBubble extends StatelessWidget {
                     children: [
                       Text(
                         DateFormatter.formatTime(message.createdAt),
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: metaColor,
-                        ),
+                        style: TextStyle(fontSize: 10, color: metaColor),
                       ),
                       const SizedBox(width: 4),
-                      Icon(
-                        Icons.done_all_rounded,
-                        size: 13,
-                        color: metaColor,
-                      ),
+                      Icon(Icons.done_all_rounded, size: 13, color: metaColor),
                     ],
                   ),
                 ],
@@ -145,8 +139,11 @@ class ChatBubble extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: (isQuotaNotice ? const Color(0xFFF59E0B) : AiAgentTheme.primaryGreen)
-                      .withValues(alpha: 0.3),
+                  color:
+                      (isQuotaNotice
+                              ? const Color(0xFFF59E0B)
+                              : AiAgentTheme.primaryGreen)
+                          .withValues(alpha: 0.3),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -167,7 +164,9 @@ class ChatBubble extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
               decoration: BoxDecoration(
                 color: isQuotaNotice
-                    ? (isDark ? const Color(0xFF2D2005) : const Color(0xFFFFFBEB))
+                    ? (isDark
+                          ? const Color(0xFF2D2005)
+                          : const Color(0xFFFFFBEB))
                     : (isDark ? const Color(0xFF102419) : AiAgentTheme.white),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(4),
@@ -178,11 +177,15 @@ class ChatBubble extends StatelessWidget {
                 border: Border.all(
                   color: isQuotaNotice
                       ? const Color(0xFFFDE68A)
-                      : (isDark ? const Color(0xFF1E3D2B) : const Color(0xFFE2ECE5)),
+                      : (isDark
+                            ? const Color(0xFF1E3D2B)
+                            : const Color(0xFFE2ECE5)),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: isDark ? Colors.black.withValues(alpha: 0.4) : const Color(0x0C000000),
+                    color: isDark
+                        ? Colors.black.withValues(alpha: 0.4)
+                        : const Color(0x0C000000),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),
@@ -205,18 +208,27 @@ class ChatBubble extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               color: isQuotaNotice
                                   ? const Color(0xFFB45309)
-                                  : (isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen),
+                                  : (isDark
+                                        ? AiAgentTheme.neonGreen
+                                        : AiAgentTheme.primaryGreen),
                             ),
                           ),
                           if (message.modelName != null && !isQuotaNotice) ...[
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E2E24) : const Color(0xFFE9F8EE),
+                                color: isDark
+                                    ? const Color(0xFF1E2E24)
+                                    : const Color(0xFFE9F8EE),
                                 borderRadius: BorderRadius.circular(4),
                                 border: Border.all(
-                                  color: AiAgentTheme.primaryGreen.withValues(alpha: 0.3),
+                                  color: AiAgentTheme.primaryGreen.withValues(
+                                    alpha: 0.3,
+                                  ),
                                 ),
                               ),
                               child: Text(
@@ -224,7 +236,9 @@ class ChatBubble extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
+                                  color: isDark
+                                      ? AiAgentTheme.neonGreen
+                                      : AiAgentTheme.primaryGreen,
                                 ),
                               ),
                             ),
@@ -235,17 +249,21 @@ class ChatBubble extends StatelessWidget {
                         DateFormatter.formatTime(message.createdAt),
                         style: TextStyle(
                           fontSize: 10,
-                          color: isDark ? const Color(0xFF8B9E93) : AppColors.textMuted,
+                          color: isDark
+                              ? const Color(0xFF8B9E93)
+                              : AppColors.textMuted,
                         ),
                       ),
                     ],
                   ),
 
                   // Thinking Process (Qwen3 / Reasoning)
-                  if (message.thinking != null && message.thinking!.trim().isNotEmpty) ...[
+                  if (message.thinking != null &&
+                      message.thinking!.trim().isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Theme(
-                      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                      data: Theme.of(context)
+                          .copyWith(dividerColor: Colors.transparent),
                       child: Material(
                         color: Colors.transparent,
                         child: ExpansionTile(
@@ -256,7 +274,9 @@ class ChatBubble extends StatelessWidget {
                               Icon(
                                 Icons.psychology_outlined,
                                 size: 15,
-                                color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
+                                color: isDark
+                                    ? AiAgentTheme.neonGreen
+                                    : AiAgentTheme.primaryGreen,
                               ),
                               const SizedBox(width: 5),
                               Text(
@@ -264,7 +284,9 @@ class ChatBubble extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
+                                  color: isDark
+                                      ? AiAgentTheme.neonGreen
+                                      : AiAgentTheme.primaryGreen,
                                 ),
                               ),
                             ],
@@ -275,10 +297,14 @@ class ChatBubble extends StatelessWidget {
                               padding: const EdgeInsets.all(8),
                               margin: const EdgeInsets.only(bottom: 6),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF09120D) : const Color(0xFFF7FAF8),
+                                color: isDark
+                                    ? const Color(0xFF09120D)
+                                    : const Color(0xFFF7FAF8),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isDark ? AiAgentTheme.deepGreen : const Color(0xFFDFE9E1),
+                                  color: isDark
+                                      ? AiAgentTheme.deepGreen
+                                      : const Color(0xFFDFE9E1),
                                 ),
                               ),
                               child: Text(
@@ -286,7 +312,9 @@ class ChatBubble extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontFamily: 'monospace',
-                                  color: isDark ? const Color(0xFFCCCCCC) : AppColors.textSecondary,
+                                  color: isDark
+                                      ? const Color(0xFFCCCCCC)
+                                      : AppColors.textSecondary,
                                   height: 1.35,
                                 ),
                               ),
@@ -325,11 +353,15 @@ class ChatBubble extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          message.content.isEmpty ? 'Thinking...' : 'Generating...',
+                          message.content.isEmpty
+                              ? 'Thinking...'
+                              : 'Generating...',
                           style: TextStyle(
                             fontSize: 11,
                             fontStyle: FontStyle.italic,
-                            color: isDark ? const Color(0xFF9EABA2) : AppColors.textSecondary,
+                            color: isDark
+                                ? const Color(0xFF9EABA2)
+                                : AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -343,10 +375,14 @@ class ChatBubble extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF09120D) : const Color(0xFFF7FAF8),
+                        color: isDark
+                            ? const Color(0xFF09120D)
+                            : const Color(0xFFF7FAF8),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isDark ? AiAgentTheme.deepGreen : const Color(0xFFDFE9E1),
+                          color: isDark
+                              ? AiAgentTheme.deepGreen
+                              : const Color(0xFFDFE9E1),
                         ),
                       ),
                       child: Column(
@@ -357,7 +393,9 @@ class ChatBubble extends StatelessWidget {
                               Icon(
                                 Icons.alt_route_rounded,
                                 size: 16,
-                                color: isDark ? AiAgentTheme.neonGreen : AiAgentTheme.primaryGreen,
+                                color: isDark
+                                    ? AiAgentTheme.neonGreen
+                                    : AiAgentTheme.primaryGreen,
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -365,7 +403,9 @@ class ChatBubble extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : AppColors.textPrimary,
+                                  color: isDark
+                                      ? Colors.white
+                                      : AppColors.textPrimary,
                                 ),
                               ),
                             ],
@@ -388,17 +428,22 @@ class ChatBubble extends StatelessWidget {
                                 child: Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF14231A) : Colors.white,
+                                    color: isDark
+                                        ? const Color(0xFF14231A)
+                                        : Colors.white,
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: isDark ? AiAgentTheme.deepGreen : const Color(0xFFE2ECE5),
+                                      color: isDark
+                                          ? AiAgentTheme.deepGreen
+                                          : const Color(0xFFE2ECE5),
                                     ),
                                   ),
                                   child: Row(
                                     children: [
                                       CircleAvatar(
                                         radius: 11,
-                                        backgroundColor: AiAgentTheme.primaryGreen,
+                                        backgroundColor:
+                                            AiAgentTheme.primaryGreen,
                                         child: Text(
                                           '$stepNum',
                                           style: const TextStyle(
@@ -419,7 +464,9 @@ class ChatBubble extends StatelessWidget {
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
-                                                color: isDark ? Colors.white : AppColors.textPrimary,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : AppColors.textPrimary,
                                               ),
                                             ),
                                             if (stepDesc.isNotEmpty)
@@ -427,7 +474,9 @@ class ChatBubble extends StatelessWidget {
                                                 stepDesc.toString(),
                                                 style: TextStyle(
                                                   fontSize: 11,
-                                                  color: isDark ? const Color(0xFF9EABA2) : AppColors.textSecondary,
+                                                  color: isDark
+                                                      ? const Color(0xFF9EABA2)
+                                                      : AppColors.textSecondary,
                                                 ),
                                               ),
                                           ],
@@ -495,19 +544,26 @@ class ChatBubble extends StatelessWidget {
                   ],
 
                   // Live Tool Execution Card (Multi-Stage Live Progress)
-                  if (message.executionStage != null || message.status == 'PROCESSING') ...[
+                  if (message.executionStage != null ||
+                      message.status == 'PROCESSING') ...[
                     const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF09120D) : const Color(0xFFF7FAF8),
+                        color: isDark
+                            ? const Color(0xFF09120D)
+                            : const Color(0xFFF7FAF8),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: AiAgentTheme.primaryGreen.withValues(alpha: 0.4),
+                          color: AiAgentTheme.primaryGreen.withValues(
+                            alpha: 0.4,
+                          ),
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: AiAgentTheme.primaryGreen.withValues(alpha: 0.08),
+                            color: AiAgentTheme.primaryGreen.withValues(
+                              alpha: 0.08,
+                            ),
                             blurRadius: 10,
                             offset: const Offset(0, 3),
                           ),
@@ -521,7 +577,9 @@ class ChatBubble extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.all(6),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF14231A) : const Color(0xFFE9F8EE),
+                                  color: isDark
+                                      ? const Color(0xFF14231A)
+                                      : const Color(0xFFE9F8EE),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: const Icon(
@@ -550,26 +608,42 @@ class ChatBubble extends StatelessWidget {
                           ClipRRect(
                             borderRadius: BorderRadius.circular(4),
                             child: LinearProgressIndicator(
-                              backgroundColor: isDark ? const Color(0xFF162E20) : const Color(0xFFE2ECE5),
-                              valueColor: const AlwaysStoppedAnimation<Color>(AiAgentTheme.primaryGreen),
+                              backgroundColor: isDark
+                                  ? const Color(0xFF162E20)
+                                  : const Color(0xFFE2ECE5),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                AiAgentTheme.primaryGreen,
+                              ),
                               minHeight: 4,
                             ),
                           ),
                           const SizedBox(height: 10),
-                          _buildStageItem('Preparing file', isDone: true, isDark: isDark),
+                          _buildStageItem(
+                            'Preparing file',
+                            isDone: true,
+                            isDark: isDark,
+                          ),
                           const SizedBox(height: 5),
                           _buildStageItem(
                             'Processing with Vertex Docs',
-                            isDone: message.executionStage != 'Preparing input file' &&
-                                message.executionStage != 'Processing document structure',
-                            isCurrent: message.executionStage == 'Processing document structure',
+                            isDone:
+                                message.executionStage !=
+                                    'Preparing input file' &&
+                                message.executionStage !=
+                                    'Processing document structure',
+                            isCurrent:
+                                message.executionStage ==
+                                'Processing document structure',
                             isDark: isDark,
                           ),
                           const SizedBox(height: 5),
                           _buildStageItem(
                             'Generating output',
-                            isCurrent: message.executionStage == 'Generating final output' ||
-                                message.executionStage == 'Writing converted file',
+                            isCurrent:
+                                message.executionStage ==
+                                    'Generating final output' ||
+                                message.executionStage ==
+                                    'Writing converted file',
                             isDark: isDark,
                           ),
                         ],
@@ -586,9 +660,15 @@ class ChatBubble extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF09120D) : const Color(0xFFF7FAF8),
+                        color: isDark
+                            ? const Color(0xFF09120D)
+                            : const Color(0xFFF7FAF8),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AiAgentTheme.primaryGreen.withValues(alpha: 0.4)),
+                        border: Border.all(
+                          color: AiAgentTheme.primaryGreen.withValues(
+                            alpha: 0.4,
+                          ),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,7 +683,8 @@ class ChatBubble extends StatelessWidget {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  message.toolCall!['label']?.toString() ?? 'Recommended Tool',
+                                  message.toolCall!['label']?.toString() ??
+                                      'Recommended Tool',
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
@@ -616,10 +697,17 @@ class ChatBubble extends StatelessWidget {
                           const SizedBox(height: 8),
                           ElevatedButton.icon(
                             onPressed: () {
-                              final toolId = message.toolCall!['toolId']?.toString() ?? '';
-                              context.read<AiAssistantProvider>().executeConversion(toolId: toolId);
+                              final toolId =
+                                  message.toolCall!['toolId']?.toString() ?? '';
+                              context
+                                  .read<AiAssistantProvider>()
+                                  .executeConversion(toolId: toolId);
                             },
-                            icon: const Icon(Icons.play_arrow_rounded, size: 16, color: Colors.white),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            ),
                             label: Text(
                               message.toolCall!['toolName'] != null
                                   ? 'Execute ${message.toolCall!['toolName']}'
@@ -632,8 +720,13 @@ class ChatBubble extends StatelessWidget {
                             ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AiAgentTheme.primaryGreen,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
                               elevation: 0,
                             ),
                           ),
@@ -657,7 +750,9 @@ class ChatBubble extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? const Color(0xFF9EABA2) : AppColors.textSecondary,
+                        color: isDark
+                            ? const Color(0xFF9EABA2)
+                            : AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -679,9 +774,13 @@ class ChatBubble extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          backgroundColor: isDark ? const Color(0xFF09120D) : const Color(0xFFE9F8EE),
+                          backgroundColor: isDark
+                              ? const Color(0xFF09120D)
+                              : const Color(0xFFE9F8EE),
                           side: BorderSide(
-                            color: AiAgentTheme.primaryGreen.withValues(alpha: 0.3),
+                            color: AiAgentTheme.primaryGreen.withValues(
+                              alpha: 0.3,
+                            ),
                           ),
                           onPressed: () {
                             onSuggestionTap?.call(question);
@@ -696,7 +795,9 @@ class ChatBubble extends StatelessWidget {
                     const SizedBox(height: 10),
                     Divider(
                       height: 1,
-                      color: isDark ? AiAgentTheme.deepGreen : const Color(0xFFDFE9E1),
+                      color: isDark
+                          ? AiAgentTheme.deepGreen
+                          : const Color(0xFFDFE9E1),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -717,7 +818,9 @@ class ChatBubble extends StatelessWidget {
                         DateFormatter.formatTime(message.createdAt),
                         style: TextStyle(
                           fontSize: 10,
-                          color: isDark ? const Color(0xFF718078) : AppColors.textSecondary,
+                          color: isDark
+                              ? const Color(0xFF718078)
+                              : AppColors.textSecondary,
                         ),
                       ),
                       const Spacer(),
@@ -726,7 +829,9 @@ class ChatBubble extends StatelessWidget {
                         icon: Icon(
                           Icons.copy_rounded,
                           size: 14,
-                          color: isDark ? const Color(0xFF9EABA2) : AppColors.textSecondary,
+                          color: isDark
+                              ? const Color(0xFF9EABA2)
+                              : AppColors.textSecondary,
                         ),
                         tooltip: 'Copy response',
                         padding: EdgeInsets.zero,
@@ -753,7 +858,9 @@ class ChatBubble extends StatelessWidget {
                           icon: Icon(
                             Icons.refresh_rounded,
                             size: 15,
-                            color: isDark ? const Color(0xFF9EABA2) : AppColors.textSecondary,
+                            color: isDark
+                                ? const Color(0xFF9EABA2)
+                                : AppColors.textSecondary,
                           ),
                           tooltip: 'Regenerate response',
                           padding: EdgeInsets.zero,
@@ -768,7 +875,9 @@ class ChatBubble extends StatelessWidget {
                         icon: Icon(
                           Icons.share_outlined,
                           size: 14,
-                          color: isDark ? const Color(0xFF9EABA2) : AppColors.textSecondary,
+                          color: isDark
+                              ? const Color(0xFF9EABA2)
+                              : AppColors.textSecondary,
                         ),
                         tooltip: 'Share response',
                         padding: EdgeInsets.zero,
@@ -800,7 +909,9 @@ class ChatBubble extends StatelessWidget {
                               size: 16,
                               color: isPlaying
                                   ? AiAgentTheme.primaryGreen
-                                  : (isDark ? const Color(0xFF9EABA2) : AppColors.textSecondary),
+                                  : (isDark
+                                        ? const Color(0xFF9EABA2)
+                                        : AppColors.textSecondary),
                             ),
                             tooltip: isPlaying ? 'Pause reading' : 'Read aloud',
                             padding: EdgeInsets.zero,
@@ -828,16 +939,28 @@ class ChatBubble extends StatelessWidget {
     );
   }
 
-  Widget _buildStageItem(String label, {bool isDone = false, bool isCurrent = false, bool isDark = false}) {
+  Widget _buildStageItem(
+    String label, {
+    bool isDone = false,
+    bool isCurrent = false,
+    bool isDark = false,
+  }) {
     return Row(
       children: [
         if (isDone)
-          const Icon(Icons.check_circle_rounded, color: AiAgentTheme.primaryGreen, size: 14)
+          const Icon(
+            Icons.check_circle_rounded,
+            color: AiAgentTheme.primaryGreen,
+            size: 14,
+          )
         else if (isCurrent)
           const SizedBox(
             width: 13,
             height: 13,
-            child: CircularProgressIndicator(strokeWidth: 2, color: AiAgentTheme.primaryGreen),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AiAgentTheme.primaryGreen,
+            ),
           )
         else
           Icon(
@@ -854,7 +977,9 @@ class ChatBubble extends StatelessWidget {
               fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
               color: isCurrent || isDone
                   ? (isDark ? Colors.white : const Color(0xFF14231A))
-                  : (isDark ? const Color(0xFF718078) : AppColors.textSecondary),
+                  : (isDark
+                        ? const Color(0xFF718078)
+                        : AppColors.textSecondary),
             ),
           ),
         ),
@@ -866,9 +991,12 @@ class ChatBubble extends StatelessWidget {
     final path = message.convertedFilePath!;
     final fileName = path.split(RegExp(r'[\\/]')).last;
     final file = File(path);
-    final sizeBytes = message.fileSizeBytes ?? (file.existsSync() ? file.lengthSync() : 0);
+    final sizeBytes =
+        message.fileSizeBytes ?? (file.existsSync() ? file.lengthSync() : 0);
     final formattedSize = _formatBytes(sizeBytes);
-    final ext = fileName.contains('.') ? fileName.split('.').last.toUpperCase() : 'DOCUMENT';
+    final ext = fileName.contains('.')
+        ? fileName.split('.').last.toUpperCase()
+        : 'DOCUMENT';
 
     final origSize = message.toolCall?['originalSize'] as int?;
     final reduction = message.toolCall?['reductionPercentage'] as double?;
@@ -891,7 +1019,9 @@ class ChatBubble extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF09120D) : const Color(0xFFF7FAF8),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AiAgentTheme.primaryGreen.withValues(alpha: 0.45)),
+        border: Border.all(
+          color: AiAgentTheme.primaryGreen.withValues(alpha: 0.45),
+        ),
         boxShadow: [
           BoxShadow(
             color: AiAgentTheme.primaryGreen.withValues(alpha: 0.08),
@@ -905,7 +1035,11 @@ class ChatBubble extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.check_circle_rounded, size: 16, color: AiAgentTheme.primaryGreen),
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 16,
+                color: AiAgentTheme.primaryGreen,
+              ),
               const SizedBox(width: 6),
               Text(
                 heading,
@@ -935,7 +1069,9 @@ class ChatBubble extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: isDark ? const Color(0xFF9EABA2) : const Color(0xFF5E7366),
+                color: isDark
+                    ? const Color(0xFF9EABA2)
+                    : const Color(0xFF5E7366),
               ),
             ),
             if (reduction != null && reduction > 0)
@@ -953,7 +1089,9 @@ class ChatBubble extends StatelessWidget {
               '$formatName · $formattedSize',
               style: TextStyle(
                 fontSize: 11,
-                color: isDark ? const Color(0xFF9EABA2) : const Color(0xFF5E7366),
+                color: isDark
+                    ? const Color(0xFF9EABA2)
+                    : const Color(0xFF5E7366),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -975,24 +1113,56 @@ class ChatBubble extends StatelessWidget {
                     );
                   }
                 },
-                icon: const Icon(Icons.visibility_rounded, size: 14, color: AiAgentTheme.primaryGreen),
-                label: const Text('Open File', style: TextStyle(fontSize: 11.5, color: AiAgentTheme.primaryGreen, fontWeight: FontWeight.bold)),
+                icon: const Icon(
+                  Icons.visibility_rounded,
+                  size: 14,
+                  color: AiAgentTheme.primaryGreen,
+                ),
+                label: const Text(
+                  'Open File',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AiAgentTheme.primaryGreen,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: AiAgentTheme.primaryGreen),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   minimumSize: const Size(60, 32),
                 ),
               ),
               // Download
               OutlinedButton.icon(
                 onPressed: () => _downloadFile(context, path),
-                icon: const Icon(Icons.download_rounded, size: 14, color: AiAgentTheme.primaryGreen),
-                label: const Text('Download', style: TextStyle(fontSize: 11.5, color: AiAgentTheme.primaryGreen, fontWeight: FontWeight.bold)),
+                icon: const Icon(
+                  Icons.download_rounded,
+                  size: 14,
+                  color: AiAgentTheme.primaryGreen,
+                ),
+                label: const Text(
+                  'Download',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AiAgentTheme.primaryGreen,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: AiAgentTheme.primaryGreen),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   minimumSize: const Size(70, 32),
                 ),
               ),
@@ -1008,12 +1178,28 @@ class ChatBubble extends StatelessWidget {
                     );
                   }
                 },
-                icon: const Icon(Icons.share_rounded, size: 14, color: Colors.white),
-                label: const Text('Share', style: TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.bold)),
+                icon: const Icon(
+                  Icons.share_rounded,
+                  size: 14,
+                  color: Colors.white,
+                ),
+                label: const Text(
+                  'Share',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AiAgentTheme.primaryGreen,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   minimumSize: const Size(60, 32),
                   elevation: 0,
                 ),
@@ -1030,7 +1216,11 @@ class ChatBubble extends StatelessWidget {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 16),
+            const Icon(
+              Icons.check_circle_outline_rounded,
+              color: Colors.white,
+              size: 16,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(

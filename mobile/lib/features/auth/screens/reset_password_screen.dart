@@ -287,7 +287,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                             ? AppColors.darkSecondaryCard.withAlpha(140)
                             : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.borderColor(context)),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

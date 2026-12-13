@@ -29,6 +29,7 @@ import { EmailService } from "./email.service";
 import { AdminAuditService } from "./admin-audit.service";
 import { PresenceService } from "./presence.service";
 import { adminEventsBus } from "./admin-events.service";
+import { normalizeUserPreferences } from "./profile.service";
 import { checkAndStartPasswordResetCooldown } from "../middlewares/rate-limiter";
 import {
   isAdminRole,
@@ -237,6 +238,10 @@ export class AuthService {
         passwordHash: true,
         role: true,
         isActive: true,
+        avatarUrl: true,
+        preferences: true,
+        authProvider: true,
+        googleId: true,
         storagePlan: true,
         subscriptionStatus: true,
         subscriptionExpiresAt: true,
@@ -335,6 +340,7 @@ export class AuthService {
       prisma.user.update({
         where: { id: user.id },
         data: { lastLoginAt: loginTimestamp },
+        select: { id: true },
       }),
       AdminAuditService.recordLoginAttempt({
         userId: user.id,
@@ -393,6 +399,8 @@ export class AuthService {
 
     adminEventsBus.emitDomainEvent("USER_LOGIN");
 
+    const prefs = normalizeUserPreferences(user.preferences);
+
     return {
       message: "Login successful",
       accessToken,
@@ -401,8 +409,13 @@ export class AuthService {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
+        phoneNumber: prefs.phoneNumber ?? null,
         role: user.role,
         ...(adminPermissions ? { adminPermissions } : {}),
+        authProvider: user.authProvider,
+        hasPassword: Boolean(user.passwordHash),
+        googleLinked: Boolean(user.googleId),
+        avatarUrl: user.avatarUrl,
         storagePlan: user.storagePlan,
         subscriptionStatus: user.subscriptionStatus,
         hasCloudAccess,
@@ -753,6 +766,9 @@ export class AuthService {
         customPermissions: true,
         isActive: true,
         avatarUrl: true,
+        authProvider: true,
+        googleId: true,
+        passwordHash: true,
         preferences: true,
         storagePlan: true,
         subscriptionStatus: true,
@@ -791,10 +807,13 @@ export class AuthService {
       (status === "CANCELLED" && (user.subscriptionExpiresAt === null || hasPastExpiry));
     const hasCloudAccess = isPaidPlan && !isExpired && status !== "FREE";
 
+    const normalizedPreferences = normalizeUserPreferences(user.preferences);
+
     return {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
+      phoneNumber: normalizedPreferences.phoneNumber ?? null,
       role: user.role,
       ...(isAdminRole(user.role)
         ? {
@@ -809,7 +828,11 @@ export class AuthService {
         : {}),
       isActive: user.isActive,
       avatarUrl: user.avatarUrl,
-      preferences: user.preferences,
+      authProvider: user.authProvider,
+      hasPassword: Boolean(user.passwordHash),
+      googleLinked: Boolean(user.googleId),
+      twoFactorSupported: false,
+      preferences: normalizedPreferences,
       storagePlan: user.storagePlan,
       subscriptionStatus: user.subscriptionStatus,
       subscriptionExpiresAt: user.subscriptionExpiresAt,

@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 /// Helper utility to trim empty transparent margins from drawn signature strokes
@@ -42,7 +43,10 @@ class SignatureTrimmer {
     final targetHeight = (strokeBoundingHeight + (padding * 2)).ceilToDouble();
 
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, targetWidth, targetHeight));
+    final canvas = Canvas(
+      recorder,
+      Rect.fromLTWH(0, 0, targetWidth, targetHeight),
+    );
 
     final paint = Paint()
       ..color = strokeColor
@@ -68,7 +72,53 @@ class SignatureTrimmer {
     }
 
     final picture = recorder.endRecording();
-    final image = await picture.toImage(targetWidth.toInt(), targetHeight.toInt());
+    final image = await picture.toImage(
+      targetWidth.toInt(),
+      targetHeight.toInt(),
+    );
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData?.buffer.asUint8List();
+  }
+
+  /// Renders a typed signature string into a high-resolution cropped transparent PNG.
+  static Future<Uint8List?> renderTypedSignaturePng({
+    required String typedText,
+    required Color inkColor,
+    double fontSize = 44.0,
+    double padding = 14.0,
+  }) async {
+    final clean = typedText.trim();
+    if (clean.isEmpty) return null;
+
+    final painter = TextPainter(
+      text: TextSpan(
+        text: clean,
+        style: TextStyle(
+          color: inkColor,
+          fontSize: fontSize,
+          fontStyle: FontStyle.italic,
+          fontWeight: FontWeight.w600,
+          fontFamily: 'serif',
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    final targetWidth = (painter.width + padding * 2).ceilToDouble();
+    final targetHeight = (painter.height + padding * 2).ceilToDouble();
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(
+      recorder,
+      Rect.fromLTWH(0, 0, targetWidth, targetHeight),
+    );
+    painter.paint(canvas, Offset(padding, padding));
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(
+      targetWidth.toInt(),
+      targetHeight.toInt(),
+    );
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     return byteData?.buffer.asUint8List();
   }

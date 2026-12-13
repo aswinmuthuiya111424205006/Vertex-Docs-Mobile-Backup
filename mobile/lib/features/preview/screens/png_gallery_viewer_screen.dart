@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
+import '../../../shared/widgets/smart_share_export_sheet.dart';
 import '../../pdf_tools/services/extraction_format_engine.dart';
 
 /// Full-featured, responsive in-app PNG Page Viewer and Gallery for JM Doxs.
@@ -38,7 +38,10 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex.clamp(0, widget.imageInfos.isNotEmpty ? widget.imageInfos.length - 1 : 0);
+    _currentIndex = widget.initialIndex.clamp(
+      0,
+      widget.imageInfos.isNotEmpty ? widget.imageInfos.length - 1 : 0,
+    );
     _pageController = PageController(initialPage: _currentIndex);
     _transformationControllers = List.generate(
       widget.imageInfos.length,
@@ -68,7 +71,10 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
     const itemWidth = 64.0;
     final targetOffset = (index * itemWidth) - 100.0;
     _thumbnailScrollController.animateTo(
-      targetOffset.clamp(0.0, _thumbnailScrollController.position.maxScrollExtent),
+      targetOffset.clamp(
+        0.0,
+        _thumbnailScrollController.position.maxScrollExtent,
+      ),
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeInOut,
     );
@@ -99,8 +105,8 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
       final current = _transformationControllers[_currentIndex].value;
       final scale = current.getMaxScaleOnAxis();
       if (scale < 4.5) {
-        _transformationControllers[_currentIndex].value =
-            Matrix4.copy(current)..multiply(Matrix4.diagonal3Values(1.3, 1.3, 1.0));
+        _transformationControllers[_currentIndex].value = Matrix4.copy(current)
+          ..multiply(Matrix4.diagonal3Values(1.3, 1.3, 1.0));
       }
     }
   }
@@ -110,8 +116,8 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
       final current = _transformationControllers[_currentIndex].value;
       final scale = current.getMaxScaleOnAxis();
       if (scale > 0.8) {
-        _transformationControllers[_currentIndex].value =
-            Matrix4.copy(current)..multiply(Matrix4.diagonal3Values(0.75, 0.75, 1.0));
+        _transformationControllers[_currentIndex].value = Matrix4.copy(current)
+          ..multiply(Matrix4.diagonal3Values(0.75, 0.75, 1.0));
       } else {
         _resetZoom();
       }
@@ -133,22 +139,22 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
   Future<void> _shareCurrentPage() async {
     if (widget.imageInfos.isEmpty) return;
     final info = widget.imageInfos[_currentIndex];
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(info.file.path)],
-        text: '${widget.documentTitle} - Page ${info.pageNumber} (${info.dpi} DPI)',
-      ),
+    await SmartShareExportSheet.show(
+      context,
+      file: info.file,
+      title: '${widget.documentTitle}_Page_${info.pageNumber}',
     );
   }
 
   Future<void> _shareAllPages() async {
     if (widget.imageInfos.isEmpty) return;
-    final xfiles = widget.imageInfos.map((info) => XFile(info.file.path)).toList();
-    await SharePlus.instance.share(
-      ShareParams(
-        files: xfiles,
-        text: '${widget.documentTitle} - All ${widget.imageInfos.length} Converted PNG Pages (${widget.dpi} DPI)',
-      ),
+    final first = widget.imageInfos.first.file;
+    final extras = widget.imageInfos.skip(1).map((i) => i.file).toList();
+    await SmartShareExportSheet.show(
+      context,
+      file: first,
+      extraImages: extras,
+      title: widget.documentTitle,
     );
   }
 
@@ -177,7 +183,11 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
                     color: AppColors.primarySoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.image_rounded, color: AppColors.primary, size: 24),
+                  child: const Icon(
+                    Icons.image_rounded,
+                    color: AppColors.primary,
+                    size: 24,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -194,7 +204,10 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
                       ),
                       Text(
                         '${widget.documentTitle} • PNG Image',
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -206,9 +219,15 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
               ],
             ),
             const Divider(height: 24),
-            _buildDetailRow('Page Number', '${info.pageNumber} of ${widget.imageInfos.length}'),
+            _buildDetailRow(
+              'Page Number',
+              '${info.pageNumber} of ${widget.imageInfos.length}',
+            ),
             const SizedBox(height: 8),
-            _buildDetailRow('Image Dimensions', '${info.width} × ${info.height} pixels'),
+            _buildDetailRow(
+              'Image Dimensions',
+              '${info.width} × ${info.height} pixels',
+            ),
             const SizedBox(height: 8),
             _buildDetailRow('Raster Resolution', '${info.dpi} DPI'),
             const SizedBox(height: 8),
@@ -259,7 +278,10 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
         const SizedBox(width: 12),
         Flexible(
           child: Text(
@@ -267,7 +289,11 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
             textAlign: TextAlign.end,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+            ),
           ),
         ),
       ],
@@ -278,28 +304,42 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
   Widget build(BuildContext context) {
     if (widget.imageInfos.isEmpty) {
       return Scaffold(
-        backgroundColor: const Color(0xFF020B07),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: AppColors.forestGreen,
-          foregroundColor: Colors.white,
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.text,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
           title: const Text('Image Gallery'),
         ),
         body: const Center(
-          child: Text('No converted pages found.', style: TextStyle(color: Colors.white70)),
+          child: Text(
+            'No converted pages found.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF030E09),
+      backgroundColor: AppColors.background,
       extendBodyBehindAppBar: true,
       appBar: _showControls
           ? AppBar(
-              backgroundColor: AppColors.forestGreen.withValues(alpha: 0.95),
+              backgroundColor: AppColors.surface.withValues(alpha: 0.96),
+              foregroundColor: AppColors.text,
+              surfaceTintColor: Colors.transparent,
               elevation: 0,
-              systemOverlayStyle: SystemUiOverlayStyle.light,
+              systemOverlayStyle: SystemUiOverlayStyle.dark,
+              bottom: const PreferredSize(
+                preferredSize: Size.fromHeight(1),
+                child: Divider(height: 1, color: AppColors.border),
+              ),
               leading: IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                icon: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppColors.text,
+                ),
                 tooltip: 'Back to Result Screen',
                 onPressed: () => Navigator.of(context).pop(),
               ),
@@ -309,7 +349,7 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
                   Text(
                     widget.documentTitle,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.text,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -319,7 +359,7 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
                   Text(
                     'Page ${_currentIndex + 1} of ${widget.imageInfos.length} • ${widget.dpi} DPI',
                     style: const TextStyle(
-                      color: Color(0xFF39FF14),
+                      color: AppColors.primary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -329,16 +369,22 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
               actions: [
                 IconButton(
                   tooltip: 'Reset Zoom (1:1)',
-                  icon: const Icon(Icons.aspect_ratio_rounded, color: Colors.white),
+                  icon: const Icon(
+                    Icons.aspect_ratio_rounded,
+                    color: AppColors.text,
+                  ),
                   onPressed: _resetZoom,
                 ),
                 IconButton(
                   tooltip: 'Share Page',
-                  icon: const Icon(Icons.share_rounded, color: Colors.white),
+                  icon: const Icon(Icons.share_rounded, color: AppColors.text),
                   onPressed: _shareCurrentPage,
                 ),
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+                  icon: const Icon(
+                    Icons.more_vert_rounded,
+                    color: AppColors.text,
+                  ),
                   tooltip: 'More Options',
                   onSelected: (val) {
                     if (val == 'share_all') {
@@ -428,187 +474,242 @@ class _PngGalleryViewerScreenState extends State<PngGalleryViewerScreen> {
             ),
           ),
 
-            // Top Quick Floating Controls (when app bar is shown)
-            if (_showControls)
-              Positioned(
-                top: kToolbarHeight + MediaQuery.of(context).padding.top + 8,
-                right: 16,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.zoom_in_rounded, color: Colors.white, size: 20),
-                        tooltip: 'Zoom In',
-                        onPressed: _zoomIn,
+          // Top Quick Floating Controls (when app bar is shown)
+          if (_showControls)
+            Positioned(
+              top: kToolbarHeight + MediaQuery.of(context).padding.top + 8,
+              right: 16,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(
+                        Icons.zoom_in_rounded,
+                        color: AppColors.text,
+                        size: 20,
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.zoom_out_rounded, color: Colors.white, size: 20),
-                        tooltip: 'Zoom Out',
-                        onPressed: _zoomOut,
+                      tooltip: 'Zoom In',
+                      onPressed: _zoomIn,
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.zoom_out_rounded,
+                        color: AppColors.text,
+                        size: 20,
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 20),
-                        tooltip: 'Full Screen Mode',
-                        onPressed: () => setState(() => _showControls = false),
+                      tooltip: 'Zoom Out',
+                      onPressed: _zoomOut,
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.fullscreen_rounded,
+                        color: AppColors.text,
+                        size: 20,
                       ),
-                    ],
-                  ),
+                      tooltip: 'Full Screen Mode',
+                      onPressed: () => setState(() => _showControls = false),
+                    ),
+                  ],
                 ),
               ),
+            ),
 
-            // Bottom Navigation & Thumbnail Carousel
-            if (_showControls)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 12),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.95),
-                        Colors.black.withValues(alpha: 0.8),
-                        Colors.transparent,
-                      ],
-                    ),
+          // Bottom Navigation & Thumbnail Carousel
+          if (_showControls)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  16,
+                  MediaQuery.of(context).padding.bottom + 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.96),
+                  border: const Border(
+                    top: BorderSide(color: AppColors.border),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Navigation Bar: Prev, Page Indicator, Next (Cleanly Centered)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.chevron_left_rounded, size: 28),
-                            color: _currentIndex > 0 ? Colors.white : Colors.white24,
-                            onPressed: _currentIndex > 0 ? () => _goToPage(_currentIndex - 1) : null,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 12,
+                      offset: const Offset(0, -3),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Navigation Bar: Prev, Page Indicator, Next (Cleanly Centered)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.chevron_left_rounded,
+                            size: 28,
                           ),
-                          const SizedBox(width: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.forestGreen,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: const Color(0xFF39FF14).withValues(alpha: 0.4)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.photo_library_rounded, size: 14, color: Color(0xFF39FF14)),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Page ${_currentIndex + 1} of ${widget.imageInfos.length}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          color: _currentIndex > 0
+                              ? AppColors.text
+                              : AppColors.textMuted,
+                          onPressed: _currentIndex > 0
+                              ? () => _goToPage(_currentIndex - 1)
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
                           ),
-                          const SizedBox(width: 12),
-                          IconButton(
-                            icon: const Icon(Icons.chevron_right_rounded, size: 28),
-                            color: _currentIndex < widget.imageInfos.length - 1 ? Colors.white : Colors.white24,
-                            onPressed: _currentIndex < widget.imageInfos.length - 1
-                                ? () => _goToPage(_currentIndex + 1)
-                                : null,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Horizontal Thumbnail Strip
-                      SizedBox(
-                        height: 58,
-                        child: ListView.separated(
-                          controller: _thumbnailScrollController,
-                          scrollDirection: Axis.horizontal,
-                          itemCount: widget.imageInfos.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 8),
-                          itemBuilder: (context, idx) {
-                            final info = widget.imageInfos[idx];
-                            final isSelected = idx == _currentIndex;
-
-                            return GestureDetector(
-                              onTap: () => _goToPage(idx),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                width: 44,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: isSelected ? const Color(0xFF39FF14) : Colors.white24,
-                                    width: isSelected ? 2.5 : 1.0,
-                                  ),
-                                  boxShadow: isSelected
-                                      ? [
-                                          BoxShadow(
-                                            color: const Color(0xFF39FF14).withValues(alpha: 0.4),
-                                            blurRadius: 6,
-                                            offset: const Offset(0, 1),
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Image.file(
-                                        info.file,
-                                        fit: BoxFit.cover,
-                                      ),
-                                      if (isSelected)
-                                        Container(
-                                          color: const Color(0xFF39FF14).withValues(alpha: 0.15),
-                                        ),
-                                      Positioned(
-                                        bottom: 2,
-                                        right: 2,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black87,
-                                            borderRadius: BorderRadius.circular(3),
-                                          ),
-                                          child: Text(
-                                            '${info.pageNumber}',
-                                            style: TextStyle(
-                                              color: isSelected ? const Color(0xFF39FF14) : Colors.white,
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.photo_library_rounded,
+                                size: 14,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Page ${_currentIndex + 1} of ${widget.imageInfos.length}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                            );
-                          },
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 12),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 28,
+                          ),
+                          color: _currentIndex < widget.imageInfos.length - 1
+                              ? AppColors.text
+                              : AppColors.textMuted,
+                          onPressed:
+                              _currentIndex < widget.imageInfos.length - 1
+                              ? () => _goToPage(_currentIndex + 1)
+                              : null,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Horizontal Thumbnail Strip
+                    SizedBox(
+                      height: 58,
+                      child: ListView.separated(
+                        controller: _thumbnailScrollController,
+                        scrollDirection: Axis.horizontal,
+                        itemCount: widget.imageInfos.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, idx) {
+                          final info = widget.imageInfos[idx];
+                          final isSelected = idx == _currentIndex;
+
+                          return GestureDetector(
+                            onTap: () => _goToPage(idx),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              width: 44,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.border,
+                                  width: isSelected ? 2.5 : 1.0,
+                                ),
+                                boxShadow: isSelected
+                                    ? [
+                                        BoxShadow(
+                                          color: AppColors.primary.withValues(
+                                            alpha: 0.25,
+                                          ),
+                                          blurRadius: 6,
+                                          offset: const Offset(0, 1),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Image.file(info.file, fit: BoxFit.cover),
+                                    if (isSelected)
+                                      Container(
+                                        color: AppColors.primary.withValues(
+                                          alpha: 0.12,
+                                        ),
+                                      ),
+                                    Positioned(
+                                      bottom: 2,
+                                      right: 2,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 3,
+                                          vertical: 1,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? AppColors.primary
+                                              : AppColors.text,
+                                          borderRadius: BorderRadius.circular(
+                                            3,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${info.pageNumber}',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-          ],
-        ),
-      );
+            ),
+        ],
+      ),
+    );
   }
 }

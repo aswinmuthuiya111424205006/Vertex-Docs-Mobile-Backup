@@ -9,7 +9,9 @@ import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 /// Exception thrown when a PDF requires a password to open.
 class PasswordProtectedException implements Exception {
   final String message;
-  const PasswordProtectedException([this.message = 'Document is password-protected.']);
+  const PasswordProtectedException([
+    this.message = 'Document is password-protected.',
+  ]);
 
   @override
   String toString() => message;
@@ -73,7 +75,9 @@ class RecentDocumentRecord {
       title: json['title'] as String,
       pageCount: json['pageCount'] as int? ?? 1,
       lastPageRead: json['lastPageRead'] as int? ?? 1,
-      lastOpened: DateTime.tryParse(json['lastOpened'] as String? ?? '') ?? DateTime.now(),
+      lastOpened:
+          DateTime.tryParse(json['lastOpened'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
 }
@@ -84,7 +88,10 @@ class PdfReaderService {
   static const String _progressKeyPrefix = 'vertex_pdf_reader_progress_';
 
   /// Loads and verifies a PDF file, checking for passwords and corruption.
-  static Future<sf.PdfDocument> loadDocument(File file, {String? password}) async {
+  static Future<sf.PdfDocument> loadDocument(
+    File file, {
+    String? password,
+  }) async {
     if (!file.existsSync()) {
       throw ArgumentError('PDF file does not exist: ${file.path}');
     }
@@ -102,7 +109,9 @@ class PdfReaderService {
       }
     } catch (e) {
       final errStr = e.toString().toLowerCase();
-      if (errStr.contains('password') || errStr.contains('encrypted') || errStr.contains('security')) {
+      if (errStr.contains('password') ||
+          errStr.contains('encrypted') ||
+          errStr.contains('security')) {
         throw const PasswordProtectedException();
       }
       throw FormatException('Failed to open PDF document: $e');
@@ -127,7 +136,10 @@ class PdfReaderService {
 
       for (var pageIdx = 0; pageIdx < doc.pages.count; pageIdx++) {
         final pageNum = pageIdx + 1;
-        final pageText = extractor.extractText(startPageIndex: pageIdx, endPageIndex: pageIdx);
+        final pageText = extractor.extractText(
+          startPageIndex: pageIdx,
+          endPageIndex: pageIdx,
+        );
         if (pageText.isEmpty) continue;
 
         final lowerText = pageText.toLowerCase();
@@ -139,8 +151,13 @@ class PdfReaderService {
           if (foundIdx == -1) break;
 
           final snippetStart = max(0, foundIdx - 30);
-          final snippetEnd = min(pageText.length, foundIdx + cleanQuery.length + 30);
-          var snippet = pageText.substring(snippetStart, snippetEnd).replaceAll('\n', ' ');
+          final snippetEnd = min(
+            pageText.length,
+            foundIdx + cleanQuery.length + 30,
+          );
+          var snippet = pageText
+              .substring(snippetStart, snippetEnd)
+              .replaceAll('\n', ' ');
 
           if (snippetStart > 0) snippet = '...$snippet';
           if (snippetEnd < pageText.length) snippet = '$snippet...';
@@ -168,7 +185,10 @@ class PdfReaderService {
   }
 
   /// Extracts the outline / bookmarks from a PDF document.
-  static Future<List<PdfBookmarkNode>> extractBookmarks(File file, {String? password}) async {
+  static Future<List<PdfBookmarkNode>> extractBookmarks(
+    File file, {
+    String? password,
+  }) async {
     final doc = await loadDocument(file, password: password);
     final list = <PdfBookmarkNode>[];
 
@@ -188,7 +208,10 @@ class PdfReaderService {
     return list;
   }
 
-  static PdfBookmarkNode? _parseBookmark(sf.PdfBookmark bm, sf.PdfDocument doc) {
+  static PdfBookmarkNode? _parseBookmark(
+    sf.PdfBookmark bm,
+    sf.PdfDocument doc,
+  ) {
     var destPage = 1;
     if (bm.destination != null) {
       final pIdx = doc.pages.indexOf(bm.destination!.page);
@@ -209,19 +232,29 @@ class PdfReaderService {
   }
 
   /// Extracts plain text from a specific page for reading / copying.
-  static Future<String> extractPageText(File file, int pageNumber, {String? password}) async {
+  static Future<String> extractPageText(
+    File file,
+    int pageNumber, {
+    String? password,
+  }) async {
     final doc = await loadDocument(file, password: password);
     try {
       if (pageNumber < 1 || pageNumber > doc.pages.count) return '';
       final extractor = sf.PdfTextExtractor(doc);
-      return extractor.extractText(startPageIndex: pageNumber - 1, endPageIndex: pageNumber - 1);
+      return extractor.extractText(
+        startPageIndex: pageNumber - 1,
+        endPageIndex: pageNumber - 1,
+      );
     } finally {
       doc.dispose();
     }
   }
 
   /// Saves the last read page position for a document.
-  static Future<void> saveReadingProgress(String filePath, int pageNumber) async {
+  static Future<void> saveReadingProgress(
+    String filePath,
+    int pageNumber,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final key = '$_progressKeyPrefix${filePath.hashCode}';
@@ -256,7 +289,11 @@ class PdfReaderService {
 
       if (jsonStr != null && jsonStr.isNotEmpty) {
         final decoded = jsonDecode(jsonStr) as List<dynamic>;
-        recents = decoded.map((e) => RecentDocumentRecord.fromJson(e as Map<String, dynamic>)).toList();
+        recents = decoded
+            .map(
+              (e) => RecentDocumentRecord.fromJson(e as Map<String, dynamic>),
+            )
+            .toList();
       }
 
       recents.removeWhere((r) => r.path == filePath);

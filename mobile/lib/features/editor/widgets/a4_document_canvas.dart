@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/theme/jm_editor_theme.dart';
 import 'advanced_formatting_bar.dart';
 
@@ -42,7 +43,8 @@ class A4DocumentCanvas extends StatefulWidget {
 }
 
 class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
-  final TransformationController _transformationController = TransformationController();
+  final TransformationController _transformationController =
+      TransformationController();
   double _currentScale = 1.0;
   int _estimatedPageCount = 1;
 
@@ -96,12 +98,20 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
 
   void _zoomIn() {
     final newScale = (_currentScale + 0.15).clamp(0.6, 2.5);
-    _transformationController.value = Matrix4.diagonal3Values(newScale, newScale, 1.0);
+    _transformationController.value = Matrix4.diagonal3Values(
+      newScale,
+      newScale,
+      1.0,
+    );
   }
 
   void _zoomOut() {
     final newScale = (_currentScale - 0.15).clamp(0.6, 2.5);
-    _transformationController.value = Matrix4.diagonal3Values(newScale, newScale, 1.0);
+    _transformationController.value = Matrix4.diagonal3Values(
+      newScale,
+      newScale,
+      1.0,
+    );
   }
 
   void _resetZoom() {
@@ -128,7 +138,11 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
                 ),
                 child: Text(
                   'A4 • $_estimatedPageCount Page${_estimatedPageCount > 1 ? "s" : ""}',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: JmEditorTheme.forestGreen),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: JmEditorTheme.forestGreen,
+                  ),
                 ),
               ),
               const Spacer(),
@@ -136,7 +150,11 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                icon: const Icon(Icons.remove_circle_outline_rounded, size: 18, color: JmEditorTheme.black),
+                icon: const Icon(
+                  Icons.remove_circle_outline_rounded,
+                  size: 18,
+                  color: JmEditorTheme.black,
+                ),
                 tooltip: 'Zoom Out',
                 onPressed: _zoomOut,
               ),
@@ -144,17 +162,27 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
                 onTap: _resetZoom,
                 borderRadius: BorderRadius.circular(4),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   child: Text(
                     '${(_currentScale * 100).toInt()}%',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 18, color: JmEditorTheme.black),
+                icon: const Icon(
+                  Icons.add_circle_outline_rounded,
+                  size: 18,
+                  color: JmEditorTheme.black,
+                ),
                 tooltip: 'Zoom In',
                 onPressed: _zoomIn,
               ),
@@ -172,7 +200,10 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
               maxScale: 2.5,
               boundaryMargin: const EdgeInsets.all(40),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 24,
+                ),
                 child: Column(
                   children: List.generate(_estimatedPageCount, (pageIndex) {
                     return _buildA4Page(context, pageIndex + 1);
@@ -243,18 +274,33 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
                 Container(
                   padding: const EdgeInsets.only(bottom: 8),
                   decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: JmEditorTheme.border, width: 0.5)),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: JmEditorTheme.border,
+                        width: 0.5,
+                      ),
+                    ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        (widget.headerText?.isNotEmpty == true ? widget.headerText! : widget.title).toUpperCase(),
-                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: JmEditorTheme.textMuted),
+                        (widget.headerText?.isNotEmpty == true
+                                ? widget.headerText!
+                                : widget.title)
+                            .toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: JmEditorTheme.textMuted,
+                        ),
                       ),
                       const Text(
                         'JM DOXS DOCUMENT',
-                        style: TextStyle(fontSize: 8, color: JmEditorTheme.textMuted),
+                        style: TextStyle(
+                          fontSize: 8,
+                          color: JmEditorTheme.textMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -287,11 +333,17 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
                     style: TextStyle(
                       fontSize: widget.formatting.fontSize,
                       fontFamily: widget.formatting.fontFamily,
-                      fontWeight: widget.formatting.isBold ? FontWeight.bold : FontWeight.normal,
-                      fontStyle: widget.formatting.isItalic ? FontStyle.italic : FontStyle.normal,
+                      fontWeight: widget.formatting.isBold
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      fontStyle: widget.formatting.isItalic
+                          ? FontStyle.italic
+                          : FontStyle.normal,
                       decoration: TextDecoration.combine([
-                        if (widget.formatting.isUnderline) TextDecoration.underline,
-                        if (widget.formatting.isStrikethrough) TextDecoration.lineThrough,
+                        if (widget.formatting.isUnderline)
+                          TextDecoration.underline,
+                        if (widget.formatting.isStrikethrough)
+                          TextDecoration.lineThrough,
                       ]),
                       color: widget.formatting.textColor,
                       backgroundColor: widget.formatting.highlightColor,
@@ -299,7 +351,10 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
                     ),
                     decoration: const InputDecoration(
                       hintText: 'Tap here to begin drafting your document...',
-                      hintStyle: TextStyle(color: JmEditorTheme.textMuted, fontSize: 14),
+                      hintStyle: TextStyle(
+                        color: JmEditorTheme.textMuted,
+                        fontSize: 14,
+                      ),
                       border: InputBorder.none,
                       isDense: true,
                       contentPadding: EdgeInsets.zero,
@@ -307,13 +362,15 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
                   ),
 
                   // Embedded Table
-                  if (widget.insertedTable != null && widget.insertedTable!.isNotEmpty) ...[
+                  if (widget.insertedTable != null &&
+                      widget.insertedTable!.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     _buildTableWidget(widget.insertedTable!),
                   ],
 
                   // Inline Attachments (Images, Shapes)
-                  if (widget.inlineAttachments != null && widget.inlineAttachments!.isNotEmpty) ...[
+                  if (widget.inlineAttachments != null &&
+                      widget.inlineAttachments!.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     ...widget.inlineAttachments!,
                   ],
@@ -324,7 +381,11 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
                     child: Center(
                       child: Text(
                         'Page $pageNum Content flows automatically upon PDF/Word export.',
-                        style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: JmEditorTheme.textMuted),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontStyle: FontStyle.italic,
+                          color: JmEditorTheme.textMuted,
+                        ),
                       ),
                     ),
                   ),
@@ -336,18 +397,29 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
                 Container(
                   padding: const EdgeInsets.only(top: 8),
                   decoration: const BoxDecoration(
-                    border: Border(top: BorderSide(color: JmEditorTheme.border, width: 0.5)),
+                    border: Border(
+                      top: BorderSide(color: JmEditorTheme.border, width: 0.5),
+                    ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        widget.footerText?.isNotEmpty == true ? widget.footerText! : 'Created with JM Doxs',
-                        style: const TextStyle(fontSize: 8, color: JmEditorTheme.textMuted),
+                        widget.footerText?.isNotEmpty == true
+                            ? widget.footerText!
+                            : 'Created with JM Doxs',
+                        style: const TextStyle(
+                          fontSize: 8,
+                          color: JmEditorTheme.textMuted,
+                        ),
                       ),
                       Text(
                         'Page $pageNum of $_estimatedPageCount',
-                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: JmEditorTheme.forestGreen),
+                        style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          color: JmEditorTheme.forestGreen,
+                        ),
                       ),
                     ],
                   ),
@@ -372,7 +444,9 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
           final isHeader = rowEntry.key == 0;
           return TableRow(
             decoration: BoxDecoration(
-              color: isHeader ? JmEditorTheme.emerald.withValues(alpha: 0.1) : Colors.transparent,
+              color: isHeader
+                  ? JmEditorTheme.emerald.withValues(alpha: 0.1)
+                  : Colors.transparent,
             ),
             children: rowEntry.value.map((cellText) {
               return Padding(
@@ -382,7 +456,9 @@ class _A4DocumentCanvasState extends State<A4DocumentCanvas> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: isHeader ? FontWeight.bold : FontWeight.normal,
-                    color: isHeader ? JmEditorTheme.forestGreen : JmEditorTheme.black,
+                    color: isHeader
+                        ? JmEditorTheme.forestGreen
+                        : JmEditorTheme.black,
                   ),
                 ),
               );

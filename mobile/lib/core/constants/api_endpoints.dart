@@ -47,7 +47,8 @@ class ApiEndpoints {
   // AI Document Assistant (Phase 2 & Phase 3)
   static const String aiConversations = '/ai/conversations';
   static String aiConversation(String id) => '/ai/conversations/$id';
-  static String aiMessages(String conversationId) => '/ai/conversations/$conversationId/messages';
+  static String aiMessages(String conversationId) =>
+      '/ai/conversations/$conversationId/messages';
   static String aiIngestDocument(String id) => '/ai/documents/$id/ingest';
   static String aiJob(String jobId) => '/ai/jobs/$jobId';
 
@@ -61,7 +62,8 @@ class ApiEndpoints {
   static String pdfAiHistoryItem(String id) => '/pdf/ai/history/$id';
 
   // Translation Service Endpoints
-  static const String translationDetectLanguage = '/translation/detect-language';
+  static const String translationDetectLanguage =
+      '/translation/detect-language';
   static const String translationTranslateText = '/translation/translate-text';
   static const String translationTranslatePdf = '/translation/translate-pdf';
   static const String translationLanguages = '/translation/languages';
@@ -70,6 +72,7 @@ class ApiEndpoints {
   // Phase 7 & Phase H: Account, Security, Teams, Signatures & Workflows
   static const String profile = '/profile';
   static const String profileAvatar = '/profile/avatar';
+  static const String profileLoginHistory = '/profile/login-history';
   static const String changePassword = '/auth/change-password';
   static const String sessions = '/auth/sessions';
   static String session(String id) => '/auth/sessions/$id';
@@ -80,20 +83,48 @@ class ApiEndpoints {
   static String team(String id) => '/teams/$id';
   static String teamInvitations(String teamId) => '/teams/$teamId/invitations';
   static const String pendingInvitations = '/teams/invitations/pending';
-  static String respondInvitation(String id) => '/teams/invitations/$id/respond';
-  static String teamMember(String teamId, String userId) => '/teams/$teamId/members/$userId';
+  static String respondInvitation(String id) =>
+      '/teams/invitations/$id/respond';
+  static String teamMember(String teamId, String userId) =>
+      '/teams/$teamId/members/$userId';
 
   // Saved Signatures & Signature Requests (Tool 71)
   static const String signatures = '/signatures';
   static String signature(String id) => '/signatures/$id';
   static const String signatureRequests = '/signature-requests';
   static String signatureRequest(String id) => '/signature-requests/$id';
-  static String cancelSignatureRequest(String id) => '/signature-requests/$id/cancel';
-  static String remindSignatureRequest(String id) => '/signature-requests/$id/remind';
-  static String signatureRequestSign(String token) => '/signature-requests/sign/$token';
-  static String signatureRequestDecline(String token) => '/signature-requests/sign/$token/decline';
-  static String downloadSignatureRequestDoc(String id, {String type = 'completed'}) =>
-      '/signature-requests/$id/download?type=$type';
+  static String addSignatureRecipients(String id) =>
+      '/signature-requests/$id/recipients';
+  static String cancelSignatureRequest(String id) =>
+      '/signature-requests/$id/cancel';
+  static String remindSignatureRequest(String id) =>
+      '/signature-requests/$id/remind';
+  static String signatureRequestSign(String token) =>
+      '/signature-requests/sign/$token';
+  static String signatureRequestOtpRequest(String token) =>
+      '/signature-requests/sign/$token/otp/request';
+  static String signatureRequestOtpVerify(String token) =>
+      '/signature-requests/sign/$token/otp/verify';
+  static String signatureRequestDecline(String token) =>
+      '/signature-requests/sign/$token/decline';
+  static String downloadSignatureRequestDoc(
+    String id, {
+    String type = 'completed',
+    String? token,
+  }) {
+    final base = '/signature-requests/$id/download?type=$type';
+    if (token != null && token.isNotEmpty) {
+      return '$base&token=${Uri.encodeComponent(token)}';
+    }
+    return base;
+  }
+
+  // User In-App Signature & Workflow Notifications
+  static const String userNotifications = '/notifications/user';
+  static const String markAllUserNotificationsRead =
+      '/notifications/user/mark-all-read';
+  static const String supportTickets = '/notifications/support-tickets';
+  static const String mySupportTickets = '/notifications/support-tickets/my';
 
   // Workflows Automation
   static const String workflows = '/workflows';
@@ -106,7 +137,8 @@ class ApiEndpoints {
   static const String assistantUsage = '/assistant/usage';
   static const String assistantFeatures = '/assistant/features';
   static const String assistantConversations = '/assistant/conversations';
-  static String assistantConversation(String id) => '/assistant/conversations/$id';
+  static String assistantConversation(String id) =>
+      '/assistant/conversations/$id';
   static const String assistantFeedback = '/assistant/feedback';
 
   // Ollama Local & Edge AI Endpoints (Phase 4 & Phase 5)
@@ -134,7 +166,8 @@ class ApiEndpoints {
   static const String adminDocumentsAnalytics = '/admin/documents/analytics';
   static const String adminStorage = '/admin/storage';
   static const String adminNotifications = '/admin/notifications';
-  static String adminNotificationPublish(String id) => '/admin/notifications/$id/publish';
+  static String adminNotificationPublish(String id) =>
+      '/admin/notifications/$id/publish';
   static const String adminSupport = '/admin/support';
   static String adminSupportDetail(String id) => '/admin/support/$id';
   static String adminSupportReply(String id) => '/admin/support/$id/reply';

@@ -5,28 +5,21 @@ import '../../../core/constants/app_colors.dart';
 /// The 7 functional categories for all 33 PDF tools in Vertex Docs Mobile.
 enum PdfToolCategory {
   all,
-  organize,       // 1. Organize PDF (6 Tools)
-  optimize,       // 2. Optimize PDF (3 Tools)
-  convertToPdf,   // 3. Convert to PDF (5 Tools)
+  organize, // 1. Organize PDF (6 Tools)
+  optimize, // 2. Optimize PDF (3 Tools)
+  convertToPdf, // 3. Convert to PDF (5 Tools)
   convertFromPdf, // 4. Convert from PDF (5 Tools)
-  convert,        // Unified Convert tab (10 Tools)
-  edit,           // 5. Edit PDF (6 Tools)
-  security,       // 6. PDF Security (5 Tools)
-  intelligence,   // 7. PDF Intelligence (3 Tools)
-  aiTools,        // AI Tab
+  convert, // Unified Convert tab (10 Tools)
+  edit, // 5. Edit PDF (6 Tools)
+  security, // 6. PDF Security (5 Tools)
+  intelligence, // 7. PDF Intelligence (3 Tools)
+  aiTools, // AI Tab
   favorites,
 }
 
-enum ToolAvailability {
-  available,
-  beta,
-  proOnly,
-}
+enum ToolAvailability { available, beta, proOnly }
 
-enum ToolTier {
-  free,
-  pro,
-}
+enum ToolTier { free, pro }
 
 /// Centralized definition of a PDF tool in Vertex Docs Mobile.
 class PdfToolDefinition {
@@ -182,7 +175,11 @@ class PdfToolRegistry {
       inputExtensions: ['jpg', 'jpeg', 'png'],
       outputExtensions: ['pdf'],
       processingEngine: 'ScanToPdfEngine / LocalPdfService.scanToPdf',
-      requiredDependencies: ['syncfusion_flutter_pdf', 'image_picker', 'path_provider'],
+      requiredDependencies: [
+        'syncfusion_flutter_pdf',
+        'image_picker',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/scan-to-pdf',
       requiredPermissions: ['camera', 'storage'],
@@ -217,7 +214,8 @@ class PdfToolRegistry {
       description: 'Partition document into separate files based on embedded Table of Contents bookmarks and chapters.',
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
-      processingEngine: 'SplitByBookmarkEngine / advanced_split_mix_engine.dart',
+      processingEngine:
+          'SplitByBookmarkEngine / advanced_split_mix_engine.dart',
       requiredDependencies: ['syncfusion_flutter_pdf', 'path_provider'],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/split-bookmarks',
@@ -254,7 +252,11 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
       processingEngine: 'SplitBySizeEngine / split_by_size_engine.dart',
-      requiredDependencies: ['syncfusion_flutter_pdf', 'path_provider', 'archive'],
+      requiredDependencies: [
+        'syncfusion_flutter_pdf',
+        'path_provider',
+        'archive',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/split-size',
       requiredPermissions: ['storage'],
@@ -347,7 +349,8 @@ class PdfToolRegistry {
       description: 'Optimize stream dictionaries, compress images, and downsample to reduce file size with telemetry.',
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
-      processingEngine: 'CompressPdfEngine / LocalPdfService.compressPdfWithTelemetry',
+      processingEngine:
+          'CompressPdfEngine / LocalPdfService.compressPdfWithTelemetry',
       requiredDependencies: ['syncfusion_flutter_pdf', 'path_provider'],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/compress',
@@ -383,8 +386,12 @@ class PdfToolRegistry {
       description: 'Extract text from scanned pages and inject invisible text layers to create searchable PDF files.',
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
-      processingEngine: 'PdfConversionApiService.ocrPdf / LocalPdfService.ocrPdf',
-      requiredDependencies: ['syncfusion_flutter_pdf', 'google_mlkit_text_recognition'],
+      processingEngine:
+          'PdfConversionApiService.ocrPdf / LocalPdfService.ocrPdf',
+      requiredDependencies: [
+        'syncfusion_flutter_pdf',
+        'google_mlkit_text_recognition',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/ocr',
       requiredPermissions: ['storage'],
@@ -402,7 +409,12 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
       processingEngine: 'ExtractionFormatEngine.grayscalePdf',
-      requiredDependencies: ['syncfusion_flutter_pdf', 'image', 'printing', 'path_provider'],
+      requiredDependencies: [
+        'syncfusion_flutter_pdf',
+        'image',
+        'printing',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/grayscale',
       requiredPermissions: ['storage'],
@@ -424,7 +436,11 @@ class PdfToolRegistry {
       inputExtensions: ['jpg', 'jpeg', 'png', 'webp'],
       outputExtensions: ['pdf'],
       processingEngine: 'LocalPdfService.jpgToPdf',
-      requiredDependencies: ['syncfusion_flutter_pdf', 'image', 'path_provider'],
+      requiredDependencies: [
+        'syncfusion_flutter_pdf',
+        'image',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/jpg-to-pdf',
       requiredPermissions: ['storage'],
@@ -441,8 +457,14 @@ class PdfToolRegistry {
       description: 'Convert Microsoft Word (.docx, .doc) files into clean, searchable PDF documents preserving formatting.',
       inputExtensions: ['docx', 'doc'],
       outputExtensions: ['pdf'],
-      processingEngine: 'PdfConversionApiService.convertWordToPdf / OpenXML Parser',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      processingEngine:
+          'PdfConversionApiService.convertWordToPdf / OpenXML Parser',
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/word-to-pdf',
       requiredPermissions: ['storage'],
@@ -460,7 +482,12 @@ class PdfToolRegistry {
       inputExtensions: ['pptx', 'ppt'],
       outputExtensions: ['pdf'],
       processingEngine: 'PdfConversionApiService.convertPowerpointToPdf / PresentationML Parser',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/powerpoint-to-pdf',
       requiredPermissions: ['storage'],
@@ -477,8 +504,14 @@ class PdfToolRegistry {
       description: 'Convert Excel spreadsheets (.xlsx, .xls) into paginated PDF tables with auto-fitting grid layout.',
       inputExtensions: ['xlsx', 'xls'],
       outputExtensions: ['pdf'],
-      processingEngine: 'PdfConversionApiService.convertExcelToPdf / SpreadsheetML Parser',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      processingEngine:
+          'PdfConversionApiService.convertExcelToPdf / SpreadsheetML Parser',
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/excel-to-pdf',
       requiredPermissions: ['storage'],
@@ -550,7 +583,12 @@ class PdfToolRegistry {
       inputExtensions: ['hwp', 'hwpx'],
       outputExtensions: ['pdf'],
       processingEngine: 'DocumentConversionEngine.convertHwpToPdf',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/hwp-to-pdf',
       requiredPermissions: ['storage'],
@@ -568,7 +606,12 @@ class PdfToolRegistry {
       inputExtensions: ['epub'],
       outputExtensions: ['pdf'],
       processingEngine: 'DocumentConversionEngine.convertEpubToPdf',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/epub-to-pdf',
       requiredPermissions: ['storage'],
@@ -586,7 +629,11 @@ class PdfToolRegistry {
       inputExtensions: ['zip'],
       outputExtensions: ['pdf'],
       processingEngine: 'DocumentConversionEngine.convertZipToPdf',
-      requiredDependencies: ['archive', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/zip-to-pdf',
       requiredPermissions: ['storage'],
@@ -622,7 +669,11 @@ class PdfToolRegistry {
       inputExtensions: ['pages'],
       outputExtensions: ['pdf'],
       processingEngine: 'DocumentConversionEngine.convertPagesToPdf',
-      requiredDependencies: ['archive', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/pages-to-pdf',
       requiredPermissions: ['storage'],
@@ -640,7 +691,12 @@ class PdfToolRegistry {
       inputExtensions: ['odt'],
       outputExtensions: ['pdf'],
       processingEngine: 'DocumentConversionEngine.convertOdtToPdf',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/odt-to-pdf',
       requiredPermissions: ['storage'],
@@ -658,7 +714,12 @@ class PdfToolRegistry {
       inputExtensions: ['ods'],
       outputExtensions: ['pdf'],
       processingEngine: 'DocumentConversionEngine.convertOdsToPdf',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/ods-to-pdf',
       requiredPermissions: ['storage'],
@@ -698,7 +759,12 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['docx'],
       processingEngine: 'PdfConversionApiService.convertPdfToWord / LocalPdfService.convertPdfToWordOnDevice',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/pdf-to-word',
       requiredPermissions: ['storage'],
@@ -716,7 +782,12 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['pptx'],
       processingEngine: 'PdfConversionApiService.convertPdfToPowerpoint / LocalPdfService.convertPdfToPowerpointOnDevice',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/pdf-to-powerpoint',
       requiredPermissions: ['storage'],
@@ -734,7 +805,12 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['xlsx'],
       processingEngine: 'PdfConversionApiService.convertPdfToExcel / LocalPdfService.convertPdfToExcelOnDevice',
-      requiredDependencies: ['archive', 'xml', 'syncfusion_flutter_pdf', 'path_provider'],
+      requiredDependencies: [
+        'archive',
+        'xml',
+        'syncfusion_flutter_pdf',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/pdf-to-excel',
       requiredPermissions: ['storage'],
@@ -770,7 +846,12 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['jpg', 'png', 'zip'],
       processingEngine: 'ExtractionFormatEngine.extractImages',
-      requiredDependencies: ['syncfusion_flutter_pdf', 'archive', 'image', 'path_provider'],
+      requiredDependencies: [
+        'syncfusion_flutter_pdf',
+        'archive',
+        'image',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/extract-images',
       requiredPermissions: ['storage'],
@@ -1007,7 +1088,8 @@ class PdfToolRegistry {
       description: 'Build and embed a clickable Table of Contents outline tree with custom section titles and page jumps.',
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
-      processingEngine: 'BookmarksEditorEngine / metadata_structure_engine.dart',
+      processingEngine:
+          'BookmarksEditorEngine / metadata_structure_engine.dart',
       requiredDependencies: ['syncfusion_flutter_pdf', 'path_provider'],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/create-bookmarks',
@@ -1061,7 +1143,8 @@ class PdfToolRegistry {
       description: 'Permanently remove highlights, reviewer sticky notes, and freehand ink sketches without touching document text.',
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
-      processingEngine: 'RemoveAnnotationsEngine / metadata_structure_engine.dart',
+      processingEngine:
+          'RemoveAnnotationsEngine / metadata_structure_engine.dart',
       requiredDependencies: ['syncfusion_flutter_pdf', 'path_provider'],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/remove-annotations',
@@ -1174,7 +1257,11 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
       processingEngine: 'LocalPdfService.signPdf / Backend digital-signature',
-      requiredDependencies: ['syncfusion_flutter_pdf', 'signature', 'path_provider'],
+      requiredDependencies: [
+        'syncfusion_flutter_pdf',
+        'signature',
+        'path_provider',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/sign',
       requiredPermissions: ['storage'],
@@ -1322,7 +1409,11 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf'],
       processingEngine: 'PdfShareEngine / LocalPdfService',
-      requiredDependencies: ['share_plus', 'path_provider', 'syncfusion_flutter_pdf'],
+      requiredDependencies: [
+        'share_plus',
+        'path_provider',
+        'syncfusion_flutter_pdf',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/share-pdf',
       requiredPermissions: ['storage'],
@@ -1358,7 +1449,11 @@ class PdfToolRegistry {
       inputExtensions: ['pdf'],
       outputExtensions: ['pdf', 'txt'],
       processingEngine: 'AiQuestionService / Vertex Docs AI Intelligence',
-      requiredDependencies: ['syncfusion_flutter_pdf', 'printing', 'share_plus'],
+      requiredDependencies: [
+        'syncfusion_flutter_pdf',
+        'printing',
+        'share_plus',
+      ],
       availabilityStatus: ToolAvailability.available,
       route: '/pdf-tools/ai-question-generator',
       requiredPermissions: ['storage'],
@@ -1372,12 +1467,18 @@ class PdfToolRegistry {
   static List<PdfToolDefinition> getByCategory(PdfToolCategory category) {
     if (category == PdfToolCategory.all) return tools;
     if (category == PdfToolCategory.convert) {
-      return tools.where((t) =>
-          t.category == PdfToolCategory.convertToPdf ||
-          t.category == PdfToolCategory.convertFromPdf).toList();
+      return tools
+          .where(
+            (t) =>
+                t.category == PdfToolCategory.convertToPdf ||
+                t.category == PdfToolCategory.convertFromPdf,
+          )
+          .toList();
     }
     if (category == PdfToolCategory.aiTools) {
-      return tools.where((t) => t.category == PdfToolCategory.intelligence).toList();
+      return tools
+          .where((t) => t.category == PdfToolCategory.intelligence)
+          .toList();
     }
     return tools.where((t) => t.category == category).toList();
   }

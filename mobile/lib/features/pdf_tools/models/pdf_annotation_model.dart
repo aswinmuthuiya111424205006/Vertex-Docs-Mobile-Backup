@@ -100,8 +100,14 @@ class PdfAnnotationItem {
         (json['width'] as num).toDouble(),
         (json['height'] as num).toDouble(),
       ),
-      points: (json['points'] as List<dynamic>?)
-              ?.map((pt) => Offset((pt['x'] as num).toDouble(), (pt['y'] as num).toDouble()))
+      points:
+          (json['points'] as List<dynamic>?)
+              ?.map(
+                (pt) => Offset(
+                  (pt['x'] as num).toDouble(),
+                  (pt['y'] as num).toDouble(),
+                ),
+              )
               .toList() ??
           const [],
       color: Color(json['color'] as int? ?? 0xFFFFD54F),
@@ -109,7 +115,9 @@ class PdfAnnotationItem {
       opacity: (json['opacity'] as num?)?.toDouble() ?? 1.0,
       text: json['text'] as String?,
       author: json['author'] as String?,
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
 }

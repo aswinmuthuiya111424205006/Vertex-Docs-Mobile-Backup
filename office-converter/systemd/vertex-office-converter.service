@@ -1,0 +1,40 @@
+[Unit]
+Description=JM Vertex Docs Isolated LibreOffice Headless Worker (No Docker)
+After=network.target
+
+[Service]
+Type=simple
+User=vertex-lo
+Group=vertex-lo
+WorkingDirectory=/opt/vertex-office-converter
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=8001
+Environment=MAX_CONCURRENT_JOBS=1
+Environment=CONVERSION_TIMEOUT_MS=45000
+EnvironmentFile=/etc/vertex-office-converter.env
+ExecStart=/usr/bin/node /opt/vertex-office-converter/dist/server.js
+
+# Restart & Resource Safeguards
+Restart=always
+RestartSec=3
+MemoryMax=1536M
+CPUQuota=150%
+TasksMax=64
+LimitNOFILE=1024
+
+# Strict OS Sandbox & Outbound Network Block (Anti-XXE / Anti-SSRF)
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/tmp
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

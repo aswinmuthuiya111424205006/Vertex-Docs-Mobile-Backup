@@ -9,13 +9,15 @@ class LegalConfig {
 
   /// Current semantic version of the Terms of Service.
   /// Carries a '-draft' suffix when unapproved to prevent treating draft texts as binding production contracts.
-  static const String termsVersion =
-      LEGAL_DOCUMENTS_APPROVED ? '1.0.0' : '1.0.0-draft';
+  static const String termsVersion = LEGAL_DOCUMENTS_APPROVED
+      ? '1.0.0'
+      : '1.0.0-draft';
 
   /// Current semantic version of the Privacy Notice.
   /// Carries a '-draft' suffix when unapproved to prevent treating draft texts as binding production notices.
-  static const String privacyPolicyVersion =
-      LEGAL_DOCUMENTS_APPROVED ? '1.0.0' : '1.0.0-draft';
+  static const String privacyPolicyVersion = LEGAL_DOCUMENTS_APPROVED
+      ? '1.0.0'
+      : '1.0.0-draft';
 
   /// Draft disclaimer banner text displayed when documents are not approved.
   static const String draftBannerText =

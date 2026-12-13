@@ -1,17 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
-enum VoiceRecordingState {
-  idle,
-  initializing,
-  listening,
-  processing,
-  error,
-}
+enum VoiceRecordingState { idle, initializing, listening, processing, error }
 
 class SpeechRecognitionService {
   static final SpeechRecognitionService _instance =
@@ -58,7 +53,9 @@ class SpeechRecognitionService {
       _isAvailable = await _speechToText.initialize(
         onError: (SpeechRecognitionError error) {
           if (kDebugMode) {
-            debugPrint('[SpeechToText] Error: ${error.errorMsg} (${error.permanent})');
+            debugPrint(
+              '[SpeechToText] Error: ${error.errorMsg} (${error.permanent})',
+            );
           }
           _state = VoiceRecordingState.error;
           onError?.call(error.errorMsg);
@@ -129,15 +126,22 @@ class SpeechRecognitionService {
     // 1. Explicitly request permission
     final hasPermission = await requestMicrophonePermission();
     if (!hasPermission) {
-      onError?.call('Microphone permission was denied. Please allow microphone access to use voice input.');
+      onError?.call(
+        'Microphone permission was denied. Please allow microphone access to use voice input.',
+      );
       return false;
     }
 
     // 2. Ensure engine is initialized
     if (!_isInitialized || !_isAvailable) {
-      final initSuccess = await initialize(onStatus: onStatus, onError: onError);
+      final initSuccess = await initialize(
+        onStatus: onStatus,
+        onError: onError,
+      );
       if (!initSuccess) {
-        onError?.call('Speech recognition is not available on this device. Please type your message.');
+        onError?.call(
+          'Speech recognition is not available on this device. Please type your message.',
+        );
         return false;
       }
     }

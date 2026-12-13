@@ -1,15 +1,22 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../constants/app_colors.dart';
 import '../constants/file_type_registry.dart';
+import '../services/external_pdf_intent_service.dart';
+import '../storage/preference_storage.dart';
 import '../theme/jm_editor_theme.dart';
 import '../../features/documents/models/document_model.dart';
 import '../../features/documents/providers/document_provider.dart';
-import '../../features/pdf_tools/screens/edit_pdf_screen.dart';
-import '../../features/preview/screens/word_preview_screen.dart';
+import '../../features/editor/models/docx_document_model.dart';
+import '../../features/editor/screens/word_editor_screen.dart';
+import '../../features/pdf_tools/screens/full_screen_pdf_viewer_screen.dart';
+import '../../features/preview/screens/office_document_viewer_screen.dart';
+import '../../shared/widgets/smart_share_export_sheet.dart';
 
 /// Universal Document Opener Service
 ///
@@ -31,6 +38,7 @@ class UniversalDocumentOpener {
     required File file,
     String? title,
     DocumentModel? document,
+    bool respectOpenPreference = true,
   }) async {
     if (!file.existsSync()) {
       _showErrorSnackBar(context, 'File not found: ${file.path}');
@@ -39,58 +47,92 @@ class UniversalDocumentOpener {
 
     final fileSize = file.lengthSync();
     if (fileSize == 0) {
-      _showErrorSnackBar(context, 'Cannot open document: File is empty (0 bytes).');
-      return;
-    }
-
-    final fileName = title ?? (document != null ? document.fileName : file.uri.pathSegments.last);
-
-    // 1. PDF Documents -> Existing JM Vertex PDF Editor
-    if (FileTypeRegistry.isPdf(file.path)) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => EditPdfScreen(
-            initialFile: file,
-            initialFileName: fileName,
-          ),
-        ),
+      _showErrorSnackBar(
+        context,
+        'Cannot open document: File is empty (0 bytes).',
       );
       return;
     }
 
-    // 2. Word Documents -> Existing Word Preview / Editor
+    final fileName =
+        title ??
+        (document != null ? document.fileName : file.uri.pathSegments.last);
+
+    if (respectOpenPreference) {
+      final preferredMode =
+          await PreferenceStorage.getDefaultDocumentOpenMode();
+      if (!context.mounted) return;
+      if (preferredMode == 'external_app') {
+        await openWithAnotherApp(
+          context,
+          file: file,
+          title: fileName,
+          document: document,
+        );
+        return;
+      }
+    }
+
+    // 1. Word Documents (*.docx, *.doc) -> Word Document Editor (Reading Mode)
     if (FileTypeRegistry.isWord(file.path)) {
-      final docModel = document ??
-          DocumentModel(
-            id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
-            title: fileName,
-            fileName: fileName,
-            fileExtension: FileTypeRegistry.extractExtension(file.path),
-            mimeType: FileTypeRegistry.getMimeType(file.path),
-            fileSizeBytes: fileSize,
-            storagePath: file.path,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-          );
+      if (context.mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (ctx) => WordEditorScreen(
+              initialFile: file,
+              initialDocument: document,
+              originalFileName: fileName,
+              initialMode: WordEditorMode.reading,
+            ),
+          ),
+        );
+      }
+      return;
+    }
 
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => WordPreviewScreen(document: docModel),
-        ),
+    // 1b. PDF Documents -> Dedicated Full-Screen Google Drive-Style PDF Viewer
+    if (FileTypeRegistry.isPdf(file.path)) {
+      if (context.mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (ctx) => FullScreenPdfViewerScreen(
+              initialFile: file,
+              document: document,
+              title: fileName,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 2. Images & Interactive Office Workbooks/Decks (XLS, XLSX, PPT, PPTX)
+    // -> Multi-Document Tab Workspace (up to 10 tabs, WebView concurrency capped)
+    if (FileTypeRegistry.isImage(file.path) ||
+        FileTypeRegistry.isSpreadsheetOrPresentation(file.path)) {
+      await ExternalPdfIntentService.instance.openFileInTab(
+        context,
+        file: file,
+        title: fileName,
+        document: document,
       );
       return;
     }
 
-    // 3. Image Documents -> In-App Interactive Image Viewer
-    if (FileTypeRegistry.isImage(file.path)) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => _InAppImageViewerScreen(
-            imageFile: file,
-            title: fileName,
+    // 3. Plain Text / CSV / RTF / ODT / ODS -> Office Document Viewer
+    final ext = FileTypeRegistry.extractExtension(file.path);
+    if (const {'csv', 'ods', 'txt', 'rtf', 'odt'}.contains(ext)) {
+      if (context.mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (ctx) => OfficeDocumentViewerScreen(
+              file: file,
+              document: document,
+              title: fileName,
+            ),
           ),
-        ),
-      );
+        );
+      }
       return;
     }
 
@@ -103,7 +145,9 @@ class UniversalDocumentOpener {
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Row(
             children: [
               Container(
@@ -137,17 +181,27 @@ class UniversalDocumentOpener {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel', style: TextStyle(color: JmEditorTheme.textMuted)),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: JmEditorTheme.textMuted),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: JmEditorTheme.forestGreen,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: () {
                 Navigator.of(ctx).pop();
-                openWithAnotherApp(context, file: file, title: fileName, document: document);
+                openWithAnotherApp(
+                  context,
+                  file: file,
+                  title: fileName,
+                  document: document,
+                );
               },
               child: const Text('Open with Another App'),
             ),
@@ -173,10 +227,7 @@ class UniversalDocumentOpener {
     final mimeType = FileTypeRegistry.getMimeType(file.path);
 
     try {
-      final openResult = await OpenFilex.open(
-        file.path,
-        type: mimeType,
-      );
+      final openResult = await OpenFilex.open(file.path, type: mimeType);
 
       if (!context.mounted) return;
       if (openResult.type == ResultType.noAppToOpen) {
@@ -201,13 +252,22 @@ class UniversalDocumentOpener {
           ),
         );
       } else if (openResult.type == ResultType.permissionDenied) {
-        _showErrorSnackBar(context, 'Permission denied while opening document.');
+        _showErrorSnackBar(
+          context,
+          'Permission denied while opening document.',
+        );
       } else if (openResult.type == ResultType.error) {
-        _showErrorSnackBar(context, 'Error opening file: ${openResult.message}');
+        _showErrorSnackBar(
+          context,
+          'Error opening file: ${openResult.message}',
+        );
       }
     } catch (e) {
       if (context.mounted) {
-        _showErrorSnackBar(context, 'Failed to launch external application: $e');
+        _showErrorSnackBar(
+          context,
+          'Failed to launch external application: $e',
+        );
       }
     }
   }
@@ -227,6 +287,10 @@ class UniversalDocumentOpener {
     BuildContext context,
     DocumentModel document,
   ) async {
+    try {
+      context.read<DocumentProvider>().markDocumentOpened(document.id);
+    } catch (_) {}
+
     // 1. If local storage file exists, open directly
     if (document.storagePath != null) {
       final file = File(document.storagePath!);
@@ -274,7 +338,10 @@ class UniversalDocumentOpener {
         }
       } catch (e) {
         if (context.mounted) {
-          _showErrorSnackBar(context, 'Failed to download document from Cloud Vault: $e');
+          _showErrorSnackBar(
+            context,
+            'Failed to download document from Cloud Vault: $e',
+          );
         }
         return;
       }
@@ -301,11 +368,12 @@ class UniversalDocumentOpener {
 }
 
 /// Simple, high-fidelity in-app image preview screen
-class _InAppImageViewerScreen extends StatelessWidget {
+class InAppImageViewerScreen extends StatelessWidget {
   final File imageFile;
   final String title;
 
-  const _InAppImageViewerScreen({
+  const InAppImageViewerScreen({
+    super.key,
     required this.imageFile,
     required this.title,
   });
@@ -313,32 +381,45 @@ class _InAppImageViewerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: JmEditorTheme.black,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: JmEditorTheme.black,
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.text,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.border),
+        ),
         title: Text(
           title,
-          style: const TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontSize: 16,
+            color: AppColors.text,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.text),
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.share_outlined, color: Colors.white),
+            icon: const Icon(Icons.share_outlined, color: AppColors.text),
+            tooltip: 'Share & Export',
             onPressed: () {
-              SharePlus.instance.share(
-                ShareParams(
-                  files: [XFile(imageFile.path)],
-                  text: title,
-                ),
+              SmartShareExportSheet.show(
+                context,
+                file: imageFile,
+                title: title,
               );
             },
           ),
           IconButton(
-            icon: const Icon(Icons.open_in_browser_rounded, color: Colors.white),
+            icon: const Icon(
+              Icons.open_in_browser_rounded,
+              color: AppColors.text,
+            ),
             tooltip: 'Open with Another App',
             onPressed: () {
               UniversalDocumentOpener.openWithAnotherApp(
@@ -354,10 +435,7 @@ class _InAppImageViewerScreen extends StatelessWidget {
         child: InteractiveViewer(
           minScale: 0.5,
           maxScale: 4.0,
-          child: Image.file(
-            imageFile,
-            fit: BoxFit.contain,
-          ),
+          child: Image.file(imageFile, fit: BoxFit.contain),
         ),
       ),
     );

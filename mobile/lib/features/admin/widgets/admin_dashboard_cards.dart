@@ -8,10 +8,8 @@ import '../../auth/models/user_model.dart';
 class AdminDashboardHeader extends StatelessWidget {
   final UserModel user;
   final String moduleTitle;
-  final bool isDark;
   final VoidCallback onMenuTap;
   final VoidCallback? onNotificationsTap;
-  final VoidCallback onToggleTheme;
   final VoidCallback onRefresh;
   final VoidCallback onLogout;
 
@@ -19,10 +17,8 @@ class AdminDashboardHeader extends StatelessWidget {
     super.key,
     required this.user,
     required this.moduleTitle,
-    required this.isDark,
     required this.onMenuTap,
     this.onNotificationsTap,
-    required this.onToggleTheme,
     required this.onRefresh,
     required this.onLogout,
   });
@@ -136,16 +132,6 @@ class AdminDashboardHeader extends StatelessWidget {
                   ),
                   onPressed: onNotificationsTap,
                 ),
-              IconButton(
-                tooltip: isDark
-                    ? 'Switch to Light Mode'
-                    : 'Switch to Dark Mode',
-                icon: Icon(
-                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                  color: Colors.white,
-                ),
-                onPressed: onToggleTheme,
-              ),
               IconButton(
                 tooltip: 'Refresh',
                 icon: const Icon(Icons.refresh_rounded, color: Colors.white),

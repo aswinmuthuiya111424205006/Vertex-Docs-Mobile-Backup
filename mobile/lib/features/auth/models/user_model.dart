@@ -2,6 +2,11 @@ class UserModel {
   final String id;
   final String email;
   final String? fullName;
+  final String? phoneNumber;
+  final String? avatarUrl;
+  final String authProvider;
+  final bool hasPassword;
+  final bool googleLinked;
   final String role;
   final List<String> adminPermissions;
   final bool isActive;
@@ -25,6 +30,11 @@ class UserModel {
     required this.id,
     required this.email,
     this.fullName,
+    this.phoneNumber,
+    this.avatarUrl,
+    this.authProvider = 'EMAIL',
+    this.hasPassword = true,
+    this.googleLinked = false,
     this.role = 'USER',
     this.adminPermissions = const [],
     this.isActive = true,
@@ -86,34 +96,53 @@ class UserModel {
   }
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
-    final plan = json['storagePlan']?.toString() ??
+    final plan =
+        json['storagePlan']?.toString() ??
         json['storage_plan']?.toString() ??
         'FREE';
-    final status = json['subscriptionStatus']?.toString() ??
+    final status =
+        json['subscriptionStatus']?.toString() ??
         json['subscription_status']?.toString() ??
         'FREE';
     final expiresAt = json['subscriptionExpiresAt'] != null
         ? DateTime.tryParse(json['subscriptionExpiresAt'].toString())
         : (json['subscription_expires_at'] != null
-            ? DateTime.tryParse(json['subscription_expires_at'].toString())
-            : null);
+              ? DateTime.tryParse(json['subscription_expires_at'].toString())
+              : null);
 
-    final explicitCloud = json['hasCloudAccess'] == true ||
-        json['has_cloud_access'] == true;
+    final explicitCloud =
+        json['hasCloudAccess'] == true || json['has_cloud_access'] == true;
 
-    final isSubActive = (plan.toUpperCase() == 'SUBSCRIPTION' ||
+    final isSubActive =
+        (plan.toUpperCase() == 'SUBSCRIPTION' ||
             plan.toUpperCase() == 'PRO' ||
             plan.toUpperCase().startsWith('PRO')) &&
         (status.toUpperCase() == 'ACTIVE' ||
             status.toUpperCase() == 'SUBSCRIPTION') &&
         !(expiresAt != null && expiresAt.isBefore(DateTime.now()));
 
+    final prefs = json['preferences'] is Map
+        ? json['preferences'] as Map
+        : null;
+    final rawPhone = json['phoneNumber'] ?? prefs?['phoneNumber'];
+    final phone = rawPhone?.toString().trim();
+    final provider = json['authProvider']?.toString() ?? 'EMAIL';
+
     return UserModel(
       id: json['id']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
       fullName: json['fullName']?.toString() ?? json['full_name']?.toString(),
+      phoneNumber: phone != null && phone.isNotEmpty ? phone : null,
+      avatarUrl:
+          json['avatarUrl']?.toString() ?? json['avatar_url']?.toString(),
+      authProvider: provider,
+      hasPassword:
+          json['hasPassword'] as bool? ?? (provider.toUpperCase() != 'GOOGLE'),
+      googleLinked:
+          json['googleLinked'] as bool? ?? (provider.toUpperCase() == 'GOOGLE'),
       role: json['role']?.toString() ?? 'USER',
-      adminPermissions: (json['adminPermissions'] as List<dynamic>?)
+      adminPermissions:
+          (json['adminPermissions'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],
@@ -121,10 +150,12 @@ class UserModel {
       storagePlan: plan,
       subscriptionStatus: status,
       subscriptionExpiresAt: expiresAt,
-      storageQuotaBytes: (json['storageQuotaBytes'] as num?)?.toInt() ??
+      storageQuotaBytes:
+          (json['storageQuotaBytes'] as num?)?.toInt() ??
           (json['storage_quota_bytes'] as num?)?.toInt() ??
           0,
-      storageUsedBytes: (json['storageUsedBytes'] as num?)?.toInt() ??
+      storageUsedBytes:
+          (json['storageUsedBytes'] as num?)?.toInt() ??
           (json['storage_used_bytes'] as num?)?.toInt() ??
           0,
       hasCloudAccess: explicitCloud || isSubActive,
@@ -155,12 +186,19 @@ class UserModel {
       'id': id,
       'email': email,
       'fullName': fullName,
+      'phoneNumber': phoneNumber,
+      'avatarUrl': avatarUrl,
+      'authProvider': authProvider,
+      'hasPassword': hasPassword,
+      'googleLinked': googleLinked,
       'role': role,
       if (adminPermissions.isNotEmpty) 'adminPermissions': adminPermissions,
       'isActive': isActive,
       'storagePlan': storagePlan,
       'subscriptionStatus': subscriptionStatus,
       'subscriptionExpiresAt': subscriptionExpiresAt?.toIso8601String(),
+      'storageQuotaBytes': storageQuotaBytes,
+      'storageUsedBytes': storageUsedBytes,
       'hasCloudAccess': hasCloudAccess,
       'createdAt': createdAt?.toIso8601String(),
       'termsAcceptedAt': termsAcceptedAt?.toIso8601String(),
@@ -182,12 +220,21 @@ class UserModel {
     String? id,
     String? email,
     String? fullName,
+    String? phoneNumber,
+    bool clearPhoneNumber = false,
+    String? avatarUrl,
+    bool clearAvatarUrl = false,
+    String? authProvider,
+    bool? hasPassword,
+    bool? googleLinked,
     String? role,
     List<String>? adminPermissions,
     bool? isActive,
     String? storagePlan,
     String? subscriptionStatus,
     DateTime? subscriptionExpiresAt,
+    int? storageQuotaBytes,
+    int? storageUsedBytes,
     bool? hasCloudAccess,
     DateTime? createdAt,
     DateTime? termsAcceptedAt,
@@ -203,12 +250,20 @@ class UserModel {
       id: id ?? this.id,
       email: email ?? this.email,
       fullName: fullName ?? this.fullName,
+      phoneNumber: clearPhoneNumber ? null : (phoneNumber ?? this.phoneNumber),
+      avatarUrl: clearAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
+      authProvider: authProvider ?? this.authProvider,
+      hasPassword: hasPassword ?? this.hasPassword,
+      googleLinked: googleLinked ?? this.googleLinked,
       role: role ?? this.role,
       adminPermissions: adminPermissions ?? this.adminPermissions,
       isActive: isActive ?? this.isActive,
       storagePlan: storagePlan ?? this.storagePlan,
       subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,
-      subscriptionExpiresAt: subscriptionExpiresAt ?? this.subscriptionExpiresAt,
+      subscriptionExpiresAt:
+          subscriptionExpiresAt ?? this.subscriptionExpiresAt,
+      storageQuotaBytes: storageQuotaBytes ?? this.storageQuotaBytes,
+      storageUsedBytes: storageUsedBytes ?? this.storageUsedBytes,
       hasCloudAccess: hasCloudAccess ?? this.hasCloudAccess,
       createdAt: createdAt ?? this.createdAt,
       termsAcceptedAt: termsAcceptedAt ?? this.termsAcceptedAt,

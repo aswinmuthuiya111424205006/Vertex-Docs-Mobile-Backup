@@ -1,10 +1,8 @@
 import 'dart:typed_data';
+
 import '../../models/pdf_translation_model.dart';
 
-enum TranslationProviderType {
-  cloud,
-  offline,
-}
+enum TranslationProviderType { cloud, offline }
 
 enum TranslationProgressStage {
   readingPdf,
@@ -89,7 +87,8 @@ class UnsupportedOfflineLanguageException implements Exception {
 class NetworkUnavailableException implements Exception {
   final String message;
   const NetworkUnavailableException([
-    this.message = 'No internet connection is available for online translation.',
+    this.message =
+        'No internet connection is available for online translation.',
   ]);
   @override
   String toString() => message;

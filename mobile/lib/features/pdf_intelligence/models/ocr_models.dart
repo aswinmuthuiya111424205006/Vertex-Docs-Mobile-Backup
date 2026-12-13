@@ -5,11 +5,7 @@ enum OcrMode {
   advanced, // Pro: deskew, contrast enhancement, layout/table recognition, handwriting
 }
 
-enum DocumentQuality {
-  high,
-  medium,
-  low,
-}
+enum DocumentQuality { high, medium, low }
 
 enum OcrStage {
   validatingPdf,
@@ -52,7 +48,8 @@ extension OcrStageExtension on OcrStage {
 }
 
 class OcrLanguage {
-  final String code; // e.g. 'eng', 'tam', 'hin', 'spa', 'fra', 'deu', 'tel', 'mal'
+  final String
+  code; // e.g. 'eng', 'tam', 'hin', 'spa', 'fra', 'deu', 'tel', 'mal'
   final String name; // English
   final String nativeName; // தமிழ், हिन्दी, etc.
   final String script; // latin, devanagari, tamil, etc.
@@ -136,7 +133,10 @@ class OcrLanguage {
   static OcrLanguage fromCode(String code) {
     final clean = code.toLowerCase().trim();
     return allSupported.firstWhere(
-      (l) => l.code == clean || l.code.startsWith(clean) || clean.startsWith(l.code),
+      (l) =>
+          l.code == clean ||
+          l.code.startsWith(clean) ||
+          clean.startsWith(l.code),
       orElse: () => english,
     );
   }
@@ -144,7 +144,9 @@ class OcrLanguage {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is OcrLanguage && runtimeType == other.runtimeType && code == other.code;
+      other is OcrLanguage &&
+          runtimeType == other.runtimeType &&
+          code == other.code;
 
   @override
   int get hashCode => code.hashCode;

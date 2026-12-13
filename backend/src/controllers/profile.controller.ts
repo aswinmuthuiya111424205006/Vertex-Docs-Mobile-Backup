@@ -16,6 +16,18 @@ export class ProfileController {
     }
   }
 
+  public static async getLoginHistory(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user!.id;
+      const rawLimit = Number.parseInt(String(req.query.limit ?? "25"), 10);
+      const limit = Number.isFinite(rawLimit) ? rawLimit : 25;
+      const history = await ProfileService.getLoginHistory(userId, limit);
+      res.status(200).json({ success: true, data: history });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   public static async updateProfile(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const userId = req.user!.id;

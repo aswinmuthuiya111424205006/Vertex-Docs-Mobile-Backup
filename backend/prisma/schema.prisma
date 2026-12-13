@@ -80,6 +80,8 @@ model User {
   announcements            Announcement[]
   adminSseTickets          AdminSseTicket[]
   userPresence             UserPresence?
+  signatureEvents          SignatureEvent[]
+  userNotifications        UserNotification[]
 
   @@map("users")
 }
@@ -570,14 +572,21 @@ model SignatureRequest {
   signedStoragePath   String?   @map("signed_storage_path")
   signingOrder        String    @default("PARALLEL") @map("signing_order") // "PARALLEL" | "SEQUENTIAL"
   status              String    @default("DRAFT") // "DRAFT" | "SENT" | "VIEWED" | "PARTIALLY_SIGNED" | "COMPLETED" | "DECLINED" | "EXPIRED" | "CANCELLED"
-  expiresAt           DateTime? @map("expires_at")
-  completedAt         DateTime? @map("completed_at")
-  createdAt           DateTime  @default(now()) @map("created_at")
-  updatedAt           DateTime  @updatedAt @map("updated_at")
+  expiresAt              DateTime? @map("expires_at")
+  completedAt            DateTime? @map("completed_at")
+  allowGuestSigning      Boolean   @default(true) @map("allow_guest_signing")
+  requireOtpVerification Boolean   @default(false) @map("require_otp_verification")
+  originalSha256         String?   @map("original_sha256")
+  signedSha256           String?   @map("signed_sha256")
+  documentVersion        Int       @default(1) @map("document_version")
+  completedDocumentId    String?   @map("completed_document_id")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
 
   recipients SignatureRecipient[]
   fields     SignatureField[]
   auditLogs  SignatureAuditLog[]
+  events     SignatureEvent[]
 
   @@index([senderId])
   @@index([status])
@@ -597,12 +606,21 @@ model SignatureRecipient {
   signedAt      DateTime?        @map("signed_at")
   declineReason String?          @map("decline_reason")
   signatureData String?          @map("signature_data") @db.Text
-  ipAddress     String?          @map("ip_address")
-  userAgent     String?          @map("user_agent")
-  createdAt     DateTime         @default(now()) @map("created_at")
-  updatedAt     DateTime         @updatedAt @map("updated_at")
+  ipAddress             String?          @map("ip_address")
+  userAgent             String?          @map("user_agent")
+  phoneNumber           String?          @map("phone_number")
+  encryptedSigningToken String?          @map("encrypted_signing_token") @db.Text
+  otpCodeHash           String?          @map("otp_code_hash")
+  otpExpiresAt          DateTime?        @map("otp_expires_at")
+  otpVerifiedAt         DateTime?        @map("otp_verified_at")
+  consentAcceptedAt     DateTime?        @map("consent_accepted_at")
+  consentIp             String?          @map("consent_ip")
+  consentText           String?          @map("consent_text") @db.Text
+  createdAt             DateTime         @default(now()) @map("created_at")
+  updatedAt             DateTime         @updatedAt @map("updated_at")
 
   fields SignatureField[]
+  events SignatureEvent[]
 
   @@index([requestId])
   @@index([email])
@@ -641,8 +659,11 @@ model SignatureAuditLog {
   actorEmail String           @map("actor_email")
   actorName  String?          @map("actor_name")
   details    String?          @db.Text
-  ipAddress  String?          @map("ip_address")
-  timestamp  DateTime         @default(now())
+  ipAddress    String?          @map("ip_address")
+  previousHash String?          @map("previous_hash")
+  entryHash    String?          @map("entry_hash")
+  documentHash String?          @map("document_hash")
+  timestamp    DateTime         @default(now())
 
   @@index([requestId])
   @@index([action])
@@ -816,4 +837,46 @@ model AdminSseTicket {
   @@index([expiresAt])
   @@index([userId])
   @@map("admin_sse_tickets")
+}
+
+model SignatureEvent {
+  id          String              @id @default(uuid())
+  requestId   String              @map("request_id")
+  request     SignatureRequest    @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  recipientId String?             @map("recipient_id")
+  recipient   SignatureRecipient? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+  actorUserId String?             @map("actor_user_id")
+  actorUser   User?               @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  eventType   String              @map("event_type")
+  actorEmail  String              @map("actor_email")
+  actorName   String?             @map("actor_name")
+  message     String?             @db.Text
+  metadata    Json?
+  ipAddress   String?             @map("ip_address")
+  createdAt   DateTime            @default(now()) @map("created_at")
+
+  @@index([requestId])
+  @@index([recipientId])
+  @@index([eventType])
+  @@index([createdAt])
+  @@map("signature_events")
+}
+
+model UserNotification {
+  id             String   @id @default(uuid())
+  userId         String?  @map("user_id")
+  user           User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipientEmail String?  @map("recipient_email")
+  type           String
+  title          String
+  body           String   @db.Text
+  requestId      String?  @map("request_id")
+  isRead         Boolean  @default(false) @map("is_read")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([recipientEmail])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("user_notifications")
 }

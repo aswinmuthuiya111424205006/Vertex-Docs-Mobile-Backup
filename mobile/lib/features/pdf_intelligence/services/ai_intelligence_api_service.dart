@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../models/ai_document_history_model.dart';
@@ -19,7 +20,9 @@ class AiIntelligenceApiService {
     required TranslationMode mode,
     List<int>? selectedPages,
     String? selectedText,
-  })? translateOverride;
+  })?
+  translateOverride;
+
   /// Calls the backend AI PDF Summarizer endpoint.
   static Future<AiSummaryResult> summarize({
     Uint8List? fileBytes,
@@ -28,9 +31,7 @@ class AiIntelligenceApiService {
     required SummaryMode mode,
     String? customInstruction,
   }) async {
-    final fields = <String, String>{
-      'mode': mode.apiValue,
-    };
+    final fields = <String, String>{'mode': mode.apiValue};
     if (customInstruction != null && customInstruction.trim().isNotEmpty) {
       fields['customInstruction'] = customInstruction.trim();
     }
@@ -167,7 +168,6 @@ class AiIntelligenceApiService {
     return kSupportedLanguages.first;
   }
 
-
   /// Calls the backend PDF to Markdown converter endpoint.
   static Future<MarkdownConversionResult> convertToMarkdown({
     Uint8List? fileBytes,
@@ -213,10 +213,7 @@ class AiIntelligenceApiService {
         : '';
     final path = '${ApiEndpoints.pdfAiHistory}$query';
 
-    final response = await ApiClient.get(
-      path,
-      requiresAuth: true,
-    );
+    final response = await ApiClient.get(path, requiresAuth: true);
 
     final list = response['data'] as List<dynamic>? ?? [];
     return list

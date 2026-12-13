@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:archive/archive.dart' show ZLibDecoder;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -138,7 +139,8 @@ class CompressPdfEngine {
     }
 
     final pathLower = file.path.toLowerCase();
-    final isImage = pathLower.endsWith('.jpg') ||
+    final isImage =
+        pathLower.endsWith('.jpg') ||
         pathLower.endsWith('.jpeg') ||
         pathLower.endsWith('.png') ||
         pathLower.endsWith('.webp');
@@ -186,7 +188,10 @@ class CompressPdfEngine {
       bool hasText = false;
       try {
         final extractor = sf.PdfTextExtractor(doc);
-        final sampleText = extractor.extractText(startPageIndex: 0, endPageIndex: (pageCount > 2 ? 2 : pageCount) - 1);
+        final sampleText = extractor.extractText(
+          startPageIndex: 0,
+          endPageIndex: (pageCount > 2 ? 2 : pageCount) - 1,
+        );
         hasText = sampleText.trim().isNotEmpty;
       } catch (_) {}
 
@@ -259,7 +264,8 @@ class CompressPdfEngine {
       try {
         final matchPos = match.start;
         final dictStart = latinString.lastIndexOf('<<', matchPos);
-        final streamMatch = RegExp(r'stream\r?\n').firstMatch(latinString.substring(matchPos));
+        final streamMatch = RegExp(r'stream\r?\n')
+            .firstMatch(latinString.substring(matchPos));
         if (dictStart == -1 || streamMatch == null) continue;
 
         final streamStart = matchPos + streamMatch.end;
@@ -274,38 +280,51 @@ class CompressPdfEngine {
         final hMatch = RegExp(r'/Height\s+(\d+)').firstMatch(dictText);
         if (hMatch != null) height = int.tryParse(hMatch.group(1)!) ?? 0;
 
-        final isJpg = dictText.contains('/DCTDecode') || dictText.contains('/DCT');
-        final isFlate = dictText.contains('/FlateDecode') || dictText.contains('/Fl');
+        final isJpg =
+            dictText.contains('/DCTDecode') || dictText.contains('/DCT');
+        final isFlate =
+            dictText.contains('/FlateDecode') || dictText.contains('/Fl');
 
         final endStreamIndex = latinString.indexOf('endstream', streamStart);
         if (endStreamIndex == -1 || endStreamIndex <= streamStart) continue;
 
         int streamLen = endStreamIndex - streamStart;
-        if (latinString.codeUnitAt(streamStart + streamLen - 1) == 10) streamLen--;
-        if (streamLen > 0 && latinString.codeUnitAt(streamStart + streamLen - 1) == 13) streamLen--;
+        if (latinString.codeUnitAt(streamStart + streamLen - 1) == 10)
+          streamLen--;
+        if (streamLen > 0 &&
+            latinString.codeUnitAt(streamStart + streamLen - 1) == 13)
+          streamLen--;
 
-        if (streamLen <= 0 || (streamStart + streamLen) > bytes.length) continue;
+        if (streamLen <= 0 || (streamStart + streamLen) > bytes.length)
+          continue;
 
         final rawBytes = bytes.sublist(streamStart, streamStart + streamLen);
-        list.add(_EmbeddedImageStream(
-          dictStart: dictStart,
-          dictEnd: dictEnd,
-          streamStart: streamStart,
-          streamEnd: endStreamIndex,
-          dictText: dictText,
-          streamBytes: rawBytes,
-          isJpg: isJpg,
-          isFlate: isFlate,
-          width: width,
-          height: height,
-        ));
+        list.add(
+          _EmbeddedImageStream(
+            dictStart: dictStart,
+            dictEnd: dictEnd,
+            streamStart: streamStart,
+            streamEnd: endStreamIndex,
+            dictText: dictText,
+            streamBytes: rawBytes,
+            isJpg: isJpg,
+            isFlate: isFlate,
+            width: width,
+            height: height,
+          ),
+        );
       } catch (_) {}
     }
     return list;
   }
 
   /// Decodes raw uncompressed or Flate decompressed pixel samples into an Image object
-  static img.Image? _decodeRawPixelData(Uint8List data, int width, int height, String dict) {
+  static img.Image? _decodeRawPixelData(
+    Uint8List data,
+    int width,
+    int height,
+    String dict,
+  ) {
     try {
       final isGray = dict.contains('/DeviceGray');
       final isCmyk = dict.contains('/DeviceCMYK');
@@ -315,7 +334,10 @@ class CompressPdfEngine {
       int bytesPerPixel = isGray ? 1 : (isCmyk ? 4 : 3);
       int h = height > 0
           ? height
-          : (data.length ~/ (w * bytesPerPixel + (hasPredictor ? 1 : 0))).clamp(1, 4000);
+          : (data.length ~/ (w * bytesPerPixel + (hasPredictor ? 1 : 0))).clamp(
+              1,
+              4000,
+            );
 
       final image = img.Image(width: w, height: h);
 
@@ -385,7 +407,9 @@ class CompressPdfEngine {
     }
 
     final lastEndObj = latin.lastIndexOf('endobj');
-    final bodyEnd = lastEndObj != -1 ? lastEndObj + 'endobj'.length : bytes.length;
+    final bodyEnd = lastEndObj != -1
+        ? lastEndObj + 'endobj'.length
+        : bytes.length;
     final cleanBody = bytes.sublist(0, bodyEnd);
 
     final sb = StringBuffer();
@@ -402,7 +426,10 @@ class CompressPdfEngine {
     final xrefOffset = cleanBody.length + 2;
     sb.write('trailer\r\n');
     if (trailerDict.isNotEmpty) {
-      final updatedTrailer = trailerDict.replaceAll(RegExp(r'/Size\s+\d+'), '/Size ${maxObjNum + 1}');
+      final updatedTrailer = trailerDict.replaceAll(
+        RegExp(r'/Size\s+\d+'),
+        '/Size ${maxObjNum + 1}',
+      );
       sb.write('$updatedTrailer\r\n');
     } else {
       sb.write('<< /Size ${maxObjNum + 1} >>\r\n');
@@ -415,7 +442,9 @@ class CompressPdfEngine {
   }
 
   /// Top-level worker function running inside a background Dart isolate
-  static Future<_IsolateCompressionResult> _runCompressionWorker(_IsolateCompressionParams params) async {
+  static Future<_IsolateCompressionResult> _runCompressionWorker(
+    _IsolateCompressionParams params,
+  ) async {
     final originalBytes = params.inputBytes;
     final originalSize = params.originalSize;
     final config = params.config;
@@ -441,7 +470,8 @@ class CompressPdfEngine {
     int targetDpi = config.advanced.targetDpi;
     int jpegQuality = config.advanced.jpegQuality;
 
-    if (config.targetSizeBytes != null && config.targetSizeBytes! < originalSize) {
+    if (config.targetSizeBytes != null &&
+        config.targetSizeBytes! < originalSize) {
       final ratio = config.targetSizeBytes! / originalSize;
       if (ratio < 0.35) {
         targetDpi = 96;
@@ -456,7 +486,9 @@ class CompressPdfEngine {
     Uint8List workingBytes = originalBytes;
     int imagesOptimized = 0;
 
-    if (!config.advanced.losslessOptimization && config.advanced.optimizeImages && imageStreams.isNotEmpty) {
+    if (!config.advanced.losslessOptimization &&
+        config.advanced.optimizeImages &&
+        imageStreams.isNotEmpty) {
       // Sort in descending order of dictStart to safely splice bytes
       imageStreams.sort((a, b) => b.dictStart.compareTo(a.dictStart));
       final bufferList = List<int>.from(workingBytes);
@@ -472,11 +504,18 @@ class CompressPdfEngine {
               decompressed = Uint8List.fromList(zlib.decode(item.streamBytes));
             } catch (_) {
               try {
-                decompressed = Uint8List.fromList(ZLibDecoder().decodeBytes(item.streamBytes));
+                decompressed = Uint8List.fromList(
+                  ZLibDecoder().decodeBytes(item.streamBytes),
+                );
               } catch (_) {}
             }
             if (decompressed != null && decompressed.isNotEmpty) {
-              decoded = _decodeRawPixelData(decompressed, item.width, item.height, item.dictText);
+              decoded = _decodeRawPixelData(
+                decompressed,
+                item.width,
+                item.height,
+                item.dictText,
+              );
             }
           }
 
@@ -495,28 +534,57 @@ class CompressPdfEngine {
               final maxDim = ((11.69) * targetDpi).round();
               if (processed.width > maxDim || processed.height > maxDim) {
                 if (processed.width >= processed.height) {
-                  processed = img.copyResize(processed, width: maxDim, interpolation: img.Interpolation.linear);
+                  processed = img.copyResize(
+                    processed,
+                    width: maxDim,
+                    interpolation: img.Interpolation.linear,
+                  );
                 } else {
-                  processed = img.copyResize(processed, height: maxDim, interpolation: img.Interpolation.linear);
+                  processed = img.copyResize(
+                    processed,
+                    height: maxDim,
+                    interpolation: img.Interpolation.linear,
+                  );
                 }
               }
             }
 
-            final encodedJpg = Uint8List.fromList(img.encodeJpg(processed, quality: jpegQuality));
+            final encodedJpg = Uint8List.fromList(
+              img.encodeJpg(processed, quality: jpegQuality),
+            );
 
             // Substitute if smaller or if converted to grayscale
-            if (encodedJpg.length < item.streamBytes.length || config.advanced.convertToGrayscale) {
+            if (encodedJpg.length < item.streamBytes.length ||
+                config.advanced.convertToGrayscale) {
               var newDict = item.dictText
-                  .replaceAll(RegExp(r'/Filter\s*(\[[^\]]*\]|/[A-Za-z0-9]+)'), '/Filter /DCTDecode')
-                  .replaceAll(RegExp(r'/Width\s+\d+'), '/Width ${processed.width}')
-                  .replaceAll(RegExp(r'/Height\s+\d+'), '/Height ${processed.height}')
-                  .replaceAll(RegExp(r'/Length\s+\d+'), '/Length ${encodedJpg.length}');
+                  .replaceAll(
+                    RegExp(r'/Filter\s*(\[[^\]]*\]|/[A-Za-z0-9]+)'),
+                    '/Filter /DCTDecode',
+                  )
+                  .replaceAll(
+                    RegExp(r'/Width\s+\d+'),
+                    '/Width ${processed.width}',
+                  )
+                  .replaceAll(
+                    RegExp(r'/Height\s+\d+'),
+                    '/Height ${processed.height}',
+                  )
+                  .replaceAll(
+                    RegExp(r'/Length\s+\d+'),
+                    '/Length ${encodedJpg.length}',
+                  );
 
               if (config.advanced.convertToGrayscale) {
                 if (newDict.contains('/ColorSpace')) {
-                  newDict = newDict.replaceAll(RegExp(r'/ColorSpace\s*/[A-Za-z0-9]+'), '/ColorSpace /DeviceGray');
+                  newDict = newDict.replaceAll(
+                    RegExp(r'/ColorSpace\s*/[A-Za-z0-9]+'),
+                    '/ColorSpace /DeviceGray',
+                  );
                 } else {
-                  newDict = newDict.replaceFirst('<<', '<< /ColorSpace /DeviceGray ');
+                  newDict = newDict.replaceFirst(
+                    '<<',
+                    '<< /ColorSpace /DeviceGray ',
+                  );
                 }
               }
 
@@ -528,7 +596,11 @@ class CompressPdfEngine {
                 ...'\r\nendstream'.codeUnits,
               ];
 
-              bufferList.replaceRange(item.dictStart, item.streamEnd + 'endstream'.length, newBlock);
+              bufferList.replaceRange(
+                item.dictStart,
+                item.streamEnd + 'endstream'.length,
+                newBlock,
+              );
               imagesOptimized++;
             }
           }
@@ -569,7 +641,9 @@ class CompressPdfEngine {
     validationDoc.dispose();
 
     if (outputPageCount != pageCount) {
-      throw FormatException('Validation failed: Output page count ($outputPageCount) does not match original ($pageCount).');
+      throw FormatException(
+        'Validation failed: Output page count ($outputPageCount) does not match original ($pageCount).',
+      );
     }
 
     // 6. Size Comparison & Non-Expansion Guarantee
@@ -583,7 +657,8 @@ class CompressPdfEngine {
       finalOutputBytes = Uint8List.fromList(compressedBytes);
       finalSize = compressedSize;
       reductionPercentage = double.parse(
-        (((originalSize - compressedSize) / originalSize) * 100).toStringAsFixed(1),
+        (((originalSize - compressedSize) / originalSize) * 100)
+            .toStringAsFixed(1),
       );
     } else {
       // Never return an expanded file
@@ -598,13 +673,15 @@ class CompressPdfEngine {
     if (config.targetSizeBytes != null) {
       targetMet = finalSize <= config.targetSizeBytes!;
       if (!targetMet) {
-        targetExplanation = 'Target size of ${FileUtils.formatBytes(config.targetSizeBytes!)} could not be reached without excessive visual corruption. Preserved at ${FileUtils.formatBytes(finalSize)}.';
+        targetExplanation =
+            'Target size of ${FileUtils.formatBytes(config.targetSizeBytes!)} could not be reached without excessive visual corruption. Preserved at ${FileUtils.formatBytes(finalSize)}.';
       }
     }
 
     String summary;
     if (isReduced) {
-      summary = 'Reduced by $reductionPercentage% ($originalSize -> $finalSize bytes).';
+      summary =
+          'Reduced by $reductionPercentage% ($originalSize -> $finalSize bytes).';
     } else {
       summary = 'Document is already maximally optimized; original retained.';
     }
@@ -652,10 +729,13 @@ class CompressPdfEngine {
     }
 
     final originalSize = val.fileSizeBytes;
-    final title = outputTitle ?? '${file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '')}_compressed';
+    final title =
+        outputTitle ??
+        '${file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '')}_compressed';
 
     // Step 2: Target Size Pre-Check
-    if (config.targetSizeBytes != null && originalSize <= config.targetSizeBytes!) {
+    if (config.targetSizeBytes != null &&
+        originalSize <= config.targetSizeBytes!) {
       onProgress?.call(1.0, 'Document already meets target size.');
       final vaultDir = await LocalPdfService.getLocalVaultDirectory();
       final targetFile = File('${vaultDir.path}/$title.pdf');
@@ -689,7 +769,8 @@ class CompressPdfEngine {
         imagesOptimizedCount: 0,
         summaryMessage: 'Document is already smaller than or equal to the requested target size.',
         preset: config.preset,
-        targetExplanation: 'Current size (${FileUtils.formatBytes(originalSize)}) already meets or is below target (${FileUtils.formatBytes(config.targetSizeBytes!)}).',
+        targetExplanation:
+            'Current size (${FileUtils.formatBytes(originalSize)}) already meets or is below target (${FileUtils.formatBytes(config.targetSizeBytes!)}).',
       );
     }
 
@@ -698,7 +779,10 @@ class CompressPdfEngine {
     final originalBytes = await file.readAsBytes();
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
 
-    onProgress?.call(0.5, 'Optimizing streams and re-encoding embedded resources...');
+    onProgress?.call(
+      0.5,
+      'Optimizing streams and re-encoding embedded resources...',
+    );
     final params = _IsolateCompressionParams(
       inputBytes: originalBytes,
       originalSize: originalSize,
@@ -764,11 +848,15 @@ class CompressPdfEngine {
 
     final bytes = await file.readAsBytes();
     final originalSize = bytes.length;
-    final title = outputTitle ?? '${file.path.split(RegExp(r'[\\/]')).last.split('.').first}_compressed';
+    final title =
+        outputTitle ??
+        '${file.path.split(RegExp(r'[\\/]')).last.split('.').first}_compressed';
 
     final decoded = img.decodeImage(bytes);
     if (decoded == null) {
-      throw const FormatException('Unable to decode image. File may be corrupted or unsupported.');
+      throw const FormatException(
+        'Unable to decode image. File may be corrupted or unsupported.',
+      );
     }
 
     onProgress?.call(0.3, 'Applying image optimization parameters...');
@@ -781,7 +869,8 @@ class CompressPdfEngine {
     int targetDpi = config.advanced.targetDpi;
     int jpegQuality = config.advanced.jpegQuality;
 
-    if (config.targetSizeBytes != null && config.targetSizeBytes! < originalSize) {
+    if (config.targetSizeBytes != null &&
+        config.targetSizeBytes! < originalSize) {
       final ratio = config.targetSizeBytes! / originalSize;
       if (ratio < 0.35) {
         targetDpi = 96;
@@ -796,9 +885,17 @@ class CompressPdfEngine {
       final maxDim = ((11.69) * targetDpi).round();
       if (processed.width > maxDim || processed.height > maxDim) {
         if (processed.width >= processed.height) {
-          processed = img.copyResize(processed, width: maxDim, interpolation: img.Interpolation.linear);
+          processed = img.copyResize(
+            processed,
+            width: maxDim,
+            interpolation: img.Interpolation.linear,
+          );
         } else {
-          processed = img.copyResize(processed, height: maxDim, interpolation: img.Interpolation.linear);
+          processed = img.copyResize(
+            processed,
+            height: maxDim,
+            interpolation: img.Interpolation.linear,
+          );
         }
       }
     }
@@ -808,7 +905,9 @@ class CompressPdfEngine {
     if (config.advanced.losslessOptimization) {
       encodedBytes = Uint8List.fromList(img.encodePng(processed, level: 9));
     } else {
-      encodedBytes = Uint8List.fromList(img.encodeJpg(processed, quality: jpegQuality));
+      encodedBytes = Uint8List.fromList(
+        img.encodeJpg(processed, quality: jpegQuality),
+      );
     }
 
     // Non-expansion check
@@ -816,7 +915,11 @@ class CompressPdfEngine {
     final finalBytes = isReduced ? encodedBytes : bytes;
     final finalSize = finalBytes.length;
     final reductionPct = isReduced
-        ? double.parse((((originalSize - finalSize) / originalSize) * 100).toStringAsFixed(1))
+        ? double.parse(
+            (((originalSize - finalSize) / originalSize) * 100).toStringAsFixed(
+              1,
+            ),
+          )
         : 0.0;
 
     onProgress?.call(0.85, 'Saving to Local Vault...');
@@ -830,7 +933,8 @@ class CompressPdfEngine {
     if (config.targetSizeBytes != null) {
       targetMet = finalSize <= config.targetSizeBytes!;
       if (!targetMet) {
-        targetExplanation = 'Target size could not be fully met without severe artifacts. Preserved at ${FileUtils.formatBytes(finalSize)}.';
+        targetExplanation =
+            'Target size could not be fully met without severe artifacts. Preserved at ${FileUtils.formatBytes(finalSize)}.';
       }
     }
 
@@ -877,12 +981,20 @@ class CompressPdfEngine {
     String? outputTitle,
     void Function(double progress, String step)? onProgress,
   }) async {
-    final title = outputTitle ?? '${file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '')}_compressed';
+    final title =
+        outputTitle ??
+        '${file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '')}_compressed';
 
     // 1. Try Backend Adaptive Compression (Tier 2/3) if authenticated & online
     try {
-      onProgress?.call(0.2, 'Connecting to high-performance compression core...');
-      final multipartFile = await http.MultipartFile.fromPath('file', file.path);
+      onProgress?.call(
+        0.2,
+        'Connecting to high-performance compression core...',
+      );
+      final multipartFile = await http.MultipartFile.fromPath(
+        'file',
+        file.path,
+      );
       final response = await ApiClient.multipartPost(
         '/pdf/compress',
         files: [multipartFile],
@@ -892,10 +1004,15 @@ class CompressPdfEngine {
       if (response is Map && response.containsKey('compressedSizeBytes')) {
         onProgress?.call(0.7, 'Applying adaptive stream optimization...');
 
-        final origSize = (response['originalSizeBytes'] as num?)?.toInt() ?? await file.length();
-        final compSize = (response['compressedSizeBytes'] as num?)?.toInt() ?? origSize;
-        final reductionPct = (response['reductionPercentage'] as num?)?.toDouble() ?? 0.0;
-        final isReduced = response['isReduced'] as bool? ?? (compSize < origSize);
+        final origSize =
+            (response['originalSizeBytes'] as num?)?.toInt() ??
+            await file.length();
+        final compSize =
+            (response['compressedSizeBytes'] as num?)?.toInt() ?? origSize;
+        final reductionPct =
+            (response['reductionPercentage'] as num?)?.toDouble() ?? 0.0;
+        final isReduced =
+            response['isReduced'] as bool? ?? (compSize < origSize);
 
         final vaultDir = await LocalPdfService.getLocalVaultDirectory();
         final localFile = File('${vaultDir.path}/$title.pdf');
@@ -904,7 +1021,9 @@ class CompressPdfEngine {
         final docId = docJson?['id']?.toString();
 
         if (docId != null) {
-          final bytes = await ApiClient.downloadBytes('/documents/$docId/download');
+          final bytes = await ApiClient.downloadBytes(
+            '/documents/$docId/download',
+          );
           await localFile.writeAsBytes(bytes, flush: true);
         } else {
           await file.copy(localFile.path);
@@ -937,10 +1056,14 @@ class CompressPdfEngine {
           detectedType: DocumentContentType.mixed,
           pageCount: 1,
           imagesOptimizedCount: 1,
-          summaryMessage: isReduced ? 'Reduced by $reductionPct%' : 'Document maximally optimized',
+          summaryMessage: isReduced
+              ? 'Reduced by $reductionPct%'
+              : 'Document maximally optimized',
           preset: level == 'low'
               ? CompressionPreset.low
-              : (level == 'high' ? CompressionPreset.high : CompressionPreset.medium),
+              : (level == 'high'
+                    ? CompressionPreset.high
+                    : CompressionPreset.medium),
         );
       }
     } catch (_) {

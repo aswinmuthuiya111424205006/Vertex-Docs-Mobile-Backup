@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../../core/widgets/universal_operation_success_screen.dart';
 import '../../documents/models/document_model.dart';
@@ -153,47 +154,89 @@ class _PdfToJpgScreenState extends State<PdfToJpgScreen> {
     });
 
     try {
+      final docProvider = context.read<DocumentProvider>();
       final res = await LocalPdfService.pdfToJpg(
         _selectedFile!,
         format: _format,
         quality: _quality,
         asZip: _asZip,
+        deleteTempImagesAfterZip: _asZip,
+        currentUsedBytes: docProvider.actualVaultUsageBytes,
+        onProgress: (prog, step) {
+          if (mounted) {
+            setState(() {
+              _processingProgress = prog;
+              _processingStep = step;
+            });
+          }
+        },
       );
 
       if (!mounted) return;
 
-      final primaryFile =
-          res.zipFile ??
-          (res.imageFiles.isNotEmpty ? res.imageFiles.first : null);
       DocumentModel? docModel;
+      final now = DateTime.now();
+      final userId = docProvider.currentUserId;
 
-      if (primaryFile != null) {
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
-        final baseName = primaryFile.path
-            .split(RegExp(r'[\\/]'))
-            .last
-            .replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
-        final fileLength = primaryFile.existsSync()
-            ? primaryFile.lengthSync()
-            : 0;
+      if (_asZip && res.zipFile != null) {
+        final zipFile = res.zipFile!;
+        final zipName = zipFile.path.split(RegExp(r'[\\/]')).last;
+        final zipLength = zipFile.existsSync() ? zipFile.lengthSync() : 0;
+        final zipChecksum =
+            res.zipChecksumSha256 ??
+            await LocalStorageService.calculateSha256(zipFile);
 
         docModel = DocumentModel(
-          id: 'local-img-$timestamp',
-          title: baseName,
-          fileName: primaryFile.path.split(RegExp(r'[\\/]')).last,
-          mimeType: res.zipFile != null
-              ? 'application/zip'
-              : (_format == 'png' ? 'image/png' : 'image/jpeg'),
-          fileSizeBytes: fileLength,
-          storagePath: primaryFile.path,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
+          id: 'local-img-${now.microsecondsSinceEpoch}',
+          title: zipName.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), ''),
+          fileName: zipName,
+          originalFileName: zipName,
+          storedFileName: zipName,
+          fileExtension: 'zip',
+          mimeType: 'application/zip',
+          fileSizeBytes: zipLength,
+          checksumSha256: zipChecksum,
+          storagePath: zipFile.path,
+          createdAt: now,
+          updatedAt: now,
+          importedAt: now,
           syncStatus: SyncStatus.localOnly,
+          userId: userId,
         );
+        await docProvider.addDocument(docModel);
+      } else if (res.imageFiles.isNotEmpty) {
+        for (int i = 0; i < res.imageFiles.length; i++) {
+          final imgFile = res.imageFiles[i];
+          final fileName = imgFile.path.split(RegExp(r'[\\/]')).last;
+          final baseName = fileName.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
+          final fileLength = imgFile.existsSync() ? imgFile.lengthSync() : 0;
+          final checksum =
+              res.imageChecksums[imgFile.path] ??
+              await LocalStorageService.calculateSha256(imgFile);
 
-        context.read<DocumentProvider>().addDocument(docModel);
+          final entryDoc = DocumentModel(
+            id: 'local-img-${now.microsecondsSinceEpoch}-$i',
+            title: baseName,
+            fileName: fileName,
+            originalFileName: fileName,
+            storedFileName: fileName,
+            fileExtension: _format,
+            mimeType: _format == 'png' ? 'image/png' : 'image/jpeg',
+            fileSizeBytes: fileLength,
+            checksumSha256: checksum,
+            storagePath: imgFile.path,
+            createdAt: now,
+            updatedAt: now,
+            importedAt: now,
+            syncStatus: SyncStatus.localOnly,
+            userId: userId,
+          );
+          await docProvider.addDocument(entryDoc);
+          docModel ??= entryDoc;
+        }
       }
 
+      if (!mounted) return;
       setState(() {
         _result = res;
         _isProcessing = false;

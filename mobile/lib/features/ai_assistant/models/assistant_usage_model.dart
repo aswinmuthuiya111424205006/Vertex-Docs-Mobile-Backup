@@ -73,7 +73,8 @@ class AssistantUsageModel {
       dailyMessageLimit: dailyMessageLimit ?? this.dailyMessageLimit,
       messageLimitReached: messageLimitReached ?? this.messageLimitReached,
       voiceMinutesUsed: voiceMinutesUsed ?? this.voiceMinutesUsed,
-      voiceMinutesRemaining: voiceMinutesRemaining ?? this.voiceMinutesRemaining,
+      voiceMinutesRemaining:
+          voiceMinutesRemaining ?? this.voiceMinutesRemaining,
       dailyVoiceMinutes: dailyVoiceMinutes ?? this.dailyVoiceMinutes,
       voiceLimitReached: voiceLimitReached ?? this.voiceLimitReached,
       recommendationsUsed: recommendationsUsed ?? this.recommendationsUsed,
@@ -116,8 +117,7 @@ class AssistantUsageModel {
       dailyVoiceMinutes:
           (usage['dailyVoiceMinutes'] as num?)?.toDouble() ?? 5.0,
       voiceLimitReached: usage['voiceLimitReached'] as bool? ?? false,
-      recommendationsUsed:
-          (usage['recommendationsUsed'] as num?)?.toInt() ?? 0,
+      recommendationsUsed: (usage['recommendationsUsed'] as num?)?.toInt() ?? 0,
       dailyRecommendations:
           (usage['dailyRecommendations'] as num?)?.toInt() ?? 20,
       summariesUsed: (usage['summariesUsed'] as num?)?.toInt() ?? 0,
@@ -126,7 +126,7 @@ class AssistantUsageModel {
       dailyWorkflows: (usage['dailyWorkflows'] as num?)?.toInt() ?? 2,
       resetAt: json['resetAt'] != null
           ? (DateTime.tryParse(json['resetAt'].toString()) ??
-              DateTime.now().add(const Duration(hours: 12)))
+                DateTime.now().add(const Duration(hours: 12)))
           : DateTime.now().add(const Duration(hours: 12)),
       upgradeAvailable: json['upgradeAvailable'] as bool? ?? true,
     );
@@ -180,7 +180,8 @@ class UsageLimitReachedException implements Exception {
 
   factory UsageLimitReachedException.fromMap(Map<String, dynamic> map) {
     return UsageLimitReachedException(
-      message: map['message'] as String? ??
+      message:
+          map['message'] as String? ??
           'You have reached your daily AI usage limit.',
       code: map['code'] as String? ?? 'USAGE_LIMIT_REACHED',
       limitType: map['limitType'] as String? ?? 'MESSAGES',
@@ -193,14 +194,14 @@ class UsageLimitReachedException implements Exception {
     );
   }
 
-  factory UsageLimitReachedException.fromApiException(ApiException apiException) {
+  factory UsageLimitReachedException.fromApiException(
+    ApiException apiException,
+  ) {
     final raw = apiException.rawBody;
     if (raw != null) {
       return UsageLimitReachedException.fromMap(raw);
     }
-    return UsageLimitReachedException(
-      message: apiException.message,
-    );
+    return UsageLimitReachedException(message: apiException.message);
   }
 
   @override

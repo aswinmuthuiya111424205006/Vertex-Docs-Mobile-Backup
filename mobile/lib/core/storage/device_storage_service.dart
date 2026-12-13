@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -40,7 +41,7 @@ class DeviceStorageInfo {
   factory DeviceStorageInfo.fallback() {
     // Standard realistic 128 GB device estimation when platform channel is unavailable
     const total = 128 * 1024 * 1024 * 1024; // 128 GB
-    const avail = 42 * 1024 * 1024 * 1024;  // 42 GB
+    const avail = 42 * 1024 * 1024 * 1024; // 42 GB
     const used = total - avail;
     return const DeviceStorageInfo(
       totalBytes: total,
@@ -52,22 +53,26 @@ class DeviceStorageInfo {
 }
 
 class DeviceStorageService {
-  static const MethodChannel _channel =
-      MethodChannel('com.jmvertex.vertexdoxs/device_storage');
+  static const MethodChannel _channel = MethodChannel(
+    'com.jmvertex.vertexdoxs/device_storage',
+  );
 
   /// Retrieves live device storage partition capacity and available free space from Android.
   static Future<DeviceStorageInfo> getDeviceStorageInfo() async {
     try {
       if (Platform.isAndroid) {
-        final result =
-            await _channel.invokeMethod<Map<dynamic, dynamic>>('getDeviceStorage');
+        final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+          'getDeviceStorage',
+        );
         if (result != null) {
           return DeviceStorageInfo.fromMap(result);
         }
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('[DeviceStorageService] Failed to query platform storage: $e');
+        debugPrint(
+          '[DeviceStorageService] Failed to query platform storage: $e',
+        );
       }
     }
 
@@ -105,7 +110,8 @@ class DeviceStorageService {
       // 2. Measure any documents stored at explicit local paths that exist for this user
       if (documents != null) {
         for (final doc in documents) {
-          if (doc.storagePath != null && !countedPaths.contains(doc.storagePath)) {
+          if (doc.storagePath != null &&
+              !countedPaths.contains(doc.storagePath)) {
             final file = File(doc.storagePath!);
             if (file.existsSync()) {
               physicalBytes += file.lengthSync();

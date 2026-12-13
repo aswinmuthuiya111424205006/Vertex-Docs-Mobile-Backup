@@ -11,6 +11,7 @@ import '../network/dio_client.dart';
 
 class PreferenceStorage {
   static SharedPreferences? _prefs;
+  static String? _cachedBaseUrl;
 
   static Future<SharedPreferences> get _instance async {
     _prefs ??= await SharedPreferences.getInstance();
@@ -20,10 +21,21 @@ class PreferenceStorage {
   @visibleForTesting
   static void resetForTesting() {
     _prefs = null;
+    _cachedBaseUrl = null;
   }
 
   // Base URL & Connection Configuration
   static Future<String> getBaseUrl() async {
+    if (_cachedBaseUrl != null) {
+      return _cachedBaseUrl!;
+    }
+
+    // In release builds, strictly enforce production Render HTTPS URL without reading SharedPreferences overrides.
+    if (kReleaseMode) {
+      _cachedBaseUrl = ApiEndpoints.getDefaultBaseUrl();
+      return _cachedBaseUrl!;
+    }
+
     final prefs = await _instance;
     final saved = prefs.getString(AppConstants.keyCustomBaseUrl);
     final savedMode = prefs.getString(AppConstants.keyConnectionMode);
@@ -32,7 +44,8 @@ class PreferenceStorage {
     if (kReleaseMode) {
       if (saved != null && saved.trim().isNotEmpty) {
         final normalized = ApiConfig.normalizeUrl(saved);
-        if (_isLocalUrl(normalized) || normalized.contains('api.vertexdocs.com')) {
+        if (_isLocalUrl(normalized) ||
+            normalized.contains('api.vertexdocs.com')) {
           return ApiConfig.productionDefaultUrl;
         }
         return normalized;
@@ -77,14 +90,17 @@ class PreferenceStorage {
       if (normalized.contains('onrender.com') ||
           normalized.contains('192.168.1.5') ||
           normalized.contains('192.168.1.6')) {
-        return ApiConfig.usbDefaultUrl;
+        _cachedBaseUrl = ApiConfig.usbDefaultUrl;
+        return _cachedBaseUrl!;
       }
 
+      _cachedBaseUrl = normalized;
       return normalized;
     }
 
     // Default for debug builds: USB ADB port forwarding (http://127.0.0.1:5000/api)
-    return ApiConfig.usbDefaultUrl;
+    _cachedBaseUrl = ApiConfig.usbDefaultUrl;
+    return _cachedBaseUrl!;
   }
 
   static bool _isLocalUrl(String url) {
@@ -108,7 +124,8 @@ class PreferenceStorage {
 
   static Future<String> getHostWifiIp() async {
     final prefs = await _instance;
-    return prefs.getString(AppConstants.keyHostWifiIp) ?? ApiConfig.wifiDefaultHostIp;
+    return prefs.getString(AppConstants.keyHostWifiIp) ??
+        ApiConfig.wifiDefaultHostIp;
   }
 
   static Future<void> setHostWifiIp(String ip) async {
@@ -126,6 +143,7 @@ class PreferenceStorage {
       final ip = ApiConfig.extractHostIp(normalized);
       await prefs.setString(AppConstants.keyHostWifiIp, ip);
     }
+    _cachedBaseUrl = null;
     await DioClient.updateBaseUrl(normalized);
   }
 
@@ -142,6 +160,7 @@ class PreferenceStorage {
       final ip = ApiConfig.extractHostIp(normalized);
       await prefs.setString(AppConstants.keyHostWifiIp, ip);
     }
+    _cachedBaseUrl = null;
     await DioClient.updateBaseUrl(normalized);
   }
 
@@ -149,6 +168,7 @@ class PreferenceStorage {
     final prefs = await _instance;
     await prefs.remove(AppConstants.keyCustomBaseUrl);
     await prefs.remove(AppConstants.keyConnectionMode);
+    _cachedBaseUrl = null;
     await DioClient.updateBaseUrl(ApiEndpoints.getDefaultBaseUrl());
   }
 
@@ -182,16 +202,18 @@ class PreferenceStorage {
   // User ID scoped storage keys for strict multi-tenant isolation
   static String _draftsKey(String? userId) =>
       userId != null && userId.isNotEmpty
-          ? '${AppConstants.keyLocalDrafts}_$userId'
-          : AppConstants.keyLocalDrafts;
+      ? '${AppConstants.keyLocalDrafts}_$userId'
+      : AppConstants.keyLocalDrafts;
 
   static String _uploadsKey(String? userId) =>
       userId != null && userId.isNotEmpty
-          ? '${AppConstants.keyLocalUploadedDocs}_$userId'
-          : AppConstants.keyLocalUploadedDocs;
+      ? '${AppConstants.keyLocalUploadedDocs}_$userId'
+      : AppConstants.keyLocalUploadedDocs;
 
   // Local Drafts (Scoped per user to guarantee tenant isolation)
-  static Future<List<Map<String, dynamic>>> getLocalDrafts([String? userId]) async {
+  static Future<List<Map<String, dynamic>>> getLocalDrafts([
+    String? userId,
+  ]) async {
     final prefs = await _instance;
     final key = _draftsKey(userId);
     final rawList = prefs.getStringList(key) ?? [];
@@ -218,7 +240,9 @@ class PreferenceStorage {
   }
 
   // Local Uploaded Docs (Scoped per user to guarantee tenant isolation)
-  static Future<List<Map<String, dynamic>>> getLocalUploadedDocs([String? userId]) async {
+  static Future<List<Map<String, dynamic>>> getLocalUploadedDocs([
+    String? userId,
+  ]) async {
     final prefs = await _instance;
     final key = _uploadsKey(userId);
     final rawList = prefs.getStringList(key) ?? [];
@@ -249,38 +273,124 @@ class PreferenceStorage {
     final prefs = await _instance;
     await prefs.remove('${AppConstants.keyLocalDrafts}_$userId');
     await prefs.remove('${AppConstants.keyLocalUploadedDocs}_$userId');
+    await prefs.remove('${AppConstants.keyFavoriteDocuments}_$userId');
+    await prefs.remove('${AppConstants.keyRecentlyOpenedDocuments}_$userId');
   }
 
-  // Theme Mode Persistence
+  static String _favoritesKey(String? userId) =>
+      userId != null && userId.isNotEmpty
+      ? '${AppConstants.keyFavoriteDocuments}_$userId'
+      : AppConstants.keyFavoriteDocuments;
+
+  static String _recentOpenedKey(String? userId) =>
+      userId != null && userId.isNotEmpty
+      ? '${AppConstants.keyRecentlyOpenedDocuments}_$userId'
+      : AppConstants.keyRecentlyOpenedDocuments;
+
+  static Future<Set<String>> getFavoriteDocumentIds([String? userId]) async {
+    final prefs = await _instance;
+    return (prefs.getStringList(_favoritesKey(userId)) ?? const <String>[])
+        .toSet();
+  }
+
+  static Future<void> saveFavoriteDocumentIds(
+    Set<String> ids, [
+    String? userId,
+  ]) async {
+    final prefs = await _instance;
+    await prefs.setStringList(_favoritesKey(userId), ids.toList());
+  }
+
+  static Future<List<String>> getRecentlyOpenedDocumentIds([
+    String? userId,
+  ]) async {
+    final prefs = await _instance;
+    return List<String>.from(
+      prefs.getStringList(_recentOpenedKey(userId)) ?? const <String>[],
+    );
+  }
+
+  static Future<List<String>> recordRecentlyOpenedDocumentId(
+    String docId, [
+    String? userId,
+  ]) async {
+    if (docId.trim().isEmpty) {
+      return getRecentlyOpenedDocumentIds(userId);
+    }
+    final prefs = await _instance;
+    final key = _recentOpenedKey(userId);
+    final current = List<String>.from(prefs.getStringList(key) ?? const []);
+    current.remove(docId);
+    current.insert(0, docId);
+    final trimmed = current.take(30).toList();
+    await prefs.setStringList(key, trimmed);
+    return trimmed;
+  }
+
+  // Theme Mode Migration: Vertex Docs is permanently Light Mode only.
+  // Automatically clears any legacy 'dark' or 'system' saved preference so
+  // historical settings never override the Light Theme.
+  static Future<void> enforceLightModeMigration() async {
+    final prefs = await _instance;
+    if (prefs.containsKey(AppConstants.keyThemeMode)) {
+      await prefs.remove(AppConstants.keyThemeMode);
+    }
+  }
+
   static Future<ThemeMode> getThemeMode() async {
-    final prefs = await _instance;
-    final saved = prefs.getString(AppConstants.keyThemeMode);
-    switch (saved) {
-      case 'light':
-        return ThemeMode.light;
-      case 'dark':
-        return ThemeMode.dark;
-      case 'system':
-      default:
-        return ThemeMode.system;
-    }
+    await enforceLightModeMigration();
+    return ThemeMode.light;
   }
 
-  static Future<void> setThemeMode(ThemeMode mode) async {
+  // Document & Account Preferences (Non-theme)
+  static Future<String> getDefaultDocumentOpenMode() async {
     final prefs = await _instance;
-    String val;
-    switch (mode) {
-      case ThemeMode.light:
-        val = 'light';
-        break;
-      case ThemeMode.dark:
-        val = 'dark';
-        break;
-      case ThemeMode.system:
-        val = 'system';
-        break;
-    }
-    await prefs.setString(AppConstants.keyThemeMode, val);
+    return prefs.getString('vertex_default_doc_open_mode') ?? 'in_app_viewer';
+  }
+
+  static Future<void> setDefaultDocumentOpenMode(String mode) async {
+    final prefs = await _instance;
+    await prefs.setString('vertex_default_doc_open_mode', mode);
+  }
+
+  static Future<String> getDefaultStorageMode() async {
+    final prefs = await _instance;
+    return prefs.getString('vertex_default_storage_mode') ?? 'local_vault';
+  }
+
+  static Future<void> setDefaultStorageMode(String mode) async {
+    final prefs = await _instance;
+    await prefs.setString('vertex_default_storage_mode', mode);
+  }
+
+  static Future<bool> getAutoSyncEnabled() async {
+    final prefs = await _instance;
+    return prefs.getBool('vertex_auto_sync_enabled') ?? true;
+  }
+
+  static Future<void> setAutoSyncEnabled(bool enabled) async {
+    final prefs = await _instance;
+    await prefs.setBool('vertex_auto_sync_enabled', enabled);
+  }
+
+  static Future<bool> getPushNotificationsEnabled() async {
+    final prefs = await _instance;
+    return prefs.getBool('vertex_push_notifications_enabled') ?? true;
+  }
+
+  static Future<void> setPushNotificationsEnabled(bool enabled) async {
+    final prefs = await _instance;
+    await prefs.setBool('vertex_push_notifications_enabled', enabled);
+  }
+
+  static Future<bool> getEmailUpdatesEnabled() async {
+    final prefs = await _instance;
+    return prefs.getBool('vertex_email_updates_enabled') ?? false;
+  }
+
+  static Future<void> setEmailUpdatesEnabled(bool enabled) async {
+    final prefs = await _instance;
+    await prefs.setBool('vertex_email_updates_enabled', enabled);
   }
 
   // Language Code Persistence ('en', 'ta', 'hi')
@@ -291,6 +401,9 @@ class PreferenceStorage {
 
   static Future<void> setLanguageCode(String code) async {
     final prefs = await _instance;
-    await prefs.setString(AppConstants.keyLanguageCode, code.trim().toLowerCase());
+    await prefs.setString(
+      AppConstants.keyLanguageCode,
+      code.trim().toLowerCase(),
+    );
   }
 }

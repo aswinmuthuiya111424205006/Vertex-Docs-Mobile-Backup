@@ -1,11 +1,4 @@
-enum SummaryMode {
-  quick,
-  detailed,
-  bullet,
-  executive,
-  chapter,
-  custom,
-}
+enum SummaryMode { quick, detailed, bullet, executive, chapter, custom }
 
 extension SummaryModeExt on SummaryMode {
   String get label {
@@ -64,10 +57,7 @@ class PageReference {
   final int page;
   final String topic;
 
-  const PageReference({
-    required this.page,
-    required this.topic,
-  });
+  const PageReference({required this.page, required this.topic});
 
   factory PageReference.fromJson(Map<String, dynamic> json) {
     return PageReference(
@@ -76,10 +66,7 @@ class PageReference {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'page': page,
-        'topic': topic,
-      };
+  Map<String, dynamic> toJson() => {'page': page, 'topic': topic};
 }
 
 class AiSummaryResult {
@@ -127,14 +114,14 @@ class AiSummaryResult {
   }
 
   Map<String, dynamic> toJson() => {
-        'documentTitle': documentTitle,
-        'totalPages': totalPages,
-        'summary': summary,
-        'keyTopics': keyTopics,
-        'importantFindings': importantFindings,
-        'conclusion': conclusion,
-        'pageReferences': pageReferences.map((e) => e.toJson()).toList(),
-        'durationMs': durationMs,
-        'jobId': jobId,
-      };
+    'documentTitle': documentTitle,
+    'totalPages': totalPages,
+    'summary': summary,
+    'keyTopics': keyTopics,
+    'importantFindings': importantFindings,
+    'conclusion': conclusion,
+    'pageReferences': pageReferences.map((e) => e.toJson()).toList(),
+    'durationMs': durationMs,
+    'jobId': jobId,
+  };
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../models/app_notification_model.dart';
 
@@ -139,7 +140,10 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                 ),
                 if (_notifications.isNotEmpty)
                   PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert_rounded, color: AppColors.textSecondary),
+                    icon: const Icon(
+                      Icons.more_vert_rounded,
+                      color: AppColors.textSecondary,
+                    ),
                     onSelected: (val) {
                       if (val == 'read') _markAllAsRead();
                       if (val == 'clear') _clearNotifications();
@@ -197,9 +201,13 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                     ),
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     itemCount: _notifications.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 10),
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final item = _notifications[index];
                       return Container(
@@ -224,7 +232,11 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                                 color: item.color.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Icon(item.icon, color: item.color, size: 20),
+                              child: Icon(
+                                item.icon,
+                                color: item.color,
+                                size: 20,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -232,7 +244,8 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
                                         item.title,

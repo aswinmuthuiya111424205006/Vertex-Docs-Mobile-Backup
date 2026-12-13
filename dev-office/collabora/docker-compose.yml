@@ -1,0 +1,22 @@
+services:
+  collabora-code:
+    image: collabora/code:latest
+    container_name: vertex_docs_collabora_code
+    restart: unless-stopped
+    ports:
+      # Strictly bound to loopback only — never exposed to the public internet
+      - "127.0.0.1:9980:9980"
+    environment:
+      - aliasgroup1=http://host.docker.internal:5000,http://127.0.0.1:5000,http://localhost:5000
+      - username=${COLLABORA_ADMIN_USER:?Set COLLABORA_ADMIN_USER in .env}
+      - password=${COLLABORA_ADMIN_PASSWORD:?Set COLLABORA_ADMIN_PASSWORD in .env}
+      - extra_params=--o:ssl.enable=false --o:ssl.termination=false --o:net.frame_ancestors=http://127.0.0.1:5000 http://localhost:5000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 2g
+    cpus: 2.0
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9980/hosting/discovery || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

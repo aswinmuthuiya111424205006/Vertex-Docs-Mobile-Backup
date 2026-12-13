@@ -1,0 +1,14 @@
+{
+  "name": "vertex-office-converter",
+  "version": "1.0.0",
+  "description": "Isolated headless LibreOffice worker for Vertex Docs Office-to-PDF conversion (no Docker required).",
+  "private": true,
+  "type": "commonjs",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "node --experimental-strip-types src/server.ts",
+    "start": "node dist/server.js",
+    "build": "node ../backend/node_modules/typescript/bin/tsc -p tsconfig.json",
+    "test": "node ../backend/node_modules/tsx/dist/cli.mjs --test tests/worker.test.ts"
+  }
+}

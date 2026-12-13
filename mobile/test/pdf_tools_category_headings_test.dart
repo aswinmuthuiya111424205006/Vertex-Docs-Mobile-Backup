@@ -13,62 +13,56 @@ void main() {
   });
 
   testWidgets(
-    'PdfToolsScreen displays all 7 category headings in light and dark themes without altering tools',
+    'PdfToolsScreen displays all 7 category headings in light theme without altering tools',
     (tester) async {
       tester.view.physicalSize = const Size(540, 1080);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      for (final isDark in [false, true]) {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
-            themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-            home: PdfToolsScreen(key: ValueKey(isDark)),
-          ),
-        );
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          themeMode: ThemeMode.light,
+          home: const PdfToolsScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        // First heading visible at top
-        expect(find.text('ORGANIZE PDF'), findsWidgets);
-        final organizeText = tester.widget<Text>(
-          find.text('ORGANIZE PDF').first,
-        );
-        expect(
-          organizeText.style?.color,
-          isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-        );
+      // First heading visible at top
+      expect(find.text('ORGANIZE PDF'), findsWidgets);
+      final organizeText = tester.widget<Text>(
+        find.text('ORGANIZE PDF').first,
+      );
+      expect(organizeText.style?.color, AppColors.textSecondary);
 
-        // Scroll through the ListView and verify remaining category headings appear
-        const expectedHeadings = [
-          'OPTIMIZE PDF',
-          'CONVERT TO PDF',
-          'CONVERT FROM PDF',
-          'EDIT PDF',
-          'PDF SECURITY',
-          'PDF INTELLIGENCE',
-        ];
-        for (final heading in expectedHeadings) {
-          await tester.scrollUntilVisible(
-            find.text(heading).first,
-            400,
-            scrollable: find.byType(Scrollable).first,
-          );
-          expect(find.text(heading), findsWidgets);
-        }
-
-        // Verify search filtering preserves category heading matching
+      // Scroll through the ListView and verify remaining category headings appear
+      const expectedHeadings = [
+        'OPTIMIZE PDF',
+        'CONVERT TO PDF',
+        'CONVERT FROM PDF',
+        'EDIT PDF',
+        'PDF SECURITY',
+        'PDF INTELLIGENCE',
+      ];
+      for (final heading in expectedHeadings) {
         await tester.scrollUntilVisible(
-          find.byType(TextField).first,
-          -400,
+          find.text(heading).first,
+          400,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.enterText(find.byType(TextField).first, 'JPG to PDF');
-        await tester.pumpAndSettle();
-        expect(find.text('CONVERT TO PDF'), findsOneWidget);
-        expect(find.text('ORGANIZE PDF'), findsNothing);
+        expect(find.text(heading), findsWidgets);
       }
+
+      // Verify search filtering preserves category heading matching
+      await tester.scrollUntilVisible(
+        find.byType(TextField).first,
+        -400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(find.byType(TextField).first, 'JPG to PDF');
+      await tester.pumpAndSettle();
+      expect(find.text('CONVERT TO PDF'), findsOneWidget);
+      expect(find.text('ORGANIZE PDF'), findsNothing);
     },
   );
 }

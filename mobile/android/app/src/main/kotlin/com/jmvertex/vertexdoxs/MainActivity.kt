@@ -263,14 +263,26 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun copyUriToPrivateCache(uri: Uri, action: String): Map<String, Any?> {
         val eventId = UUID.randomUUID().toString()
-        val mimeType = try {
+        val rawMime = try {
             contentResolver.getType(uri)
         } catch (_: Exception) {
             null
-        } ?: "application/pdf"
+        }
+        val rawDisplayName = queryDisplayName(uri)
+        val resolvedExt = resolveSupportedExtension(rawDisplayName, rawMime)
+            ?: return mapOf(
+                "error" to "UNSUPPORTED_FORMAT",
+                "message" to "Unsupported document format (${rawDisplayName ?: rawMime ?: "unknown"}).",
+                "fileName" to (rawDisplayName ?: "unknown"),
+                "sourceUri" to uri.toString(),
+                "eventId" to eventId
+            )
 
-        var displayName = queryDisplayName(uri) ?: "Document_${System.currentTimeMillis()}.pdf"
-        displayName = sanitizeFileName(displayName)
+        val mimeType = rawMime ?: mimeTypeForExtension(resolvedExt)
+        val displayName = sanitizeFileName(
+            rawDisplayName ?: "Document_${System.currentTimeMillis()}.$resolvedExt",
+            fallbackExt = resolvedExt
+        )
 
         val tempDir = File(cacheDir, "external_pdfs")
         if (!tempDir.exists()) {
@@ -279,22 +291,28 @@ class MainActivity : FlutterFragmentActivity() {
 
         val uniqueSuffix = eventId.substring(0, 6)
         val targetFile = File(tempDir, "${System.currentTimeMillis()}_${uniqueSuffix}_$displayName")
+        val maxBytes = 25L * 1024L * 1024L
 
         return try {
             val inputStream = contentResolver.openInputStream(uri)
                 ?: return mapOf(
                     "error" to "INACCESSIBLE_URI",
-                    "message" to "Unable to open the shared PDF document. Permission may have expired.",
+                    "message" to "Unable to open the shared document. Permission may have expired.",
                     "fileName" to displayName,
                     "sourceUri" to uri.toString(),
                     "eventId" to eventId
                 )
 
+            var totalBytes = 0L
             inputStream.use { input ->
                 FileOutputStream(targetFile).use { output ->
                     val buffer = ByteArray(16 * 1024)
                     var bytesRead: Int
                     while (input.read(buffer).also { bytesRead = it } != -1) {
+                        totalBytes += bytesRead
+                        if (totalBytes > maxBytes) {
+                            throw IllegalStateException("File exceeds maximum allowed size of 25 MB.")
+                        }
                         output.write(buffer, 0, bytesRead)
                     }
                     output.flush()
@@ -305,19 +323,19 @@ class MainActivity : FlutterFragmentActivity() {
                 targetFile.delete()
                 return mapOf(
                     "error" to "EMPTY_FILE",
-                    "message" to "The received PDF file is empty (0 bytes).",
+                    "message" to "The received document is empty (0 bytes).",
                     "fileName" to displayName,
                     "sourceUri" to uri.toString(),
                     "eventId" to eventId
                 )
             }
 
-            // Validate actual PDF magic signature (%PDF) rather than trusting MIME/filename alone
-            if (!hasPdfSignature(targetFile)) {
+            if (!validateDocumentSignature(targetFile, resolvedExt)) {
                 targetFile.delete()
+                val errCode = if (resolvedExt == "pdf") "INVALID_PDF" else "INVALID_DOCUMENT"
                 return mapOf(
-                    "error" to "INVALID_PDF",
-                    "message" to "The selected file ($displayName) is not a valid PDF document.",
+                    "error" to errCode,
+                    "message" to "The selected file ($displayName) is corrupted or does not match its format.",
                     "fileName" to displayName,
                     "sourceUri" to uri.toString(),
                     "eventId" to eventId
@@ -337,7 +355,7 @@ class MainActivity : FlutterFragmentActivity() {
             targetFile.delete()
             mapOf(
                 "error" to "PERMISSION_DENIED",
-                "message" to "Permission denied while reading the external PDF document.",
+                "message" to "Permission denied while reading the external document.",
                 "fileName" to displayName,
                 "sourceUri" to uri.toString(),
                 "eventId" to eventId
@@ -346,7 +364,7 @@ class MainActivity : FlutterFragmentActivity() {
             targetFile.delete()
             mapOf(
                 "error" to "READ_FAILED",
-                "message" to (e.message ?: "Failed to read the external PDF document."),
+                "message" to (e.message ?: "Failed to read the external document."),
                 "fileName" to displayName,
                 "sourceUri" to uri.toString(),
                 "eventId" to eventId
@@ -354,16 +372,81 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    private fun hasPdfSignature(file: File): Boolean {
+    private fun resolveSupportedExtension(displayName: String?, mimeType: String?): String? {
+        val fromName = displayName?.substringAfterLast('.', "")?.lowercase()?.trim()
+        val supported = setOf(
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+            "txt", "csv", "jpg", "jpeg", "png", "webp"
+        )
+        if (fromName != null && fromName in supported) {
+            return fromName
+        }
+        return when (mimeType?.lowercase()?.trim()) {
+            "application/pdf" -> "pdf"
+            "application/msword" -> "doc"
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
+            "application/vnd.ms-excel" -> "xls"
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx"
+            "application/vnd.ms-powerpoint" -> "ppt"
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
+            "text/plain" -> "txt"
+            "text/csv" -> "csv"
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> null
+        }
+    }
+
+    private fun mimeTypeForExtension(ext: String): String {
+        return when (ext.lowercase()) {
+            "pdf" -> "application/pdf"
+            "doc" -> "application/msword"
+            "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            "xls" -> "application/vnd.ms-excel"
+            "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            "ppt" -> "application/vnd.ms-powerpoint"
+            "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            "txt" -> "text/plain"
+            "csv" -> "text/csv"
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            else -> "application/octet-stream"
+        }
+    }
+
+    private fun validateDocumentSignature(file: File, ext: String): Boolean {
         return try {
             file.inputStream().use { stream ->
-                val header = ByteArray(4)
+                val header = ByteArray(12)
                 val read = stream.read(header)
-                read == 4 &&
-                    header[0] == 0x25.toByte() && // %
-                    header[1] == 0x50.toByte() && // P
-                    header[2] == 0x44.toByte() && // D
-                    header[3] == 0x46.toByte()    // F
+                if (read <= 0) return false
+                when (ext.lowercase()) {
+                    "pdf" -> read >= 4 &&
+                        header[0] == 0x25.toByte() &&
+                        header[1] == 0x50.toByte() &&
+                        header[2] == 0x44.toByte() &&
+                        header[3] == 0x46.toByte()
+                    "docx", "xlsx", "pptx" -> read >= 4 &&
+                        header[0] == 0x50.toByte() &&
+                        header[1] == 0x4B.toByte()
+                    "png" -> read >= 4 &&
+                        header[0] == 0x89.toByte() &&
+                        header[1] == 0x50.toByte() &&
+                        header[2] == 0x4E.toByte() &&
+                        header[3] == 0x47.toByte()
+                    "jpg", "jpeg" -> read >= 3 &&
+                        header[0] == 0xFF.toByte() &&
+                        header[1] == 0xD8.toByte() &&
+                        header[2] == 0xFF.toByte()
+                    "webp" -> read >= 12 &&
+                        header[0] == 0x52.toByte() &&
+                        header[1] == 0x49.toByte() &&
+                        header[2] == 0x46.toByte() &&
+                        header[3] == 0x46.toByte()
+                    else -> true // doc, xls, ppt, txt, csv validated non-empty
+                }
             }
         } catch (_: Exception) {
             false
@@ -388,13 +471,14 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    private fun sanitizeFileName(rawName: String): String {
+    private fun sanitizeFileName(rawName: String, fallbackExt: String = "pdf"): String {
         val base = rawName
             .replace('\\', '_')
             .replace('/', '_')
             .replace("..", "_")
+            .replace(Regex("[\\x00-\\x1F]"), "")
             .trim()
-        val nonEmpty = if (base.isEmpty()) "Document_${System.currentTimeMillis()}.pdf" else base
-        return if (nonEmpty.lowercase().endsWith(".pdf")) nonEmpty else "$nonEmpty.pdf"
+        val nonEmpty = if (base.isEmpty()) "Document_${System.currentTimeMillis()}.$fallbackExt" else base
+        return if (nonEmpty.contains('.')) nonEmpty else "$nonEmpty.$fallbackExt"
     }
 }

@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 /// Supported vector shape types for Add Shapes PDF tool.
@@ -38,8 +39,8 @@ enum ShapeType {
 /// Fill mode for PDF vector shapes.
 enum ShapeFillMode {
   transparent, // Outline only
-  lightTint,   // 25% opacity color fill with solid outline
-  solid;       // 100% solid color fill
+  lightTint, // 25% opacity color fill with solid outline
+  solid; // 100% solid color fill
 
   String get label {
     switch (this) {

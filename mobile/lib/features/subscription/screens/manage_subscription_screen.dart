@@ -35,8 +35,11 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
-            Icon(Icons.warning_amber_rounded,
-                color: Color(0xFFD97706), size: 24),
+            Icon(
+              Icons.warning_amber_rounded,
+              color: Color(0xFFD97706),
+              size: 24,
+            ),
             SizedBox(width: 8),
             Text('Cancel Auto-Renewal'),
           ],
@@ -66,19 +69,20 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(success
-                        ? 'Auto-renewal cancelled. Cloud access remains active until the end of your billing cycle.'
-                        : (subProvider.errorMessage ??
-                            'Failed to cancel subscription.')),
-                    backgroundColor:
-                        success ? AppColors.success : AppColors.error,
+                    content: Text(
+                      success
+                          ? 'Auto-renewal cancelled. Cloud access remains active until the end of your billing cycle.'
+                          : (subProvider.errorMessage ??
+                                'Failed to cancel subscription.'),
+                    ),
+                    backgroundColor: success
+                        ? AppColors.success
+                        : AppColors.error,
                   ),
                 );
               }
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Cancel Renewal'),
           ),
         ],
@@ -103,24 +107,25 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
     final isCancelled = status.toUpperCase() == 'CANCELLED';
     final isExpired = subInfo?.isExpired ?? false;
 
-    final quotaBytes = subInfo?.storageQuotaBytes ??
+    final quotaBytes =
+        subInfo?.storageQuotaBytes ??
         user?.storageQuotaBytes ??
         docProvider.cloudVaultQuotaBytes;
-    final usedBytes = subInfo?.storageUsedBytes ??
+    final usedBytes =
+        subInfo?.storageUsedBytes ??
         user?.storageUsedBytes ??
         docProvider.cloudVaultUsedBytes;
     final remainingBytes =
         subInfo?.storageRemainingBytes ?? (quotaBytes - usedBytes);
-    final usagePercent = subInfo?.storageUsagePercentage ??
+    final usagePercent =
+        subInfo?.storageUsagePercentage ??
         (quotaBytes > 0 ? (usedBytes / quotaBytes) * 100 : 0.0);
 
     final transactions = subProvider.transactions;
 
     return Scaffold(
       backgroundColor: AppColors.backgroundColor(context),
-      appBar: AppBar(
-        title: const Text('Manage Subscription'),
-      ),
+      appBar: AppBar(title: const Text('Manage Subscription')),
       body: subProvider.isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -139,7 +144,10 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                       gradient: LinearGradient(
                         colors: isFree
                             ? [AppColors.primary, const Color(0xFF1E3A8A)]
-                            : [const Color(0xFF0F172A), const Color(0xFF1E3A8A)],
+                            : [
+                                const Color(0xFF0F172A),
+                                const Color(0xFF1E3A8A),
+                              ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -166,7 +174,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                     color: isFree
                                         ? Colors.white.withValues(alpha: 0.15)
                                         : const Color(0xFFF59E0B)
-                                            .withValues(alpha: 0.2),
+                                              .withValues(alpha: 0.2),
                                     shape: BoxShape.circle,
                                   ),
                                   child: Icon(
@@ -187,8 +195,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                       isFree
                                           ? 'Free Plan'
                                           : (plan == 'PRO_YEARLY'
-                                              ? 'Pro Yearly'
-                                              : 'Pro Monthly'),
+                                                ? 'Pro Yearly'
+                                                : 'Pro Monthly'),
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 16,
@@ -232,8 +240,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                   Text(
                                     subInfo?.subscriptionEndDate != null
                                         ? subInfo!.subscriptionEndDate!
-                                            .split('T')
-                                            .first
+                                              .split('T')
+                                              .first
                                         : 'Active',
                                     style: const TextStyle(
                                       color: Colors.white,
@@ -247,7 +255,9 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                   subInfo!.daysRemaining > 0)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.white.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(12),
@@ -276,8 +286,11 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                 ),
                               );
                             },
-                            icon: const Icon(Icons.bolt_rounded,
-                                color: Color(0xFF08142F), size: 18),
+                            icon: const Icon(
+                              Icons.bolt_rounded,
+                              color: Color(0xFF08142F),
+                              size: 18,
+                            ),
                             label: Text(
                               isExpired ? 'Renew Pro Now' : 'Upgrade to Pro',
                               style: const TextStyle(
@@ -310,7 +323,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: Colors.white,
                                     side: const BorderSide(
-                                        color: Colors.white38),
+                                      color: Colors.white38,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -325,7 +339,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: const Color(0xFFFCA5A5),
                                     side: const BorderSide(
-                                        color: Color(0xFFFCA5A5)),
+                                      color: Color(0xFFFCA5A5),
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -364,7 +379,9 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.borderColor(context)),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -440,8 +457,10 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                     child: Column(
                       children: [
                         ListTile(
-                          leading: const Icon(Icons.compare_arrows_rounded,
-                              color: AppColors.accentViolet),
+                          leading: const Icon(
+                            Icons.compare_arrows_rounded,
+                            color: AppColors.accentViolet,
+                          ),
                           title: Text(
                             'Compare All Plans',
                             style: TextStyle(
@@ -490,7 +509,9 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.surfaceCardColor(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.borderColor(context)),
+                        border: Border.all(
+                          color: AppColors.borderColor(context),
+                        ),
                       ),
                       child: Center(
                         child: Text(
@@ -513,7 +534,9 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.surfaceCardColor(context),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.borderColor(context)),
+                          border: Border.all(
+                            color: AppColors.borderColor(context),
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -553,7 +576,9 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                                     'Order: ${tx.orderId} • $dateStr',
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: AppColors.textSecondaryColor(context),
+                                      color: AppColors.textSecondaryColor(
+                                        context,
+                                      ),
                                     ),
                                   ),
                                 ],

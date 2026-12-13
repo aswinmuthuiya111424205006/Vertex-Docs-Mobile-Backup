@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../models/workflow_model.dart';
 import '../services/workflow_api_service.dart';
@@ -16,7 +17,8 @@ class WorkflowsManagementSheet extends StatefulWidget {
   }
 
   @override
-  State<WorkflowsManagementSheet> createState() => _WorkflowsManagementSheetState();
+  State<WorkflowsManagementSheet> createState() =>
+      _WorkflowsManagementSheetState();
 }
 
 class _WorkflowsManagementSheetState extends State<WorkflowsManagementSheet> {
@@ -79,7 +81,8 @@ class _WorkflowsManagementSheetState extends State<WorkflowsManagementSheet> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _WorkflowHistorySheet(workflowId: wf.id, workflowName: wf.name),
+      builder: (_) =>
+          _WorkflowHistorySheet(workflowId: wf.id, workflowName: wf.name),
     );
   }
 
@@ -93,7 +96,10 @@ class _WorkflowsManagementSheetState extends State<WorkflowsManagementSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update status: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed to update status: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
@@ -107,7 +113,10 @@ class _WorkflowsManagementSheetState extends State<WorkflowsManagementSheet> {
         title: const Text('Delete Workflow?'),
         content: Text('Delete "${wf.name}" and remove execution tracking?'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
@@ -127,7 +136,10 @@ class _WorkflowsManagementSheetState extends State<WorkflowsManagementSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
@@ -189,7 +201,11 @@ class _WorkflowsManagementSheetState extends State<WorkflowsManagementSheet> {
                       gradient: AppColors.primaryGradient,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.alt_route_rounded, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.alt_route_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   const Expanded(
@@ -207,14 +223,21 @@ class _WorkflowsManagementSheetState extends State<WorkflowsManagementSheet> {
                         SizedBox(height: 2),
                         Text(
                           'Multi-step PDF optimization and publishing pipelines',
-                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
                     tooltip: 'Create Workflow',
-                    icon: const Icon(Icons.add_circle_rounded, color: AppColors.primary, size: 28),
+                    icon: const Icon(
+                      Icons.add_circle_rounded,
+                      color: AppColors.primary,
+                      size: 28,
+                    ),
                     onPressed: _showCreateWorkflowDialog,
                   ),
                 ],
@@ -223,187 +246,264 @@ class _WorkflowsManagementSheetState extends State<WorkflowsManagementSheet> {
             const Divider(height: 1),
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    )
                   : _errorMessage != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Text(
-                              _errorMessage!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: AppColors.error),
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.error),
+                        ),
+                      ),
+                    )
+                  : _workflows.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.alt_route_rounded,
+                              size: 48,
+                              color: AppColors.textMuted,
                             ),
-                          ),
-                        )
-                      : _workflows.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(32),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.alt_route_rounded, size: 48, color: AppColors.textMuted),
-                                    const SizedBox(height: 12),
-                                    const Text(
-                                      'No Workflows Configured',
-                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.text),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    const Text(
-                                      'Chain document actions together: auto-compress, watermark, and publish in one tap.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                                    ),
-                                    const SizedBox(height: 20),
-                                    ElevatedButton.icon(
-                                      onPressed: _showCreateWorkflowDialog,
-                                      icon: const Icon(Icons.add, size: 18),
-                                      label: const Text('Create Workflow'),
-                                    ),
-                                  ],
-                                ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'No Workflows Configured',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.text,
                               ),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                              itemCount: _workflows.length,
-                              itemBuilder: (ctx, index) {
-                                final wf = _workflows[index];
-                                final isPaused = wf.status == 'PAUSED';
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Chain document actions together: auto-compress, watermark, and publish in one tap.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            ElevatedButton.icon(
+                              onPressed: _showCreateWorkflowDialog,
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('Create Workflow'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 16,
+                      ),
+                      itemCount: _workflows.length,
+                      itemBuilder: (ctx, index) {
+                        final wf = _workflows[index];
+                        final isPaused = wf.status == 'PAUSED';
 
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 14),
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color: isPaused ? AppColors.border : AppColors.primary.withValues(alpha: 0.3),
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: isPaused
+                                  ? AppColors.border
+                                  : AppColors.primary.withValues(alpha: 0.3),
+                            ),
+                            boxShadow: AppColors.subtleShadow,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      wf.name,
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        color: isPaused
+                                            ? AppColors.textSecondary
+                                            : AppColors.text,
+                                      ),
                                     ),
-                                    boxShadow: AppColors.subtleShadow,
                                   ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              wf.name,
-                                              style: TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w800,
-                                                color: isPaused ? AppColors.textSecondary : AppColors.text,
-                                              ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isPaused
+                                          ? AppColors.borderSubtle
+                                          : AppColors.success.withValues(
+                                              alpha: 0.12,
                                             ),
-                                          ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: isPaused
-                                                  ? AppColors.borderSubtle
-                                                  : AppColors.success.withValues(alpha: 0.12),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              wf.status,
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w800,
-                                                color: isPaused ? AppColors.textSecondary : AppColors.success,
-                                              ),
-                                            ),
-                                          ),
-                                          PopupMenuButton<String>(
-                                            onSelected: (action) {
-                                              if (action == 'toggle') _toggleStatus(wf);
-                                              if (action == 'history') _showExecutionHistory(wf);
-                                              if (action == 'delete') _deleteWorkflow(wf);
-                                            },
-                                            itemBuilder: (_) => [
-                                              PopupMenuItem(
-                                                value: 'toggle',
-                                                child: Text(isPaused ? 'Activate Workflow' : 'Pause Workflow'),
-                                              ),
-                                              const PopupMenuItem(
-                                                value: 'history',
-                                                child: Text('Execution History'),
-                                              ),
-                                              const PopupMenuItem(
-                                                value: 'delete',
-                                                child: Text('Delete', style: TextStyle(color: AppColors.error)),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      wf.status,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: isPaused
+                                            ? AppColors.textSecondary
+                                            : AppColors.success,
                                       ),
-                                      if (wf.description != null) ...[
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          wf.description!,
-                                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                    ),
+                                  ),
+                                  PopupMenuButton<String>(
+                                    onSelected: (action) {
+                                      if (action == 'toggle') _toggleStatus(wf);
+                                      if (action == 'history')
+                                        _showExecutionHistory(wf);
+                                      if (action == 'delete')
+                                        _deleteWorkflow(wf);
+                                    },
+                                    itemBuilder: (_) => [
+                                      PopupMenuItem(
+                                        value: 'toggle',
+                                        child: Text(
+                                          isPaused
+                                              ? 'Activate Workflow'
+                                              : 'Pause Workflow',
                                         ),
-                                      ],
-                                      const SizedBox(height: 12),
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 6,
-                                        children: wf.steps.map((step) {
-                                          return Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.background,
-                                              borderRadius: BorderRadius.circular(8),
-                                              border: Border.all(color: AppColors.border),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(_getStepIcon(step.type), size: 14, color: AppColors.primary),
-                                                const SizedBox(width: 5),
-                                                Text(
-                                                  step.name,
-                                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        }).toList(),
                                       ),
-                                      const SizedBox(height: 14),
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            '${wf.executionCount} total ${wf.executionCount == 1 ? "run" : "runs"}',
-                                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                      const PopupMenuItem(
+                                        value: 'history',
+                                        child: Text('Execution History'),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text(
+                                          'Delete',
+                                          style: TextStyle(
+                                            color: AppColors.error,
                                           ),
-                                          Row(
-                                            children: [
-                                              TextButton.icon(
-                                                onPressed: () => _showExecutionHistory(wf),
-                                                icon: const Icon(Icons.history_rounded, size: 16),
-                                                label: const Text('Logs', style: TextStyle(fontSize: 12)),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              ElevatedButton.icon(
-                                                onPressed: isPaused ? null : () => _executeWorkflow(wf),
-                                                icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                                                label: const Text('Run', style: TextStyle(fontSize: 12)),
-                                                style: ElevatedButton.styleFrom(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                                  minimumSize: Size.zero,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                     ],
                                   ),
-                                );
-                              },
-                            ),
+                                ],
+                              ),
+                              if (wf.description != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  wf.description!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: wf.steps.map((step) {
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.background,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: AppColors.border,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          _getStepIcon(step.type),
+                                          size: 14,
+                                          color: AppColors.primary,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          step.name,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                              const SizedBox(height: 14),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '${wf.executionCount} total ${wf.executionCount == 1 ? "run" : "runs"}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  Row(
+                                    children: [
+                                      TextButton.icon(
+                                        onPressed: () =>
+                                            _showExecutionHistory(wf),
+                                        icon: const Icon(
+                                          Icons.history_rounded,
+                                          size: 16,
+                                        ),
+                                        label: const Text(
+                                          'Logs',
+                                          style: TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      ElevatedButton.icon(
+                                        onPressed: isPaused
+                                            ? null
+                                            : () => _executeWorkflow(wf),
+                                        icon: const Icon(
+                                          Icons.play_arrow_rounded,
+                                          size: 16,
+                                        ),
+                                        label: const Text(
+                                          'Run',
+                                          style: TextStyle(fontSize: 12),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 6,
+                                          ),
+                                          minimumSize: Size.zero,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -423,10 +523,22 @@ class _CreateWorkflowSheet extends StatefulWidget {
 
 class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
   final _nameController = TextEditingController(text: 'Fast Optimize & Stamp');
-  final _descController = TextEditingController(text: 'Automatic compression and confidentiality watermark');
+  final _descController = TextEditingController(
+    text: 'Automatic compression and confidentiality watermark',
+  );
   final List<WorkflowStepModel> _steps = [
-    WorkflowStepModel(id: '1', name: 'Compress Stream', type: 'COMPRESS_PDF', order: 0),
-    WorkflowStepModel(id: '2', name: 'Stamp Watermark', type: 'ADD_WATERMARK', order: 1),
+    WorkflowStepModel(
+      id: '1',
+      name: 'Compress Stream',
+      type: 'COMPRESS_PDF',
+      order: 0,
+    ),
+    WorkflowStepModel(
+      id: '2',
+      name: 'Stamp Watermark',
+      type: 'ADD_WATERMARK',
+      order: 1,
+    ),
   ];
   bool _isSaving = false;
 
@@ -442,7 +554,9 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
 
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.all(20),
@@ -450,7 +564,10 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
           return ListTile(
             title: Text(act['name']!),
             subtitle: Text('Action: ${act['type']}'),
-            trailing: const Icon(Icons.add_circle_outline_rounded, color: AppColors.primary),
+            trailing: const Icon(
+              Icons.add_circle_outline_rounded,
+              color: AppColors.primary,
+            ),
             onTap: () {
               setState(() {
                 _steps.add(
@@ -476,7 +593,9 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
 
     if (_steps.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Workflow must contain at least 1 action step')),
+        const SnackBar(
+          content: Text('Workflow must contain at least 1 action step'),
+        ),
       );
       return;
     }
@@ -486,7 +605,9 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
     try {
       await WorkflowApiService.createWorkflow(
         name: name,
-        description: _descController.text.trim().isNotEmpty ? _descController.text.trim() : null,
+        description: _descController.text.trim().isNotEmpty
+            ? _descController.text.trim()
+            : null,
         steps: _steps,
         status: 'ACTIVE',
       );
@@ -498,7 +619,10 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Failed: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -511,7 +635,9 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -524,7 +650,11 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
           children: [
             const Text(
               'Create Automated Workflow',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.text),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.text,
+              ),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -534,13 +664,18 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
             const SizedBox(height: 12),
             TextField(
               controller: _descController,
-              decoration: const InputDecoration(labelText: 'Description (Optional)'),
+              decoration: const InputDecoration(
+                labelText: 'Description (Optional)',
+              ),
             ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('PIPELINE STEPS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                const Text(
+                  'PIPELINE STEPS',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
                 TextButton.icon(
                   onPressed: _addStep,
                   icon: const Icon(Icons.add, size: 16),
@@ -553,7 +688,10 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
               final step = entry.value;
               return Container(
                 margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(10),
@@ -564,12 +702,27 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
                     CircleAvatar(
                       radius: 12,
                       backgroundColor: AppColors.primary,
-                      child: Text('${idx + 1}', style: const TextStyle(fontSize: 11, color: Colors.white)),
+                      child: Text(
+                        '${idx + 1}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(step.name, style: const TextStyle(fontWeight: FontWeight.w600))),
+                    Expanded(
+                      child: Text(
+                        step.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                     IconButton(
-                      icon: const Icon(Icons.remove_circle_outline, color: AppColors.error, size: 18),
+                      icon: const Icon(
+                        Icons.remove_circle_outline,
+                        color: AppColors.error,
+                        size: 18,
+                      ),
                       onPressed: () => setState(() => _steps.removeAt(idx)),
                     ),
                   ],
@@ -580,7 +733,14 @@ class _CreateWorkflowSheetState extends State<_CreateWorkflowSheet> {
             ElevatedButton(
               onPressed: _isSaving ? null : _submitWorkflow,
               child: _isSaving
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
                   : const Text('Save & Activate Workflow'),
             ),
           ],
@@ -600,10 +760,12 @@ class _WorkflowExecutionProgressDialog extends StatefulWidget {
   });
 
   @override
-  State<_WorkflowExecutionProgressDialog> createState() => _WorkflowExecutionProgressDialogState();
+  State<_WorkflowExecutionProgressDialog> createState() =>
+      _WorkflowExecutionProgressDialogState();
 }
 
-class _WorkflowExecutionProgressDialogState extends State<_WorkflowExecutionProgressDialog> {
+class _WorkflowExecutionProgressDialogState
+    extends State<_WorkflowExecutionProgressDialog> {
   bool _isRunning = true;
   String _statusMessage = 'Initializing pipeline...';
   List<dynamic> _logs = [];
@@ -616,7 +778,9 @@ class _WorkflowExecutionProgressDialogState extends State<_WorkflowExecutionProg
 
   Future<void> _triggerRun() async {
     try {
-      final execution = await WorkflowApiService.executeWorkflow(widget.workflow.id);
+      final execution = await WorkflowApiService.executeWorkflow(
+        widget.workflow.id,
+      );
       if (mounted) {
         setState(() {
           _isRunning = false;
@@ -646,11 +810,24 @@ class _WorkflowExecutionProgressDialogState extends State<_WorkflowExecutionProg
           if (_isRunning) ...[
             const CircularProgressIndicator(color: AppColors.primary),
             const SizedBox(height: 16),
-            Text(_statusMessage, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+            Text(
+              _statusMessage,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ] else ...[
-            const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 40),
+            const Icon(
+              Icons.check_circle_rounded,
+              color: AppColors.success,
+              size: 40,
+            ),
             const SizedBox(height: 10),
-            Text(_statusMessage, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            Text(
+              _statusMessage,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
             const SizedBox(height: 12),
             Container(
               constraints: const BoxConstraints(maxHeight: 150),
@@ -667,7 +844,10 @@ class _WorkflowExecutionProgressDialogState extends State<_WorkflowExecutionProg
                     padding: const EdgeInsets.symmetric(vertical: 2.0),
                     child: Text(
                       '• ${log['stepName'] ?? "Step"}: ${log['status'] ?? "OK"}',
-                      style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                      ),
                     ),
                   );
                 }).toList(),
@@ -712,7 +892,9 @@ class _WorkflowHistorySheetState extends State<_WorkflowHistorySheet> {
 
   Future<void> _loadHistory() async {
     try {
-      final list = await WorkflowApiService.getWorkflowExecutions(widget.workflowId);
+      final list = await WorkflowApiService.getWorkflowExecutions(
+        widget.workflowId,
+      );
       if (mounted) {
         setState(() {
           _executions = list;
@@ -727,7 +909,9 @@ class _WorkflowHistorySheetState extends State<_WorkflowHistorySheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.75,
+      ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -741,69 +925,99 @@ class _WorkflowHistorySheetState extends State<_WorkflowHistorySheet> {
                 margin: const EdgeInsets.only(top: 12, bottom: 8),
                 width: 44,
                 height: 4.5,
-                decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(3)),
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
             ),
             Padding(
               padding: const EdgeInsets.all(20),
-              child: Text('Execution History for "${widget.workflowName}"', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              child: Text(
+                'Execution History for "${widget.workflowName}"',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             const Divider(height: 1),
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    )
                   : _executions.isEmpty
-                      ? const Center(child: Text('No runs recorded yet.', style: TextStyle(color: AppColors.textSecondary)))
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(20),
-                          itemCount: _executions.length,
-                          itemBuilder: (ctx, idx) {
-                            final exec = _executions[idx];
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: AppColors.background,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                  ? const Center(
+                      child: Text(
+                        'No runs recorded yet.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(20),
+                      itemCount: _executions.length,
+                      itemBuilder: (ctx, idx) {
+                        final exec = _executions[idx];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'Run #${_executions.length - idx}',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                      ),
-                                      Text(
-                                        exec.status,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 11,
-                                          color: exec.status == 'COMPLETED' ? AppColors.success : AppColors.error,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
                                   Text(
-                                    'Started: ${exec.startedAt.toLocal().toString().substring(0, 19)}',
-                                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                                  ),
-                                  if (exec.logs.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      '${exec.logs.length} pipeline steps executed successfully',
-                                      style: const TextStyle(fontSize: 11, color: AppColors.primary),
+                                    'Run #${_executions.length - idx}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
                                     ),
-                                  ],
+                                  ),
+                                  Text(
+                                    exec.status,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      color: exec.status == 'COMPLETED'
+                                          ? AppColors.success
+                                          : AppColors.error,
+                                    ),
+                                  ),
                                 ],
                               ),
-                            );
-                          },
-                        ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Started: ${exec.startedAt.toLocal().toString().substring(0, 19)}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              if (exec.logs.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${exec.logs.length} pipeline steps executed successfully',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),

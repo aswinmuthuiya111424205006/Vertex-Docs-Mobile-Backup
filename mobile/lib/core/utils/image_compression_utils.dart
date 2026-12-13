@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
@@ -37,7 +38,8 @@ class ImageCompressionUtils {
         final compressedFile = File(result.path);
         if (kDebugMode) {
           final newSize = await compressedFile.length();
-          final savedPct = ((originalSize - newSize) / originalSize * 100).toStringAsFixed(1);
+          final savedPct = ((originalSize - newSize) / originalSize * 100)
+              .toStringAsFixed(1);
           debugPrint(
             '[ImageCompressionUtils] Compressed ${originalSize ~/ 1024}KB -> ${newSize ~/ 1024}KB ($savedPct% saved)',
           );

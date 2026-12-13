@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import '../services/local_pdf_service.dart';
 
 /// Compression preset levels
@@ -39,10 +40,22 @@ enum TargetSizeUnit {
 
 /// Content profile detected from document analysis
 enum DocumentContentType {
-  textOnly('Text-Only Document', 'Fast lossless compression and syntax stream optimization.'),
-  scanned('Scanned Document', 'Optimizes scanned page images while preserving searchable OCR text.'),
-  photoHeavy('Photo-Heavy Document', 'Adaptive image downsampling and multi-stream JPEG re-encoding.'),
-  mixed('Mixed Document', 'Balanced optimization of vector text and embedded visual resources.');
+  textOnly(
+    'Text-Only Document',
+    'Fast lossless compression and syntax stream optimization.',
+  ),
+  scanned(
+    'Scanned Document',
+    'Optimizes scanned page images while preserving searchable OCR text.',
+  ),
+  photoHeavy(
+    'Photo-Heavy Document',
+    'Adaptive image downsampling and multi-stream JPEG re-encoding.',
+  ),
+  mixed(
+    'Mixed Document',
+    'Balanced optimization of vector text and embedded visual resources.',
+  );
 
   final String displayName;
   final String description;
@@ -150,17 +163,20 @@ class AdvancedCompressionSettings {
       targetDpi: targetDpi ?? this.targetDpi,
       jpegQuality: jpegQuality ?? this.jpegQuality,
       optimizeImages: optimizeImages ?? this.optimizeImages,
-      removeUnusedResources: removeUnusedResources ?? this.removeUnusedResources,
+      removeUnusedResources:
+          removeUnusedResources ?? this.removeUnusedResources,
       removeMetadata: removeMetadata ?? this.removeMetadata,
       convertToGrayscale: convertToGrayscale ?? this.convertToGrayscale,
       losslessOptimization: losslessOptimization ?? this.losslessOptimization,
-      preserveDocumentQuality: preserveDocumentQuality ?? this.preserveDocumentQuality,
+      preserveDocumentQuality:
+          preserveDocumentQuality ?? this.preserveDocumentQuality,
       preserveText: preserveText ?? this.preserveText,
       preserveLinks: preserveLinks ?? this.preserveLinks,
       preserveBookmarks: preserveBookmarks ?? this.preserveBookmarks,
       preserveAnnotations: preserveAnnotations ?? this.preserveAnnotations,
       preserveForms: preserveForms ?? this.preserveForms,
-      preservePageDimensions: preservePageDimensions ?? this.preservePageDimensions,
+      preservePageDimensions:
+          preservePageDimensions ?? this.preservePageDimensions,
     );
   }
 }

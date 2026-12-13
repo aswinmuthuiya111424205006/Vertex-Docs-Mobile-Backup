@@ -52,9 +52,9 @@ class ServerHealthResult {
     this.mode,
     DateTime? checkedAt,
     this.service,
-  })  : backendRunning = backendRunning ?? isHealthy,
-        databaseConnected = databaseConnected ?? (databaseStatus == 'connected'),
-        checkedAt = checkedAt ?? DateTime.now();
+  }) : backendRunning = backendRunning ?? isHealthy,
+       databaseConnected = databaseConnected ?? (databaseStatus == 'connected'),
+       checkedAt = checkedAt ?? DateTime.now();
 }
 
 class AuthApiService {
@@ -121,10 +121,7 @@ class AuthApiService {
     final response = await ApiClient.post(
       ApiEndpoints.googleAuth,
       requiresAuth: false,
-      body: {
-        'idToken': idToken.trim(),
-        'deviceInfo': ?deviceInfo,
-      },
+      body: {'idToken': idToken.trim(), 'deviceInfo': ?deviceInfo},
     );
 
     final data = response as Map<String, dynamic>;
@@ -167,10 +164,7 @@ class AuthApiService {
     final response = await ApiClient.post(
       ApiEndpoints.verifyResetOtp,
       requiresAuth: false,
-      body: {
-        'email': email.trim().toLowerCase(),
-        'otp': otp.trim(),
-      },
+      body: {'email': email.trim().toLowerCase(), 'otp': otp.trim()},
     );
     return response as Map<String, dynamic>;
   }
@@ -182,10 +176,7 @@ class AuthApiService {
     final response = await ApiClient.post(
       ApiEndpoints.resetPassword,
       requiresAuth: false,
-      body: {
-        'resetToken': resetToken.trim(),
-        'newPassword': newPassword,
-      },
+      body: {'resetToken': resetToken.trim(), 'newPassword': newPassword},
     );
     return response as Map<String, dynamic>;
   }
@@ -250,7 +241,8 @@ class AuthApiService {
           isHealthy: true,
           backendRunning: true,
           databaseConnected: db == 'connected',
-          message: 'Connected (HTTP 200) • Database: $db • Latency: ${latency}ms',
+          message:
+              'Connected (HTTP 200) • Database: $db • Latency: ${latency}ms',
           failureReason: ConnectionFailureReason.none,
           responseTimeMs: latency,
           databaseStatus: db,
@@ -271,7 +263,9 @@ class AuthApiService {
         backendRunning: true,
         databaseConnected: !isDbDown,
         message: 'Endpoint reachable but unhealthy: $errorMsg',
-        failureTitle: isDbDown ? 'Database Unavailable' : 'Server Returned HTTP ${response.statusCode}',
+        failureTitle: isDbDown
+            ? 'Database Unavailable'
+            : 'Server Returned HTTP ${response.statusCode}',
         troubleshootingTip: isDbDown
             ? 'Backend Express server is running, but PostgreSQL is disconnected. Check DATABASE_URL in .env and run "npm run verify-db".'
             : 'Check backend console logs for route errors or missing environment variables.',
@@ -289,8 +283,8 @@ class AuthApiService {
       final tip = mode == ConnectionMode.usb
           ? 'The phone timed out reaching 127.0.0.1:5000.\n\nRequired steps:\n1. Keep USB cable connected.\n2. Run: adb reverse tcp:5000 tcp:5000 on your PC.\n3. Ensure backend is running (npm run dev in vertex-docs-backend).\n4. Tap "Retry Connection".'
           : mode == ConnectionMode.production
-              ? 'The Render cloud service may be spinning up from idle (cold start takes 30-50s). Please wait a few seconds and tap "Retry Connection".'
-              : 'Check if PC and phone are on the same Wi-Fi network and port 5000 is open in firewall.';
+          ? 'The Render cloud service may be spinning up from idle (cold start takes 30-50s). Please wait a few seconds and tap "Retry Connection".'
+          : 'Check if PC and phone are on the same Wi-Fi network and port 5000 is open in firewall.';
       return ServerHealthResult(
         isHealthy: false,
         backendRunning: false,
@@ -310,7 +304,10 @@ class AuthApiService {
     } on SocketException catch (e) {
       sw.stop();
       final msg = e.message.toLowerCase();
-      final isRefused = msg.contains('refused') || e.osError?.errorCode == 111 || e.osError?.errorCode == 61;
+      final isRefused =
+          msg.contains('refused') ||
+          e.osError?.errorCode == 111 ||
+          e.osError?.errorCode == 61;
 
       String tip;
       String failureTitle;
@@ -319,17 +316,21 @@ class AuthApiService {
       if (mode == ConnectionMode.production) {
         failureReason = ConnectionFailureReason.networkUnreachable;
         failureTitle = 'Render Cloud Backend Unreachable';
-        tip = 'Could not reach Render cloud backend ($targetBase). Verify your device has an active Internet connection (Wi-Fi or Mobile Data).';
+        tip =
+            'Could not reach Render cloud backend ($targetBase). Verify your device has an active Internet connection (Wi-Fi or Mobile Data).';
       } else if (mode == ConnectionMode.usb) {
         failureReason = ConnectionFailureReason.adbReverseMissing;
-        failureTitle = 'Connection Refused (ADB Reverse Missing or Server Offline)';
+        failureTitle =
+            'Connection Refused (ADB Reverse Missing or Server Offline)';
         tip = 'The phone cannot reach 127.0.0.1:5000.\n\nRequired steps:\n1. Open a terminal on PC\n2. Run: adb reverse tcp:5000 tcp:5000\n3. Start backend: npm run dev in vertex-docs-backend\n4. Tap "Retry Connection"';
       } else if (mode == ConnectionMode.wifi) {
         failureReason = ConnectionFailureReason.networkUnreachable;
         failureTitle = 'Connection Refused / LAN Unreachable';
         tip = 'Could not reach host PC. Ensure backend binds to 0.0.0.0:5000, phone is on the same Wi-Fi, and PC Firewall allows port 5000.';
       } else if (mode == ConnectionMode.emulator) {
-        failureReason = isRefused ? ConnectionFailureReason.backendStopped : ConnectionFailureReason.networkUnreachable;
+        failureReason = isRefused
+            ? ConnectionFailureReason.backendStopped
+            : ConnectionFailureReason.networkUnreachable;
         failureTitle = 'Backend Server Not Running (10.0.2.2:5000)';
         tip = 'Ensure Node.js backend is running on host PC: npm run dev in vertex-docs-backend.';
       } else {
@@ -386,7 +387,8 @@ class AuthApiService {
         databaseConnected: false,
         message: 'Connection failed: $e',
         failureTitle: 'Connection Error',
-        troubleshootingTip: 'Unexpected error testing server connection. Check server logs.',
+        troubleshootingTip:
+            'Unexpected error testing server connection. Check server logs.',
         failureReason: ConnectionFailureReason.unknown,
         responseTimeMs: sw.elapsedMilliseconds,
         testedUrl: targetBase,

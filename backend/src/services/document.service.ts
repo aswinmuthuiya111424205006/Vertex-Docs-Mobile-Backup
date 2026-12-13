@@ -367,9 +367,24 @@ export class DocumentService {
   /**
    * Lists all cloud documents belonging to a user.
    */
-  public static async getUserDocuments(userId: string): Promise<SerializedDocument[]> {
+  public static async getUserDocuments(
+    userId: string,
+    query?: string
+  ): Promise<SerializedDocument[]> {
+    const cleanQuery = query?.trim();
     const docs = await prisma.document.findMany({
-      where: { userId },
+      where: cleanQuery
+        ? {
+            userId,
+            OR: [
+              { title: { contains: cleanQuery, mode: "insensitive" } },
+              { fileName: { contains: cleanQuery, mode: "insensitive" } },
+              { originalName: { contains: cleanQuery, mode: "insensitive" } },
+              { fileExtension: { contains: cleanQuery, mode: "insensitive" } },
+              { description: { contains: cleanQuery, mode: "insensitive" } },
+            ],
+          }
+        : { userId },
       orderBy: { createdAt: "desc" },
     });
 

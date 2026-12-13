@@ -457,8 +457,6 @@ class _VertexAiDashboardScreenState extends State<VertexAiDashboardScreen> {
     }
   }
 
-
-
   void _navigateToConvertPdf() {
     if (_selectedDocument != null) {
       _navigateToChat('Convert this PDF into Word.');
@@ -501,7 +499,9 @@ class _VertexAiDashboardScreenState extends State<VertexAiDashboardScreen> {
     } else {
       _showDocumentSourceSheet(
         onDocSelected: (_) {
-          _navigateToChat('Extract text and data from this scanned PDF using OCR.');
+          _navigateToChat(
+            'Extract text and data from this scanned PDF using OCR.',
+          );
         },
       );
     }
@@ -532,8 +532,6 @@ class _VertexAiDashboardScreenState extends State<VertexAiDashboardScreen> {
       ),
     );
   }
-
-
 
   void _handleChatSubmit(String prompt) {
     final cleanPrompt = prompt.trim();

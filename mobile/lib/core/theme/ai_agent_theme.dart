@@ -70,54 +70,26 @@ class AiAgentTheme {
     end: Alignment.bottomCenter,
   );
 
-  // Dynamic Theme-Aware Helpers
-  static Color background(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? backgroundDark
-      : backgroundLight;
+  // Permanent Light Mode Helpers
+  static Color background(BuildContext context) => backgroundLight;
 
-  static Color cardSurface(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? cardSurfaceDark
-      : cardSurfaceLight;
+  static Color cardSurface(BuildContext context) => cardSurfaceLight;
 
-  static Color border(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? borderDark
-      : borderLight;
+  static Color border(BuildContext context) => borderLight;
 
-  static Color primaryText(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? primaryTextDark
-      : primaryTextLight;
+  static Color primaryText(BuildContext context) => primaryTextLight;
 
-  static Color secondaryTextColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? secondaryTextDark
-      : secondaryTextLight;
+  static Color secondaryTextColor(BuildContext context) => secondaryTextLight;
 
   // For compatibility with previous calls
-  static Color secondaryText(BuildContext context) =>
-      secondaryTextColor(context);
+  static Color secondaryText(BuildContext context) => secondaryTextLight;
 
-  static Color primaryGreenColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? primaryGreenDark
-      : primaryGreenLight;
+  static Color primaryGreenColor(BuildContext context) => primaryGreenLight;
 
-  static Color accentLime(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? accentLimeDark
-      : accentLimeLight;
+  static Color accentLime(BuildContext context) => accentLimeLight;
 
-  static List<BoxShadow> softShadow(BuildContext context) => [
-    BoxShadow(
-      color: Theme.of(context).brightness == Brightness.dark
-          ? Colors.black.withValues(alpha: 0.5)
-          : const Color(0x0C003B20),
-      blurRadius: 16,
-      offset: const Offset(0, 4),
-    ),
+  static List<BoxShadow> softShadow(BuildContext context) => const [
+    BoxShadow(color: Color(0x0C003B20), blurRadius: 16, offset: Offset(0, 4)),
   ];
 
   static List<BoxShadow> heroShadow = [

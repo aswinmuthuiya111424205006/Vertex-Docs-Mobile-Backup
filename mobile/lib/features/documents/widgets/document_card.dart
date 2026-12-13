@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/navigation/universal_document_opener.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../shared/widgets/smart_share_export_sheet.dart';
 import '../models/document_model.dart';
+import '../providers/document_provider.dart';
 import 'document_detail_sheet.dart';
 
 class DocumentCard extends StatelessWidget {
@@ -38,7 +43,9 @@ class DocumentCard extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.bottomSheet)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.bottomSheet),
+        ),
       ),
       builder: (ctx) => DocumentDetailSheet(document: document),
     );
@@ -46,12 +53,40 @@ class DocumentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    bool isFav = false;
+    try {
+      isFav = context.watch<DocumentProvider>().isFavorite(document.id);
+    } catch (_) {}
+
     final isPdf = document.isPdf;
-    final badgeColor = isPdf ? AppColors.pdfRed : AppColors.cloudAccent;
-    final badgeLight = isPdf ? AppColors.pdfRedLight : const Color(0xFFEFF6FF);
-    final iconData = isPdf
-        ? Icons.picture_as_pdf_rounded
-        : Icons.description_rounded;
+    final Color badgeColor;
+    final Color badgeLight;
+    final IconData iconData;
+    if (isPdf) {
+      badgeColor = AppColors.pdfRed;
+      badgeLight = AppColors.pdfRedLight;
+      iconData = Icons.picture_as_pdf_rounded;
+    } else if (document.isExcel) {
+      badgeColor = AppColors.success;
+      badgeLight = const Color(0xFFECFDF5);
+      iconData = Icons.table_chart_rounded;
+    } else if (document.isPowerPoint) {
+      badgeColor = Colors.deepOrange;
+      badgeLight = const Color(0xFFFFF7ED);
+      iconData = Icons.slideshow_rounded;
+    } else if (document.isText) {
+      badgeColor = Colors.blueGrey;
+      badgeLight = const Color(0xFFF1F5F9);
+      iconData = Icons.text_snippet_rounded;
+    } else if (document.isImage) {
+      badgeColor = Colors.teal;
+      badgeLight = const Color(0xFFF0FDFA);
+      iconData = Icons.image_rounded;
+    } else {
+      badgeColor = AppColors.cloudAccent;
+      badgeLight = const Color(0xFFEFF6FF);
+      iconData = Icons.description_rounded;
+    }
 
     if (isGrid) {
       return InkWell(
@@ -113,31 +148,33 @@ class DocumentCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                    if (isSelectionMode)
-                      Checkbox(
-                        value: isSelected,
-                        onChanged: onSelectChanged,
-                        activeColor: AppColors.primary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                      )
-                    else
-                      IconButton(
-                        icon: const Icon(
-                          Icons.more_vert_rounded,
-                          size: 18,
-                          color: AppColors.textMuted,
+                      if (isSelectionMode)
+                        Checkbox(
+                          value: isSelected,
+                          onChanged: onSelectChanged,
+                          activeColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        )
+                      else
+                        IconButton(
+                          icon: const Icon(
+                            Icons.more_vert_rounded,
+                            size: 18,
+                            color: AppColors.textMuted,
+                          ),
+                          onPressed: () => _showOptions(context),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
                         ),
-                        onPressed: () => _showOptions(context),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                      ),
                     ],
                   ),
                 ],
               ),
               const Spacer(),
               Text(
-                document.title,
+                document.title + (isFav ? ' ★' : ''),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -199,7 +236,9 @@ class DocumentCard extends StatelessWidget {
                 value: isSelected,
                 onChanged: onSelectChanged,
                 activeColor: AppColors.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
               const SizedBox(width: 4),
             ],
@@ -216,15 +255,29 @@ class DocumentCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    document.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textColor(context),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          document.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textColor(context),
+                          ),
+                        ),
+                      ),
+                      if (isFav) ...[
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 16,
+                          color: AppColors.warning,
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Wrap(
@@ -313,6 +366,24 @@ class DocumentCard extends StatelessWidget {
                     ],
                   ),
                 ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(
+                Icons.share_outlined,
+                color: AppColors.primary,
+                size: 19,
+              ),
+              tooltip: 'Share & Export',
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              padding: EdgeInsets.zero,
+              onPressed: () => SmartShareExportSheet.show(
+                context,
+                file: document.storagePath != null
+                    ? File(document.storagePath!)
+                    : null,
+                document: document,
+                title: document.title,
               ),
             ),
             IconButton(

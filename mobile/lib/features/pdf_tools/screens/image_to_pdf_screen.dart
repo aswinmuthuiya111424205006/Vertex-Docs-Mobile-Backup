@@ -8,13 +8,15 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../documents/models/document_model.dart';
+import '../../../core/storage/local_storage_service.dart';
 import '../../documents/providers/document_provider.dart';
-import '../services/local_pdf_service.dart';
+import '../services/offline_image_pdf_service.dart';
 import '../widgets/pdf_success_result_sheet.dart';
 
 class ImageToPdfScreen extends StatefulWidget {
-  const ImageToPdfScreen({super.key});
+  final List<File>? initialImages;
+
+  const ImageToPdfScreen({super.key, this.initialImages});
 
   @override
   State<ImageToPdfScreen> createState() => _ImageToPdfScreenState();
@@ -31,6 +33,14 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
   String _orientation = 'portrait';
   bool _isGenerating = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialImages != null && widget.initialImages!.isNotEmpty) {
+      _selectedImages.addAll(widget.initialImages!);
+    }
+  }
 
   @override
   void dispose() {
@@ -76,6 +86,21 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
     });
 
     try {
+      final docProvider = context.read<DocumentProvider>();
+      int totalInputBytes = 0;
+      for (final imgFile in _selectedImages) {
+        if (await imgFile.exists()) {
+          totalInputBytes += await imgFile.length();
+        }
+      }
+      await LocalStorageService.ensureQuotaForOperation(
+        estimatedBytes: (totalInputBytes * 0.5).round().clamp(
+          1024,
+          100 * 1024 * 1024,
+        ),
+        currentUsedBytes: docProvider.actualVaultUsageBytes,
+      );
+
       final pdf = pw.Document();
       final pageFormat = _pageSize == 'letter'
           ? (_orientation == 'landscape'
@@ -87,8 +112,10 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
 
       for (final imgFile in _selectedImages) {
         if (await imgFile.exists()) {
-          final imageBytes = await imgFile.readAsBytes();
-          final image = pw.MemoryImage(imageBytes);
+          final prepared = await OfflineImagePdfService.prepareImageForPdf(
+            imgFile,
+          );
+          final image = pw.MemoryImage(prepared.bytes);
 
           pdf.addPage(
             pw.Page(
@@ -104,32 +131,35 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
         }
       }
 
-      final dir = await LocalPdfService.getLocalVaultDirectory();
       final title = _pdfTitleController.text.trim().isEmpty
           ? 'Image_Document'
           : _pdfTitleController.text.trim();
-      final fileName =
-          '${title.replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final file = File('${dir.path}/$fileName');
-      await file.writeAsBytes(await pdf.save());
+      final baseName = title.replaceAll(
+        RegExp(r'\.pdf$', caseSensitive: false),
+        '',
+      );
+      final pdfBytes = await pdf.save();
 
-      final newDoc = DocumentModel(
+      final writeRes = await LocalStorageService.writeBytesToManagedVault(
+        targetFileName: '$baseName.pdf',
+        bytes: pdfBytes,
+        currentUsedBytes: docProvider.actualVaultUsageBytes,
+        sourceFileToPreserveCheck: _selectedImages.first,
+      );
+
+      final newDoc = writeRes.toDocumentModel(
         id: 'img-pdf-${DateTime.now().millisecondsSinceEpoch}',
-        title: title,
-        fileName: fileName,
+        title: baseName,
         mimeType: 'application/pdf',
-        fileSizeBytes: await file.length(),
-        storagePath: file.path,
+        fileExtension: 'pdf',
+        originalFileName: '$baseName.pdf',
         description: 'Compiled from ${_selectedImages.length} image page(s).',
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-        isLocalDraft: false,
         content:
             'Compiled image PDF document with ${_selectedImages.length} page(s).',
       );
 
       if (mounted) {
-        await context.read<DocumentProvider>().addDocument(newDoc);
+        await docProvider.addDocument(newDoc);
         if (!mounted) return;
         setState(() => _isGenerating = false);
 
@@ -146,7 +176,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
       if (mounted) {
         setState(() {
           _isGenerating = false;
-          _errorMessage = 'Failed to generate PDF: $e';
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
         });
       }
     }

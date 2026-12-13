@@ -19,6 +19,12 @@ class ApiClient {
   static http.Client _client = http.Client();
 
   @visibleForTesting
+  static List<Duration> retryDelays = [
+    const Duration(milliseconds: 400),
+    const Duration(milliseconds: 800),
+  ];
+
+  @visibleForTesting
   static void setHttpClientForTesting(http.Client client) {
     _client = client;
   }
@@ -27,6 +33,10 @@ class ApiClient {
   static void resetHttpClientForTesting() {
     _client = http.Client();
     _refreshFuture = null;
+    retryDelays = [
+      const Duration(milliseconds: 400),
+      const Duration(milliseconds: 800),
+    ];
   }
 
   // Callback to notify app on critical authorization loss (forces re-login)
@@ -105,23 +115,24 @@ class ApiClient {
       debugPrint('[ApiClient] Network error on $url [${e.runtimeType}]: $e');
     }
     if (e is TimeoutException) {
-      if (url.endsWith(ApiEndpoints.login)) {
+      if (url.endsWith(ApiEndpoints.login) ||
+          url.endsWith(ApiEndpoints.googleAuth)) {
         throw NetworkException(
           'Connection timed out while waiting for the backend server to wake up. Please wait a moment and try again.',
         );
       }
       throw NetworkException(
-        'Connection timed out reaching server ($url). Verify server is running and reachable.',
+        'Connection timed out while waiting for the server to respond. Please try again in a moment.',
       );
     }
     if (e is SocketException) {
       throw NetworkException(
-        'Unable to connect to backend server ($url). Check your network, server IP, or USB connection.',
+        'Unable to connect to the server. Please check your internet connection and try again.',
       );
     }
     if (e is http.ClientException) {
       throw NetworkException(
-        'Connection failed reaching $url. Ensure server is running and port 5000 is open.',
+        'Connection failed while contacting the server. Please check your network and try again.',
       );
     }
     if (e is HttpException) {
@@ -135,15 +146,67 @@ class ApiClient {
     if (e is ApiException) {
       throw e;
     }
-    throw NetworkException('Network error connecting to $url: $e');
+    throw NetworkException('Network error connecting to server: $e');
+  }
+
+  static bool _isRetryableStatus(int statusCode) =>
+      statusCode == 502 || statusCode == 503 || statusCode == 504;
+
+  static bool _isTransientException(Object e) =>
+      e is TimeoutException ||
+      e is SocketException ||
+      e is http.ClientException ||
+      e is HttpException;
+
+  static Future<http.Response> _sendIdempotentWithRetry(
+    Future<http.Response> Function() send, {
+    int maxRetries = 1,
+    bool Function()? isCancelled,
+  }) async {
+    var attempt = 0;
+    while (true) {
+      if (isCancelled?.call() == true) {
+        throw NetworkException('Request was cancelled.');
+      }
+      try {
+        final response = await send();
+        if (_isRetryableStatus(response.statusCode) && attempt < maxRetries) {
+          final delay = attempt < retryDelays.length
+              ? retryDelays[attempt]
+              : const Duration(milliseconds: 800);
+          attempt++;
+          if (delay > Duration.zero) {
+            await Future.delayed(delay);
+          }
+          continue;
+        }
+        return response;
+      } catch (e) {
+        if (_isTransientException(e) && attempt < maxRetries) {
+          final delay = attempt < retryDelays.length
+              ? retryDelays[attempt]
+              : const Duration(milliseconds: 800);
+          attempt++;
+          if (delay > Duration.zero) {
+            await Future.delayed(delay);
+          }
+          continue;
+        }
+        rethrow;
+      }
+    }
   }
 
   static dynamic _handleResponse(http.Response response) {
     dynamic body;
-    try {
-      body = jsonDecode(response.body);
-    } catch (_) {
-      body = {'message': response.body};
+    final trimmed = response.body.trim();
+    if (trimmed.isNotEmpty &&
+        (trimmed.startsWith('{') || trimmed.startsWith('['))) {
+      try {
+        body = jsonDecode(response.body);
+      } catch (_) {
+        body = null;
+      }
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -186,6 +249,9 @@ class ApiClient {
           body['message'] != null &&
           body['message'].toString().trim().isNotEmpty) {
         message = body['message'].toString();
+      } else if (_isRetryableStatus(response.statusCode)) {
+        message =
+            'Backend server is waking up or temporarily unavailable (${response.statusCode}). Please try again in a moment.';
       } else {
         message =
             'Internal server error occurred (${response.statusCode}). Please try again later.';
@@ -213,6 +279,8 @@ class ApiClient {
     String path, {
     bool requiresAuth = true,
     Map<String, String>? headers,
+    int maxRetries = 1,
+    bool Function()? isCancelled,
   }) async {
     String? resolvedUrl;
     try {
@@ -224,10 +292,13 @@ class ApiClient {
       final timeoutDuration =
           path.contains('/ollama/') || path.contains('/assistant/')
           ? const Duration(seconds: 45)
-          : const Duration(seconds: 15);
-      final response = await _client
-          .get(Uri.parse(resolvedUrl), headers: finalHeaders)
-          .timeout(timeoutDuration);
+          : defaultTimeout;
+      final uri = Uri.parse(resolvedUrl);
+      final response = await _sendIdempotentWithRetry(
+        () => _client.get(uri, headers: finalHeaders).timeout(timeoutDuration),
+        maxRetries: maxRetries,
+        isCancelled: isCancelled,
+      );
 
       if (response.statusCode == 401 && requiresAuth) {
         final refreshed = await _attemptTokenRefresh();
@@ -237,8 +308,8 @@ class ApiClient {
             extraHeaders: headers,
           );
           final retryResponse = await _client
-              .get(Uri.parse(resolvedUrl), headers: retriedHeaders)
-              .timeout(const Duration(seconds: 15));
+              .get(uri, headers: retriedHeaders)
+              .timeout(timeoutDuration);
           return _handleResponse(retryResponse);
         }
       }
@@ -269,7 +340,7 @@ class ApiClient {
       final timeoutDuration =
           path.contains('/ollama/') || path.contains('/assistant/')
           ? aiTimeout
-          : path == ApiEndpoints.login
+          : (path == ApiEndpoints.login || path == ApiEndpoints.googleAuth)
           ? loginTimeout
           : defaultTimeout;
       final response = await _client
@@ -478,9 +549,9 @@ class ApiClient {
           request.files.add(file);
         }
 
-        final streamed = await request.send().timeout(
-          const Duration(seconds: 45),
-        );
+        final streamed = await _client
+            .send(request)
+            .timeout(const Duration(seconds: 45));
         return await http.Response.fromStream(streamed);
       }
 
@@ -500,24 +571,100 @@ class ApiClient {
     }
   }
 
+  /// Sends an authenticated multipart upload expecting a raw binary response
+  /// (such as a converted PDF byte stream), refreshing expired tokens once.
+  static Future<({Uint8List bytes, Map<String, String> headers})>
+  multipartPostRawBytes(
+    String path, {
+    required Future<List<http.MultipartFile>> Function() filesBuilder,
+    Map<String, String>? fields,
+    Map<String, String>? extraHeaders,
+    bool requiresAuth = true,
+    Duration timeout = const Duration(seconds: 90),
+  }) async {
+    String? resolvedUrl;
+    try {
+      resolvedUrl = await _resolveUrl(path);
+      final uri = Uri.parse(resolvedUrl);
+
+      Future<http.Response> sendRequest() async {
+        final request = http.MultipartRequest('POST', uri);
+        if (requiresAuth) {
+          var token = await TokenStorage.getAccessToken();
+          if (token == null || token.isEmpty) {
+            final refreshed = await _attemptTokenRefresh();
+            if (refreshed) {
+              token = await TokenStorage.getAccessToken();
+            }
+          }
+          if (token == null || token.isEmpty) {
+            await TokenStorage.clearTokens();
+            onAuthenticationLost?.call();
+            throw UnauthorizedException(
+              'Session expired. Please sign in again.',
+            );
+          }
+          request.headers['Authorization'] = 'Bearer $token';
+        }
+        request.headers['Accept'] = 'application/pdf, application/json';
+        if (extraHeaders != null) {
+          request.headers.addAll(extraHeaders);
+        }
+        if (fields != null) {
+          request.fields.addAll(fields);
+        }
+        final files = await filesBuilder();
+        request.files.addAll(files);
+
+        final streamed = await _client.send(request).timeout(timeout);
+        return await http.Response.fromStream(streamed);
+      }
+
+      var response = await sendRequest();
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          response = await sendRequest();
+        }
+      }
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return (bytes: response.bodyBytes, headers: response.headers);
+      }
+
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      _handleNetworkError(e, resolvedUrl ?? path);
+    }
+  }
+
   static Future<Uint8List> downloadBytes(
     String path, {
     bool requiresAuth = true,
+    int maxRetries = 1,
+    bool Function()? isCancelled,
   }) async {
     String? resolvedUrl;
     try {
       resolvedUrl = await _resolveUrl(path);
       final headers = await _getHeaders(requiresAuth: requiresAuth);
-      final response = await _client
-          .get(Uri.parse(resolvedUrl), headers: headers)
-          .timeout(const Duration(seconds: 30));
+      final uri = Uri.parse(resolvedUrl);
+      final response = await _sendIdempotentWithRetry(
+        () => _client
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 30)),
+        maxRetries: maxRetries,
+        isCancelled: isCancelled,
+      );
 
       if (response.statusCode == 401 && requiresAuth) {
         final refreshed = await _attemptTokenRefresh();
         if (refreshed) {
           final retriedHeaders = await _getHeaders(requiresAuth: true);
           final retryResponse = await _client
-              .get(Uri.parse(resolvedUrl), headers: retriedHeaders)
+              .get(uri, headers: retriedHeaders)
               .timeout(const Duration(seconds: 30));
           if (retryResponse.statusCode >= 200 &&
               retryResponse.statusCode < 300) {

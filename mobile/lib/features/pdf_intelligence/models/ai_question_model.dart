@@ -126,7 +126,11 @@ class GeneratedQuestion {
       question: json['question'] as String? ?? '',
       type: QuestionType.fromString(json['type'] as String?),
       difficulty: QuestionDifficulty.fromString(json['difficulty'] as String?),
-      options: (json['options'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
+      options:
+          (json['options'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
       correctAnswer: json['correctAnswer'] as String? ?? '',
       explanation: json['explanation'] as String? ?? '',
       pageReference: (json['pageReference'] as num?)?.toInt() ?? 1,
@@ -137,18 +141,18 @@ class GeneratedQuestion {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'question': question,
-        'type': type.apiValue,
-        'difficulty': difficulty.apiValue,
-        'options': options,
-        'correctAnswer': correctAnswer,
-        'explanation': explanation,
-        'pageReference': pageReference,
-        'groundedSnippet': groundedSnippet,
-        'userAnswer': userAnswer,
-        'isCorrect': isCorrect,
-      };
+    'id': id,
+    'question': question,
+    'type': type.apiValue,
+    'difficulty': difficulty.apiValue,
+    'options': options,
+    'correctAnswer': correctAnswer,
+    'explanation': explanation,
+    'pageReference': pageReference,
+    'groundedSnippet': groundedSnippet,
+    'userAnswer': userAnswer,
+    'isCorrect': isCorrect,
+  };
 
   GeneratedQuestion copyWith({
     String? id,
@@ -200,8 +204,11 @@ class QuestionSetResult {
     return QuestionSetResult(
       documentTitle: json['documentTitle'] as String? ?? 'Generated Questions',
       totalPages: (json['totalPages'] as num?)?.toInt() ?? 1,
-      questions: (json['questions'] as List<dynamic>?)
-              ?.map((q) => GeneratedQuestion.fromJson(q as Map<String, dynamic>))
+      questions:
+          (json['questions'] as List<dynamic>?)
+              ?.map(
+                (q) => GeneratedQuestion.fromJson(q as Map<String, dynamic>),
+              )
               .toList() ??
           [],
       durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,

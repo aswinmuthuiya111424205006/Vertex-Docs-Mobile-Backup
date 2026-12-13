@@ -5,11 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_exceptions.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../documents/providers/document_provider.dart';
 import '../services/pdf_conversion_api_service.dart';
 import '../widgets/document_picker_hero_card.dart';
 import '../widgets/fixed_bottom_action_bar.dart';
+import '../widgets/local_vault_pdf_picker_modal.dart';
+import '../widgets/office_conversion_mode_card.dart';
 import '../widgets/operation_insight_card.dart';
 import '../widgets/pdf_file_picker_header.dart';
 import '../widgets/pdf_success_result_sheet.dart';
@@ -32,6 +35,7 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
   int _fileSize = 0;
   String _orientation = 'landscape';
   bool _fitToPage = true;
+  bool _useServerHighFidelity = true;
   bool _isProcessing = false;
   String _processingStep = 'Parsing spreadsheet workbook...';
   double _processingProgress = 0.0;
@@ -69,13 +73,49 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
     }
   }
 
+  Future<void> _pickFromVault() async {
+    final docs = await LocalVaultPdfPickerModal.show(
+      context,
+      allowedExtensions: const ['xlsx', 'xls'],
+      itemTypeLabel: 'Excel Workbook',
+      allowMultiSelect: false,
+    );
+    if (docs != null && docs.isNotEmpty && docs.first.storagePath != null) {
+      await _loadFile(File(docs.first.storagePath!), docs.first.fileName);
+    }
+  }
+
+  void _chooseDocumentSource() {
+    showOfficeSourcePickerSheet(
+      context,
+      title: 'Select Excel Workbook',
+      onPickFromDevice: _pickSpreadsheet,
+      onPickFromVault: _pickFromVault,
+    );
+  }
+
   Future<void> _executeConversion() async {
     if (_selectedFile == null) return;
 
+    final fileName = _fileName ?? 'Spreadsheet.xlsx';
+    if (_useServerHighFidelity) {
+      final consented = await showOfficeUploadConsentDialog(
+        context,
+        fileName: fileName,
+        fileSizeBytes: _fileSize,
+        formatLabel: 'Excel to PDF',
+      );
+      if (!consented || !mounted) return;
+    }
+
+    final docProvider = context.read<DocumentProvider>();
+
     setState(() {
       _isProcessing = true;
-      _processingStep = 'Extracting sheets, tables, and numeric cells...';
-      _processingProgress = 0.3;
+      _processingStep = _useServerHighFidelity
+          ? 'Uploading workbook with consent...'
+          : 'Extracting Sheet 1 grid on-device...';
+      _processingProgress = 0.2;
       _errorMessage = null;
     });
 
@@ -87,24 +127,28 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
           ) ??
           'Spreadsheet';
 
-      setState(() {
-        _processingStep = 'Formatting spreadsheet rows and columns into PDF...';
-        _processingProgress = 0.7;
-      });
-
       final result = await PdfConversionApiService.convertExcelToPdf(
         file: _selectedFile!,
         orientation: _orientation,
+        fitToPage: _fitToPage,
         outputTitle: title,
+        allowCloudUpload: _useServerHighFidelity,
+        cloudUploadConsent: _useServerHighFidelity,
+        fallbackToLocalOnError: false,
+        currentUsedBytes: docProvider.actualVaultUsageBytes,
+        onProgress: (stage, prog) {
+          if (mounted) {
+            setState(() {
+              _processingStep = stage;
+              _processingProgress = prog;
+            });
+          }
+        },
       );
 
-      setState(() {
-        _processingStep = 'Saving to Local Vault...';
-        _processingProgress = 0.95;
-      });
-
       if (mounted) {
-        context.read<DocumentProvider>().addDocument(result.document);
+        await docProvider.addDocument(result.document);
+        if (!mounted) return;
         setState(() => _isProcessing = false);
 
         PdfSuccessResultSheet.show(
@@ -112,9 +156,17 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
           document: result.document,
           pageCount: result.pageCount,
           toolTitle: 'Excel to PDF Converted',
-          customNote:
-              'Worksheet tables exported to PDF (${_orientation.toUpperCase()})',
+          customNote: _useServerHighFidelity
+              ? 'Rendered by LibreOffice and saved locally to Vault'
+              : 'Offline Sheet 1 table export saved to Local Vault',
         );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.message;
+          _isProcessing = false;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -155,13 +207,14 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                   DocumentPickerHeroCard(
                     icon: Icons.table_chart_rounded,
                     title: 'Excel to PDF Converter',
-                    subtitle: 'Transform Microsoft Excel workbooks (.xlsx, .xls) into professional PDF reports with formatted data tables.',
+                    subtitle: 'Transform Microsoft Excel workbooks (.xlsx, .xls) into clean PDF reports using server LibreOffice Calc or quick offline cell export.',
                     primaryButtonLabel: 'Select Excel Spreadsheet',
                     onSelectPressed: _pickSpreadsheet,
+                    onVaultPressed: _pickFromVault,
                     highlightPills: const [
                       'XLSX & XLS Support',
-                      'Auto-Fit Columns',
-                      'Landscape & Portrait',
+                      'Multi-Sheet & Charts (Server)',
+                      'Server Fidelity or Offline',
                     ],
                   ),
                 if (_selectedFile != null) ...[
@@ -171,16 +224,17 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                     fileSize: _fileSize,
                     pageCount: 1,
                     sourceLabel: 'Excel Spreadsheet',
-                    onChangeFile: _pickSpreadsheet,
+                    onChangeFile: _chooseDocumentSource,
                   ),
                   const SizedBox(height: 16),
                   OperationInsightCard(
                     title: 'Workbook Profile',
                     metrics: [
-                      const InsightMetricItem(
+                      InsightMetricItem(
                         icon: Icons.table_chart_rounded,
                         label: 'Input Format',
-                        value: 'XLSX',
+                        value: (_fileName?.split('.').last ?? 'XLSX')
+                            .toUpperCase(),
                       ),
                       InsightMetricItem(
                         icon: Icons.data_usage_rounded,
@@ -363,28 +417,41 @@ class _ExcelToPdfScreenState extends State<ExcelToPdfScreen> {
                           ],
                         ),
                         const Divider(height: 20),
-                        SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text(
-                            'Fit Table to Page Width',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                        Material(
+                          type: MaterialType.transparency,
+                          child: SwitchListTile.adaptive(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text(
+                              'Fit Table to Page Width',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          subtitle: Text(
-                            'Scales columns to avoid horizontal clipping',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textSecondaryColor(context),
+                            subtitle: Text(
+                              'Scales columns to avoid horizontal clipping',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondaryColor(context),
+                              ),
                             ),
+                            value: _fitToPage,
+                            activeTrackColor: AppColors.primary,
+                            onChanged: (v) => setState(() => _fitToPage = v),
                           ),
-                          value: _fitToPage,
-                          activeTrackColor: AppColors.primary,
-                          onChanged: (v) => setState(() => _fitToPage = v),
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  OfficeConversionModeCard(
+                    useServerHighFidelity: _useServerHighFidelity,
+                    onChanged: (v) => setState(() {
+                      _useServerHighFidelity = v;
+                      _errorMessage = null;
+                    }),
+                    serverDescription: 'Uploads temporarily over HTTPS with your consent to headless LibreOffice Calc. Preserves multiple worksheets, formulas, charts, merged cells & .xls.',
+                    offlineDescription: 'Runs privately on-device with zero upload. Exports raw text values from Sheet 1 of .xlsx only (charts, formulas & .xls require Server mode).',
                   ),
                   const SizedBox(height: 16),
                   if (_errorMessage != null)

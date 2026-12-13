@@ -131,7 +131,8 @@ class PdfAnnotatorEngine {
           item.text ?? 'Highlight',
           pdfColor,
         );
-        markup.textMarkupAnnotationType = sf.PdfTextMarkupAnnotationType.highlight;
+        markup.textMarkupAnnotationType =
+            sf.PdfTextMarkupAnnotationType.highlight;
         if (item.author != null) markup.author = item.author!;
         page.annotations.add(markup);
         break;
@@ -142,7 +143,8 @@ class PdfAnnotatorEngine {
           item.text ?? 'Underline',
           pdfColor,
         );
-        markup.textMarkupAnnotationType = sf.PdfTextMarkupAnnotationType.underline;
+        markup.textMarkupAnnotationType =
+            sf.PdfTextMarkupAnnotationType.underline;
         if (item.author != null) markup.author = item.author!;
         page.annotations.add(markup);
         break;
@@ -153,7 +155,8 @@ class PdfAnnotatorEngine {
           item.text ?? 'Strikeout',
           pdfColor,
         );
-        markup.textMarkupAnnotationType = sf.PdfTextMarkupAnnotationType.strikethrough;
+        markup.textMarkupAnnotationType =
+            sf.PdfTextMarkupAnnotationType.strikethrough;
         if (item.author != null) markup.author = item.author!;
         page.annotations.add(markup);
         break;
@@ -187,7 +190,8 @@ class PdfAnnotatorEngine {
           final p2 = item.points.last;
           final lineAnn = sf.PdfLineAnnotation(
             [p1.dx.toInt(), p1.dy.toInt(), p2.dx.toInt(), p2.dy.toInt()],
-            item.text ?? (item.type == PdfAnnotationType.arrow ? 'Arrow' : 'Line'),
+            item.text ??
+                (item.type == PdfAnnotationType.arrow ? 'Arrow' : 'Line'),
           );
           lineAnn.color = pdfColor;
           lineAnn.border.width = item.strokeWidth.clamp(1.0, 10.0);
@@ -198,15 +202,12 @@ class PdfAnnotatorEngine {
           page.annotations.add(lineAnn);
         } else {
           // Fallback to rect diagonal if points not specified
-          final lineAnn = sf.PdfLineAnnotation(
-            [
-              item.rect.left.toInt(),
-              item.rect.top.toInt(),
-              item.rect.right.toInt(),
-              item.rect.bottom.toInt()
-            ],
-            item.text ?? 'Line',
-          );
+          final lineAnn = sf.PdfLineAnnotation([
+            item.rect.left.toInt(),
+            item.rect.top.toInt(),
+            item.rect.right.toInt(),
+            item.rect.bottom.toInt(),
+          ], item.text ?? 'Line');
           lineAnn.color = pdfColor;
           page.annotations.add(lineAnn);
         }
@@ -224,10 +225,7 @@ class PdfAnnotatorEngine {
       case PdfAnnotationType.pen:
         // Freehand ink drawing directly to page vector graphics for crisp permanent rendering
         if (item.points.length >= 2) {
-          final pen = sf.PdfPen(
-            pdfColor,
-            width: item.strokeWidth,
-          );
+          final pen = sf.PdfPen(pdfColor, width: item.strokeWidth);
           for (var i = 0; i < item.points.length - 1; i++) {
             final pt1 = item.points[i];
             final pt2 = item.points[i + 1];
