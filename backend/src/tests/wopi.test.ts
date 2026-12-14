@@ -175,7 +175,43 @@ async function runTests() {
   assert.equal(fs.existsSync(savedFilePath), false);
   assert.throws(() => WopiService.getOwnedSession(sid, "user-1"), /revoked/);
 
-  console.log("All 10 WOPI Office Editor tests (unit + HTTP) passed!");
+  // 11. Public HTTPS Collabora & WOPI URL resolution + production missing-config guard
+  const origCollabora = process.env.COLLABORA_CODE_URL;
+  const origWopiBackend = process.env.WOPI_BACKEND_URL;
+  const origNodeEnv = env.NODE_ENV;
+  try {
+    process.env.COLLABORA_CODE_URL = "https://collabora.vertexdocs.example/";
+    process.env.WOPI_BACKEND_URL = "https://api.vertexdocs.example/";
+    assert.equal(WopiService.getCollaboraBaseUrl(), "https://collabora.vertexdocs.example");
+    assert.equal(
+      WopiService.getBackendPublicBaseUrl("http://localhost:5000"),
+      "https://api.vertexdocs.example"
+    );
+
+    delete process.env.COLLABORA_CODE_URL;
+    (env as any).COLLABORA_CODE_URL = "";
+    (env as any).NODE_ENV = "production";
+    assert.throws(() => WopiService.getCollaboraBaseUrl(), /COLLABORA_CODE_URL is missing/);
+
+    // Verify COLLABORA_BASE_URL / WOPI_BASE_URL aliases & production localhost rejection
+    process.env.COLLABORA_BASE_URL = "http://127.0.0.1:9980";
+    assert.throws(() => WopiService.getCollaboraBaseUrl(), /cannot point to localhost or 127\.0\.0\.1/);
+    process.env.COLLABORA_BASE_URL = "https://collabora-alias.vertexdocs.example/";
+    assert.equal(WopiService.getCollaboraBaseUrl(), "https://collabora-alias.vertexdocs.example");
+    delete process.env.COLLABORA_BASE_URL;
+    delete process.env.WOPI_BACKEND_URL;
+    process.env.WOPI_BASE_URL = "https://wopi-alias.vertexdocs.example/";
+    assert.equal(WopiService.getBackendPublicBaseUrl(), "https://wopi-alias.vertexdocs.example");
+    delete process.env.WOPI_BASE_URL;
+  } finally {
+    if (origCollabora !== undefined) process.env.COLLABORA_CODE_URL = origCollabora;
+    else delete process.env.COLLABORA_CODE_URL;
+    if (origWopiBackend !== undefined) process.env.WOPI_BACKEND_URL = origWopiBackend;
+    else delete process.env.WOPI_BACKEND_URL;
+    (env as any).NODE_ENV = origNodeEnv;
+  }
+
+  console.log("All 11 WOPI Office Editor tests (unit + HTTP) passed!");
 }
 
 runTests().catch((err) => {

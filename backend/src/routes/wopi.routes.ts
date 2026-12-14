@@ -79,6 +79,9 @@ officeRouter.post(
         );
       }
 
+      // Validate Collabora CODE availability before allocating session disk state
+      WopiService.getCollaboraBaseUrl();
+
       const { session, accessToken, accessTokenTtl } = WopiService.createSession({
         userId: req.user!.id,
         userName: req.user!.email,

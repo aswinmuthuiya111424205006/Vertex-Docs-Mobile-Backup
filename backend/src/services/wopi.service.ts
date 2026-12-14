@@ -119,15 +119,58 @@ export class WopiService {
     return TYPE_BY_EXTENSION[ext.toLowerCase()] || "word";
   }
 
+  private static isLoopbackUrl(rawUrl: string): boolean {
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase();
+      return host === "localhost" || host === "127.0.0.1" || host === "::1";
+    } catch {
+      return false;
+    }
+  }
+
   static getCollaboraBaseUrl(): string {
-    return (
-      process.env.COLLABORA_CODE_URL || "http://127.0.0.1:9980"
-    ).replace(/\/+$/, "");
+    const raw =
+      process.env.COLLABORA_CODE_URL ||
+      process.env.COLLABORA_BASE_URL ||
+      env.COLLABORA_CODE_URL ||
+      "";
+    const trimmed = raw.trim().replace(/\/+$/, "");
+    if (trimmed.length > 0) {
+      if (env.NODE_ENV === "production" && this.isLoopbackUrl(trimmed)) {
+        throw new AppError(
+          503,
+          "ServiceUnavailable",
+          "Collabora CODE production URL cannot point to localhost or 127.0.0.1."
+        );
+      }
+      return trimmed;
+    }
+    if (env.NODE_ENV === "production") {
+      throw new AppError(
+        503,
+        "ServiceUnavailable",
+        "Collabora CODE server is not configured (COLLABORA_CODE_URL is missing)."
+      );
+    }
+    return "http://127.0.0.1:9980";
   }
 
   static getBackendPublicBaseUrl(fallbackHost?: string): string {
-    if (process.env.WOPI_BACKEND_URL) {
-      return process.env.WOPI_BACKEND_URL.replace(/\/+$/, "");
+    const configured =
+      process.env.WOPI_BACKEND_URL ||
+      process.env.WOPI_BASE_URL ||
+      env.WOPI_BACKEND_URL ||
+      "";
+    if (configured.trim().length > 0) {
+      const trimmed = configured.trim().replace(/\/+$/, "");
+      if (env.NODE_ENV === "production" && this.isLoopbackUrl(trimmed)) {
+        throw new AppError(
+          503,
+          "ServiceUnavailable",
+          "WOPI_BACKEND_URL cannot point to localhost or 127.0.0.1 in production."
+        );
+      }
+      return trimmed;
     }
     if (fallbackHost) {
       return fallbackHost.replace(/\/+$/, "");
