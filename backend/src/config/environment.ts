@@ -11,6 +11,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().default(5000),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  DIRECT_URL: z.string().optional().default(""),
   JWT_ACCESS_SECRET: z
     .string()
     .min(32, "JWT_ACCESS_SECRET is required and must be at least 32 characters long"),
@@ -80,12 +81,18 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().optional().default("JM Vertex Docs <onboarding@resend.dev>"),
   OTP_HMAC_SECRET: z.string().optional().default(""),
   API_BASE_URL: z.string().optional().default("https://api.vertexdocs.com"),
-  // Legal Document Safety Gate
+  // Legal Document Safety Gate (Approved v1.0.0 Terms of Service & Privacy Policy)
   LEGAL_DOCUMENTS_APPROVED: z
-    .preprocess((val) => val === "true" || val === true, z.boolean())
-    .default(false),
+    .preprocess(
+      (val) => (val === undefined || val === "" ? undefined : val === "true" || val === true),
+      z.boolean()
+    )
+    .default(true),
   // Google OAuth 2.0 / OpenID Connect
   GOOGLE_WEB_CLIENT_ID: z.string().optional().default(""),
+  // Collabora CODE & WOPI Office Integration
+  COLLABORA_CODE_URL: z.string().optional().default(""),
+  WOPI_BACKEND_URL: z.string().optional().default(""),
   // Isolated Native LibreOffice Conversion Worker (Optional — separate host)
   OFFICE_CONVERTER_URL: z.string().optional().default(""),
   OFFICE_CONVERTER_SECRET: z.string().optional().default(""),

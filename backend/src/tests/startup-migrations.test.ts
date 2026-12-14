@@ -219,6 +219,7 @@ async function runStartupMigrationTests() {
           ...process.env,
           PORT: "59998",
           DATABASE_URL: "postgresql://invalid:invalid@127.0.0.1:59999/vertex_docs_unreachable",
+          DIRECT_URL: "postgresql://invalid:invalid@127.0.0.1:59999/vertex_docs_unreachable",
         },
       });
 

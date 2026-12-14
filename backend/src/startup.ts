@@ -13,6 +13,7 @@ export type ExecMigrationFn = (
     encoding: BufferEncoding;
     stdio: ["pipe", "pipe", "pipe"];
     timeout: number;
+    env?: NodeJS.ProcessEnv;
   }
 ) => string;
 
@@ -66,11 +67,17 @@ export function runDatabaseMigrations(options: RunMigrationsOptions = {}): strin
   logger.info("[Vertex Docs Backend] Running database migrations (prisma migrate deploy)...");
   try {
     const prismaCliPath = resolveCli();
+    const migrationEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      // Ensure Prisma directUrl has a fallback if DIRECT_URL is not separately set.
+      DIRECT_URL: process.env.DIRECT_URL || process.env.DATABASE_URL,
+    };
     const output = execFn(process.execPath, [prismaCliPath, "migrate", "deploy"], {
       cwd,
       encoding: "utf8",
       stdio: ["pipe", "pipe", "pipe"],
       timeout: timeoutMs,
+      env: migrationEnv,
     });
     const trimmed = (output || "").trim();
     if (trimmed) {
