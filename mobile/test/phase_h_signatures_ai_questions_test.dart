@@ -1,7 +1,15 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
+
+import 'package:vertexdoxs/core/constants/app_constants.dart';
+import 'package:vertexdoxs/core/network/api_client.dart';
 
 import 'package:vertexdoxs/features/pdf_tools/models/pdf_tool_registry.dart';
 import 'package:vertexdoxs/features/pdf_tools/models/signature_request_models.dart';
@@ -334,42 +342,128 @@ void main() {
       expect(parsed.groundedSnippet, contains('cryptographically authenticated'));
     });
 
-    test('On-device deterministic question generator parses text and cites page numbers', () async {
-      final pdfBytes = createTestPdfWithContent();
+    test('AiQuestionService.generateQuestions extracts PDF pages and parses grounded questions', () async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({
+        AppConstants.keyAccessToken: 'test-access-token',
+      });
 
-      final result = await AiQuestionService.generateLocalQuestions(
-        fileBytes: pdfBytes,
-        fileName: 'architecture.pdf',
-        questionTypes: [
-          QuestionType.multipleChoice,
-          QuestionType.trueFalse,
-          QuestionType.shortAnswer,
-        ],
-        difficulty: QuestionDifficulty.medium,
-        count: 5,
+      late Map<String, dynamic> capturedBody;
+      ApiClient.setHttpClientForTesting(
+        MockClient((request) async {
+          capturedBody = jsonDecode(request.body) as Map<String, dynamic>;
+          final pages = capturedBody['pages'] as List<dynamic>? ?? [];
+          expect(pages.length, equals(2));
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'documentTitle': 'architecture.pdf',
+                'totalPages': pages.length,
+                'durationMs': 120,
+                'jobId': 'job_test_local',
+                'generatedAt': DateTime.now().toIso8601String(),
+                'questions': [
+                  {
+                    'id': 'q1',
+                    'question': 'What encryption standard does the Vertex Vault Engine enforce?',
+                    'type': 'multiple_choice',
+                    'difficulty': 'medium',
+                    'options': ['AES-256 GCM', 'DES-56', 'RC4', 'ROT13'],
+                    'correctAnswer': 'AES-256 GCM',
+                    'explanation': 'Grounded in page 1.',
+                    'pageReference': 1,
+                    'groundedSnippet': 'It enforces AES-256 GCM encryption on all incoming file payloads.',
+                  },
+                  {
+                    'id': 'q2',
+                    'question': 'True or False: A quorum requires at least 66% of active cluster nodes.',
+                    'type': 'true_false',
+                    'difficulty': 'medium',
+                    'options': ['True', 'False'],
+                    'correctAnswer': 'True',
+                    'explanation': 'Grounded in page 2.',
+                    'pageReference': 2,
+                    'groundedSnippet': 'A quorum requires a minimum threshold of sixty-six percent of active cluster nodes.',
+                  },
+                  {
+                    'id': 'q3',
+                    'question': 'How long do user access tokens remain valid during inactivity?',
+                    'type': 'short_answer',
+                    'difficulty': 'medium',
+                    'options': [],
+                    'correctAnswer': 'Fifteen minutes',
+                    'explanation': 'Grounded in page 1.',
+                    'pageReference': 1,
+                    'groundedSnippet': 'All user access tokens expire strictly after fifteen minutes of total inactivity.',
+                  },
+                  {
+                    'id': 'q4',
+                    'question': 'What is the heartbeat timer interval across all nodes?',
+                    'type': 'short_answer',
+                    'difficulty': 'medium',
+                    'options': [],
+                    'correctAnswer': 'Two hundred milliseconds',
+                    'explanation': 'Grounded in page 2.',
+                    'pageReference': 2,
+                    'groundedSnippet': 'The heartbeat timer interval is calibrated to two hundred milliseconds across all nodes.',
+                  },
+                  {
+                    'id': 'q5',
+                    'question': 'Within how many seconds do network partitions trigger automatic failover?',
+                    'type': 'short_answer',
+                    'difficulty': 'medium',
+                    'options': [],
+                    'correctAnswer': 'Three seconds',
+                    'explanation': 'Grounded in page 2.',
+                    'pageReference': 2,
+                    'groundedSnippet': 'Network partitions trigger automatic failover procedures within three seconds.',
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }),
       );
 
-      expect(result.documentTitle, equals('architecture.pdf'));
-      expect(result.totalPages, equals(2));
-      expect(result.questions.length, equals(5));
+      try {
+        final pdfBytes = createTestPdfWithContent();
 
-      for (final q in result.questions) {
-        expect(q.question, isNotEmpty);
-        expect(q.correctAnswer, isNotEmpty);
-        expect(q.explanation, isNotEmpty);
-        expect(q.groundedSnippet, isNotEmpty);
-        // Valid page reference (either page 1 or page 2)
-        expect(q.pageReference, isIn([1, 2]));
+        final result = await AiQuestionService.generateQuestions(
+          fileBytes: pdfBytes,
+          fileName: 'architecture.pdf',
+          questionTypes: [
+            QuestionType.multipleChoice,
+            QuestionType.trueFalse,
+            QuestionType.shortAnswer,
+          ],
+          difficulty: QuestionDifficulty.medium,
+          count: 5,
+        );
+
+        expect(capturedBody['fileName'], equals('architecture.pdf'));
+        expect(result.documentTitle, equals('architecture.pdf'));
+        expect(result.totalPages, equals(2));
+        expect(result.questions.length, equals(5));
+
+        for (final q in result.questions) {
+          expect(q.question, isNotEmpty);
+          expect(q.correctAnswer, isNotEmpty);
+          expect(q.explanation, isNotEmpty);
+          expect(q.groundedSnippet, isNotEmpty);
+          expect(q.pageReference, isIn([1, 2]));
+        }
+
+        final mcq = result.questions.firstWhere((q) => q.type == QuestionType.multipleChoice);
+        expect(mcq.options.length, greaterThanOrEqualTo(2));
+        expect(mcq.options, contains(mcq.correctAnswer));
+
+        final tf = result.questions.firstWhere((q) => q.type == QuestionType.trueFalse);
+        expect(tf.options, equals(['True', 'False']));
+      } finally {
+        ApiClient.resetHttpClientForTesting();
       }
-
-      // Check MCQ has options and correct answer
-      final mcq = result.questions.firstWhere((q) => q.type == QuestionType.multipleChoice);
-      expect(mcq.options.length, greaterThanOrEqualTo(2));
-      expect(mcq.options, contains(mcq.correctAnswer));
-
-      // Check True/False question
-      final tf = result.questions.firstWhere((q) => q.type == QuestionType.trueFalse);
-      expect(tf.options, equals(['True', 'False']));
     });
 
     test('Export question set to PDF produces valid document bytes', () {

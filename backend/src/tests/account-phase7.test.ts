@@ -51,6 +51,8 @@ async function runTestSuite() {
           email: userEmail,
           password,
           fullName: "Alex Rivera",
+          termsAccepted: true,
+          privacyNoticeAcknowledged: true,
         }),
       });
       assert(regRes.status === 201, `Expected 201, got ${regRes.status}`);
@@ -79,6 +81,8 @@ async function runTestSuite() {
           email: inviteeEmail,
           password,
           fullName: "Jordan Lee",
+          termsAccepted: true,
+          privacyNoticeAcknowledged: true,
         }),
       });
       assert(inviteeReg.status === 201, `Invitee reg failed: ${inviteeReg.status}`);

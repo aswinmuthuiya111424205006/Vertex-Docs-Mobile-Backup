@@ -6,6 +6,7 @@ import { AppError } from "../errors/app-error";
 import { hashPassword, verifyPassword } from "../utils/password";
 import {
   signAccessToken,
+  signMfaChallengeToken,
   generateRefreshTokenString,
   hashToken,
   getRefreshTokenExpiresAt,
@@ -44,6 +45,224 @@ export const AUTHORITATIVE_TERMS_VERSION = "1.0.0";
 export const AUTHORITATIVE_PRIVACY_VERSION = "1.0.0";
 
 export class AuthService {
+  private static readonly REGISTRATION_OTP_PURPOSE = "REGISTRATION";
+  private static readonly REGISTRATION_OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
+  private static readonly REGISTRATION_OTP_COOLDOWN_MS = 60 * 1000; // 60 seconds
+  private static readonly REGISTRATION_OTP_MAX_ATTEMPTS = 5;
+  private static readonly REGISTRATION_TICKET_TTL_MS = 15 * 60 * 1000; // 15 minutes
+
+  /**
+   * Sends a cryptographically secure 6-digit registration OTP to an unverified email.
+   * Never returns the plaintext OTP in the API response.
+   */
+  public static async sendRegistrationEmailOtp(rawEmail: string): Promise<{
+    message: string;
+    email: string;
+    expiresInSeconds: number;
+    cooldownSeconds: number;
+  }> {
+    const isProduction = (env.NODE_ENV || "development").toLowerCase() === "production";
+    const isLegalApproved = Boolean(env.LEGAL_DOCUMENTS_APPROVED);
+
+    if (isProduction && !isLegalApproved) {
+      throw new AppError(
+        503,
+        "ServiceUnavailable",
+        "Public account registration is temporarily paused pending formal legal document publication."
+      );
+    }
+
+    const normalizedEmail = rawEmail.trim().toLowerCase();
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+
+    if (existingUser) {
+      throw new AppError(
+        409,
+        "Conflict",
+        "An account with this email already exists. Please sign in instead."
+      );
+    }
+
+    const now = new Date();
+    const latestActiveOtp = await prisma.emailVerificationOtp.findFirst({
+      where: {
+        normalizedEmail,
+        purpose: this.REGISTRATION_OTP_PURPOSE,
+        consumedAt: null,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (latestActiveOtp && latestActiveOtp.cooldownUntil > now) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((latestActiveOtp.cooldownUntil.getTime() - now.getTime()) / 1000)
+      );
+      throw new AppError(
+        429,
+        "RateLimitExceeded",
+        `Please wait ${retryAfterSeconds} seconds before requesting a new verification code.`
+      );
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const codeHash = hashToken(`reg_otp:${normalizedEmail}:${otp}`);
+    const expiresAt = new Date(now.getTime() + this.REGISTRATION_OTP_TTL_MS);
+    const cooldownUntil = new Date(now.getTime() + this.REGISTRATION_OTP_COOLDOWN_MS);
+
+    await prisma.emailVerificationOtp.updateMany({
+      where: {
+        normalizedEmail,
+        purpose: this.REGISTRATION_OTP_PURPOSE,
+        consumedAt: null,
+      },
+      data: { consumedAt: now },
+    });
+
+    const createdOtp = await prisma.emailVerificationOtp.create({
+      data: {
+        normalizedEmail,
+        purpose: this.REGISTRATION_OTP_PURPOSE,
+        codeHash,
+        attempts: 0,
+        maxAttempts: this.REGISTRATION_OTP_MAX_ATTEMPTS,
+        expiresAt,
+        cooldownUntil,
+      },
+    });
+
+    const sendResult = await EmailService.sendRegistrationOtpEmail(normalizedEmail, otp);
+    if (!sendResult.delivered) {
+      await prisma.emailVerificationOtp.update({
+        where: { id: createdOtp.id },
+        data: { consumedAt: new Date() },
+      });
+      throw new AppError(
+        502,
+        "EmailDeliveryFailed",
+        sendResult.reason || "Failed to deliver verification code. Please try again."
+      );
+    }
+
+    return {
+      message: "Verification code sent to your email.",
+      email: normalizedEmail,
+      expiresInSeconds: 300,
+      cooldownSeconds: 60,
+    };
+  }
+
+  /**
+   * Verifies a 6-digit registration OTP and issues a single-use, email-bound
+   * verification ticket required for POST /api/auth/register.
+   */
+  public static async verifyRegistrationEmailOtp(
+    rawEmail: string,
+    otp: string
+  ): Promise<{
+    message: string;
+    verified: boolean;
+    email: string;
+    verificationTicket: string;
+    expiresInSeconds: number;
+  }> {
+    const normalizedEmail = rawEmail.trim().toLowerCase();
+    const now = new Date();
+
+    const record = await prisma.emailVerificationOtp.findFirst({
+      where: {
+        normalizedEmail,
+        purpose: this.REGISTRATION_OTP_PURPOSE,
+        consumedAt: null,
+        verifiedAt: null,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (!record || record.expiresAt <= now) {
+      throw new AppError(
+        400,
+        "InvalidOrExpiredOtp",
+        "Verification code is invalid or has expired. Please request a new code."
+      );
+    }
+
+    if (record.attempts >= record.maxAttempts) {
+      await prisma.emailVerificationOtp.update({
+        where: { id: record.id },
+        data: { consumedAt: now },
+      });
+      throw new AppError(
+        429,
+        "TooManyAttempts",
+        "Too many failed verification attempts. Please request a new code."
+      );
+    }
+
+    const suppliedHash = hashToken(`reg_otp:${normalizedEmail}:${otp.trim()}`);
+    const expectedBuf = Buffer.from(record.codeHash, "utf8");
+    const suppliedBuf = Buffer.from(suppliedHash, "utf8");
+    const isMatch =
+      expectedBuf.length === suppliedBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, suppliedBuf);
+
+    if (!isMatch) {
+      const nextAttempts = record.attempts + 1;
+      await prisma.emailVerificationOtp.update({
+        where: { id: record.id },
+        data: {
+          attempts: nextAttempts,
+          ...(nextAttempts >= record.maxAttempts ? { consumedAt: now } : {}),
+        },
+      });
+      throw new AppError(400, "InvalidOtp", "Incorrect verification code.");
+    }
+
+    const rawTicket = crypto.randomBytes(32).toString("hex");
+    const ticketHash = hashToken(`reg_ticket:${normalizedEmail}:${rawTicket}`);
+    const ticketExpiresAt = new Date(now.getTime() + this.REGISTRATION_TICKET_TTL_MS);
+
+    await prisma.$transaction([
+      prisma.emailVerificationOtp.update({
+        where: { id: record.id },
+        data: {
+          verifiedAt: now,
+          consumedAt: now,
+        },
+      }),
+      prisma.emailVerificationTicket.updateMany({
+        where: {
+          normalizedEmail,
+          purpose: this.REGISTRATION_OTP_PURPOSE,
+          used: false,
+        },
+        data: {
+          used: true,
+          usedAt: now,
+        },
+      }),
+      prisma.emailVerificationTicket.create({
+        data: {
+          normalizedEmail,
+          purpose: this.REGISTRATION_OTP_PURPOSE,
+          ticketHash,
+          expiresAt: ticketExpiresAt,
+        },
+      }),
+    ]);
+
+    return {
+      message: "Email verified successfully.",
+      verified: true,
+      email: normalizedEmail,
+      verificationTicket: rawTicket,
+      expiresInSeconds: 900,
+    };
+  }
+
   /**
    * Registers a new user with email and hashed password, and establishes initial session tokens.
    */
@@ -60,15 +279,8 @@ export class AuthService {
       );
     }
 
-    const existing = await prisma.user.findUnique({
-      where: { email: input.email },
-      select: { id: true },
-    });
-
-    if (existing) {
-      throw new AppError(409, "Conflict", "A user with this email already exists");
-    }
-
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const ticketHash = hashToken(`reg_ticket:${normalizedEmail}:${input.verificationTicket}`);
     const passwordHash = await hashPassword(input.password);
     const now = new Date();
 
@@ -83,36 +295,86 @@ export class AuthService {
     const cloudAi = Boolean(input.cloudAiConsent);
     const marketing = Boolean(input.marketingOptIn);
 
-    const user = await prisma.user.create({
-      data: {
-        email: input.email,
-        passwordHash,
-        fullName: input.fullName || null,
-        termsAcceptedAt: now,
-        termsVersion: termsVer,
-        privacyNoticeAckAt: now,
-        privacyPolicyVersion: privacyVer,
-        cloudAiConsent: cloudAi,
-        cloudAiConsentAt: cloudAi ? now : null,
-        marketingOptIn: marketing,
-        marketingOptInAt: marketing ? now : null,
-      },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        role: true,
-        storagePlan: true,
-        subscriptionStatus: true,
-        subscriptionExpiresAt: true,
-        termsAcceptedAt: true,
-        termsVersion: true,
-        privacyNoticeAckAt: true,
-        privacyPolicyVersion: true,
-        cloudAiConsent: true,
-        marketingOptIn: true,
-        createdAt: true,
-      },
+    const user = await prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findUnique({
+        where: { email: normalizedEmail },
+        select: { id: true },
+      });
+
+      if (existing) {
+        throw new AppError(409, "Conflict", "A user with this email already exists");
+      }
+
+      const ticket = await tx.emailVerificationTicket.findUnique({
+        where: { ticketHash },
+      });
+
+      if (
+        !ticket ||
+        ticket.normalizedEmail !== normalizedEmail ||
+        ticket.purpose !== this.REGISTRATION_OTP_PURPOSE ||
+        ticket.used ||
+        ticket.expiresAt <= now
+      ) {
+        throw new AppError(
+          400,
+          "InvalidVerificationTicket",
+          "Email verification has expired or is invalid. Please verify your email again."
+        );
+      }
+
+      const consumed = await tx.emailVerificationTicket.updateMany({
+        where: {
+          id: ticket.id,
+          used: false,
+        },
+        data: {
+          used: true,
+          usedAt: now,
+        },
+      });
+
+      if (consumed.count !== 1) {
+        throw new AppError(
+          400,
+          "InvalidVerificationTicket",
+          "Email verification ticket has already been used."
+        );
+      }
+
+      return tx.user.create({
+        data: {
+          email: normalizedEmail,
+          passwordHash,
+          fullName: input.fullName || null,
+          emailVerified: true,
+          emailVerifiedAt: now,
+          termsAcceptedAt: now,
+          termsVersion: termsVer,
+          privacyNoticeAckAt: now,
+          privacyPolicyVersion: privacyVer,
+          cloudAiConsent: cloudAi,
+          cloudAiConsentAt: cloudAi ? now : null,
+          marketingOptIn: marketing,
+          marketingOptInAt: marketing ? now : null,
+        },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          role: true,
+          storagePlan: true,
+          subscriptionStatus: true,
+          subscriptionExpiresAt: true,
+          termsAcceptedAt: true,
+          termsVersion: true,
+          privacyNoticeAckAt: true,
+          privacyPolicyVersion: true,
+          cloudAiConsent: true,
+          marketingOptIn: true,
+          createdAt: true,
+        },
+      });
     });
 
     const termsPurpose = isLegalApproved
@@ -313,6 +575,23 @@ export class AuthService {
         "Forbidden",
         "This account has been deactivated. Please contact support."
       );
+    }
+
+    const verifiedFactorCount = await prisma.totpFactor.count({
+      where: { userId: user.id, status: "VERIFIED" },
+    });
+
+    if (verifiedFactorCount > 0) {
+      const mfaChallengeToken = signMfaChallengeToken({
+        id: user.id,
+        email: user.email,
+      });
+      return {
+        mfaRequired: true,
+        mfaChallengeToken,
+        email: user.email,
+        message: "Two-factor authentication code required.",
+      } as unknown as LoginResponse;
     }
 
     const accessToken = signAccessToken({

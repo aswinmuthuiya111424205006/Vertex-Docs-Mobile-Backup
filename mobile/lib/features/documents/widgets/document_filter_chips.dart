@@ -7,6 +7,7 @@ import '../providers/document_provider.dart';
 class DocumentFilterChips extends StatelessWidget {
   final DocumentFilter activeFilter;
   final int totalCount;
+  final int favoriteCount;
   final int recentlyImportedCount;
   final int pdfCount;
   final int wordCount;
@@ -23,6 +24,7 @@ class DocumentFilterChips extends StatelessWidget {
     super.key,
     required this.activeFilter,
     required this.totalCount,
+    this.favoriteCount = 0,
     this.recentlyImportedCount = 0,
     required this.pdfCount,
     required this.wordCount,
@@ -49,6 +51,16 @@ class DocumentFilterChips extends StatelessWidget {
             count: totalCount,
             isSelected: activeFilter == DocumentFilter.all,
             onTap: () => onFilterChanged(DocumentFilter.all),
+          ),
+          const SizedBox(width: 8),
+          _buildChip(
+            context,
+            label: 'Favorites',
+            count: favoriteCount,
+            isSelected: activeFilter == DocumentFilter.favorites,
+            badgeColor: Colors.amber.shade700,
+            icon: Icons.star_rounded,
+            onTap: () => onFilterChanged(DocumentFilter.favorites),
           ),
           const SizedBox(width: 8),
           _buildChip(

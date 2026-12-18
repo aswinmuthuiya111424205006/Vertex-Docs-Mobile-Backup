@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { DocumentService } from "../services/document.service";
+import { DocumentPermissionService } from "../services/document-permission.service";
 import { S3Service } from "../services/s3.service";
 import { AppError } from "../errors/app-error";
 
@@ -107,7 +108,13 @@ export class DocumentController {
       }
 
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const document = await DocumentService.getDocumentById(id, req.user.id);
+      const shareToken =
+        typeof req.query.shareToken === "string" ? req.query.shareToken : undefined;
+      const document = await DocumentService.getDocumentById(
+        id,
+        req.user.id,
+        shareToken
+      );
 
       res.status(200).json({
         document,
@@ -128,7 +135,13 @@ export class DocumentController {
       }
 
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const result = await DocumentService.getDocumentForDownload(id, req.user.id);
+      const shareToken =
+        typeof req.query.shareToken === "string" ? req.query.shareToken : undefined;
+      const result = await DocumentService.getDocumentForDownload(
+        id,
+        req.user.id,
+        shareToken
+      );
 
       res.setHeader("Content-Type", result.document.mimeType || "application/pdf");
       res.setHeader(
@@ -159,7 +172,13 @@ export class DocumentController {
       }
 
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const result = await DocumentService.generatePresignedDownloadUrl(id, req.user.id);
+      const shareToken =
+        typeof req.query.shareToken === "string" ? req.query.shareToken : undefined;
+      const result = await DocumentService.generatePresignedDownloadUrl(
+        id,
+        req.user.id,
+        shareToken
+      );
 
       res.status(200).json(result);
     } catch (err) {
@@ -183,6 +202,218 @@ export class DocumentController {
       res.status(200).json({
         message: "Document deleted successfully",
       });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * PUT /api/documents/:id/content
+   * Replaces document bytes (requires OWNER or EDITOR permission).
+   */
+  public static async updateContent(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(401, "Unauthorized", "User is not authenticated");
+      }
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const shareToken =
+        typeof req.query.shareToken === "string" ? req.query.shareToken : undefined;
+      if (!req.file) {
+        throw new AppError(400, "BadRequest", "No file uploaded under 'file' key.");
+      }
+
+      const document = await DocumentService.updateDocumentContent(
+        id,
+        req.user.id,
+        req.file,
+        shareToken
+      );
+      res.status(200).json({
+        message: "Document updated successfully",
+        document,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * GET /api/documents/:id/permissions
+   */
+  public static async getPermissions(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(401, "Unauthorized", "User is not authenticated");
+      }
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const shareToken =
+        typeof req.query.shareToken === "string" ? req.query.shareToken : undefined;
+      const summary = await DocumentPermissionService.getPermissionsSummary(
+        id,
+        req.user.id,
+        shareToken
+      );
+      res.status(200).json(summary);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * POST /api/documents/:id/permissions
+   */
+  public static async grantPermission(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(401, "Unauthorized", "User is not authenticated");
+      }
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const email = typeof req.body.email === "string" ? req.body.email : "";
+      const role =
+        typeof req.body.permissionRole === "string"
+          ? req.body.permissionRole
+          : typeof req.body.role === "string"
+          ? req.body.role
+          : "VIEWER";
+      const permission = await DocumentPermissionService.grantAccess(
+        id,
+        req.user.id,
+        email,
+        role
+      );
+      res.status(201).json({ permission });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * PATCH /api/documents/:id/permissions/:permissionId
+   */
+  public static async updatePermission(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(401, "Unauthorized", "User is not authenticated");
+      }
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const permissionId = Array.isArray(req.params.permissionId)
+        ? req.params.permissionId[0]
+        : req.params.permissionId;
+      const role =
+        typeof req.body.permissionRole === "string"
+          ? req.body.permissionRole
+          : typeof req.body.role === "string"
+          ? req.body.role
+          : "VIEWER";
+      const permission = await DocumentPermissionService.updatePermission(
+        id,
+        req.user.id,
+        permissionId,
+        role
+      );
+      res.status(200).json({ permission });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * DELETE /api/documents/:id/permissions/:permissionId
+   */
+  public static async revokePermission(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(401, "Unauthorized", "User is not authenticated");
+      }
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const permissionId = Array.isArray(req.params.permissionId)
+        ? req.params.permissionId[0]
+        : req.params.permissionId;
+      await DocumentPermissionService.revokePermission(
+        id,
+        req.user.id,
+        permissionId
+      );
+      res.status(200).json({ message: "Access revoked" });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * PATCH /api/documents/:id/general-access
+   */
+  public static async updateGeneralAccess(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(401, "Unauthorized", "User is not authenticated");
+      }
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const generalAccess =
+        typeof req.body.generalAccess === "string"
+          ? req.body.generalAccess
+          : "RESTRICTED";
+      const linkPermission =
+        typeof req.body.linkPermission === "string"
+          ? req.body.linkPermission
+          : "VIEWER";
+      const result = await DocumentPermissionService.updateGeneralAccess(
+        id,
+        req.user.id,
+        generalAccess,
+        linkPermission
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * GET /api/documents/shared/:shareToken
+   */
+  public static async resolveShareToken(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(401, "Unauthorized", "User is not authenticated");
+      }
+      const shareToken = Array.isArray(req.params.shareToken)
+        ? req.params.shareToken[0]
+        : req.params.shareToken;
+      const result = await DocumentPermissionService.resolveByShareToken(
+        shareToken,
+        req.user.id
+      );
+      res.status(200).json(result);
     } catch (err) {
       next(err);
     }

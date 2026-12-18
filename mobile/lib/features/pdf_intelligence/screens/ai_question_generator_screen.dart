@@ -1,23 +1,23 @@
 import 'dart:io';
-import 'dart:typed_data';
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/storage/local_storage_service.dart';
 import '../../documents/models/document_model.dart';
 import '../../documents/providers/document_provider.dart';
-import '../../pdf_tools/services/local_pdf_service.dart';
-import '../../pdf_tools/widgets/document_picker_hero_card.dart';
 import '../../pdf_tools/widgets/local_vault_pdf_picker_modal.dart';
 import '../../pdf_tools/widgets/pdf_source_selection_sheet.dart';
 import '../../pdf_tools/widgets/pdf_success_result_sheet.dart';
-import '../../pdf_tools/widgets/tool_app_bar.dart';
 import '../models/ai_question_model.dart';
+import '../models/ai_summary_model.dart';
 import '../services/ai_question_service.dart';
+import '../services/pdf_smart_extraction_service.dart';
 
 class AiQuestionGeneratorScreen extends StatefulWidget {
   final File? initialFile;
@@ -35,31 +35,63 @@ class AiQuestionGeneratorScreen extends StatefulWidget {
 }
 
 class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
-  File? _selectedFile;
   Uint8List? _fileBytes;
   String? _fileName;
-  int _pageCount = 1;
+  int _fileSizeBytes = 0;
+  int _pageCount = 0;
+  String _extractionStatus = 'No document selected';
+  List<ExtractedPdfPage>? _cachedPages;
 
-  // Settings
+  // Generation Settings
   int _questionCount = 5;
   QuestionDifficulty _difficulty = QuestionDifficulty.medium;
+  String _language = 'English';
   final Set<QuestionType> _selectedTypes = {
     QuestionType.multipleChoice,
     QuestionType.trueFalse,
     QuestionType.shortAnswer,
   };
+  final TextEditingController _topicController = TextEditingController();
   final TextEditingController _pageRangeController = TextEditingController();
 
-  // Results
+  static const List<QuestionType> _primaryTypes = [
+    QuestionType.multipleChoice,
+    QuestionType.trueFalse,
+    QuestionType.fillInTheBlanks,
+    QuestionType.shortAnswer,
+    QuestionType.longAnswer,
+    QuestionType.matchTheFollowing,
+    QuestionType.assertionReason,
+    QuestionType.numerical,
+    QuestionType.conceptual,
+  ];
+
+  static const List<String> _languages = [
+    'English',
+    'Tamil',
+    'Hindi',
+    'Telugu',
+    'Malayalam',
+    'Kannada',
+    'Spanish',
+    'French',
+    'German',
+  ];
+
+  // Results & Interaction State
   bool _isGenerating = false;
+  String _statusLabel = '';
   String? _errorMessage;
   QuestionSetResult? _result;
-  final Set<String> _revealedAnswers = {};
+  List<GeneratedQuestion> _questions = [];
+  final Set<String> _revealedIds = {};
 
-  // Quiz Mode State
-  bool _isQuizActive = false;
-  int _quizCurrentIndex = 0;
-  final Map<int, String> _quizUserAnswers = {};
+  // Practice Mode State
+  bool _practiceMode = false;
+  int _practiceIndex = 0;
+  final Map<String, String> _practiceAnswers = {};
+  final Set<String> _practiceSubmitted = {};
+  final TextEditingController _practiceTextController = TextEditingController();
 
   @override
   void initState() {
@@ -71,29 +103,37 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
 
   @override
   void dispose() {
+    _topicController.dispose();
     _pageRangeController.dispose();
+    _practiceTextController.dispose();
     super.dispose();
   }
 
   Future<void> _loadFile(File file, String name) async {
     try {
       final bytes = await file.readAsBytes();
-      final doc = sf.PdfDocument(inputBytes: bytes);
-      final count = doc.pages.count;
-      doc.dispose();
-
+      final count = await PdfSmartExtractionService.inspectPageCount(bytes);
+      if (!mounted) return;
       setState(() {
-        _selectedFile = file;
         _fileBytes = bytes;
         _fileName = name;
-        _pageCount = count;
+        _fileSizeBytes = bytes.length;
+        _pageCount = count ?? 0;
+        _cachedPages = null;
+        _extractionStatus = count != null
+            ? 'Ready for extraction'
+            : 'Inspection required';
         _result = null;
+        _questions = [];
         _errorMessage = null;
+        _practiceMode = false;
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to read PDF: $e')));
+      setState(() {
+        _extractionStatus = 'Failed to read PDF';
+        _errorMessage = 'Failed to read PDF: $e';
+      });
     }
   }
 
@@ -110,196 +150,158 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
         }
       }
     } else if (choice == PdfSourceChoice.deviceStorage) {
-      final pickedFiles = await FilePicker.pickFiles(
+      final picked = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
       );
-      if (pickedFiles.isNotEmpty && pickedFiles.first.path != null) {
-        final file = File(pickedFiles.first.path!);
-        await _loadFile(file, pickedFiles.first.name);
+      if (picked.isNotEmpty && picked.first.path != null) {
+        await _loadFile(File(picked.first.path!), picked.first.name);
       }
     }
   }
 
-  Future<void> _generateQuestions() async {
+  Future<void> _generateAll({bool preserveEdited = false}) async {
     if (_fileBytes == null || _fileName == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a PDF document first.')),
-      );
+      setState(() => _errorMessage = 'Please select a PDF document first.');
+      return;
+    }
+    if (_selectedTypes.isEmpty) {
+      setState(() => _errorMessage = 'Select at least one question type.');
       return;
     }
 
-    if (_selectedTypes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select at least one question type.'),
-        ),
-      );
-      return;
-    }
+    final editedQuestions = preserveEdited
+        ? _questions.where((q) => q.userEdited).toList()
+        : <GeneratedQuestion>[];
 
     setState(() {
       _isGenerating = true;
       _errorMessage = null;
-      _result = null;
-      _revealedAnswers.clear();
-      _isQuizActive = false;
+      _statusLabel = 'Extracting & cleaning PDF content...';
+      _practiceMode = false;
     });
 
     try {
+      if (_cachedPages == null) {
+        final extracted = await PdfSmartExtractionService.extract(
+          pdfBytes: _fileBytes!,
+          fileName: _fileName!,
+        );
+        _cachedPages = extracted.pages;
+        if (mounted) {
+          setState(() {
+            _pageCount = extracted.quality.totalPages;
+            _extractionStatus = extracted.quality.ocrProcessedPages > 0
+                ? 'Extracted (${extracted.quality.ocrProcessedPages} OCR)'
+                : 'Extraction completed';
+          });
+        }
+      }
+
+      final needed = max(1, _questionCount - editedQuestions.length);
       final res = await AiQuestionService.generateQuestions(
-        fileBytes: _fileBytes,
         fileName: _fileName,
+        preExtractedPages: _cachedPages,
         questionTypes: _selectedTypes.toList(),
         difficulty: _difficulty,
-        count: _questionCount,
-        pageRange: _pageRangeController.text.trim().isNotEmpty
-            ? _pageRangeController.text.trim()
-            : null,
+        count: needed,
+        language: _language,
+        topic: _topicController.text.trim(),
+        pageRange: _pageRangeController.text.trim(),
+        onStatus: (s) {
+          if (mounted) setState(() => _statusLabel = s);
+        },
       );
 
+      if (!mounted) return;
       setState(() {
         _result = res;
+        _questions = [...editedQuestions, ...res.questions];
+        _revealedIds.clear();
         _isGenerating = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = e.toString().replaceAll('Exception:', '').trim();
         _isGenerating = false;
+        _extractionStatus = 'Extraction/Generation issue';
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
       });
     }
   }
 
-  void _exportPdf() async {
-    if (_result == null) return;
+  Future<void> _regenerateSingle(int index) async {
+    if (_cachedPages == null || _fileName == null) return;
+    final current = _questions[index];
+    setState(() => _isGenerating = true);
     try {
-      final bytes = AiQuestionService.exportToPdf(_result!);
-      final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-      final safeName =
-          'Questions_${_result!.documentTitle.replaceAll('.pdf', '')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final file = File('${vaultDir.path}/$safeName');
-      await file.writeAsBytes(bytes, flush: true);
-
-      final doc = DocumentModel(
-        id: 'doc_${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Questions - ${_result!.documentTitle}',
-        fileName: safeName,
-        fileExtension: 'pdf',
-        mimeType: 'application/pdf',
-        fileSizeBytes: bytes.length,
-        storagePath: file.path,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
+      final res = await AiQuestionService.generateQuestions(
+        fileName: _fileName,
+        preExtractedPages: _cachedPages,
+        questionTypes: [current.type],
+        difficulty: current.difficulty,
+        count: 1,
+        language: _language,
+        topic: _topicController.text.trim(),
+        pageRange: _pageRangeController.text.trim(),
       );
-
-      if (mounted) {
-        await context.read<DocumentProvider>().addDocument(doc);
-        if (!mounted) return;
-        PdfSuccessResultSheet.show(
-          context,
-          document: doc,
-          pageCount: 1,
-          toolTitle: 'AI Question Generator',
-          originalFileName: _result!.documentTitle,
-        );
+      if (!mounted) return;
+      if (res.questions.isNotEmpty) {
+        setState(() {
+          _questions[index] = res.questions.first;
+        });
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Export failed: $e')));
-    }
-  }
-
-  void _exportTxt() async {
-    if (_result == null) return;
-    try {
-      final txt = AiQuestionService.exportToTxt(_result!);
-      // ignore: deprecated_member_use
-      await Share.share(
-        txt,
-        subject: 'Questions from ${_result!.documentTitle}',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Regenerate failed: $e'),
+          backgroundColor: AppColors.error,
+        ),
       );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
     }
   }
 
-  void _startQuizMode() {
-    if (_result == null || _result!.questions.isEmpty) return;
-    setState(() {
-      _isQuizActive = true;
-      _quizCurrentIndex = 0;
-      _quizUserAnswers.clear();
-    });
-  }
+  Future<void> _editQuestion(int index) async {
+    final q = _questions[index];
+    final qCtrl = TextEditingController(text: q.question);
+    final ansCtrl = TextEditingController(text: q.correctAnswer);
+    final expCtrl = TextEditingController(text: q.explanation);
 
-  void _editQuestion(int index) {
-    if (_result == null) return;
-    final q = _result!.questions[index];
-    final questionCtrl = TextEditingController(text: q.question);
-    final answerCtrl = TextEditingController(text: q.correctAnswer);
-    final explanationCtrl = TextEditingController(text: q.explanation);
-
-    showDialog(
+    final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceCardColor(ctx),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: AppColors.borderColor(ctx)),
-        ),
-        title: Text(
-          'Edit Question ${index + 1}',
-          style: TextStyle(
-            color: AppColors.textColor(ctx),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        title: Text('Edit Question ${index + 1}'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                controller: questionCtrl,
+                controller: qCtrl,
                 maxLines: 3,
-                style: TextStyle(color: AppColors.textColor(ctx)),
-                decoration: InputDecoration(
-                  labelText: 'Question Text',
-                  filled: true,
-                  fillColor: AppColors.inputFillColor(ctx),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                decoration: const InputDecoration(
+                  labelText: 'Question',
+                  border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               TextField(
-                controller: answerCtrl,
+                controller: ansCtrl,
                 maxLines: 2,
-                style: TextStyle(color: AppColors.textColor(ctx)),
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Correct Answer',
-                  filled: true,
-                  fillColor: AppColors.inputFillColor(ctx),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               TextField(
-                controller: explanationCtrl,
-                maxLines: 2,
-                style: TextStyle(color: AppColors.textColor(ctx)),
-                decoration: InputDecoration(
+                controller: expCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
                   labelText: 'Explanation',
-                  filled: true,
-                  fillColor: AppColors.inputFillColor(ctx),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  border: OutlineInputBorder(),
                 ),
               ),
             ],
@@ -307,927 +309,996 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
+            onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
-              setState(() {
-                q.question = questionCtrl.text.trim();
-                q.correctAnswer = answerCtrl.text.trim();
-                q.explanation = explanationCtrl.text.trim();
-              });
-              Navigator.of(ctx).pop();
-            },
+            onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryColor(ctx),
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
             ),
-            child: const Text('Save', style: TextStyle(color: Colors.white)),
+            child: const Text('Save'),
           ),
         ],
       ),
     );
+
+    if (saved == true && mounted) {
+      setState(() {
+        _questions[index] = q.copyWith(
+          question: qCtrl.text.trim(),
+          correctAnswer: ansCtrl.text.trim(),
+          explanation: expCtrl.text.trim(),
+          userEdited: true,
+        );
+      });
+    }
+    qCtrl.dispose();
+    ansCtrl.dispose();
+    expCtrl.dispose();
   }
 
-  void _deleteQuestion(int index) {
-    if (_result == null) return;
-    setState(() {
-      _result!.questions.removeAt(index);
-    });
+  void _showSourceSheet(GeneratedQuestion q) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.menu_book_rounded, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Text(
+                  'Source Evidence — Page ${q.pageReference}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.25),
+                ),
+              ),
+              child: SelectableText(
+                q.groundedSnippet.isNotEmpty
+                    ? q.groundedSnippet
+                    : 'No snippet recorded.',
+                style: const TextStyle(fontSize: 13.5, height: 1.45),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportDialog({required String format}) async {
+    final selected = _questions.where((q) => q.selectedForExport).toList();
+    if (selected.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select at least one question to export.')),
+      );
+      return;
+    }
+
+    final variant = await showModalBottomSheet<QuestionExportVariant>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Export $format (${selected.length} questions)',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+            ...QuestionExportVariant.values.map(
+              (v) => ListTile(
+                leading: const Icon(
+                  Icons.description_outlined,
+                  color: AppColors.primary,
+                ),
+                title: Text(v.label),
+                onTap: () => Navigator.of(ctx).pop(v),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (variant == null || !mounted) return;
+
+    try {
+      final bytes = await AiQuestionService.exportQuestionsBytes(
+        documentTitle: _fileName ?? 'Questions',
+        questions: selected,
+        format: format,
+        variant: variant,
+      );
+      final ext = format == 'DOCX' ? 'docx' : 'pdf';
+      final safeBase = (_fileName ?? 'questions')
+          .replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '')
+          .replaceAll(RegExp(r'[^a-zA-Z0-9._-]+'), '_');
+      final outName =
+          '${safeBase}_${variant.apiValue.toLowerCase()}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+      final writeRes = await LocalStorageService.writeBytesToManagedVault(
+        targetFileName: outName,
+        bytes: bytes,
+      );
+      if (!mounted) return;
+
+      final docModel = DocumentModel(
+        id: 'qgen_${DateTime.now().millisecondsSinceEpoch}',
+        title: outName,
+        fileName: writeRes.fileName,
+        mimeType: format == 'DOCX'
+            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            : 'application/pdf',
+        fileSizeBytes: writeRes.fileSizeBytes,
+        storagePath: writeRes.file.path,
+        checksumSha256: writeRes.checksumSha256,
+        syncStatus: SyncStatus.localOnly,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await context.read<DocumentProvider>().addDocument(docModel);
+      if (!mounted) return;
+
+      if (format == 'PDF') {
+        PdfSuccessResultSheet.show(
+          context,
+          document: docModel,
+          pageCount: 1,
+          toolTitle: 'AI Question Generator',
+          originalFileName: _fileName,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Saved DOCX: ${docModel.fileName}'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Export failed: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  void _shareQuestions() {
+    if (_questions.isEmpty) return;
+    final selected = _questions.where((q) => q.selectedForExport).toList();
+    final items = selected.isEmpty ? _questions : selected;
+    final text = AiQuestionService.exportToTxt(
+      QuestionSetResult(
+        documentTitle: _fileName ?? 'Questions',
+        totalPages: _pageCount,
+        questions: items,
+        durationMs: _result?.durationMs ?? 0,
+        jobId: _result?.jobId ?? '',
+        generatedAt: DateTime.now(),
+      ),
+    );
+    SharePlus.instance.share(
+      ShareParams(
+        text: text,
+        subject: '${_fileName ?? 'Document'} — AI Questions',
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final activePrimary = AppColors.primaryColor(context);
-
     return Scaffold(
       backgroundColor: AppColors.backgroundColor(context),
-      appBar: ToolAppBar(
-        title: 'AI Question Generator',
-        subtitle: 'Content-Grounded Assessment & Quizzes',
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'AI Question Generator',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+            if (_fileName != null)
+              Text(
+                '$_fileName • $_pageCount p.',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondaryColor(context),
+                ),
+              ),
+          ],
+        ),
+        backgroundColor: AppColors.surfaceColor(context),
+        foregroundColor: AppColors.textColor(context),
+        elevation: 0.5,
         actions: [
-          if (_result != null && !_isQuizActive) ...[
-            IconButton(
-              icon: Icon(Icons.picture_as_pdf, color: activePrimary),
-              tooltip: 'Export as PDF',
-              onPressed: _exportPdf,
+          if (_questions.isNotEmpty) ...[
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.download_rounded, color: AppColors.primary),
+              tooltip: 'Export Questions',
+              onSelected: (fmt) => _exportDialog(format: fmt),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'PDF', child: Text('Export as PDF')),
+                PopupMenuItem(value: 'DOCX', child: Text('Export as DOCX')),
+              ],
             ),
             IconButton(
-              icon: Icon(Icons.share, color: activePrimary),
-              tooltip: 'Export as TXT',
-              onPressed: _exportTxt,
+              icon: const Icon(Icons.share_rounded, color: AppColors.primary),
+              tooltip: 'Share Questions',
+              onPressed: _shareQuestions,
             ),
           ],
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: _isQuizActive ? _buildQuizView() : _buildGeneratorView(),
-      ),
+      body: _practiceMode && _questions.isNotEmpty
+          ? _buildPracticeModeView()
+          : _buildMainView(),
     );
   }
 
-  Widget _buildGeneratorView() {
-    final isDark = AppColors.isDarkMode(context);
-    final activePrimary = AppColors.primaryColor(context);
-    final accentGreen = isDark ? const Color(0xFF4ADE80) : AppColors.primary;
-
+  Widget _buildMainView() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Step 1: Document Picker
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.surfaceCardColor(context),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.borderColor(context)),
-            ),
-            child: DocumentPickerHeroCard(
-              title: _fileName ?? 'Select PDF Document',
-              subtitle: _selectedFile != null
-                  ? '$_pageCount page(s) ready for grounded AI analysis'
-                  : 'Upload syllabus, chapter, notes or legal file',
-              icon: Icons.auto_stories,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-              onSelectPressed: _pickPdfSource,
-            ),
-          ),
+          _buildDocumentInfoCard(),
+          const SizedBox(height: 14),
+          _buildSettingsCard(),
           const SizedBox(height: 16),
-
-          // Configuration Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceCardColor(context),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.borderColor(context)),
+          ElevatedButton.icon(
+            onPressed: _isGenerating ? null : () => _generateAll(),
+            icon: const Icon(Icons.auto_awesome_rounded),
+            label: Text(
+              _isGenerating ? _statusLabel : 'Generate Verified Questions',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Generator Settings',
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textColor(context),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Difficulty Selector
-                Text(
-                  'Difficulty Level:',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: AppColors.textSecondaryColor(context),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _buildDifficultyChip(QuestionDifficulty.easy, 'Easy'),
-                    const SizedBox(width: 8),
-                    _buildDifficultyChip(QuestionDifficulty.medium, 'Medium'),
-                    const SizedBox(width: 8),
-                    _buildDifficultyChip(QuestionDifficulty.hard, 'Hard'),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Question Count Slider
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Question Count:',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        color: AppColors.textSecondaryColor(context),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: activePrimary.withValues(
-                          alpha: isDark ? 0.22 : 0.12,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: activePrimary.withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Text(
-                        '$_questionCount Questions',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
-                          color: accentGreen,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: activePrimary,
-                    inactiveTrackColor: AppColors.borderColor(context),
-                    thumbColor: activePrimary,
-                    overlayColor: activePrimary.withValues(alpha: 0.2),
-                  ),
-                  child: Slider(
-                    value: _questionCount.toDouble(),
-                    min: 3,
-                    max: 15,
-                    divisions: 12,
-                    label: '$_questionCount',
-                    onChanged: (v) =>
-                        setState(() => _questionCount = v.toInt()),
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Question Types
-                Text(
-                  'Question Formats:',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: AppColors.textSecondaryColor(context),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: QuestionType.values.map((t) {
-                    final isSelected = _selectedTypes.contains(t);
-                    return FilterChip(
-                      label: Text(t.displayName),
-                      selected: isSelected,
-                      onSelected: (val) {
-                        setState(() {
-                          if (val) {
-                            _selectedTypes.add(t);
-                          } else {
-                            if (_selectedTypes.length > 1) {
-                              _selectedTypes.remove(t);
-                            }
-                          }
-                        });
-                      },
-                      backgroundColor: AppColors.elevatedSurfaceColor(context),
-                      selectedColor: activePrimary.withValues(
-                        alpha: isDark ? 0.24 : 0.15,
-                      ),
-                      checkmarkColor: accentGreen,
-                      side: BorderSide(
-                        color: isSelected
-                            ? activePrimary
-                            : AppColors.borderColor(context),
-                        width: isSelected ? 1.4 : 1.0,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      labelStyle: TextStyle(
-                        color: isSelected
-                            ? accentGreen
-                            : AppColors.textSecondaryColor(context),
-                        fontSize: 12,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-
-                // Page Range Filter
-                TextField(
-                  controller: _pageRangeController,
-                  style: TextStyle(
-                    color: AppColors.textColor(context),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Page Range (Optional)',
-                    hintText: 'e.g. 1-4 or 2,5,7 (leave empty for all)',
-                    labelStyle: TextStyle(
-                      color: AppColors.textSecondaryColor(context),
-                    ),
-                    hintStyle: TextStyle(
-                      color: AppColors.textMutedColor(context),
-                    ),
-                    filled: true,
-                    fillColor: AppColors.inputFillColor(context),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: AppColors.borderColor(context),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: activePrimary, width: 1.8),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 14,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // Generate Button
-          ElevatedButton(
-            onPressed: _isGenerating ? null : _generateQuestions,
             style: ElevatedButton.styleFrom(
-              backgroundColor: activePrimary,
+              backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
-              disabledBackgroundColor: AppColors.disabledBackgroundColor(
-                context,
-              ),
-              disabledForegroundColor: AppColors.disabledForegroundColor(
-                context,
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.symmetric(vertical: 15),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
-              elevation: 0,
             ),
-            child: _isGenerating
-                ? const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      ),
-                      SizedBox(width: 12),
-                      Text(
-                        'Extracting & Generating Questions...',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  )
-                : const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.psychology, color: Colors.white),
-                      SizedBox(width: 8),
-                      Text(
-                        'Generate Grounded Questions',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
           ),
-
+          if (_isGenerating) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(color: AppColors.primary),
+          ],
           if (_errorMessage != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF2B1014)
-                    : const Color(0xFFFEF2F2),
+                color: AppColors.error.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isDark
-                      ? const Color(0xFF7F1D1D)
-                      : const Color(0xFFFECACA),
+                  color: AppColors.error.withValues(alpha: 0.4),
                 ),
               ),
               child: Text(
                 _errorMessage!,
-                style: TextStyle(
-                  color: isDark
-                      ? const Color(0xFFFCA5A5)
-                      : const Color(0xFF991B1B),
-                  fontSize: 13,
-                ),
+                style: const TextStyle(color: AppColors.error, fontSize: 13),
               ),
             ),
           ],
-
-          if (_result != null) ...[
-            const SizedBox(height: 24),
-            _buildResultsSection(),
+          if (_questions.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _buildResultsToolbar(),
+            const SizedBox(height: 10),
+            ...List.generate(
+              _questions.length,
+              (i) => _buildQuestionCard(i, _questions[i]),
+            ),
           ],
+          const SizedBox(height: 24),
         ],
       ),
     );
   }
 
-  Widget _buildDifficultyChip(QuestionDifficulty diff, String label) {
-    final isSelected = _difficulty == diff;
-    final isDark = AppColors.isDarkMode(context);
-    final activePrimary = AppColors.primaryColor(context);
-    final accentGreen = isDark ? const Color(0xFF4ADE80) : AppColors.primary;
+  Widget _buildDocumentInfoCard() {
+    final sizeLabel = _fileSizeBytes > 0
+        ? '${(_fileSizeBytes / 1024).toStringAsFixed(1)} KB'
+        : '—';
 
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _difficulty = diff),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? activePrimary.withValues(alpha: isDark ? 0.24 : 0.14)
-                : AppColors.elevatedSurfaceColor(context),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected
-                  ? activePrimary
-                  : AppColors.borderColor(context),
-              width: isSelected ? 1.5 : 1.0,
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderColor(context)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.picture_as_pdf_rounded,
+              color: AppColors.primary,
+              size: 26,
             ),
           ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: isSelected
-                    ? accentGreen
-                    : AppColors.textSecondaryColor(context),
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 13,
-              ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _fileName ?? 'Select a PDF document',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: AppColors.textColor(context),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$sizeLabel • $_pageCount page(s) • $_extractionStatus',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondaryColor(context),
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
+          TextButton(
+            onPressed: _pickPdfSource,
+            child: Text(_fileName == null ? 'Choose' : 'Change'),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildResultsSection() {
-    final res = _result!;
-    final isDark = AppColors.isDarkMode(context);
-    final activePrimary = AppColors.primaryColor(context);
-    final accentGreen = isDark ? const Color(0xFF4ADE80) : AppColors.primary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Action Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${res.questions.length} Grounded Questions',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textColor(context),
-                    ),
+  Widget _buildSettingsCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderColor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<int>(
+                  initialValue: _questionCount,
+                  decoration: const InputDecoration(
+                    labelText: 'Questions',
+                    isDense: true,
+                    border: OutlineInputBorder(),
                   ),
-                  Text(
-                    'Generated in ${(res.durationMs / 1000).toStringAsFixed(1)}s • Citing ${res.totalPages} page(s)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondaryColor(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: _startQuizMode,
-              icon: const Icon(Icons.quiz, size: 16, color: Colors.white),
-              label: const Text(
-                'Take Quiz',
-                style: TextStyle(color: Colors.white, fontSize: 13),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: activePrimary,
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        // Questions List
-        ...res.questions.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final q = entry.value;
-          final isRevealed = _revealedAnswers.contains(q.id);
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceCardColor(context),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.borderColor(context)),
-              boxShadow: isDark ? null : AppColors.subtleShadow,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Badges Row
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: activePrimary.withValues(
-                          alpha: isDark ? 0.2 : 0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Q${idx + 1} • ${q.type.displayName}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: accentGreen,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.elevatedSurfaceColor(context),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Page ${q.pageReference}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondaryColor(context),
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: Icon(
-                        Icons.edit,
-                        size: 18,
-                        color: AppColors.textSecondaryColor(context),
-                      ),
-                      onPressed: () => _editQuestion(idx),
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 18,
-                        color: AppColors.error,
-                      ),
-                      onPressed: () => _deleteQuestion(idx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-
-                // Question Text
-                Text(
-                  q.question,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textColor(context),
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Options
-                if (q.options.isNotEmpty) ...[
-                  ...q.options.asMap().entries.map((optEntry) {
-                    final optIdx = optEntry.key;
-                    final optText = optEntry.value;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        '${String.fromCharCode(65 + optIdx)})  $optText',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondaryColor(context),
-                        ),
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 8),
-                ],
-
-                // Answer reveal toggle
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      if (isRevealed) {
-                        _revealedAnswers.remove(q.id);
-                      } else {
-                        _revealedAnswers.add(q.id);
-                      }
-                    });
+                  items: [3, 5, 8, 10, 15, 20]
+                      .map((c) => DropdownMenuItem(value: c, child: Text('$c')))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _questionCount = v);
                   },
-                  child: Row(
-                    children: [
-                      Icon(
-                        isRevealed ? Icons.visibility_off : Icons.visibility,
-                        size: 16,
-                        color: accentGreen,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        isRevealed ? 'Hide Answer' : 'Reveal Answer & Source',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: accentGreen,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButtonFormField<QuestionDifficulty>(
+                  initialValue: _difficulty,
+                  decoration: const InputDecoration(
+                    labelText: 'Difficulty',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  items: QuestionDifficulty.values
+                      .map(
+                        (d) => DropdownMenuItem(
+                          value: d,
+                          child: Text(d.displayName),
                         ),
-                      ),
-                    ],
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _difficulty = v);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _language,
+                  decoration: const InputDecoration(
+                    labelText: 'Language',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _languages
+                      .map((l) => DropdownMenuItem(value: l, child: Text(l)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _language = v);
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _topicController,
+                  decoration: const InputDecoration(
+                    labelText: 'Topic / Chapter (optional)',
+                    isDense: true,
+                    border: OutlineInputBorder(),
                   ),
                 ),
-
-                if (isRevealed) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkElevatedSurface
-                          : const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isDark
-                            ? AppColors.darkBorder
-                            : const Color(0xFFBBF7D0),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Answer: ${q.correctAnswer}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: isDark
-                                ? const Color(0xFF4ADE80)
-                                : const Color(0xFF166534),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          q.explanation,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark
-                                ? AppColors.darkTextSecondary
-                                : const Color(0xFF15803D),
-                          ),
-                        ),
-                      ],
-                    ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 120,
+                child: TextField(
+                  controller: _pageRangeController,
+                  decoration: const InputDecoration(
+                    labelText: 'Pages (e.g. 1-4)',
+                    isDense: true,
+                    border: OutlineInputBorder(),
                   ),
-                  if (q.groundedSnippet.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.elevatedSurfaceColor(context),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: AppColors.borderColor(context),
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.format_quote,
-                            size: 16,
-                            color: AppColors.textSecondaryColor(context),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Verified Text (Page ${q.pageReference}): "${q.groundedSnippet}"',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontStyle: FontStyle.italic,
-                                color: AppColors.textSecondaryColor(context),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Question Types',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textColor(context),
             ),
-          );
-        }),
-      ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: _primaryTypes.map((type) {
+              final selected = _selectedTypes.contains(type);
+              return FilterChip(
+                label: Text(
+                  type.displayName,
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                selected: selected,
+                selectedColor: AppColors.primary.withValues(alpha: 0.18),
+                onSelected: (v) {
+                  setState(() {
+                    if (v) {
+                      _selectedTypes.add(type);
+                    } else if (_selectedTypes.length > 1) {
+                      _selectedTypes.remove(type);
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildQuizView() {
-    final questions = _result!.questions;
-    final currentQ = questions[_quizCurrentIndex];
-    final isDark = AppColors.isDarkMode(context);
-    final activePrimary = AppColors.primaryColor(context);
-    final accentGreen = isDark ? const Color(0xFF4ADE80) : AppColors.primary;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildResultsToolbar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          // Top Progress Bar
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          ElevatedButton.icon(
+            onPressed: () {
+              setState(() {
+                _practiceMode = true;
+                _practiceIndex = 0;
+                _practiceAnswers.clear();
+                _practiceSubmitted.clear();
+                _practiceTextController.clear();
+              });
+            },
+            icon: const Icon(Icons.quiz_rounded, size: 18),
+            label: const Text('Practice Mode'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+          ),
+          Wrap(
+            spacing: 4,
             children: [
-              Text(
-                'Question ${_quizCurrentIndex + 1} of ${questions.length}',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: AppColors.textColor(context),
+              IconButton(
+                tooltip: 'Shuffle Questions',
+                icon: const Icon(Icons.shuffle_rounded, color: AppColors.primary),
+                onPressed: () => setState(() => _questions.shuffle()),
+              ),
+              IconButton(
+                tooltip: 'Shuffle MCQ Options',
+                icon: const Icon(
+                  Icons.swap_vert_rounded,
+                  color: AppColors.primary,
+                ),
+                onPressed: () {
+                  setState(() {
+                    for (int i = 0; i < _questions.length; i++) {
+                      if (_questions[i].type == QuestionType.multipleChoice &&
+                          _questions[i].options.length > 1) {
+                        final shuffled = List<String>.from(
+                          _questions[i].options,
+                        )..shuffle();
+                        _questions[i] = _questions[i].copyWith(
+                          options: shuffled,
+                        );
+                      }
+                    }
+                  });
+                },
+              ),
+              IconButton(
+                tooltip: 'Regenerate All (Keep Edited)',
+                icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+                onPressed: () => _generateAll(preserveEdited: true),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuestionCard(int index, GeneratedQuestion q) {
+    final revealed = _revealedIds.contains(q.id);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderColor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Checkbox(
+                value: q.selectedForExport,
+                activeColor: AppColors.primary,
+                onChanged: (v) {
+                  setState(() {
+                    _questions[index] = q.copyWith(
+                      selectedForExport: v ?? true,
+                    );
+                  });
+                },
+              ),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _Badge(text: 'Q${index + 1}', color: AppColors.primary),
+                    _Badge(text: q.type.displayName, color: Colors.teal),
+                    _Badge(
+                      text: q.difficulty.displayName,
+                      color: Colors.deepOrange,
+                    ),
+                    _Badge(
+                      text: 'Page ${q.pageReference}',
+                      color: Colors.blueGrey,
+                    ),
+                  ],
                 ),
               ),
-              TextButton(
-                onPressed: () => setState(() => _isQuizActive = false),
-                child: const Text('Exit Quiz'),
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 19),
+                tooltip: 'Edit',
+                onPressed: () => _editQuestion(index),
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded, size: 19),
+                tooltip: 'Regenerate',
+                onPressed: () => _regenerateSingle(index),
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 19,
+                  color: AppColors.error,
+                ),
+                tooltip: 'Delete',
+                onPressed: () => setState(() => _questions.removeAt(index)),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: (_quizCurrentIndex + 1) / questions.length,
-            backgroundColor: AppColors.borderColor(context),
-            valueColor: AlwaysStoppedAnimation<Color>(activePrimary),
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(3),
-          ),
-          const SizedBox(height: 24),
-
-          // Question Card
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceCardColor(context),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.borderColor(context)),
+          SelectableText(
+            q.question,
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+              color: AppColors.textColor(context),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: activePrimary.withValues(
-                          alpha: isDark ? 0.22 : 0.12,
-                        ),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        currentQ.type.displayName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: accentGreen,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Page ${currentQ.pageReference}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondaryColor(context),
-                      ),
-                    ),
-                  ],
+          ),
+          if (q.options.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ...List.generate(q.options.length, (oi) {
+              final opt = q.options[oi];
+              final isCorrect =
+                  revealed &&
+                  opt.trim().toLowerCase() ==
+                      q.correctAnswer.trim().toLowerCase();
+              return Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  currentQ.question,
+                decoration: BoxDecoration(
+                  color: isCorrect
+                      ? AppColors.success.withValues(alpha: 0.14)
+                      : AppColors.backgroundColor(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isCorrect
+                        ? AppColors.success
+                        : AppColors.borderColor(context),
+                  ),
+                ),
+                child: Text(
+                  '${String.fromCharCode(65 + oi)}. $opt',
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                    fontWeight: isCorrect ? FontWeight.w700 : FontWeight.w400,
                     color: AppColors.textColor(context),
                   ),
                 ),
-                const SizedBox(height: 18),
-
-                // Interactive Choice / Input
-                if (currentQ.options.isNotEmpty) ...[
-                  ...currentQ.options.map((opt) {
-                    final isSelected =
-                        _quizUserAnswers[_quizCurrentIndex] == opt;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: InkWell(
-                        onTap: () {
-                          setState(() {
-                            _quizUserAnswers[_quizCurrentIndex] = opt;
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? activePrimary.withValues(
-                                    alpha: isDark ? 0.22 : 0.1,
-                                  )
-                                : AppColors.elevatedSurfaceColor(context),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSelected
-                                  ? activePrimary
-                                  : AppColors.borderColor(context),
-                              width: isSelected ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                isSelected
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_off,
-                                color: isSelected
-                                    ? accentGreen
-                                    : AppColors.textMutedColor(context),
-                                size: 20,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  opt,
-                                  style: TextStyle(
-                                    fontWeight: isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
-                                    fontSize: 14,
-                                    color: isSelected
-                                        ? accentGreen
-                                        : AppColors.textColor(context),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ] else ...[
-                  TextField(
-                    controller: TextEditingController(
-                      text: _quizUserAnswers[_quizCurrentIndex] ?? '',
+              );
+            }),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    if (revealed) {
+                      _revealedIds.remove(q.id);
+                    } else {
+                      _revealedIds.add(q.id);
+                    }
+                  });
+                },
+                icon: Icon(
+                  revealed
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 18,
+                ),
+                label: Text(revealed ? 'Hide Answer' : 'Reveal Answer'),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: () => _showSourceSheet(q),
+                icon: const Icon(Icons.menu_book_outlined, size: 18),
+                label: const Text('View Source'),
+              ),
+            ],
+          ),
+          if (revealed) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Answer: ${q.correctAnswer}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                      fontSize: 13.5,
                     ),
-                    onChanged: (v) => _quizUserAnswers[_quizCurrentIndex] = v,
-                    maxLines: 3,
-                    style: TextStyle(color: AppColors.textColor(context)),
-                    decoration: InputDecoration(
-                      hintText: 'Type your response...',
-                      hintStyle: TextStyle(
-                        color: AppColors.textMutedColor(context),
+                  ),
+                  if (q.explanation.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      q.explanation,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: AppColors.textColor(context),
                       ),
-                      filled: true,
-                      fillColor: AppColors.inputFillColor(context),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPracticeModeView() {
+    final total = _questions.length;
+    final allSubmitted = _practiceSubmitted.length == total;
+
+    if (allSubmitted && _practiceIndex >= total) {
+      int score = 0;
+      for (final q in _questions) {
+        final ans = (_practiceAnswers[q.id] ?? '').trim().toLowerCase();
+        if (ans == q.correctAnswer.trim().toLowerCase()) score++;
+      }
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.emoji_events_rounded,
+                    color: AppColors.primary,
+                    size: 42,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Score: $score / $total',
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 24),
-
-          // Nav Buttons
-          Row(
-            children: [
-              if (_quizCurrentIndex > 0)
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => setState(() => _quizCurrentIndex--),
-                    child: const Text('Previous'),
-                  ),
+            const SizedBox(height: 16),
+            ...List.generate(_questions.length, (i) {
+              final q = _questions[i];
+              final userAns = _practiceAnswers[q.id] ?? '';
+              final correct =
+                  userAns.trim().toLowerCase() ==
+                  q.correctAnswer.trim().toLowerCase();
+              return ListTile(
+                leading: Icon(
+                  correct ? Icons.check_circle : Icons.cancel,
+                  color: correct ? AppColors.success : AppColors.error,
                 ),
-              if (_quizCurrentIndex > 0) const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () {
-                    if (_quizCurrentIndex < questions.length - 1) {
-                      setState(() => _quizCurrentIndex++);
-                    } else {
-                      _finishQuiz();
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: activePrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: Text(
-                    _quizCurrentIndex < questions.length - 1
-                        ? 'Next Question'
-                        : 'Finish Quiz',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                title: Text('Q${i + 1}: ${q.question}'),
+                subtitle: Text(
+                  'Your answer: $userAns\nCorrect: ${q.correctAnswer}',
+                ),
+              );
+            }),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => setState(() => _practiceMode = false),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Exit Practice Mode'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final q = _questions[_practiceIndex];
+    final submitted = _practiceSubmitted.contains(q.id);
+    final selected = _practiceAnswers[q.id];
+    final isCorrect =
+        submitted &&
+        (selected ?? '').trim().toLowerCase() ==
+            q.correctAnswer.trim().toLowerCase();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Practice ${_practiceIndex + 1} / $total',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(() => _practiceMode = false),
+                child: const Text('Exit Practice'),
+              ),
+            ],
+          ),
+          LinearProgressIndicator(
+            value: (_practiceIndex + 1) / total,
+            color: AppColors.primary,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            q.question,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          if (q.options.isNotEmpty)
+            ...q.options.map((opt) {
+              final isPicked = selected == opt;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton(
+                  onPressed: submitted
+                      ? null
+                      : () => setState(() => _practiceAnswers[q.id] = opt),
+                  style: OutlinedButton.styleFrom(
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.all(14),
+                    backgroundColor: isPicked
+                        ? AppColors.primary.withValues(alpha: 0.14)
+                        : null,
+                    side: BorderSide(
+                      color: isPicked
+                          ? AppColors.primary
+                          : AppColors.borderColor(context),
                     ),
                   ),
+                  child: Text(opt),
+                ),
+              );
+            })
+          else
+            TextField(
+              controller: _practiceTextController,
+              enabled: !submitted,
+              onChanged: (v) => _practiceAnswers[q.id] = v,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Type your answer...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          const SizedBox(height: 14),
+          if (!submitted)
+            ElevatedButton(
+              onPressed: (selected ?? '').trim().isEmpty
+                  ? null
+                  : () => setState(() => _practiceSubmitted.add(q.id)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Submit Answer'),
+            )
+          else ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: (isCorrect ? AppColors.success : AppColors.error)
+                    .withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isCorrect
+                        ? 'Correct!'
+                        : 'Incorrect — Correct Answer: ${q.correctAnswer}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: isCorrect ? AppColors.success : AppColors.error,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(q.explanation),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              OutlinedButton(
+                onPressed: _practiceIndex > 0
+                    ? () => setState(() {
+                        _practiceIndex--;
+                        _practiceTextController.text =
+                            _practiceAnswers[_questions[_practiceIndex].id] ??
+                            '';
+                      })
+                    : null,
+                child: const Text('Previous'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    if (_practiceIndex + 1 < total) {
+                      _practiceIndex++;
+                      _practiceTextController.text =
+                          _practiceAnswers[_questions[_practiceIndex].id] ?? '';
+                    } else if (_practiceSubmitted.length == total) {
+                      _practiceIndex = total; // Trigger score summary
+                    }
+                  });
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                ),
+                child: Text(
+                  _practiceIndex + 1 < total ? 'Next' : 'Finish Review',
                 ),
               ),
             ],
@@ -1236,123 +1307,29 @@ class _AiQuestionGeneratorScreenState extends State<AiQuestionGeneratorScreen> {
       ),
     );
   }
+}
 
-  void _finishQuiz() {
-    final questions = _result!.questions;
-    int correctCount = 0;
+class _Badge extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _Badge({required this.text, required this.color});
 
-    for (int i = 0; i < questions.length; i++) {
-      final q = questions[i];
-      final userAns = _quizUserAnswers[i]?.trim().toLowerCase();
-      final correctAns = q.correctAnswer.trim().toLowerCase();
-
-      if (userAns != null && userAns.isNotEmpty) {
-        if (q.options.isNotEmpty) {
-          if (userAns == correctAns) correctCount++;
-        } else {
-          // Substring match for short answers
-          if (correctAns.contains(userAns) ||
-              userAns.contains(correctAns.split(' ').first)) {
-            correctCount++;
-          }
-        }
-      }
-    }
-
-    final scorePct = ((correctCount / questions.length) * 100).toInt();
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) {
-        final isDark = AppColors.isDarkMode(ctx);
-        return AlertDialog(
-          backgroundColor: AppColors.surfaceCardColor(ctx),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AppColors.borderColor(ctx)),
-          ),
-          title: Text(
-            'Quiz Assessment Report',
-            style: TextStyle(
-              color: AppColors.textColor(ctx),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: scorePct >= 70
-                      ? (isDark
-                            ? AppColors.darkElevatedSurface
-                            : const Color(0xFFF0FDF4))
-                      : (isDark
-                            ? const Color(0xFF2B1014)
-                            : const Color(0xFFFEF2F2)),
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  '$scorePct%',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: scorePct >= 70
-                        ? (isDark
-                              ? const Color(0xFF4ADE80)
-                              : const Color(0xFF166534))
-                        : (isDark
-                              ? const Color(0xFFFCA5A5)
-                              : const Color(0xFF991B1B)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                scorePct >= 70 ? 'Excellent Mastery!' : 'Keep Reviewing!',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: AppColors.textColor(ctx),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'You scored $correctCount out of ${questions.length} questions correctly.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.textSecondaryColor(ctx),
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                setState(() => _isQuizActive = false);
-              },
-              child: const Text('Review Questions'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                _startQuizMode();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryColor(ctx),
-              ),
-              child: const Text(
-                'Retake Quiz',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        );
-      },
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
     );
   }
 }

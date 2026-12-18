@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../auth/screens/authenticator_setup_screen.dart';
+import '../../auth/services/auth_api_service.dart';
 import '../services/profile_api_service.dart';
 import 'active_sessions_screen.dart';
 
 class AccountSecurityScreen extends StatefulWidget {
-  const AccountSecurityScreen({super.key});
+  final Map<String, dynamic>? initialSecurityStatus;
+
+  const AccountSecurityScreen({super.key, this.initialSecurityStatus});
 
   static Future<void> show(BuildContext context) {
     return Navigator.of(context)
@@ -33,10 +39,137 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
   bool _biometricEnabled = false;
   String _biometricLabel = 'Biometric Lock';
 
+  bool _loadingSecurityStatus = true;
+  String? _registeredEmail;
+  bool _emailVerified = false;
+  bool _mfaEnabled = false;
+  List<Map<String, dynamic>> _mfaFactors = const [];
+  List<Map<String, dynamic>> _securityEvents = const [];
+
   @override
   void initState() {
     super.initState();
     _initBiometrics();
+    if (widget.initialSecurityStatus != null) {
+      _applySecurityStatus(widget.initialSecurityStatus!);
+    } else {
+      _loadSecurityStatus();
+    }
+  }
+
+  void _applySecurityStatus(Map<String, dynamic> status) {
+    final factors = (status['factors'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final events = (status['recentEvents'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    _loadingSecurityStatus = false;
+    _registeredEmail = status['email']?.toString();
+    _emailVerified = status['emailVerified'] == true;
+    _mfaEnabled = status['mfaEnabled'] == true && factors.isNotEmpty;
+    _mfaFactors = factors;
+    _securityEvents = events;
+  }
+
+  Future<void> _loadSecurityStatus() async {
+    try {
+      final status = await AuthApiService.getSecurityStatus();
+      if (!mounted) return;
+      setState(() => _applySecurityStatus(status));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadingSecurityStatus = false);
+      }
+    }
+  }
+
+  Future<void> _openAuthenticatorSetup() async {
+    final enabled = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const AuthenticatorSetupScreen()),
+    );
+    if (enabled == true) {
+      await _loadSecurityStatus();
+    }
+  }
+
+  Future<void> _disableAuthenticator(String factorId) async {
+    final ctrl = TextEditingController();
+    final passwordOrCode = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Disable Authenticator'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter your 6-digit authenticator code or current password to disable 2FA:',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: '6-digit code or password',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Disable 2FA'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (passwordOrCode == null || passwordOrCode.isEmpty) return;
+
+    try {
+      final isCode = RegExp(r'^\d{6}$').hasMatch(passwordOrCode);
+      await AuthApiService.unenrollTotp(
+        factorId: factorId,
+        code: isCode ? passwordOrCode : null,
+        password: isCode ? null : passwordOrCode,
+      );
+      await _loadSecurityStatus();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Authenticator removed.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _secureLogout() async {
+    try {
+      await context.read<AuthProvider>().logout();
+    } catch (_) {}
+    if (mounted) {
+      Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+    }
   }
 
   Future<void> _initBiometrics() async {
@@ -82,6 +215,147 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
         );
       }
     }
+  }
+
+  Widget _buildMfaAndStatusCard(BuildContext context) {
+    final emailDisplay =
+        _registeredEmail ??
+        context.read<AuthProvider>().currentUser?.email ??
+        'Signed in account';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderColor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.verified_user_outlined,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Account & Two-Factor Security',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (_loadingSecurityStatus)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            emailDisplay,
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Chip(
+                label: Text(
+                  _emailVerified ? 'Email Verified' : 'Email Unverified',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                backgroundColor: _emailVerified
+                    ? const Color(0xFFDCFCE7)
+                    : const Color(0xFFFEF3C7),
+              ),
+              Chip(
+                key: const Key('security_mfa_status_chip'),
+                label: Text(
+                  _mfaEnabled ? 'Authenticator: Enabled' : 'Authenticator: Off',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                backgroundColor: _mfaEnabled
+                    ? const Color(0xFFDBEAFE)
+                    : const Color(0xFFF1F5F9),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (!_mfaEnabled)
+            FilledButton.icon(
+              key: const Key('security_enable_mfa_btn'),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+              onPressed: _openAuthenticatorSetup,
+              icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+              label: const Text('Enable Google Authenticator'),
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final f in _mfaFactors)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.phonelink_lock_rounded,
+                      color: AppColors.primary,
+                    ),
+                    title: Text(
+                      f['friendlyName']?.toString() ?? 'Authenticator',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Verified • ${f['issuer'] ?? 'JM Vertex Docs'}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: TextButton(
+                      key: const Key('security_disable_mfa_btn'),
+                      onPressed: () =>
+                          _disableAuthenticator(f['id'].toString()),
+                      child: const Text(
+                        'Disable',
+                        style: TextStyle(color: AppColors.error),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          if (_securityEvents.isNotEmpty) ...[
+            const Divider(height: 20),
+            const Text(
+              'Recent Security Activity',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            for (final ev in _securityEvents.take(4))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(
+                  '• ${ev['eventType']}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+              ),
+          ],
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('security_logout_btn'),
+            onPressed: _secureLogout,
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Secure Logout'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -226,6 +500,8 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _buildMfaAndStatusCard(context),
+            const SizedBox(height: 16),
             // Change Password Card
             Container(
               padding: const EdgeInsets.all(20),

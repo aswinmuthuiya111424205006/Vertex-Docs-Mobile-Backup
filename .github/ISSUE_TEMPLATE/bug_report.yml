@@ -1,0 +1,32 @@
+name: Bug Report
+description: Report a bug in JM Vertex Docs Mobile, Backend, Web Admin, or AI Service
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Flutter Mobile (mobile/)
+        - Backend API (backend/)
+        - Web Admin (web-admin/)
+        - AI Service (ai-service/)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Screenshots (redact all secrets/tokens)

@@ -121,3 +121,103 @@ class PdfAnnotationItem {
     );
   }
 }
+
+/// Converts coordinates between rendered canvas space, zoomed viewport space,
+/// and PDF-page-relative point space (72 DPI, top-left origin).
+class PdfCoordinateTransform {
+  static const Size defaultA4PageSize = Size(595.0, 842.0);
+
+  /// Returns a valid non-zero PDF page size, falling back to A4.
+  static Size safePageSize(Size? pageSize) {
+    if (pageSize == null || pageSize.width <= 0 || pageSize.height <= 0) {
+      return defaultA4PageSize;
+    }
+    return pageSize;
+  }
+
+  /// Maps a point in rendered [canvasSize] coordinates to PDF page coordinates.
+  static Offset canvasToPdf(Offset canvasPos, Size canvasSize, Size pageSize) {
+    final safePage = safePageSize(pageSize);
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) {
+      return Offset.zero;
+    }
+    final pdfX = ((canvasPos.dx / canvasSize.width) * safePage.width).clamp(
+      0.0,
+      safePage.width,
+    );
+    final pdfY = ((canvasPos.dy / canvasSize.height) * safePage.height).clamp(
+      0.0,
+      safePage.height,
+    );
+    return Offset(pdfX, pdfY);
+  }
+
+  /// Maps a point in PDF page coordinates to rendered [canvasSize] coordinates.
+  static Offset pdfToCanvas(Offset pdfPos, Size canvasSize, Size pageSize) {
+    final safePage = safePageSize(pageSize);
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) {
+      return Offset.zero;
+    }
+    final cx = (pdfPos.dx / safePage.width) * canvasSize.width;
+    final cy = (pdfPos.dy / safePage.height) * canvasSize.height;
+    return Offset(cx, cy);
+  }
+
+  /// Maps a rectangle in PDF page coordinates to rendered [canvasSize] coordinates.
+  static Rect rectPdfToCanvas(Rect pdfRect, Size canvasSize, Size pageSize) {
+    final safePage = safePageSize(pageSize);
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) {
+      return Rect.zero;
+    }
+    final scaleX = canvasSize.width / safePage.width;
+    final scaleY = canvasSize.height / safePage.height;
+    return Rect.fromLTWH(
+      pdfRect.left * scaleX,
+      pdfRect.top * scaleY,
+      pdfRect.width * scaleX,
+      pdfRect.height * scaleY,
+    );
+  }
+
+  /// Maps a rectangle in rendered [canvasSize] coordinates to PDF page coordinates.
+  static Rect rectCanvasToPdf(Rect canvasRect, Size canvasSize, Size pageSize) {
+    final safePage = safePageSize(pageSize);
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) {
+      return Rect.zero;
+    }
+    final scaleX = safePage.width / canvasSize.width;
+    final scaleY = safePage.height / canvasSize.height;
+    return Rect.fromLTWH(
+      canvasRect.left * scaleX,
+      canvasRect.top * scaleY,
+      canvasRect.width * scaleX,
+      canvasRect.height * scaleY,
+    );
+  }
+
+  /// Maps a zoomed/panned screen point to rendered canvas space using [zoom] and [panOffset].
+  static Offset zoomedScreenToCanvas(
+    Offset screenPos, {
+    required double zoom,
+    Offset panOffset = Offset.zero,
+  }) {
+    final safeZoom = zoom <= 0 ? 1.0 : zoom;
+    return Offset(
+      (screenPos.dx - panOffset.dx) / safeZoom,
+      (screenPos.dy - panOffset.dy) / safeZoom,
+    );
+  }
+
+  /// Maps a rendered canvas point to zoomed/panned screen space.
+  static Offset canvasToZoomedScreen(
+    Offset canvasPos, {
+    required double zoom,
+    Offset panOffset = Offset.zero,
+  }) {
+    final safeZoom = zoom <= 0 ? 1.0 : zoom;
+    return Offset(
+      canvasPos.dx * safeZoom + panOffset.dx,
+      canvasPos.dy * safeZoom + panOffset.dy,
+    );
+  }
+}

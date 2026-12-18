@@ -99,6 +99,7 @@ class DocumentModel {
   final SyncStatus syncStatus;
   final String? folder;
   final String? userId;
+  final String? permissionRole;
 
   DocumentModel({
     required this.id,
@@ -121,6 +122,7 @@ class DocumentModel {
     this.syncStatus = SyncStatus.localOnly,
     this.folder,
     this.userId,
+    this.permissionRole,
   });
 
   bool get isPdf => FileUtils.isPdf(fileName) || mimeType.contains('pdf');
@@ -247,6 +249,9 @@ class DocumentModel {
       syncStatus: resolvedSyncStatus,
       folder: json['folder']?.toString(),
       userId: json['userId']?.toString() ?? json['user_id']?.toString(),
+      permissionRole:
+          json['permissionRole']?.toString() ??
+          json['permission_role']?.toString(),
     );
   }
 
@@ -272,6 +277,7 @@ class DocumentModel {
       'syncStatus': syncStatus.name,
       if (folder != null) 'folder': folder,
       if (userId != null) 'userId': userId,
+      if (permissionRole != null) 'permissionRole': permissionRole,
     };
   }
 

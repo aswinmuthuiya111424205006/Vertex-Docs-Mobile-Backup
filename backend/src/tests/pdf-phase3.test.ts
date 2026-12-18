@@ -135,6 +135,8 @@ async function runPhase3PdfTestSuite() {
         email: testUserEmail,
         password: testPassword,
         fullName: "Phase 3 Tester",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regData = (await regRes.json()) as any;

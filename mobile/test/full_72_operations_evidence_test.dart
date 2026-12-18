@@ -1042,6 +1042,32 @@ void main() {
     });
 
     test('67. Request Signatures: creates signature workflow invitation and fields', () async {
+      addTearDown(SignatureRequestService.resetTestOverrides);
+
+      Uint8List? capturedPdfBytes;
+      SignatureRequestService.createRequestOverride = ({
+        required String title,
+        required Uint8List fileBytes,
+        required String fileName,
+        String? message,
+        required List<SignatureRecipientItem> recipients,
+        required List<SignatureFieldItem> fields,
+        required SigningOrder signingOrder,
+        required int expiresInDays,
+      }) async {
+        capturedPdfBytes = fileBytes;
+        return SignatureRequestItem(
+          id: 'sig_req_ev_067',
+          title: title,
+          originalFileName: fileName,
+          status: RequestStatus.sent,
+          signingOrder: signingOrder,
+          createdAt: DateTime.now(),
+          recipients: recipients,
+          fields: fields,
+        );
+      };
+
       final recipient = SignatureRecipientItem(
         id: 'rec_1',
         name: 'John Doe',
@@ -1068,7 +1094,24 @@ void main() {
       );
       expect(res.id.isNotEmpty, isTrue);
       expect(res.recipients.length, equals(1));
+      expect(res.fields.length, equals(1));
       expect(res.status, equals(RequestStatus.sent));
+      expect(res.signingOrder, equals(SigningOrder.sequential));
+      expect(capturedPdfBytes, isNotNull);
+      expect(String.fromCharCodes(capturedPdfBytes!.take(4)), equals('%PDF'));
+
+      // Verify unmocked / offline call fails cleanly without crashing
+      SignatureRequestService.resetTestOverrides();
+      await expectLater(
+        () => SignatureRequestService.createRequest(
+          title: 'Vendor Agreement',
+          fileBytes: sample1PagePdf.readAsBytesSync(),
+          fileName: 'vendor_agreement.pdf',
+          recipients: [recipient],
+          fields: [field],
+        ),
+        throwsA(anything),
+      );
     });
 
     test('68. AI Question Generator: creates grounded Q&A and exports question set to PDF', () async {

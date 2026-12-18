@@ -69,6 +69,8 @@ async function runPhase5PdfTestSuite() {
         email: testUserEmail,
         password: testPassword,
         fullName: "Phase 5 Security Tester",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regData = (await regRes.json()) as any;
@@ -92,6 +94,8 @@ async function runPhase5PdfTestSuite() {
         email: userBEmail,
         password: testPassword,
         fullName: "Phase 5 Secondary Tester",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regDataB = (await regResB.json()) as any;

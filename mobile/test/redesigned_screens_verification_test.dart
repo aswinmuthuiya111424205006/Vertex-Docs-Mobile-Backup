@@ -103,7 +103,7 @@ void main() {
       // 1. Header & File info
       expect(find.text('Extract Pages'), findsOneWidget);
       expect(find.text('test_6pages.pdf'), findsOneWidget);
-      expect(find.text('Change'), findsOneWidget);
+      expect(find.byTooltip('Change Selected PDF'), findsOneWidget);
 
       // 2. Range presets
       expect(find.text('All Pages'), findsOneWidget);
@@ -182,7 +182,7 @@ void main() {
       // 1. Header & File info
       expect(find.text('Remove Pages'), findsOneWidget);
       expect(find.text('test_6pages.pdf'), findsOneWidget);
-      expect(find.text('Change'), findsOneWidget);
+      expect(find.byTooltip('Change Selected PDF'), findsOneWidget);
 
       // 2. Toolbar action chips
       expect(find.text('All'), findsOneWidget);

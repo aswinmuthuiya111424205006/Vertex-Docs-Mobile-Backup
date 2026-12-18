@@ -10,8 +10,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vertexdoxs/core/config/api_config.dart';
 import 'package:vertexdoxs/core/constants/file_type_registry.dart';
-import 'package:vertexdoxs/core/navigation/universal_document_opener.dart';
+import 'package:vertexdoxs/core/network/api_exceptions.dart';
 import 'package:vertexdoxs/core/services/external_pdf_intent_service.dart';
 import 'package:vertexdoxs/core/storage/local_storage_service.dart';
 import 'package:vertexdoxs/core/storage/preference_storage.dart';
@@ -22,7 +23,9 @@ import 'package:vertexdoxs/features/documents/widgets/document_detail_sheet.dart
 import 'package:vertexdoxs/features/office/screens/office_editor_screen.dart';
 import 'package:vertexdoxs/features/office/services/office_editor_service.dart';
 import 'package:vertexdoxs/features/pdf_tools/screens/multi_pdf_viewer_screen.dart';
+import 'package:vertexdoxs/features/presentation/screens/presentation_editor_screen.dart';
 import 'package:vertexdoxs/features/preview/screens/office_document_viewer_screen.dart';
+import 'package:vertexdoxs/features/spreadsheet/screens/spreadsheet_editor_screen.dart';
 // ignore: depend_on_referenced_packages
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
@@ -874,9 +877,13 @@ void main() {
           );
           ExternalPdfIntentService.instance.markNavigationReady();
 
-          // Open 3 spreadsheets/presentations via UniversalDocumentOpener
+          // Open 3 spreadsheets/presentations in MultiPdfViewerScreen tabs
           for (final f in officeFiles) {
-            await UniversalDocumentOpener.openInJmDoxs(hostCtx, file: f);
+            await ExternalPdfIntentService.instance.openFileInTab(
+              hostCtx,
+              file: f,
+              title: f.uri.pathSegments.last,
+            );
             await tester.pump();
           }
           await tester.pump(const Duration(milliseconds: 350));
@@ -886,28 +893,48 @@ void main() {
           expect(find.text('3/10'), findsOneWidget);
           expect(MultiPdfViewerScreen.maxActiveWebViewEditors, 2);
 
-          // Activate WebView on Tab 2 (index 2), Tab 1 (index 1), then Tab 0 (index 0)
-          int expectedLoads = 0;
-          for (final idx in [2, 1, 0]) {
-            ExternalPdfIntentService.instance.selectTab(idx);
-            await tester.pump();
-            final allowBtns = find
-                .byKey(const ValueKey('office_consent_allow_btn'))
-                .hitTestable();
-            if (allowBtns.evaluate().isNotEmpty) {
-              expectedLoads++;
-              await tester.ensureVisible(allowBtns.first);
-              await tester.tap(allowBtns.first);
-              await _pumpUntil(
-                tester,
-                () => fakeWebView.loadedUrls.length >= expectedLoads,
-              );
-              await tester.pump();
-            }
-          }
-
-          // Tab 2 (oldest active WebView) was suspended to stay <= 2 live WebViews
+          // Switch across all 3 tabs: XLSX -> SpreadsheetEditorScreen, PPTX -> PresentationEditorScreen
           ExternalPdfIntentService.instance.selectTab(2);
+          await tester.pump();
+          expect(find.byType(SpreadsheetEditorScreen), findsWidgets);
+
+          ExternalPdfIntentService.instance.selectTab(1);
+          await tester.pump();
+          expect(find.byType(PresentationEditorScreen), findsWidgets);
+
+          ExternalPdfIntentService.instance.selectTab(0);
+          await tester.pump();
+          expect(ExternalPdfIntentService.instance.openTabs.length, 3);
+
+          // Verify OfficeEditorScreen memory suspension UI when WebView concurrency limit is reached
+          final now = DateTime.now();
+          await tester.pumpWidget(
+            MultiProvider(
+              providers: [
+                ChangeNotifierProvider(create: (_) => AuthProvider()),
+                ChangeNotifierProvider(create: (_) => DocumentProvider()),
+              ],
+              child: MaterialApp(
+                home: OfficeEditorScreen(
+                  document: DocumentModel(
+                    id: 'suspended-doc',
+                    title: 'sheet_1.xlsx',
+                    fileName: 'sheet_1.xlsx',
+                    fileExtension: 'xlsx',
+                    mimeType: FileTypeRegistry.getMimeType('sheet_1.xlsx'),
+                    fileSizeBytes: officeFiles.first.lengthSync(),
+                    storagePath: officeFiles.first.path,
+                    createdAt: now,
+                    updatedAt: now,
+                  ),
+                  file: officeFiles.first,
+                  embeddedInTab: true,
+                  suspendedByMemoryLimit: true,
+                  onResumeFromMemorySuspension: () {},
+                ),
+              ),
+            ),
+          );
           await tester.pump();
           expect(
             find.text('Office Editor Paused for Memory Safety'),
@@ -917,7 +944,6 @@ void main() {
             find.byKey(const ValueKey('office_resume_editor_btn')),
             findsOneWidget,
           );
-          expect(ExternalPdfIntentService.instance.openTabs.length, 3);
         },
       );
 
@@ -1210,22 +1236,30 @@ void main() {
           );
           ExternalPdfIntentService.instance.markNavigationReady();
 
-          await UniversalDocumentOpener.openInJmDoxs(hostCtx, file: pptx);
+          await ExternalPdfIntentService.instance.openFileInTab(
+            hostCtx,
+            file: pptx,
+            title: 'unsaved_deck.pptx',
+          );
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 350));
 
-          final allowBtn = find.byKey(
-            const ValueKey('office_consent_allow_btn'),
+          await _pumpUntil(
+            tester,
+            () => find.byKey(const ValueKey('ppt_edit_btn')).evaluate().isNotEmpty,
           );
-          await tester.ensureVisible(allowBtn);
-          await tester.tap(allowBtn);
-          await _pumpUntil(tester, () => fakeWebView.controllers.isNotEmpty);
-          await tester.pump();
-
-          fakeWebView.controllers.first.navDelegate!.triggerFinished(
-            'http://127.0.0.1:9980/cool.html',
+          await tester.tap(find.byKey(const ValueKey('ppt_edit_btn')));
+          await tester.pump(const Duration(milliseconds: 300));
+          await _pumpUntil(
+            tester,
+            () => find.text('Slides').evaluate().isNotEmpty,
           );
-          await tester.pump();
+          await tester.tap(find.text('Slides'));
+          await tester.pumpAndSettle();
+          final firstLayoutTile = find.byType(ListTile).first;
+          await tester.ensureVisible(firstLayoutTile);
+          await tester.tap(firstLayoutTile);
+          await tester.pumpAndSettle();
 
           // Tap close tab icon -> prompts Close Unsaved Office Tab?
           await tester.tap(find.byIcon(Icons.close_rounded).first);
@@ -1239,4 +1273,117 @@ void main() {
       );
     },
   );
+
+  group('Backend Connectivity & Office Session Resilience Tests', () {
+    tearDown(() {
+      OfficeEditorService.resetTestingOverrides();
+      PreferenceStorage.resetForTesting();
+    });
+
+    test(
+      'PreferenceStorage preserves Render production URL when saved in debug',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        PreferenceStorage.resetForTesting();
+
+        await PreferenceStorage.setBaseUrl(ApiConfig.productionDefaultUrl);
+        final resolved = await PreferenceStorage.getBaseUrl();
+        expect(resolved, equals(ApiConfig.productionDefaultUrl));
+      },
+    );
+
+    test('OfficeEditorService retries once on transient 503 Render cold start', () async {
+      int attempts = 0;
+      final docx = File(
+        '${Directory.systemTemp.path}/retry_office_${DateTime.now().microsecondsSinceEpoch}.docx',
+      );
+      final archive = Archive()
+        ..addFile(
+          ArchiveFile('word/document.xml', 1, utf8.encode('<w:document/>')),
+        );
+      await docx.writeAsBytes(ZipEncoder().encode(archive));
+      addTearDown(() async {
+        if (await docx.exists()) await docx.delete();
+      });
+
+      OfficeEditorService.setTestingOverrides(
+        baseUrlProvider: () async => ApiConfig.productionDefaultUrl,
+        tokenProvider: () async => 'jwt-token-abc',
+        client: MockClient((request) async {
+          attempts++;
+          expect(
+            request.url.toString(),
+            equals('${ApiConfig.productionDefaultUrl}/office/sessions'),
+          );
+          expect(
+            request.headers['Authorization'],
+            equals('Bearer jwt-token-abc'),
+          );
+          if (attempts == 1) {
+            return http.Response('Service waking up', 503);
+          }
+          return http.Response(
+            jsonEncode({
+              'sessionId': 'sess_retry_1',
+              'fileName': 'retry.docx',
+              'extension': '.docx',
+              'documentType': 'word',
+              'sizeBytes': 100,
+              'version': 1,
+              'wopiSrc': 'https://vertex-docs-mobile-app-development.onrender.com/wopi/files/sess_retry_1',
+              'accessToken': 'wopi_tok',
+              'accessTokenTtl': 3600000,
+              'editorUrl':
+                  'https://collabora.example.com/browser/dist/cool.html',
+            }),
+            201,
+          );
+        }),
+      );
+
+      final session = await OfficeEditorService.startSession(
+        docx,
+        uploadConsent: true,
+      );
+      expect(attempts, equals(2));
+      expect(session.sessionId, equals('sess_retry_1'));
+    });
+
+    test('OfficeEditorService surfaces actionable NetworkException when 127.0.0.1 is unreachable', () async {
+      final docx = File(
+        '${Directory.systemTemp.path}/unreach_${DateTime.now().microsecondsSinceEpoch}.docx',
+      );
+      final archive = Archive()
+        ..addFile(
+          ArchiveFile('word/document.xml', 1, utf8.encode('<w:document/>')),
+        );
+      await docx.writeAsBytes(ZipEncoder().encode(archive));
+      addTearDown(() async {
+        if (await docx.exists()) await docx.delete();
+      });
+
+      OfficeEditorService.setTestingOverrides(
+        baseUrlProvider: () async => ApiConfig.usbDefaultUrl,
+        tokenProvider: () async => 'jwt-token-abc',
+        client: MockClient((_) async {
+          throw const SocketException('Connection refused');
+        }),
+      );
+
+      await expectLater(
+        () => OfficeEditorService.startSession(docx, uploadConsent: true),
+        throwsA(
+          isA<NetworkException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('http://127.0.0.1:5000/api/office/sessions'),
+              contains('adb reverse tcp:5000 tcp:5000'),
+              contains('Render Cloud'),
+            ),
+          ),
+        ),
+      );
+    });
+  });
 }

@@ -161,7 +161,7 @@ void main() {
 
       // English verification
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Documents'), findsOneWidget);
+      expect(find.text('AI Agent'), findsOneWidget);
       expect(find.text('Create'), findsOneWidget);
       expect(find.text('Tools'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
@@ -171,7 +171,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('முகப்பு'), findsOneWidget);
-      expect(find.text('ஆவணங்கள்'), findsOneWidget);
+      expect(find.text('AI முகவர்'), findsOneWidget);
       expect(find.text('உருவாக்கு'), findsOneWidget);
       expect(find.text('கருவிகள்'), findsOneWidget);
       expect(find.text('சுயவிவரம்'), findsOneWidget);
@@ -181,7 +181,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('होम'), findsOneWidget);
-      expect(find.text('दस्तावेज़'), findsOneWidget);
+      expect(find.text('AI एजेंट'), findsOneWidget);
       expect(find.text('बनाएं'), findsOneWidget);
       expect(find.text('उपकरण'), findsOneWidget);
       expect(find.text('प्रोफ़ाइल'), findsOneWidget);

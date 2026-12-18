@@ -431,11 +431,18 @@ void main() {
         initialFile: sample3PagePdf,
         initialFileName: 'sample_3p.pdf',
       )));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+      for (int i = 0; i < 15; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
 
-      expect(find.text('Edit PDF'), findsOneWidget);
-      expect(find.text('Text Overlay'), findsOneWidget);
+      expect(find.text('sample_3p'), findsOneWidget);
+      expect(find.text('Add Text'), findsOneWidget);
+      expect(find.text('Shape'), findsOneWidget);
+      await tester.tap(find.text('Shape'));
+      await tester.pumpAndSettle();
       expect(find.text('Rectangle'), findsOneWidget);
     });
 

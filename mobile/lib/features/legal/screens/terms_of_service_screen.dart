@@ -49,7 +49,9 @@ class TermsOfServiceScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  'Version ${LegalConfig.termsVersion} (DRAFT AUDIT COPY)',
+                  LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                      ? 'Version ${LegalConfig.termsVersion}'
+                      : 'Version ${LegalConfig.termsVersion} (DRAFT AUDIT COPY)',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -110,8 +112,10 @@ class TermsOfServiceScreen extends StatelessWidget {
               ),
               _buildSection(
                 '9. Contact & Governance',
-                'For inquiries regarding these terms, please contact legal@vertexdocs.app. '
-                    'These terms are subject to formal revision and legal counsel approval prior to production release.',
+                LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                    ? 'For inquiries regarding these terms, please contact legal@vertexdocs.app.'
+                    : 'For inquiries regarding these terms, please contact legal@vertexdocs.app. '
+                          'These terms are subject to formal revision and legal counsel approval prior to production release.',
               ),
               const SizedBox(height: 32),
             ],

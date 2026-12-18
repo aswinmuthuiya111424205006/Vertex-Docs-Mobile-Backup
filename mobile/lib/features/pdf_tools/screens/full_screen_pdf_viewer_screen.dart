@@ -1,7 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
@@ -1201,12 +1201,132 @@ class _FullScreenPdfViewerScreenState extends State<FullScreenPdfViewerScreen>
     );
   }
 
+  Future<void> _showSelectablePageTextSheet() async {
+    if (_pdfBytes == null || !mounted) return;
+    String extracted = '';
+    try {
+      final doc = sf.PdfDocument(inputBytes: _pdfBytes!);
+      final idx = (_currentPage - 1).clamp(0, doc.pages.count - 1);
+      extracted = sf.PdfTextExtractor(doc)
+          .extractText(startPageIndex: idx, endPageIndex: idx)
+          .trim();
+      doc.dispose();
+    } catch (_) {
+      extracted = '';
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Select & Copy Text — Page $_currentPage',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: JmEditorTheme.forestGreen,
+                      ),
+                    ),
+                  ),
+                  if (extracted.isNotEmpty)
+                    TextButton.icon(
+                      icon: const Icon(Icons.copy_all_rounded, size: 18),
+                      label: const Text('Copy All'),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: extracted));
+                        Navigator.of(ctx).pop();
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Copied page $_currentPage text to clipboard',
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (extracted.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'No selectable text found on this page (it may be scanned or image-based).',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: JmEditorTheme.forestGreen,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.document_scanner_rounded),
+                        label: const Text('Run OCR to Extract Text'),
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          if (_activeFile != null) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => OcrPdfScreen(
+                                  initialFile: _activeFile,
+                                  initialFileName:
+                                      _activeFile!.uri.pathSegments.last,
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      extracted,
+                      style: const TextStyle(fontSize: 14, height: 1.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showMoreMenu() {
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(
           children: [
+            ListTile(
+              leading: const Icon(Icons.text_fields_rounded),
+              title: const Text('Select / Copy Page Text'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _showSelectablePageTextSheet();
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.copy_rounded),
               title: const Text('Save As / Duplicate'),
@@ -1502,17 +1622,7 @@ class _FullScreenPdfViewerScreenState extends State<FullScreenPdfViewerScreen>
                   ),
                 ],
               )
-            : Padding(
-                padding: const EdgeInsets.only(bottom: 52),
-                child: FloatingActionButton.extended(
-                  key: const ValueKey('pdf_viewer_edit_pdf_fab'),
-                  backgroundColor: JmEditorTheme.forestGreen,
-                  foregroundColor: Colors.white,
-                  icon: const Icon(Icons.edit_rounded),
-                  label: const Text('Edit PDF'),
-                  onPressed: _showEditPdfActionMenu,
-                ),
-              ),
+            : null,
         body: _isLoading
             ? const Center(
                 child: CircularProgressIndicator(color: JmEditorTheme.emerald),
@@ -1858,180 +1968,300 @@ class _FullScreenPdfViewerScreenState extends State<FullScreenPdfViewerScreen>
     );
   }
 
+  Widget _buildViewerActionItem({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: JmEditorTheme.forestGreen),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBottomBar() {
     return SafeArea(
       top: false,
       child: Container(
         decoration: const BoxDecoration(
-          color: AppColors.surface,
+          color: Colors.white,
           border: Border(top: BorderSide(color: AppColors.border)),
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x12000000),
+              blurRadius: 10,
+              offset: Offset(0, -2),
+            ),
+          ],
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              IconButton(
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: EdgeInsets.zero,
-                tooltip: 'Previous Page',
-                icon: const Icon(
-                  Icons.chevron_left_rounded,
-                  color: AppColors.text,
-                ),
-                onPressed: _currentPage > 1
-                    ? () => _jumpToPage(_currentPage - 1)
-                    : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Compact Page Navigation & Zoom Bar
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8FAFC),
+                border: Border(bottom: BorderSide(color: AppColors.border)),
               ),
-              InkWell(
-                key: const ValueKey('pdf_viewer_page_jump_btn'),
-                onTap: _showPageJumpDialog,
-                borderRadius: BorderRadius.circular(6),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    'Page $_currentPage / $_pageCount',
-                    style: const TextStyle(
-                      color: AppColors.text,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: EdgeInsets.zero,
-                tooltip: 'Next Page',
-                icon: const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.text,
-                ),
-                onPressed: _currentPage < _pageCount
-                    ? () => _jumpToPage(_currentPage + 1)
-                    : null,
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
-                padding: EdgeInsets.zero,
-                tooltip: 'Zoom Out',
-                icon: const Icon(
-                  Icons.zoom_out_rounded,
-                  size: 19,
-                  color: AppColors.text,
-                ),
-                onPressed: () => _setZoomLevelImmediate(_zoomLevel - 0.25),
-              ),
-              InkWell(
-                key: const ValueKey('pdf_viewer_zoom_reset_btn'),
-                borderRadius: BorderRadius.circular(6),
-                onTap: () => _setZoomLevelImmediate(1.0),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 4,
-                  ),
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: _zoomNotifier,
-                    builder: (_, z, _) => Text(
-                      '${(z * 100).round()}%',
-                      style: const TextStyle(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    IconButton(
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Previous Page',
+                      icon: const Icon(
+                        Icons.chevron_left_rounded,
                         color: AppColors.text,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                      ),
+                      onPressed: _currentPage > 1
+                          ? () => _jumpToPage(_currentPage - 1)
+                          : null,
+                    ),
+                    InkWell(
+                      key: const ValueKey('pdf_viewer_page_jump_btn'),
+                      onTap: _showPageJumpDialog,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          'Page $_currentPage / $_pageCount',
+                          style: const TextStyle(
+                            color: AppColors.text,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
+                        ),
                       ),
                     ),
+                    IconButton(
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Next Page',
+                      icon: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.text,
+                      ),
+                      onPressed: _currentPage < _pageCount
+                          ? () => _jumpToPage(_currentPage + 1)
+                          : null,
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Zoom Out',
+                      icon: const Icon(
+                        Icons.zoom_out_rounded,
+                        size: 19,
+                        color: AppColors.text,
+                      ),
+                      onPressed: () =>
+                          _setZoomLevelImmediate(_zoomLevel - 0.25),
+                    ),
+                    InkWell(
+                      key: const ValueKey('pdf_viewer_zoom_reset_btn'),
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () => _setZoomLevelImmediate(1.0),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 4,
+                        ),
+                        child: ValueListenableBuilder<double>(
+                          valueListenable: _zoomNotifier,
+                          builder: (_, z, _) => Text(
+                            '${(z * 100).round()}%',
+                            style: const TextStyle(
+                              color: AppColors.text,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Zoom In',
+                      icon: const Icon(
+                        Icons.zoom_in_rounded,
+                        size: 19,
+                        color: AppColors.text,
+                      ),
+                      onPressed: () =>
+                          _setZoomLevelImmediate(_zoomLevel + 0.25),
+                    ),
+                    const SizedBox(width: 4),
+                    _FitModeButton(
+                      key: const ValueKey('pdf_viewer_fit_width_btn'),
+                      label: 'Width',
+                      active: _fitMode == PdfFitMode.fitWidth,
+                      onTap: () =>
+                          _setFitModePreservingPosition(PdfFitMode.fitWidth),
+                    ),
+                    const SizedBox(width: 4),
+                    _FitModeButton(
+                      key: const ValueKey('pdf_viewer_fit_page_btn'),
+                      label: 'Page',
+                      active: _fitMode == PdfFitMode.fitPage,
+                      onTap: () =>
+                          _setFitModePreservingPosition(PdfFitMode.fitPage),
+                    ),
+                    IconButton(
+                      key: const ValueKey('pdf_viewer_thumbnails_btn'),
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(
+                        Icons.grid_view_rounded,
+                        size: 19,
+                        color: AppColors.text,
+                      ),
+                      tooltip: 'Page Grid',
+                      onPressed: _showThumbnailsDrawer,
+                    ),
+                    IconButton(
+                      key: const ValueKey('pdf_viewer_scroll_mode_btn'),
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        _isContinuousScroll
+                            ? Icons.view_day_rounded
+                            : Icons.crop_portrait_rounded,
+                        size: 19,
+                        color: AppColors.text,
+                      ),
+                      tooltip: _isContinuousScroll
+                          ? 'Single Page View'
+                          : 'Continuous Scroll',
+                      onPressed: _toggleScrollModePreservingState,
+                    ),
+                    IconButton(
+                      key: const ValueKey('pdf_viewer_bookmarks_btn'),
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        _pinnedPages.contains(_currentPage)
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        size: 19,
+                        color: _pinnedPages.contains(_currentPage)
+                            ? JmEditorTheme.emerald
+                            : AppColors.text,
+                      ),
+                      tooltip: 'Bookmarks & Outline',
+                      onPressed: _showBookmarksAndOutlineSheet,
+                    ),
+                    IconButton(
+                      key: const ValueKey('pdf_viewer_fullscreen_btn'),
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(
+                        Icons.fullscreen_rounded,
+                        size: 20,
+                        color: AppColors.text,
+                      ),
+                      tooltip: 'Full Screen',
+                      onPressed: () =>
+                          setState(() => _isFullScreenChromeHidden = true),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // 5-Action Primary Bottom Toolbar
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Row(
+                children: [
+                  _buildViewerActionItem(
+                    key: const ValueKey('pdf_viewer_action_edit'),
+                    icon: Icons.edit_outlined,
+                    label: 'Edit',
+                    onTap: () => _openInEditor(tab: EditorTab.format),
                   ),
-                ),
+                  _buildViewerActionItem(
+                    key: const ValueKey('pdf_viewer_action_annotate'),
+                    icon: Icons.brush_outlined,
+                    label: 'Annotate',
+                    onTap: () => _openInEditor(tab: EditorTab.annotate),
+                  ),
+                  _buildViewerActionItem(
+                    key: const ValueKey('pdf_viewer_action_insert'),
+                    icon: Icons.add_box_outlined,
+                    label: 'Insert',
+                    onTap: () => _openInEditor(tab: EditorTab.insert),
+                  ),
+                  _buildViewerActionItem(
+                    key: const ValueKey('pdf_viewer_action_fill_sign'),
+                    icon: Icons.draw_outlined,
+                    label: 'Fill & Sign',
+                    onTap: () => _openInEditor(tab: EditorTab.sign),
+                  ),
+                  _buildViewerActionItem(
+                    key: const ValueKey('pdf_viewer_edit_pdf_fab'),
+                    icon: Icons.more_horiz_rounded,
+                    label: 'More',
+                    onTap: _showEditPdfActionMenu,
+                  ),
+                ],
               ),
-              IconButton(
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
-                padding: EdgeInsets.zero,
-                tooltip: 'Zoom In',
-                icon: const Icon(
-                  Icons.zoom_in_rounded,
-                  size: 19,
-                  color: AppColors.text,
-                ),
-                onPressed: () => _setZoomLevelImmediate(_zoomLevel + 0.25),
-              ),
-              const SizedBox(width: 4),
-              _FitModeButton(
-                key: const ValueKey('pdf_viewer_fit_width_btn'),
-                label: 'Width',
-                active: _fitMode == PdfFitMode.fitWidth,
-                onTap: () => _setFitModePreservingPosition(PdfFitMode.fitWidth),
-              ),
-              const SizedBox(width: 4),
-              _FitModeButton(
-                key: const ValueKey('pdf_viewer_fit_page_btn'),
-                label: 'Page',
-                active: _fitMode == PdfFitMode.fitPage,
-                onTap: () => _setFitModePreservingPosition(PdfFitMode.fitPage),
-              ),
-              IconButton(
-                key: const ValueKey('pdf_viewer_thumbnails_btn'),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: EdgeInsets.zero,
-                icon: const Icon(
-                  Icons.grid_view_rounded,
-                  size: 19,
-                  color: AppColors.text,
-                ),
-                tooltip: 'Page Grid',
-                onPressed: _showThumbnailsDrawer,
-              ),
-              IconButton(
-                key: const ValueKey('pdf_viewer_scroll_mode_btn'),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  _isContinuousScroll
-                      ? Icons.view_day_rounded
-                      : Icons.crop_portrait_rounded,
-                  size: 19,
-                  color: AppColors.text,
-                ),
-                tooltip: _isContinuousScroll
-                    ? 'Single Page View'
-                    : 'Continuous Scroll',
-                onPressed: _toggleScrollModePreservingState,
-              ),
-              IconButton(
-                key: const ValueKey('pdf_viewer_bookmarks_btn'),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  _pinnedPages.contains(_currentPage)
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
-                  size: 19,
-                  color: _pinnedPages.contains(_currentPage)
-                      ? JmEditorTheme.emerald
-                      : AppColors.text,
-                ),
-                tooltip: 'Bookmarks & Outline',
-                onPressed: _showBookmarksAndOutlineSheet,
-              ),
-              IconButton(
-                key: const ValueKey('pdf_viewer_fullscreen_btn'),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: EdgeInsets.zero,
-                icon: const Icon(
-                  Icons.fullscreen_rounded,
-                  size: 20,
-                  color: AppColors.text,
-                ),
-                tooltip: 'Full Screen',
-                onPressed: () =>
-                    setState(() => _isFullScreenChromeHidden = true),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:vertexdoxs/core/localization/app_localizations.dart';
+import 'package:vertexdoxs/core/localization/locale_provider.dart';
 import 'package:vertexdoxs/core/theme/theme_provider.dart';
+import 'package:vertexdoxs/features/ai_assistant/providers/ai_assistant_provider.dart';
 import 'package:vertexdoxs/features/auth/models/user_model.dart';
 import 'package:vertexdoxs/features/auth/providers/auth_provider.dart';
 import 'package:vertexdoxs/features/documents/providers/document_provider.dart';
 import 'package:vertexdoxs/features/legal/widgets/cloud_ai_consent_dialog.dart';
+import 'package:vertexdoxs/features/payments/providers/payment_provider.dart';
 import 'package:vertexdoxs/features/profile/screens/account_settings_screen.dart';
+import 'package:vertexdoxs/features/subscription/providers/subscription_provider.dart';
 
 // Test mock AuthProvider to control consent behavior without network
 class FakeAuthProvider extends ChangeNotifier implements AuthProvider {
@@ -177,14 +181,32 @@ void main() {
           ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
           ChangeNotifierProvider<DocumentProvider>(create: (_) => DocumentProvider()),
           ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
+          ChangeNotifierProvider<LocaleProvider>(
+            create: (_) => LocaleProvider(initialLocale: const Locale('en')),
+          ),
+          ChangeNotifierProvider<SubscriptionProvider>(create: (_) => SubscriptionProvider()),
+          ChangeNotifierProvider<AiAssistantProvider>(create: (_) => AiAssistantProvider()),
+          ChangeNotifierProvider<PaymentProvider>(create: (_) => PaymentProvider()),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
-          home: const AccountSettingsScreen(),
+          home: const AccountSettingsScreen(autoFetch: false),
         ),
       );
+    }
+
+    Future<void> openPrivacySettings(WidgetTester tester) async {
+      final privacyTile = find.byKey(const ValueKey('account_settings_privacy_tile'));
+      await tester.scrollUntilVisible(
+        privacyTile,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(privacyTile);
+      await tester.pumpAndSettle();
     }
 
     testWidgets('shows toggle reflecting disabled state and prompts disclosure on enable', (tester) async {
@@ -206,14 +228,13 @@ void main() {
       await tester.pumpWidget(buildSettingsScreen(authProvider: fakeAuth));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Cloud AI Processing'));
-      await tester.pumpAndSettle();
+      await openPrivacySettings(tester);
 
-      expect(find.text('Cloud AI Processing'), findsOneWidget);
+      expect(find.text('Cloud AI Processing Consent'), findsOneWidget);
       expect(find.text('Disabled (Tap to enable Cloud AI processing)'), findsOneWidget);
 
       // Tap switch to enable
-      await tester.tap(find.text('Cloud AI Processing'));
+      await tester.tap(find.text('Cloud AI Processing Consent'));
       await tester.pumpAndSettle();
 
       // CloudAiConsentDialog should appear
@@ -246,13 +267,12 @@ void main() {
       await tester.pumpWidget(buildSettingsScreen(authProvider: fakeAuth));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Cloud AI Processing'));
-      await tester.pumpAndSettle();
+      await openPrivacySettings(tester);
 
       expect(find.text('Enabled (Google Gemini & OpenAI)'), findsOneWidget);
 
       // Tap switch to disable
-      await tester.tap(find.text('Cloud AI Processing'));
+      await tester.tap(find.text('Cloud AI Processing Consent'));
       await tester.pumpAndSettle();
 
       // Withdrawal warning dialog must be visible
@@ -290,11 +310,10 @@ void main() {
       await tester.pumpWidget(buildSettingsScreen(authProvider: fakeAuth));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Cloud AI Processing'));
-      await tester.pumpAndSettle();
+      await openPrivacySettings(tester);
 
       // Tap switch to disable
-      await tester.tap(find.text('Cloud AI Processing'));
+      await tester.tap(find.text('Cloud AI Processing Consent'));
       await tester.pumpAndSettle();
 
       // Confirm withdrawal
@@ -336,11 +355,10 @@ void main() {
       await tester.pumpWidget(buildSettingsScreen(authProvider: fakeAuth));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Cloud AI Processing'));
-      await tester.pumpAndSettle();
+      await openPrivacySettings(tester);
 
       // Tap switch to enable
-      await tester.tap(find.text('Cloud AI Processing'));
+      await tester.tap(find.text('Cloud AI Processing Consent'));
       await tester.pumpAndSettle();
 
       // Consent dialog appears -> tap Enable Cloud AI

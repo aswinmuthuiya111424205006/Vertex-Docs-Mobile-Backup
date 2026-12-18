@@ -479,9 +479,16 @@ export class AiProviderManager {
       stream: false,
       options: {
         temperature: options.temperature ?? 0.2,
+        repeat_penalty: 1.18,
+        top_p: 0.9,
         num_predict: options.maxTokens ?? 2000,
       },
     };
+
+    // Disable chain-of-thought reasoning latency on Qwen3 models for structured/utility completions
+    if (model.toLowerCase().includes("qwen3")) {
+      body.think = false;
+    }
 
     if (options.responseFormat === "json") {
       body.format = "json";

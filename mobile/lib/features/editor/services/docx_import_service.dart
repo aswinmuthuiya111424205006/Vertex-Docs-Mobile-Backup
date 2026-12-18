@@ -150,12 +150,13 @@ class DocxImportService {
           overallFontSize = block.runs.first.fontSize ?? 11.0;
           capturedFont = true;
         }
+        final isTitleStyle = (block.styleId ?? '').toLowerCase() == 'title';
         paragraphs.add(
           DocxParagraph(
             text: block.plainText,
             isHeading: block.headingLevel > 0,
             headingLevel: block.headingLevel,
-            isTitle: block.headingLevel == 1,
+            isTitle: isTitleStyle || block.headingLevel == 1,
             isBullet: block.listType == DocxListType.bullet,
             isNumbered: block.listType == DocxListType.numbered,
             isBold: hasBold,
@@ -771,9 +772,6 @@ class DocxImportService {
           int.tryParse(effectiveStyleName.replaceAll(RegExp(r'[^0-9]'), '')) ??
           1;
       headingLevel = headingLevel.clamp(1, 6);
-    } else if ((styleId ?? '').toLowerCase() == 'title' ||
-        effectiveStyleName == 'title') {
-      headingLevel = 1;
     }
 
     final bool hasResolvedHeadingStyle =

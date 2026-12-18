@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
+import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../documents/models/document_model.dart';
 
@@ -752,12 +753,12 @@ class MergePdfEngine {
       onProgress?.call(0.92, 'Writing output document...');
       File targetFile;
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final rawTitle = outputTitle?.trim().isNotEmpty == true
-          ? outputTitle!.trim()
-          : 'Merged_Document_${timestamp % 10000}';
+      final rawTitle = LocalStorageService.sanitizeTitle(
+        outputTitle,
+        fallback: 'Merged_Document_${timestamp % 10000}',
+      );
 
-      final safeFileName =
-          '${rawTitle.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\.]'), '_')}.pdf';
+      final safeFileName = '$rawTitle.pdf';
 
       if (customOutputFile != null) {
         targetFile = customOutputFile;

@@ -96,7 +96,7 @@ void main() {
       await _pumpUntilLoaded(tester);
 
 
-      expect(find.text('Edit PDF'), findsOneWidget);
+      expect(find.text('financial_report'), findsOneWidget);
       expect(find.text('Page 1 / 2'), findsOneWidget);
 
       // Verify simulated placeholder lines are completely ABSENT

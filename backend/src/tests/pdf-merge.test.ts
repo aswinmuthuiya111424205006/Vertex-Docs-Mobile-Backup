@@ -63,7 +63,7 @@ async function runPdfTestSuite() {
     const regResA = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: userAEmail, password: testPassword, fullName: "User Alpha" }),
+      body: JSON.stringify({ email: userAEmail, password: testPassword, fullName: "User Alpha", termsAccepted: true, privacyNoticeAcknowledged: true }),
     });
     const regDataA = (await regResA.json()) as any;
     tokenUserA = regDataA.accessToken;
@@ -72,7 +72,7 @@ async function runPdfTestSuite() {
     const regResB = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: userBEmail, password: testPassword, fullName: "User Beta" }),
+      body: JSON.stringify({ email: userBEmail, password: testPassword, fullName: "User Beta", termsAccepted: true, privacyNoticeAcknowledged: true }),
     });
     const regDataB = (await regResB.json()) as any;
     tokenUserB = regDataB.accessToken;

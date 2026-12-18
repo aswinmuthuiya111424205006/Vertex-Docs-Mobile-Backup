@@ -319,16 +319,14 @@ void main() {
         );
         await pumpUntilFound(
           tester,
-          find.descendant(
-            of: find.byType(EditorTabPanelBar),
-            matching: find.text('Organize'),
-          ),
+          find.byKey(const ValueKey('pdf_quick_add_text_btn')),
         );
 
-        // 1. Top header branding + Search + Cloud Save + Share + neutral canvas (#E5E7EB) + 5 main tabs + bottom quick bar
+        // 1. Top header branding + Search + Cloud Save + Share + neutral canvas (#E5E7EB) + no redundant EditorTabPanelBar + bottom quick bar
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
         expect(scaffold.backgroundColor, equals(const Color(0xFFE5E7EB)));
         expect(find.text('VERTEX'), findsOneWidget);
+        expect(find.byType(EditorTabPanelBar), findsNothing);
         expect(
           find.byKey(const ValueKey('pdf_editor_search_btn')),
           findsOneWidget,
@@ -342,22 +340,6 @@ void main() {
           findsOneWidget,
         );
 
-        for (final label in const [
-          'View',
-          'Edit',
-          'Annotate',
-          'Insert',
-          'Organize',
-        ]) {
-          expect(
-            find.descendant(
-              of: find.byType(EditorTabPanelBar),
-              matching: find.text(label),
-            ),
-            findsOneWidget,
-          );
-        }
-
         for (final keyId in const [
           'pdf_quick_edit_text_btn',
           'pdf_quick_add_text_btn',
@@ -369,9 +351,15 @@ void main() {
           expect(find.byKey(ValueKey(keyId)), findsOneWidget);
         }
 
-        // 2. Add text overlay from Edit tab -> contextual formatting, edit text, grow, resize, duplicate, undo/redo
-        expect(find.text('Edit Text'), findsWidgets);
-        expect(find.text('Add Text'), findsWidgets);
+        // 2. Contextual formatting bar is hidden until a text object is created/selected
+        expect(find.byKey(const ValueKey('pdf_font_family_btn')), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('pdf_quick_add_text_btn')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          find.byKey(const ValueKey('pdf_font_family_btn')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const ValueKey('pdf_font_family_btn')),
           findsOneWidget,
@@ -402,12 +390,19 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('pdf_elem_edit_btn')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 450));
-        expect(find.text('Edit Text'), findsWidgets);
+        expect(
+          find.byKey(const ValueKey('pdf_inline_text_field')),
+          findsOneWidget,
+        );
         await tester.enterText(
-          find.byType(TextField).last,
+          find.byKey(const ValueKey('pdf_inline_text_field')),
           'Signed Approved Quote',
         );
-        await tester.tap(find.text('Apply'));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('pdf_inline_done_btn')),
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('pdf_inline_done_btn')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
         expect(find.text('Signed Approved Quote'), findsWidgets);
@@ -435,40 +430,27 @@ void main() {
         await tester.pump();
         expect(find.text('Signed Approved Quote'), findsNWidgets(2));
 
-        // 3. Check Annotate, Insert, Organize tabs + Drag Reorder + Bottom More Tools sheet
-        await tester.tap(find.text('Annotate'));
-        await tester.pump();
-        expect(find.text('Shapes'), findsOneWidget);
-        expect(find.text('Highlight'), findsOneWidget);
-
-        await tester.tap(find.text('Insert'));
-        await tester.pump();
-        expect(find.text('Signature'), findsWidgets);
-
-        await tester.tap(find.text('Organize'));
-        await tester.pump();
-        expect(find.text('Drag Reorder'), findsOneWidget);
-        await tester.tap(find.text('Drag Reorder'));
+        // 3. Check Shape & More bottom actions -> Shape picker + More Tools sheet
+        await tester.tap(find.byKey(const ValueKey('pdf_quick_shape_btn')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
-        expect(find.text('Drag to Reorder Pages'), findsOneWidget);
-        await tester.tap(find.text('Cancel'));
+        expect(find.text('Insert Shape or Drawing'), findsOneWidget);
+        Navigator.of(tester.element(find.text('Insert Shape or Drawing')))
+            .pop();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
-
-        expect(find.text('Rotate 90°'), findsOneWidget);
-        await tester.tap(find.text('Rotate 90°'));
-        await tester.pump();
 
         await tester.tap(find.byKey(const ValueKey('pdf_quick_more_btn')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('PDF Tools & Actions'), findsOneWidget);
+        expect(find.text('Organize & Reorder'), findsOneWidget);
         expect(find.text('Compress PDF'), findsOneWidget);
         expect(find.text('Crop Pages'), findsOneWidget);
         expect(find.text('Flatten Annotations'), findsOneWidget);
         expect(find.text('Protect PDF'), findsOneWidget);
         expect(find.text('Unlock PDF'), findsOneWidget);
+        expect(find.text('More Tools'), findsOneWidget);
         expect(find.text('Open All 72 PDF & Document Tools'), findsOneWidget);
         Navigator.of(tester.element(find.text('PDF Tools & Actions'))).pop();
         await tester.pump();
@@ -584,10 +566,7 @@ void main() {
 
         expect(find.text('Save to Vertex Docs'), findsOneWidget);
         expect(
-          find.descendant(
-            of: find.byType(EditorTabPanelBar),
-            matching: find.text('Organize'),
-          ),
+          find.byKey(const ValueKey('pdf_quick_more_btn')),
           findsOneWidget,
         );
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);

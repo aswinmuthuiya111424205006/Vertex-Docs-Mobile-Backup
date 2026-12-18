@@ -17,6 +17,7 @@ import '../../../core/utils/file_utils.dart';
 import '../../ai_assistant/providers/ai_assistant_provider.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../documents/providers/document_provider.dart';
+import '../../legal/widgets/cloud_ai_consent_dialog.dart';
 import '../../payments/presentation/screens/payment_history_screen.dart';
 import '../../payments/providers/payment_provider.dart';
 import '../../subscription/providers/subscription_provider.dart';
@@ -667,16 +668,66 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     value: cloudAiConsent,
                     activeTrackColor: AppColors.primary,
                     title: const Text('Cloud AI Processing Consent'),
-                    subtitle: const Text(
-                      'Allow Vertex AI requests to process explicitly submitted document text in the cloud',
+                    subtitle: Text(
+                      cloudAiConsent
+                          ? 'Enabled (Google Gemini & OpenAI)'
+                          : 'Disabled (Tap to enable Cloud AI processing)',
                     ),
                     onChanged: (val) async {
-                      final ok = await auth.updateCloudAiConsent(val);
-                      if (!ok && mounted) {
-                        _showSnack(
-                          auth.errorMessage ?? 'Could not update consent.',
-                          isError: true,
+                      if (val) {
+                        final approved = await CloudAiConsentDialog.show(
+                          context,
                         );
+                        if (approved != true) return;
+                        final ok = await auth.updateCloudAiConsent(true);
+                        if (!mounted) return;
+                        if (ok) {
+                          _showSnack('Cloud AI processing enabled.');
+                        } else {
+                          _showSnack(
+                            auth.errorMessage ?? 'Could not update consent.',
+                            isError: true,
+                          );
+                        }
+                      } else {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogCtx) => AlertDialog(
+                            title: const Text('Withdraw Cloud AI Consent'),
+                            content: const Text(
+                              'Withdrawing Cloud AI consent stops all future transmission of document content to Cloud AI providers. Local on-device tools will continue to work.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogCtx).pop(false),
+                                child: const Text('Keep Enabled'),
+                              ),
+                              ElevatedButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogCtx).pop(true),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.error,
+                                  foregroundColor: Colors.white,
+                                ),
+                                child: const Text('Disable Cloud AI'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true) return;
+                        final ok = await auth.updateCloudAiConsent(false);
+                        if (!mounted) return;
+                        if (ok) {
+                          _showSnack(
+                            'Cloud AI processing disabled. Future requests will not send data to Cloud AI.',
+                          );
+                        } else {
+                          _showSnack(
+                            auth.errorMessage ?? 'Could not update consent.',
+                            isError: true,
+                          );
+                        }
                       }
                     },
                   ),

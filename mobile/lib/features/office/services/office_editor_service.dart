@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../core/constants/api_endpoints.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/file_type_registry.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exceptions.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/storage/preference_storage.dart';
 import '../../../core/storage/token_storage.dart';
@@ -209,6 +212,13 @@ class OfficeEditorService {
   static bool isSupportedExtension(String pathOrName) => supportedExtensions
       .contains(FileTypeRegistry.extractExtension(pathOrName));
 
+  static String engineDisplayNameForPath(String pathOrName) {
+    final ext = FileTypeRegistry.extractExtension(pathOrName);
+    if (ext == 'xls' || ext == 'xlsx') return 'Collabora Calc (Excel)';
+    if (ext == 'ppt' || ext == 'pptx') return 'Collabora Impress (PowerPoint)';
+    return 'Collabora Writer (Word)';
+  }
+
   /// Redacts query parameters like `access_token` before any URL is surfaced
   /// in logs or user-facing error banners.
   static String redactUrlForLog(String rawUrl) {
@@ -254,6 +264,64 @@ class OfficeEditorService {
   static final http.Client _defaultClient = http.Client();
 
   static http.Client get _http => _testClient ?? _defaultClient;
+
+  static Future<http.Response> _executeWithRetry(
+    Future<http.Response> Function() requestFn, {
+    required String baseUrl,
+    required String endpointPath,
+    int maxRetries = 1,
+  }) async {
+    for (int attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        final response = await requestFn();
+        final isTransient =
+            response.statusCode == 502 ||
+            response.statusCode == 503 ||
+            response.statusCode == 504;
+        if (isTransient && attempt < maxRetries) {
+          await Future.delayed(const Duration(milliseconds: 1200));
+          continue;
+        }
+        return response;
+      } on TimeoutException {
+        if (attempt < maxRetries) {
+          await Future.delayed(const Duration(milliseconds: 1000));
+          continue;
+        }
+        throw NetworkException(
+          'Connection timed out contacting $baseUrl$endpointPath. '
+          'If using Render Cloud, the server may be waking up—please retry.',
+        );
+      } on SocketException catch (e) {
+        if (attempt < maxRetries) {
+          await Future.delayed(const Duration(milliseconds: 800));
+          continue;
+        }
+        throw _mapConnectionException(baseUrl, endpointPath, e);
+      } on http.ClientException catch (e) {
+        throw _mapConnectionException(baseUrl, endpointPath, e);
+      }
+    }
+    throw NetworkException('Failed to reach $baseUrl$endpointPath.');
+  }
+
+  static NetworkException _mapConnectionException(
+    String baseUrl,
+    String endpointPath,
+    Object error,
+  ) {
+    final lower = baseUrl.toLowerCase();
+    if (lower.contains('127.0.0.1') || lower.contains('localhost')) {
+      return NetworkException(
+        'Cannot reach $baseUrl$endpointPath. On a physical Android phone, '
+        '127.0.0.1 points to the phone itself—run "adb reverse tcp:5000 tcp:5000" '
+        'with the local backend running, or switch Server Connection to Render Cloud.',
+      );
+    }
+    return NetworkException(
+      'Unable to connect to $baseUrl$endpointPath: ${redactUrlForLog(error.toString())}',
+    );
+  }
 
   static void _validateBinarySignature(String ext, List<int> headerBytes) {
     if (headerBytes.length >= 2 &&
@@ -349,33 +417,39 @@ class OfficeEditorService {
 
     Future<http.Response> sendCreateRequest(String authToken) async {
       final baseUrl = await _getBaseUrl();
-      final uri = Uri.parse('$baseUrl/office/sessions');
-      if (isCloudInit) {
-        return await _http
-            .post(
-              uri,
-              headers: {
-                'Authorization': 'Bearer $authToken',
-                'Content-Type': 'application/json',
-              },
-              body: jsonEncode({'documentId': cloudDocumentId.trim()}),
-            )
-            .timeout(const Duration(seconds: 30));
-      }
+      final uri = Uri.parse('$baseUrl${ApiEndpoints.officeSessions}');
+      return _executeWithRetry(
+        () async {
+          if (isCloudInit) {
+            return await _http
+                .post(
+                  uri,
+                  headers: {
+                    'Authorization': 'Bearer $authToken',
+                    'Content-Type': 'application/json',
+                  },
+                  body: jsonEncode({'documentId': cloudDocumentId.trim()}),
+                )
+                .timeout(const Duration(seconds: 45));
+          }
 
-      final request = http.MultipartRequest('POST', uri)
-        ..headers['Authorization'] = 'Bearer $authToken'
-        ..files.add(
-          await http.MultipartFile.fromPath(
-            'file',
-            file.path,
-            filename: fileName,
-          ),
-        );
-      final streamed = await _http
-          .send(request)
-          .timeout(const Duration(seconds: 30));
-      return await http.Response.fromStream(streamed);
+          final request = http.MultipartRequest('POST', uri)
+            ..headers['Authorization'] = 'Bearer $authToken'
+            ..files.add(
+              await http.MultipartFile.fromPath(
+                'file',
+                file.path,
+                filename: fileName,
+              ),
+            );
+          final streamed = await _http
+              .send(request)
+              .timeout(const Duration(seconds: 45));
+          return await http.Response.fromStream(streamed);
+        },
+        baseUrl: baseUrl,
+        endpointPath: ApiEndpoints.officeSessions,
+      );
     }
 
     var token = await _getToken();
@@ -437,12 +511,15 @@ class OfficeEditorService {
 
     Future<http.Response> sendRenew(String authToken) async {
       final baseUrl = await _getBaseUrl();
-      final uri = Uri.parse(
-        '$baseUrl/office/sessions/${current.sessionId}/renew',
+      final path = ApiEndpoints.officeSessionRenew(current.sessionId);
+      final uri = Uri.parse('$baseUrl$path');
+      return _executeWithRetry(
+        () => _http
+            .post(uri, headers: {'Authorization': 'Bearer $authToken'})
+            .timeout(const Duration(seconds: 20)),
+        baseUrl: baseUrl,
+        endpointPath: path,
       );
-      return await _http
-          .post(uri, headers: {'Authorization': 'Bearer $authToken'})
-          .timeout(const Duration(seconds: 15));
     }
 
     var token = await _getToken();
@@ -511,12 +588,15 @@ class OfficeEditorService {
 
     Future<http.Response> sendDownload(String authToken) async {
       final baseUrl = await _getBaseUrl();
-      final uri = Uri.parse(
-        '$baseUrl/office/sessions/${session.sessionId}/download',
+      final path = ApiEndpoints.officeSessionDownload(session.sessionId);
+      final uri = Uri.parse('$baseUrl$path');
+      return _executeWithRetry(
+        () => _http
+            .get(uri, headers: {'Authorization': 'Bearer $authToken'})
+            .timeout(const Duration(seconds: 45)),
+        baseUrl: baseUrl,
+        endpointPath: path,
       );
-      return await _http
-          .get(uri, headers: {'Authorization': 'Bearer $authToken'})
-          .timeout(const Duration(seconds: 30));
     }
 
     var token = await _getToken();
@@ -689,7 +769,7 @@ class OfficeEditorService {
       final token = await _getToken();
       if (token == null || token.isEmpty) return;
       final baseUrl = await _getBaseUrl();
-      final uri = Uri.parse('$baseUrl/office/sessions/$sessionId');
+      final uri = Uri.parse('$baseUrl${ApiEndpoints.officeSession(sessionId)}');
       await _http
           .delete(uri, headers: {'Authorization': 'Bearer $token'})
           .timeout(const Duration(seconds: 10));

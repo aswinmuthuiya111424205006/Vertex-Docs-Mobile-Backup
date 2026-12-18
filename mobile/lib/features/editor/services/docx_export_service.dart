@@ -31,7 +31,30 @@ class DocxExportService {
   }) async {
     final blocks = <DocxBlock>[];
     int idx = 0;
-    for (final line in content.split('\n')) {
+    final trimmedTitle = title.trim();
+    final contentLines = content.split('\n');
+    final firstNonEmptyLine = contentLines
+        .map((e) => e.trim())
+        .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+    if (trimmedTitle.isNotEmpty &&
+        !trimmedTitle.startsWith('Untitled') &&
+        firstNonEmptyLine != trimmedTitle) {
+      blocks.add(
+        DocxParagraphBlock(
+          id: 'p_${idx++}',
+          styleId: 'Title',
+          alignment: DocxAlignment.center,
+          runs: [
+            DocxRun(
+              text: trimmedTitle,
+              fontSize: fontSize > 16 ? fontSize : 18.0,
+              bold: true,
+            ),
+          ],
+        ),
+      );
+    }
+    for (final line in contentLines) {
       blocks.add(
         DocxParagraphBlock(
           id: 'p_${idx++}',

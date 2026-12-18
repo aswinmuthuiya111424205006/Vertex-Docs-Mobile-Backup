@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../features/text_editor/models/text_file_model.dart';
+
 /// Centralized File Type and MIME Type Registry for JM Doxs
 ///
 /// Encapsulates MIME types, display labels, icons, and in-app capability
@@ -192,7 +194,20 @@ class FileTypeRegistry {
   /// Looks up [FileTypeInfo] for a path or extension.
   static FileTypeInfo? lookup(String pathOrExt) {
     final ext = extractExtension(pathOrExt);
-    return _registry[ext];
+    final direct = _registry[ext];
+    if (direct != null) return direct;
+    final textFmt = TextFormatRegistry.formats[ext];
+    if (textFmt != null) {
+      return FileTypeInfo(
+        extension: textFmt.extension,
+        mimeType: textFmt.mimeType,
+        displayName: textFmt.displayName,
+        isEditableInApp: true,
+        isViewableInApp: true,
+        icon: Icons.description_outlined,
+      );
+    }
+    return null;
   }
 
   /// Returns the MIME type for a given path or extension.
@@ -253,4 +268,8 @@ class FileTypeRegistry {
   /// Checks if file is an Archive (ZIP)
   static bool isArchive(String pathOrExt) =>
       extractExtension(pathOrExt) == 'zip';
+
+  /// Checks if file is a supported text/code/config/markdown/RTF document.
+  static bool isTextDocument(String pathOrExt) =>
+      TextFormatRegistry.isSupportedExtension(pathOrExt);
 }

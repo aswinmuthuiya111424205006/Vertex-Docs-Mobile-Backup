@@ -30,8 +30,12 @@ class PreferenceStorage {
       return _cachedBaseUrl!;
     }
 
-    // In release builds, strictly enforce production Render HTTPS URL without reading SharedPreferences overrides.
-    if (kReleaseMode) {
+    // In release builds or when build-time API_BASE_URL / APP_ENV=prod|staging is set,
+    // strictly enforce the centralized ApiConfig URL without reading debug prefs.
+    if (kReleaseMode ||
+        ApiConfig.hasEnvBaseUrl ||
+        ApiConfig.isProductionEnvironment ||
+        ApiConfig.isStagingEnvironment) {
       _cachedBaseUrl = ApiEndpoints.getDefaultBaseUrl();
       return _cachedBaseUrl!;
     }
@@ -39,19 +43,6 @@ class PreferenceStorage {
     final prefs = await _instance;
     final saved = prefs.getString(AppConstants.keyCustomBaseUrl);
     final savedMode = prefs.getString(AppConstants.keyConnectionMode);
-
-    // In release mode, strictly enforce production HTTPS URL and forbid loopback/local URLs
-    if (kReleaseMode) {
-      if (saved != null && saved.trim().isNotEmpty) {
-        final normalized = ApiConfig.normalizeUrl(saved);
-        if (_isLocalUrl(normalized) ||
-            normalized.contains('api.vertexdocs.com')) {
-          return ApiConfig.productionDefaultUrl;
-        }
-        return normalized;
-      }
-      return ApiConfig.productionDefaultUrl;
-    }
 
     // In debug mode:
     if (saved != null && saved.trim().isNotEmpty) {
@@ -84,14 +75,6 @@ class PreferenceStorage {
       // If saved URL is a local loopback (127.0.0.1 or localhost), keep it as USB port forwarding URL
       if (_isLocalUrl(normalized)) {
         return ApiConfig.usbDefaultUrl;
-      }
-
-      // If saved URL is the stale Render URL or older LAN IP without explicit non-USB mode, default to USB port forwarding
-      if (normalized.contains('onrender.com') ||
-          normalized.contains('192.168.1.5') ||
-          normalized.contains('192.168.1.6')) {
-        _cachedBaseUrl = ApiConfig.usbDefaultUrl;
-        return _cachedBaseUrl!;
       }
 
       _cachedBaseUrl = normalized;

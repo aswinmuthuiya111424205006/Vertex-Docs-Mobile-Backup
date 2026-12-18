@@ -230,11 +230,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Page 2 / 4'), findsOneWidget);
 
-    // Switch to Annotate tab and enable Pen drawing mode
-    await tester.tap(find.text('Annotate'));
-    await tester.pump();
-    await tester.tap(find.text('Pen'));
-    await tester.pump();
+    // Open Shape & Drawing sheet and tap Freehand Pen to enable drawing mode
+    await tester.tap(find.byKey(const ValueKey('pdf_quick_shape_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Freehand Pen'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Drawing On'), findsOneWidget);
     final iv = tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));

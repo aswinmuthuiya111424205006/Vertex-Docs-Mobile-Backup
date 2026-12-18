@@ -209,9 +209,10 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
         expect(find.byKey(const Key('login_wakeup_notice')), findsOneWidget);
 
-        // Advance past 30s login timeout and consume delayed mock timer cleanly.
+        // Advance past initial + cold-start retry 30s timeouts and consume delayed mock timers cleanly.
         await tester.pump(const Duration(seconds: 27));
-        await tester.pump(const Duration(seconds: 5));
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pump(const Duration(seconds: 6));
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('login_wakeup_notice')), findsNothing);
@@ -289,6 +290,108 @@ void main() {
         expect(docProvider.lastStoragePlan, 'SUBSCRIPTION');
         expect(find.text('Dashboard'), findsOneWidget);
 
+        authProvider.dispose();
+      },
+    );
+
+    testWidgets(
+      '7. Recoverable cold-start failure stops spinner, shows Retry banner, preserves inputs, and recovers on retry',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        int loginCalls = 0;
+        int healthCalls = 0;
+        ApiClient.setHttpClientForTesting(
+          MockClient((request) async {
+            if (request.url.path.endsWith('/health')) {
+              healthCalls++;
+              return http.Response('{"status":"healthy"}', 200);
+            }
+            if (request.url.path.endsWith('/auth/login')) {
+              loginCalls++;
+              if (loginCalls <= 2) {
+                return http.Response(
+                  jsonEncode({
+                    'error': 'ServiceUnavailable',
+                    'message': 'Backend server is waking up (503).',
+                  }),
+                  503,
+                );
+              }
+              return http.Response(
+                jsonEncode({
+                  'accessToken': 'jwt_access_retry',
+                  'refreshToken': 'jwt_refresh_retry',
+                  'user': {
+                    'id': 'user_retry_1',
+                    'email': 'retry.user@example.com',
+                    'fullName': 'Retry User',
+                    'role': 'USER',
+                    'storagePlan': 'FREE',
+                    'subscriptionStatus': 'FREE',
+                    'hasCloudAccess': false,
+                  },
+                }),
+                200,
+              );
+            }
+            return http.Response('{}', 404);
+          }),
+        );
+
+        final authProvider = AuthProvider();
+        final docProvider = _CountingDocumentProvider();
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+              ChangeNotifierProvider<DocumentProvider>.value(
+                value: docProvider,
+              ),
+            ],
+            child: MaterialApp(
+              home: const LoginScreen(),
+              routes: {
+                '/dashboard': (_) => const Scaffold(body: Text('Dashboard')),
+              },
+            ),
+          ),
+        );
+
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          'retry.user@example.com',
+        );
+        await tester.enterText(
+          find.byType(TextFormField).at(1),
+          'StrongPass123!',
+        );
+        final signInFinder = find.text('Sign In');
+        await tester.ensureVisible(signInFinder);
+        await tester.tap(signInFinder);
+        await tester.pumpAndSettle();
+
+        // First two attempts (initial + cold-start auto-wake retry) failed with 503
+        expect(loginCalls, 2);
+        expect(healthCalls, 1);
+        expect(authProvider.isLoading, isFalse);
+        expect(find.byKey(const Key('login_retry_banner')), findsOneWidget);
+        expect(find.byKey(const Key('login_retry_button')), findsOneWidget);
+
+        // Entered email & password are preserved
+        expect(find.text('retry.user@example.com'), findsOneWidget);
+        expect(find.text('StrongPass123!'), findsOneWidget);
+
+        // Tap Retry -> succeeds on 3rd attempt
+        await tester.ensureVisible(find.byKey(const Key('login_retry_button')));
+        await tester.tap(find.byKey(const Key('login_retry_button')));
+        await tester.pumpAndSettle();
+
+        expect(loginCalls, 3);
+        expect(find.text('Dashboard'), findsOneWidget);
         authProvider.dispose();
       },
     );

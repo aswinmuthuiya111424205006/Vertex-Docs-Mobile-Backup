@@ -63,6 +63,26 @@ class ApiConfig {
     defaultValue: '',
   );
 
+  /// Compile-time target environment (`prod` / `production` / `dev`)
+  static const String _appEnv = String.fromEnvironment(
+    'APP_ENV',
+    defaultValue: '',
+  );
+
+  /// True when a build-time API_BASE_URL override was supplied.
+  static bool get hasEnvBaseUrl => _envBaseUrl.trim().isNotEmpty;
+
+  /// True for release builds or explicit `--dart-define=APP_ENV=prod`.
+  static bool get isProductionEnvironment {
+    if (kReleaseMode) return true;
+    final normalized = _appEnv.trim().toLowerCase();
+    return normalized == 'prod' || normalized == 'production';
+  }
+
+  /// True for explicit `--dart-define=APP_ENV=staging`.
+  static bool get isStagingEnvironment =>
+      _appEnv.trim().toLowerCase() == 'staging';
+
   /// Compile-time Google Web OAuth Client ID override (passed via --dart-define=GOOGLE_WEB_CLIENT_ID=...)
   static const String googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
@@ -92,11 +112,11 @@ class ApiConfig {
 
   /// Returns the centralized API base URL
   static String get baseUrl {
-    if (_envBaseUrl.isNotEmpty) {
+    if (_envBaseUrl.trim().isNotEmpty) {
       return normalizeUrl(_envBaseUrl);
     }
 
-    if (kReleaseMode) {
+    if (isProductionEnvironment || isStagingEnvironment) {
       return defaultProductionUrl;
     }
 

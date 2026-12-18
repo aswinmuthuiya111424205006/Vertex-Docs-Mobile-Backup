@@ -5,6 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import 'package:vertexdoxs/features/ai_assistant/services/ai_tool_orchestrator.dart';
 import 'package:vertexdoxs/features/pdf_intelligence/services/local_pdf_intelligence_service.dart';
+import 'package:vertexdoxs/features/pdf_intelligence/services/translation/cloud_translation_provider.dart';
+import 'package:vertexdoxs/features/pdf_intelligence/services/translation/offline_translation_provider.dart';
+import 'package:vertexdoxs/features/pdf_intelligence/services/translation/translation_model_manager.dart';
 import 'package:vertexdoxs/features/pdf_tools/services/local_pdf_service.dart';
 import 'package:vertexdoxs/features/pdf_tools/services/organize_pdf_engine.dart';
 
@@ -165,22 +168,66 @@ void main() {
     });
 
     test('Workflow 4: Translate document into Tamil on-device', () async {
+      TranslationModelManager.isModelDownloadedOverride = (_) async => true;
+      CloudTranslationProvider.connectivityCheckOverride = () async => false;
+      OfflineTranslationProvider.translatorRunnerOverride =
+          (src, tgt, text) async {
+            return 'JM Vertex Docs விலைப்பட்டியல் மொத்தம் \$1,250.00. ஆவணம் சரிபார்க்கப்பட்டது.';
+          };
+      addTearDown(() {
+        TranslationModelManager.isModelDownloadedOverride = null;
+        CloudTranslationProvider.connectivityCheckOverride = null;
+        OfflineTranslationProvider.translatorRunnerOverride = null;
+      });
+
       final transStages = <String>[];
       final transRes = await AiToolOrchestrator.executeTool(
         toolId: 'pdf_translate',
         inputFile: samplePdf1,
-        params: {'targetLanguage': 'ta', 'languageName': 'Tamil'},
+        params: {
+          'targetLanguage': 'ta',
+          'languageName': 'Tamil',
+          'hybridMode': 'offline',
+        },
         onStageChange: (s) => transStages.add(s),
       );
 
-      expect(transRes.success, isTrue);
+      expect(transRes.success, isTrue, reason: transRes.errorMessage);
       expect(transRes.outputFilePath, isNotNull);
       final transFile = File(transRes.outputFilePath!);
       expect(transFile.existsSync(), isTrue);
       final content = await transFile.readAsString();
       expect(content.isNotEmpty, isTrue);
-      // Verify Tamil vocabulary translation was injected
-      expect(content.contains('விலைப்பட்டியல்') || content.contains('ஆவணம்') || content.contains('மொத்தம்'), isTrue);
+      // Verify Tamil vocabulary translation was produced
+      expect(
+        content.contains('விலைப்பட்டியல்') ||
+            content.contains('ஆவணம்') ||
+            content.contains('மொத்தம்'),
+        isTrue,
+      );
+    });
+
+    test('Workflow 4b: Translation fails cleanly when offline models are missing', () async {
+      TranslationModelManager.isModelDownloadedOverride = (_) async => false;
+      CloudTranslationProvider.connectivityCheckOverride = () async => false;
+      addTearDown(() {
+        TranslationModelManager.isModelDownloadedOverride = null;
+        CloudTranslationProvider.connectivityCheckOverride = null;
+      });
+
+      final transRes = await AiToolOrchestrator.executeTool(
+        toolId: 'pdf_translate',
+        inputFile: samplePdf1,
+        params: {
+          'targetLanguage': 'ta',
+          'languageName': 'Tamil',
+          'hybridMode': 'offline',
+        },
+      );
+
+      expect(transRes.success, isFalse);
+      expect(transRes.errorMessage, isNotNull);
+      expect(transRes.errorMessage!.toLowerCase(), contains('offline'));
     });
 
     test('Workflow 5: Invert page order (Reverse Pages)', () async {

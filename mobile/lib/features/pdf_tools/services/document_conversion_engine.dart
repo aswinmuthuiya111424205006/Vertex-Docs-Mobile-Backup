@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import 'package:xml/xml.dart' as xml;
 
+import '../../../core/storage/local_storage_service.dart';
 import '../../documents/models/document_model.dart';
 import 'local_pdf_service.dart';
 
@@ -176,9 +177,11 @@ class DocumentConversionEngine {
     final outBytes = pdfDoc.saveSync();
     pdfDoc.dispose();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(RegExp(r"\.[a-zA-Z0-9]+$"), "")}_converted';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(RegExp(r"\.[a-zA-Z0-9]+$"), "")}_converted',
+    );
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final outFile = File('${vaultDir.path}/$baseName.pdf');
@@ -282,9 +285,11 @@ class DocumentConversionEngine {
     final outBytes = pdfDoc.saveSync();
     pdfDoc.dispose();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".rtf", "")}_converted';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".rtf", "")}_converted',
+    );
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final outFile = File('${vaultDir.path}/$baseName.pdf');
@@ -554,9 +559,11 @@ class DocumentConversionEngine {
     final outBytes = pdfDoc.saveSync();
     pdfDoc.dispose();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(RegExp(r"\.hwp[x]?$"), "")}_converted';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(RegExp(r"\.hwp[x]?$"), "")}_converted',
+    );
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final outFile = File('${vaultDir.path}/$baseName.pdf');
@@ -820,9 +827,11 @@ class DocumentConversionEngine {
     final outBytes = pdfDoc.saveSync();
     pdfDoc.dispose();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".epub", "")}_converted';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".epub", "")}_converted',
+    );
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final outFile = File('${vaultDir.path}/$baseName.pdf');
@@ -1102,9 +1111,11 @@ class DocumentConversionEngine {
     final outBytes = finalPdf.saveSync();
     finalPdf.dispose();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".zip", "")}_from_zip';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".zip", "")}_from_zip',
+    );
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final outFile = File('${vaultDir.path}/$baseName.pdf');
@@ -1295,9 +1306,11 @@ class DocumentConversionEngine {
     final outBytes = pdfDoc.saveSync();
     pdfDoc.dispose();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".csv", "")}_table';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".csv", "")}_table',
+    );
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final outFile = File('${vaultDir.path}/$baseName.pdf');
@@ -1418,55 +1431,165 @@ class DocumentConversionEngine {
     String? outputTitle,
     Function(double progress, String step)? onProgress,
   }) async {
-    if (!file.existsSync()) {
+    final isDir = FileSystemEntity.isDirectorySync(file.path);
+    if (!isDir && !file.existsSync()) {
       throw ArgumentError('Input Pages file does not exist: ${file.path}');
     }
 
     onProgress?.call(0.1, 'Inspecting Apple Pages package structure...');
-    final rawBytes = await file.readAsBytes();
-
-    if (!_isZipArchive(rawBytes)) {
-      throw FormatException(
-        'Unsupported Pages format. Only Pages 2013+ packages containing QuickLook previews '
-        'are supported. Legacy pre-2013 binary Pages documents cannot be parsed on-device.',
-      );
-    }
-
-    final archive = ZipDecoder().decodeBytes(rawBytes);
-
-    // Look for QuickLook/Preview.pdf (genuine vector PDF generated by Pages)
-    onProgress?.call(0.3, 'Searching for Apple QuickLook vector preview...');
-    ArchiveFile? previewFile;
-    for (final f in archive.files) {
-      if (f.name == 'QuickLook/Preview.pdf' ||
-          f.name.endsWith('/Preview.pdf')) {
-        previewFile = f;
-        break;
-      }
-    }
 
     Uint8List? pdfBytes;
+    bool hasPagesStructure = false;
+    final List<Uint8List> pageImages = [];
+    Uint8List? thumbnailBytes;
 
-    if (previewFile != null && (previewFile.content as List<int>).isNotEmpty) {
-      pdfBytes = Uint8List.fromList(previewFile.content as List<int>);
+    if (isDir) {
+      // macOS directory bundle (.pages folder)
+      final dir = Directory(file.path);
+      final entities = dir.listSync(recursive: true).whereType<File>().toList();
+      for (final f in entities) {
+        final rel = f.path
+            .substring(dir.path.length)
+            .replaceAll('\\', '/')
+            .toLowerCase();
+        if (rel.contains('index/') ||
+            rel.endsWith('.iwa') ||
+            rel.endsWith('properties.plist')) {
+          hasPagesStructure = true;
+        }
+        if (rel.endsWith('/preview.pdf') || rel == 'preview.pdf') {
+          final b = await f.readAsBytes();
+          if (b.isNotEmpty) {
+            pdfBytes = b;
+            break;
+          }
+        }
+      }
+      if (pdfBytes == null) {
+        entities.sort((a, b) => a.path.compareTo(b.path));
+        for (final f in entities) {
+          final lower = f.path.replaceAll('\\', '/').toLowerCase();
+          if (lower.endsWith('thumbnail.jpg') ||
+              lower.endsWith('thumbnail.png')) {
+            thumbnailBytes = await f.readAsBytes();
+          } else if ((lower.contains('page_') || lower.contains('preview')) &&
+              (lower.endsWith('.jpg') ||
+                  lower.endsWith('.jpeg') ||
+                  lower.endsWith('.png'))) {
+            pageImages.add(await f.readAsBytes());
+          }
+        }
+      }
     } else {
-      // Look for QuickLook/Thumbnail.jpg or preview.jpg fallback
-      onProgress?.call(
-        0.5,
-        'Searching for embedded high-resolution page previews...',
-      );
-      ArchiveFile? imagePreview;
+      final rawBytes = await file.readAsBytes();
+      if (rawBytes.isEmpty) {
+        throw const FormatException(
+          'The selected Pages file is empty (0 bytes). Please ensure the file finished downloading before converting.',
+        );
+      }
+
+      // Check for PDF renamed as .pages
+      if (rawBytes.length >= 5 &&
+          rawBytes[0] == 0x25 &&
+          rawBytes[1] == 0x50 &&
+          rawBytes[2] == 0x44 &&
+          rawBytes[3] == 0x46 &&
+          rawBytes[4] == 0x2D) {
+        throw const FormatException(
+          'The selected file is a PDF document that has been renamed with a .pages extension.',
+        );
+      }
+
+      // Check for legacy pre-2013 gzip-compressed Pages XML
+      if (rawBytes.length >= 2 &&
+          rawBytes[0] == 0x1F &&
+          rawBytes[1] == 0x8B) {
+        throw const FormatException(
+          'Unsupported legacy Pages format (pre-2013). Pre-2013 binary documents cannot be parsed on-device. '
+          'In Apple Pages, please use File > Export To > PDF.',
+        );
+      }
+
+      if (!_isZipArchive(rawBytes)) {
+        throw const FormatException(
+          'Unsupported Pages format. Only Pages 2013+ packages containing QuickLook previews '
+          'are supported. Legacy pre-2013 binary Pages documents cannot be parsed on-device.',
+        );
+      }
+
+      final Archive archive;
+      try {
+        archive = ZipDecoder().decodeBytes(rawBytes);
+      } catch (e) {
+        throw FormatException('Corrupted or truncated Pages archive: $e');
+      }
+
+      // Look for QuickLook/Preview.pdf (case-insensitive) and verify Pages structure
+      onProgress?.call(0.3, 'Searching for Apple QuickLook vector preview...');
+      ArchiveFile? previewFile;
+      final List<ArchiveFile> imagePreviewFiles = [];
+      ArchiveFile? thumbFile;
+
       for (final f in archive.files) {
-        if (f.name.toLowerCase().contains('preview') &&
-            (f.name.endsWith('.jpg') || f.name.endsWith('.png'))) {
-          imagePreview = f;
-          break;
+        if (!f.isFile) continue;
+        final lower = f.name.replaceAll('\\', '/').toLowerCase();
+        if (lower.startsWith('index/') ||
+            lower.endsWith('.iwa') ||
+            lower.contains('documentmetadata') ||
+            lower.endsWith('properties.plist') ||
+            lower.startsWith('quicklook/')) {
+          hasPagesStructure = true;
+        }
+        if (lower == 'quicklook/preview.pdf' ||
+            lower.endsWith('/preview.pdf') ||
+            lower == 'preview.pdf') {
+          previewFile = f;
+        } else if (lower.endsWith('thumbnail.jpg') ||
+            lower.endsWith('thumbnail.png')) {
+          thumbFile = f;
+        } else if ((lower.contains('page_') || lower.contains('preview')) &&
+            (lower.endsWith('.jpg') ||
+                lower.endsWith('.jpeg') ||
+                lower.endsWith('.png'))) {
+          imagePreviewFiles.add(f);
         }
       }
 
-      if (imagePreview != null) {
-        final imgBytes = Uint8List.fromList(imagePreview.content as List<int>);
-        final doc = sf.PdfDocument();
+      if (!hasPagesStructure) {
+        throw const FormatException(
+          'This ZIP archive does not contain an Apple Pages document structure.',
+        );
+      }
+
+      if (previewFile != null && (previewFile.content as List<int>).isNotEmpty) {
+        pdfBytes = Uint8List.fromList(previewFile.content as List<int>);
+      } else {
+        onProgress?.call(
+          0.5,
+          'Searching for embedded high-resolution page previews...',
+        );
+        imagePreviewFiles.sort((a, b) => a.name.compareTo(b.name));
+        for (final imgFile in imagePreviewFiles) {
+          final content = imgFile.content as List<int>;
+          if (content.isNotEmpty) {
+            pageImages.add(Uint8List.fromList(content));
+          }
+        }
+        if (pageImages.isEmpty && thumbFile != null) {
+          final content = thumbFile.content as List<int>;
+          if (content.isNotEmpty) {
+            thumbnailBytes = Uint8List.fromList(content);
+          }
+        }
+      }
+    }
+
+    if (pdfBytes == null && (pageImages.isNotEmpty || thumbnailBytes != null)) {
+      final imagesToRender = pageImages.isNotEmpty
+          ? pageImages
+          : [thumbnailBytes!];
+      final doc = sf.PdfDocument();
+      for (final imgBytes in imagesToRender) {
         final page = doc.pages.add();
         final bitmap = sf.PdfBitmap(imgBytes);
         final clientSize = page.getClientSize();
@@ -1474,15 +1597,15 @@ class DocumentConversionEngine {
           bitmap,
           Rect.fromLTWH(0, 0, clientSize.width, clientSize.height),
         );
-        pdfBytes = Uint8List.fromList(doc.saveSync());
-        doc.dispose();
       }
+      pdfBytes = Uint8List.fromList(doc.saveSync());
+      doc.dispose();
     }
 
     if (pdfBytes == null || pdfBytes.isEmpty) {
-      throw FormatException(
+      throw const FormatException(
         'Apple Pages document does not contain an embedded QuickLook preview or readable vector stream. '
-        'In Apple Pages, ensure "Include Preview in Document" is enabled when saving.',
+        'In Apple Pages, ensure "Include Preview in Document" is enabled when saving, or use File > Export To > PDF.',
       );
     }
 
@@ -1491,9 +1614,11 @@ class DocumentConversionEngine {
     final totalPages = testDoc.pages.count;
     testDoc.dispose();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pages", "")}_converted';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pages", "")}_converted',
+    );
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final outFile = File('${vaultDir.path}/$baseName.pdf');
@@ -1631,9 +1756,11 @@ class DocumentConversionEngine {
     final outBytes = pdfDoc.saveSync();
     pdfDoc.dispose();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".odt", "")}_converted';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".odt", "")}_converted',
+    );
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final outFile = File('${vaultDir.path}/$baseName.pdf');
@@ -1877,9 +2004,11 @@ class DocumentConversionEngine {
     final outBytes = pdfDoc.saveSync();
     pdfDoc.dispose();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".ods", "")}_converted';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".ods", "")}_converted',
+    );
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final outFile = File('${vaultDir.path}/$baseName.pdf');

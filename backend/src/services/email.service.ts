@@ -31,6 +31,138 @@ export class EmailService {
     | null = null;
 
   /**
+   * Optional test hook to intercept registration OTP emails without hitting Resend/SMTP.
+   */
+  public static registrationOtpSendOverride:
+    | ((params: { toEmail: string; otp: string }) => Promise<EmailSendResult>)
+    | null = null;
+
+  /**
+   * Sends a transactional registration verification OTP email via Resend or SMTP.
+   * Never logs or returns the OTP value.
+   */
+  public static async sendRegistrationOtpEmail(
+    toEmail: string,
+    otp: string
+  ): Promise<EmailSendResult> {
+    if (this.registrationOtpSendOverride) {
+      return this.registrationOtpSendOverride({ toEmail, otp });
+    }
+
+    const subject = "Vertex Docs — Your Email Verification Code";
+    const textBody =
+      `Your Vertex Docs email verification code is: ${otp}\n\n` +
+      `This single-use code is valid for 5 minutes.\n` +
+      `Security notice: Never share this verification code with anyone. Vertex Docs support will never ask for this code.\n` +
+      `If you did not request account registration, you can safely ignore this email.`;
+    const htmlBody = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px; border: 1px solid #D1FAE5; border-radius: 16px; background: #FFFFFF; color: #0F172A;">
+        <div style="text-align: center; margin-bottom: 22px;">
+          <div style="display: inline-block; padding: 8px 16px; background: #ECFDF5; border-radius: 999px; color: #059669; font-weight: 700; font-size: 13px; margin-bottom: 8px;">Vertex Docs</div>
+          <h2 style="color: #064E3B; margin: 0; font-size: 22px; font-weight: 800;">Verify Your Email Address</h2>
+          <p style="color: #64748B; font-size: 13px; margin-top: 4px;">Secure Account Registration</p>
+        </div>
+        <p style="color: #334155; font-size: 15px; line-height: 1.55;">Hello,</p>
+        <p style="color: #334155; font-size: 15px; line-height: 1.55;">Enter the six-digit verification code below in the Vertex Docs app to verify your email address:</p>
+        <div style="margin: 24px 0; padding: 20px; background: #ECFDF5; border: 1px solid #10B981; border-radius: 12px; text-align: center;">
+          <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #047857; letter-spacing: 1.2px; display: block; margin-bottom: 8px;">6-Digit Verification Code</span>
+          <span style="font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #064E3B; font-family: monospace;">${otp}</span>
+        </div>
+        <p style="color: #475569; font-size: 13px; line-height: 1.55; margin-bottom: 12px;">
+          This code expires in <strong>5 minutes</strong> and can only be used once.
+        </p>
+        <div style="padding: 12px 14px; background: #FFFBEB; border-left: 3px solid #F59E0B; border-radius: 6px; margin-bottom: 18px;">
+          <p style="color: #92400E; font-size: 12px; line-height: 1.5; margin: 0;">
+            <strong>Security Warning:</strong> Never share this code with anyone. Vertex Docs will never ask you for your verification code.
+          </p>
+        </div>
+        <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 20px 0;" />
+        <p style="color: #94A3B8; font-size: 11px; text-align: center; margin: 0;">Vertex Docs • Secure Document Intelligence</p>
+      </div>
+    `;
+
+    if (this.isResendConfigured()) {
+      try {
+        const resend = new Resend(env.RESEND_API_KEY.trim());
+        const fromAddress =
+          env.EMAIL_FROM?.trim() || "Vertex Docs <onboarding@resend.dev>";
+
+        const { data, error } = await resend.emails.send({
+          from: fromAddress,
+          to: [toEmail],
+          subject,
+          text: textBody,
+          html: htmlBody,
+        });
+
+        if (error) {
+          console.error("[EmailService] Resend registration OTP error:", error.message);
+          return {
+            delivered: false,
+            status: "FAILED",
+            reason: error.message || "Failed to deliver verification email.",
+          };
+        }
+
+        return {
+          delivered: true,
+          status: "ACCEPTED",
+          messageId: data?.id,
+        };
+      } catch (err: any) {
+        console.error("[EmailService] Resend registration OTP exception:", err?.message || "Unknown error");
+        return {
+          delivered: false,
+          status: "FAILED",
+          reason: err?.message || "Failed to send verification email.",
+        };
+      }
+    }
+
+    if (this.isConfigured()) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port: Number(process.env.SMTP_PORT || 587),
+          secure: process.env.SMTP_SECURE === "true",
+          auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS,
+          },
+        });
+        const fromAddress =
+          env.EMAIL_FROM?.trim() || process.env.SMTP_USER || "no-reply@vertexdocs.app";
+        const info = await transporter.sendMail({
+          from: fromAddress,
+          to: toEmail,
+          subject,
+          text: textBody,
+          html: htmlBody,
+        });
+        return {
+          delivered: true,
+          status: "ACCEPTED",
+          messageId: info.messageId,
+        };
+      } catch (err: any) {
+        console.error("[EmailService] SMTP registration OTP failed:", err?.message || "Unknown error");
+        return {
+          delivered: false,
+          status: "FAILED",
+          reason: err?.message || "SMTP failed to send verification email.",
+        };
+      }
+    }
+
+    console.warn("[EmailService] Neither Resend nor SMTP is configured; cannot send registration OTP.");
+    return {
+      delivered: false,
+      status: "FAILED",
+      reason: "Email delivery service is not configured.",
+    };
+  }
+
+  /**
    * Checks whether Resend transactional email is configured.
    */
   public static isResendConfigured(): boolean {

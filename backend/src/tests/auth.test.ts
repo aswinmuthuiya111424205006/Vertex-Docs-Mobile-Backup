@@ -35,12 +35,35 @@ async function runTestSuite() {
 
   let savedRefreshTokenBeforeReset = "";
   let validResetCode = "";
+  let capturedRegOtp = "";
+
+  EmailService.registrationOtpSendOverride = async ({ otp }) => {
+    capturedRegOtp = otp;
+    return { delivered: true, status: "ACCEPTED", messageId: "test-reg-otp" };
+  };
 
   try {
     // -------------------------------------------------------------
-    // Scenario 1: Successful Registration
+    // Scenario 1: Successful Registration (via Email OTP + Ticket)
     // -------------------------------------------------------------
     try {
+      const sendRes = await fetch(`${baseUrl}/email-otp/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: testEmail }),
+      });
+      assert(sendRes.status === 200, `Expected OTP send 200, got ${sendRes.status}`);
+      assert(/^\d{6}$/.test(capturedRegOtp), "Expected 6-digit registration OTP");
+
+      const verifyRes = await fetch(`${baseUrl}/email-otp/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: testEmail, otp: capturedRegOtp }),
+      });
+      const verifyData = (await verifyRes.json()) as any;
+      assert(verifyRes.status === 200, `Expected OTP verify 200, got ${verifyRes.status}`);
+      assert(typeof verifyData.verificationTicket === "string", "Expected verificationTicket");
+
       const res = await fetch(`${baseUrl}/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -48,8 +71,9 @@ async function runTestSuite() {
           email: testEmail,
           password: initialPassword,
           fullName: testFullName,
+          verificationTicket: verifyData.verificationTicket,
           termsAccepted: true,
-          privacyNoticeAcknowledged: true,
+          privacyAccepted: true,
         }),
       });
       const data = (await res.json()) as any;
@@ -77,6 +101,10 @@ async function runTestSuite() {
         body: JSON.stringify({
           email: testEmail.toUpperCase(),
           password: "AnotherPassword456!",
+          fullName: "Duplicate User",
+          verificationTicket: "a".repeat(64),
+          termsAccepted: true,
+          privacyAccepted: true,
         }),
       });
       const data = (await res.json()) as any;
@@ -131,7 +159,7 @@ async function runTestSuite() {
 
       assert(res.status === 401, `Expected status 401, got ${res.status}`);
       assert(data.error === "Unauthorized", `Expected error "Unauthorized", got "${data.error}"`);
-      assert(data.message.toLowerCase().includes("incorrect password"), `Expected incorrect password message, got "${data.message}"`);
+      assert(data.message.toLowerCase().includes("invalid email or password"), `Expected invalid credentials message, got "${data.message}"`);
 
       results.push({ name: "4. Incorrect password", passed: true });
     } catch (err: any) {
@@ -152,8 +180,8 @@ async function runTestSuite() {
       });
       const data = (await res.json()) as any;
 
-      assert(res.status === 404, `Expected status 404 for unknown email, got ${res.status}`);
-      assert(data.message.toLowerCase().includes("register"), `Expected message to mention registering, got "${data.message}"`);
+      assert(res.status === 401, `Expected status 401 for unknown email (enumeration protection), got ${res.status}`);
+      assert(data.message.toLowerCase().includes("invalid email or password"), `Expected uniform invalid credentials message, got "${data.message}"`);
 
       results.push({ name: "5. Unknown email", passed: true });
     } catch (err: any) {
@@ -359,7 +387,7 @@ async function runTestSuite() {
       const data = (await res.json()) as any;
 
       assert(res.status === 401, `Expected status 401 with old password, got ${res.status}`);
-      assert(data.message.toLowerCase().includes("incorrect password"), "Expected incorrect password message");
+      assert(data.message.toLowerCase().includes("invalid email or password"), "Expected invalid credentials message");
 
       results.push({ name: "13. Login with the old password", passed: true });
     } catch (err: any) {

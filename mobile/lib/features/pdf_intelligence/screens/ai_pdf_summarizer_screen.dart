@@ -3,18 +3,15 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../documents/models/document_model.dart';
-import '../../documents/providers/document_provider.dart';
-import '../../pdf_tools/widgets/pdf_success_result_sheet.dart';
 import '../models/ai_summary_model.dart';
 import '../services/ai_intelligence_api_service.dart';
-import '../services/local_pdf_intelligence_service.dart';
+import '../services/pdf_smart_extraction_service.dart';
 import 'ai_document_history_screen.dart';
+import 'ai_pdf_processing_screen.dart';
+import 'ai_summary_results_screen.dart';
 
 class AiPdfSummarizerScreen extends StatefulWidget {
   final DocumentModel? initialDocument;
@@ -30,16 +27,47 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
   Uint8List? _fileBytes;
   String? _fileName;
   int _fileSizeBytes = 0;
+  int? _pageCount;
+  String? _pdfPassword;
 
-  SummaryMode _selectedMode = SummaryMode.executive;
+  ExtractionStatus _extractionStatus = ExtractionStatus.idle;
+  SmartExtractionResult? _cachedExtraction;
+  PdfFailureDiagnosis? _failureDiagnosis;
+
+  SummaryLength _selectedLength = SummaryLength.detailed;
+  SummaryType _selectedType = SummaryType.executive;
+  String _selectedLanguage = 'English';
+  bool _includeKeyDefinitions = true;
+  bool _includeImportantQuestions = true;
   final TextEditingController _customInstructionController =
       TextEditingController();
 
-  bool _isProcessing = false;
-  String _processingStep = 'Preparing document...';
-  String? _errorMessage;
+  bool _isCancelled = false;
 
-  AiSummaryResult? _summaryResult;
+  static const List<String> _languages = [
+    'English',
+    'Tamil',
+    'Hindi',
+    'Telugu',
+    'Malayalam',
+    'Kannada',
+    'Bengali',
+    'Marathi',
+    'Spanish',
+    'French',
+    'German',
+    'Arabic',
+    'Chinese',
+    'Japanese',
+  ];
+
+  static const List<String> _customPromptPresets = [
+    'Explain this document in simple English.',
+    'Extract all important definitions.',
+    'Prepare exam notes.',
+    'Explain each chapter.',
+    'Extract important formulas.',
+  ];
 
   @override
   void initState() {
@@ -60,170 +88,356 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
       _selectedDocument = doc;
       _fileName = doc.fileName.isNotEmpty ? doc.fileName : doc.title;
       _fileSizeBytes = doc.fileSizeBytes;
+      _extractionStatus = ExtractionStatus.ready;
+      _cachedExtraction = null;
+      _failureDiagnosis = null;
+      _pdfPassword = null;
     });
 
-    if (doc.storagePath != null && File(doc.storagePath!).existsSync()) {
-      final bytes = await File(doc.storagePath!).readAsBytes();
-      setState(() {
-        _fileBytes = bytes;
-      });
+    if (doc.storagePath != null) {
+      final f = File(doc.storagePath!);
+      if (await f.exists()) {
+        final bytes = await f.readAsBytes();
+        final pages = await PdfSmartExtractionService.inspectPageCount(bytes);
+        if (!mounted) return;
+        setState(() {
+          _fileBytes = bytes;
+          _pageCount = pages;
+        });
+      }
     }
   }
 
   Future<void> _pickFile() async {
     try {
-      final pickedFiles = await FilePicker.pickFiles(
+      final picked = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
       );
+      if (picked.isEmpty) return;
 
-      if (pickedFiles.isNotEmpty) {
-        final platformFile = pickedFiles.first;
-        if (platformFile.path == null) return;
-        final file = File(platformFile.path!);
-        final bytes = await file.readAsBytes();
-        final size = await file.length();
+      final pf = picked.first;
+      if (pf.path == null) return;
+      final file = File(pf.path!);
+      final bytes = await file.readAsBytes();
+      final size = await file.length();
 
-        setState(() {
-          _selectedDocument = null; // direct local pick
-          _fileBytes = bytes;
-          _fileName = platformFile.name;
-          _fileSizeBytes = size;
-          _summaryResult = null;
-          _errorMessage = null;
-        });
-      }
-    } catch (e) {
+      final pageCount = await PdfSmartExtractionService.inspectPageCount(bytes);
+      if (!mounted) return;
+
       setState(() {
-        _errorMessage = 'Failed to select PDF: $e';
+        _selectedDocument = null;
+        _fileBytes = bytes;
+        _fileName = pf.name;
+        _fileSizeBytes = size;
+        _pageCount = pageCount;
+        _pdfPassword = null;
+        _cachedExtraction = null;
+        _failureDiagnosis = null;
+        _extractionStatus = ExtractionStatus.ready;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _extractionStatus = ExtractionStatus.failed;
+        _failureDiagnosis = PdfFailureDiagnosis(
+          category: PdfFailureCategory.corruptedPdf,
+          whatHappened: 'Failed to select PDF file.',
+          whyItHappened: e.toString(),
+          recommendedAction: 'Please try selecting a readable PDF file.',
+        );
       });
     }
   }
 
-  Future<void> _executeSummarization() async {
+  Future<String?> _promptPasswordDialog() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Password-Protected PDF'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter the PDF password to extract text for summarization:',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'PDF Password',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(null),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Unlock & Extract'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _generateSummary({bool forceReextract = false}) async {
     if (_fileBytes == null && _selectedDocument == null) {
       setState(() {
-        _errorMessage = 'Please select a PDF document first.';
+        _failureDiagnosis = const PdfFailureDiagnosis(
+          category: PdfFailureCategory.emptyPdf,
+          whatHappened: 'No PDF document selected.',
+          whyItHappened: 'You must pick a PDF before generating a summary.',
+          recommendedAction: 'Tap "Choose PDF" to select a document.',
+        );
       });
       return;
     }
 
-    setState(() {
-      _isProcessing = true;
-      _errorMessage = null;
-      _summaryResult = null;
-      _processingStep = 'Extracting and cleaning PDF text...';
-    });
+    _isCancelled = false;
+    final stageNotifier = ValueNotifier<SummarizerStage>(
+      SummarizerStage.validatingPdf,
+    );
+    final progressNotifier = ValueNotifier<double>(0.05);
+    final processedNotifier = ValueNotifier<int>(0);
+    final totalNotifier = ValueNotifier<int>(_pageCount ?? 0);
+
+    var processingDialogOpen = true;
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => ValueListenableBuilder<SummarizerStage>(
+              valueListenable: stageNotifier,
+              builder: (_, stage, _) => ValueListenableBuilder<double>(
+                valueListenable: progressNotifier,
+                builder: (_, prog, _) => ValueListenableBuilder<int>(
+                  valueListenable: processedNotifier,
+                  builder: (_, donePages, _) => ValueListenableBuilder<int>(
+                    valueListenable: totalNotifier,
+                    builder: (_, totalPages, _) => AiPdfProcessingScreen(
+                      fileName: _fileName ?? 'document.pdf',
+                      currentStage: stage,
+                      progress: prog,
+                      processedPages: donePages,
+                      totalPages: totalPages,
+                      onCancel: () {
+                        _isCancelled = true;
+                        if (processingDialogOpen && mounted) {
+                          processingDialogOpen = false;
+                          Navigator.of(context).pop();
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        )
+        .then((_) {
+          processingDialogOpen = false;
+        });
+
+    void closeProcessingScreen() {
+      if (processingDialogOpen && mounted) {
+        processingDialogOpen = false;
+        Navigator.of(context).pop();
+      }
+    }
 
     try {
-      setState(() {
-        _processingStep = 'Segmenting page-aware context chunks...';
-      });
+      SmartExtractionResult? extraction =
+          forceReextract ? null : _cachedExtraction;
 
-      final result = await AiIntelligenceApiService.summarize(
-        fileBytes: _fileBytes,
+      if (extraction == null && _fileBytes != null) {
+        if (mounted) {
+          setState(() {
+            _extractionStatus = ExtractionStatus.extracting;
+            _failureDiagnosis = null;
+          });
+        }
+
+        extraction = await PdfSmartExtractionService.extract(
+          pdfBytes: _fileBytes!,
+          fileName: _fileName ?? 'document.pdf',
+          password: _pdfPassword,
+          isCancelled: () => _isCancelled,
+          onProgress: (stage, progress, done, total) {
+            stageNotifier.value = stage;
+            progressNotifier.value = progress;
+            processedNotifier.value = done;
+            totalNotifier.value = total;
+            if (mounted) {
+              if (stage == SummarizerStage.runningOcr &&
+                  _extractionStatus != ExtractionStatus.ocrProcessing) {
+                setState(() {
+                  _extractionStatus = ExtractionStatus.ocrProcessing;
+                });
+              }
+            }
+          },
+        );
+
+        _cachedExtraction = extraction;
+        if (mounted) {
+          setState(() {
+            _pageCount = extraction!.quality.totalPages;
+            _extractionStatus = extraction.quality.isPartial
+                ? ExtractionStatus.partial
+                : ExtractionStatus.completed;
+          });
+        }
+      }
+
+      if (_isCancelled) return;
+
+      stageNotifier.value = SummarizerStage.preparingChunks;
+      progressNotifier.value = 0.74;
+
+      if (_isCancelled) return;
+      stageNotifier.value = SummarizerStage.generatingAiSummary;
+      progressNotifier.value = 0.82;
+
+      final result = await AiIntelligenceApiService.summarizeSmart(
+        pages: extraction?.pages,
+        fileBytes: extraction == null ? _fileBytes : null,
         fileName: _fileName,
         documentId: _selectedDocument?.id,
-        mode: _selectedMode,
-        customInstruction: _selectedMode == SummaryMode.custom
+        password: _pdfPassword,
+        length: _selectedLength,
+        summaryType: _selectedType,
+        customInstruction: _selectedType == SummaryType.custom
             ? _customInstructionController.text.trim()
             : null,
+        language: _selectedLanguage,
+        includeKeyDefinitions: _includeKeyDefinitions,
+        includeImportantQuestions: _includeImportantQuestions,
       );
 
-      setState(() {
-        _summaryResult = result;
-        _isProcessing = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isProcessing = false;
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
-      });
-    }
-  }
+      if (_isCancelled) return;
+      stageNotifier.value = SummarizerStage.preparingFinalResults;
+      progressNotifier.value = 1.0;
 
-  Future<void> _exportToPdf() async {
-    if (_summaryResult == null) return;
-    try {
-      final docModel = await LocalPdfIntelligenceService.exportTextToPdf(
-        title:
-            '${_summaryResult!.documentTitle} - ${_selectedMode.label} Summary',
-        subtitle:
-            'Vertex AI Document Intelligence Synthesis • Generated on ${DateTime.now().toLocal()}',
-        textContent: _summaryResult!.summary,
-        keyTopics: _summaryResult!.keyTopics,
-      );
-
-      if (mounted) {
-        context.read<DocumentProvider>().loadDocuments();
-        PdfSuccessResultSheet.show(
-          context,
-          document: docModel,
-          pageCount: 1,
-          toolTitle: 'AI PDF Summarizer',
-          originalFileName: _selectedDocument?.fileName ?? _fileName,
-        );
-      }
-    } catch (e) {
+      closeProcessingScreen();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to export PDF: $e'),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
-  }
 
-  Future<void> _exportToMarkdown() async {
-    if (_summaryResult == null) return;
-    try {
-      final file = await LocalPdfIntelligenceService.saveMarkdownFile(
-        _summaryResult!.summary,
-        '${_summaryResult!.documentTitle}_summary',
-      );
-      if (mounted) {
-        context.read<DocumentProvider>().loadDocuments();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Saved Markdown to Local Vault (${file.path.split('/').last})!',
-            ),
-            backgroundColor: AppColors.success,
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AiSummaryResultsScreen(
+            result: result,
+            extractedPages: extraction?.pages ?? const [],
+            onRegenerate: () => _generateSummary(forceReextract: false),
           ),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to save Markdown: $e'),
-          backgroundColor: AppColors.error,
         ),
       );
+    } on SmartExtractionCancelled {
+      closeProcessingScreen();
+      if (mounted) {
+        setState(() {
+          _extractionStatus = _cachedExtraction != null
+              ? ExtractionStatus.completed
+              : ExtractionStatus.ready;
+        });
+      }
+    } on SmartExtractionException catch (e) {
+      closeProcessingScreen();
+      if (!mounted) return;
+
+      if (e.diagnosis.category == PdfFailureCategory.passwordProtected) {
+        final entered = await _promptPasswordDialog();
+        if (entered != null && entered.isNotEmpty && mounted) {
+          _pdfPassword = entered;
+          await _generateSummary(forceReextract: true);
+          return;
+        }
+      }
+
+      setState(() {
+        _extractionStatus = ExtractionStatus.failed;
+        _failureDiagnosis = e.diagnosis;
+      });
+    } on AiSummarizerApiException catch (e) {
+      closeProcessingScreen();
+      if (!mounted) return;
+      setState(() {
+        _failureDiagnosis = e.diagnosis;
+      });
+    } catch (e) {
+      closeProcessingScreen();
+      if (!mounted) return;
+      setState(() {
+        _failureDiagnosis = PdfFailureDiagnosis(
+          category: PdfFailureCategory.aiProviderError,
+          whatHappened: 'Summarization failed unexpectedly.',
+          whyItHappened: e.toString().replaceFirst('Exception: ', ''),
+          ocrAttempted: (_cachedExtraction?.quality.ocrProcessedPages ?? 0) > 0,
+          recommendedAction: 'Tap Retry to try again safely.',
+        );
+      });
+    } finally {
+      stageNotifier.dispose();
+      progressNotifier.dispose();
+      processedNotifier.dispose();
+      totalNotifier.dispose();
     }
   }
 
-  void _copyToClipboard() {
-    if (_summaryResult == null) return;
-    Clipboard.setData(ClipboardData(text: _summaryResult!.summary));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Summary copied to clipboard!'),
-        backgroundColor: AppColors.textColor(context),
-      ),
-    );
+  String _formatBytes(int bytes) {
+    if (bytes <= 0) return '0 KB';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
   }
 
-  void _shareSummary() {
-    if (_summaryResult == null) return;
-    SharePlus.instance.share(
-      ShareParams(
-        text:
-            '${_summaryResult!.documentTitle} Summary:\n\n${_summaryResult!.summary}',
-        subject: '${_summaryResult!.documentTitle} - Summary',
-      ),
-    );
+  String _extractionStatusLabel() {
+    switch (_extractionStatus) {
+      case ExtractionStatus.idle:
+        return 'No file selected';
+      case ExtractionStatus.ready:
+        return 'Ready for extraction';
+      case ExtractionStatus.extracting:
+        return 'Extracting text';
+      case ExtractionStatus.ocrProcessing:
+        return 'OCR processing';
+      case ExtractionStatus.completed:
+        return 'Extraction completed';
+      case ExtractionStatus.partial:
+        return 'Partial extraction';
+      case ExtractionStatus.failed:
+        return 'Extraction failed';
+    }
+  }
+
+  Color _extractionStatusColor() {
+    switch (_extractionStatus) {
+      case ExtractionStatus.completed:
+        return AppColors.success;
+      case ExtractionStatus.partial:
+        return Colors.orange;
+      case ExtractionStatus.failed:
+        return AppColors.error;
+      case ExtractionStatus.extracting:
+      case ExtractionStatus.ocrProcessing:
+      case ExtractionStatus.ready:
+        return AppColors.primary;
+      case ExtractionStatus.idle:
+        return Colors.grey;
+    }
   }
 
   @override
@@ -241,11 +455,11 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.history_rounded, color: AppColors.primary),
-            tooltip: 'AI Document History',
+            tooltip: 'Summary History',
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (ctx) => const AiDocumentHistoryScreen(
+                  builder: (_) => const AiDocumentHistoryScreen(
                     initialFilter: 'SUMMARIZATION',
                   ),
                 ),
@@ -255,602 +469,385 @@ class _AiPdfSummarizerScreenState extends State<AiPdfSummarizerScreen> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildFileSelectorCard(),
+            _buildFileCard(),
             const SizedBox(height: 16),
-            _buildModeSelector(),
-            if (_selectedMode == SummaryMode.custom) ...[
-              const SizedBox(height: 12),
-              _buildCustomInstructionField(),
+            _buildOptionsCard(),
+            if (_failureDiagnosis != null) ...[
+              const SizedBox(height: 16),
+              _buildFailureDiagnosisCard(_failureDiagnosis!),
             ],
             const SizedBox(height: 20),
-            _buildSubmitButton(),
-            if (_isProcessing) ...[
-              const SizedBox(height: 24),
-              _buildProcessingIndicator(),
-            ],
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 16),
-              _buildErrorCard(),
-            ],
-            if (_summaryResult != null) ...[
-              const SizedBox(height: 24),
-              _buildResultCard(),
-            ],
+            ElevatedButton.icon(
+              onPressed: () => _generateSummary(),
+              icon: const Icon(Icons.auto_awesome_rounded),
+              label: const Text(
+                'Generate AI Summary',
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                elevation: 1,
+              ),
+            ),
+            const SizedBox(height: 24),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildFileSelectorCard() {
+  Widget _buildFileCard() {
     final hasFile = _fileName != null;
-    final sizeKb = (_fileSizeBytes / 1024).toStringAsFixed(1);
+    final statusColor = _extractionStatusColor();
 
-    return Material(
-      color: AppColors.surfaceCardColor(context),
-      borderRadius: BorderRadius.circular(16),
-      elevation: 1,
-      shadowColor: Colors.black12,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.picture_as_pdf_rounded,
-                    color: AppColors.primary,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        hasFile ? _fileName! : 'Select PDF Document',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                          color: AppColors.textColor(context),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        hasFile
-                            ? '$sizeKb KB • Ready for AI extraction'
-                            : 'From Local Vault or Device Storage',
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: _pickFile,
-                  icon: Icon(
-                    hasFile ? Icons.refresh_rounded : Icons.upload_file_rounded,
-                    size: 18,
-                  ),
-                  label: Text(hasFile ? 'Change' : 'Browse'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    textStyle: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderColor(context)),
       ),
-    );
-  }
-
-  Widget _buildModeSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Summarization Mode',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-            color: AppColors.textColor(context),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: SummaryMode.values.map((mode) {
-            final isSelected = _selectedMode == mode;
-            return ChoiceChip(
-              label: Text(mode.label),
-              selected: isSelected,
-              onSelected: (selected) {
-                if (selected) {
-                  setState(() {
-                    _selectedMode = mode;
-                  });
-                }
-              },
-              selectedColor: AppColors.primary,
-              backgroundColor: Colors.white,
-              labelStyle: TextStyle(
-                color: isSelected ? Colors.white : AppColors.textColor(context),
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                fontSize: 12,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: BorderSide(
-                  color: isSelected ? AppColors.primary : Colors.grey.shade300,
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          _selectedMode.description,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade600,
-            fontStyle: FontStyle.italic,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCustomInstructionField() {
-    return TextField(
-      style: TextStyle(color: AppColors.textColor(context)),
-      controller: _customInstructionController,
-      maxLines: 2,
-      decoration: InputDecoration(
-        labelText: 'Custom Instruction',
-        hintText: 'e.g. Focus on risks and financial liabilities...',
-        filled: true,
-        fillColor: AppColors.inputFillColor(context),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSubmitButton() {
-    return ElevatedButton.icon(
-      onPressed: _isProcessing ? null : _executeSummarization,
-      icon: _isProcessing
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
-          : const Icon(Icons.auto_awesome_rounded, size: 20),
-      label: Text(
-        _isProcessing ? 'Processing AI Pipeline...' : 'Generate AI Summary',
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-      ),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        elevation: 2,
-      ),
-    );
-  }
-
-  Widget _buildProcessingIndicator() {
-    return Material(
-      color: AppColors.surfaceCardColor(context),
-      borderRadius: BorderRadius.circular(16),
-      elevation: 1,
-      child: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          children: [
-            const LinearProgressIndicator(
-              color: AppColors.primary,
-              backgroundColor: Color(0xFFE0E7FF),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _processingStep,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppColors.textColor(context),
-                fontSize: 13,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'PDF → Text Extraction → Page Chunking → AI Synthesis',
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildErrorCard() {
-    return Material(
-      color: const Color(0xFFFEF2F2),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              color: AppColors.error,
-              size: 20,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(
-                  color: AppColors.error,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildResultCard() {
-    final res = _summaryResult!;
-    final durationSec = (res.durationMs / 1000).toStringAsFixed(1);
-
-    return Material(
-      color: AppColors.surfaceCardColor(context),
-      borderRadius: BorderRadius.circular(18),
-      elevation: 1.5,
-      shadowColor: Colors.black12,
-      child: Padding(
-        padding: const EdgeInsets.all(18.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Bar
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        res.documentTitle,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: AppColors.textColor(context),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${res.totalPages} pages processed • ${durationSec}s duration',
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _selectedMode.label.toUpperCase(),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 10,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 24),
-
-            // Key Topics Chips
-            if (res.keyTopics.isNotEmpty) ...[
-              Text(
-                'Key Topics',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: AppColors.textColor(context),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: res.keyTopics.map((topic) {
-                  return Chip(
-                    label: Text(
-                      topic,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    backgroundColor: const Color(0xFFF3F0FF),
-                    side: const BorderSide(color: Color(0xFFE9D5FF)),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            // Markdown Summary
-            Text(
-              'Summary Overview',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-                color: AppColors.textColor(context),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.elevatedSurfaceColor(context),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.borderColor(context)),
-              ),
-              child: MarkdownBody(
-                data: res.summary,
-                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-                    .copyWith(
-                      p: TextStyle(
-                        fontSize: 13,
-                        height: 1.5,
-                        color: AppColors.textColor(context),
-                      ),
-                      h1: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textColor(context),
-                      ),
-                      h2: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textColor(context),
-                      ),
-                      listBullet: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.primaryColor(context),
-                      ),
-                    ),
-              ),
-            ),
-
-            // Important Findings
-            if (res.importantFindings.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(
-                'Important Findings',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: AppColors.textColor(context),
-                ),
-              ),
-              const SizedBox(height: 8),
-              ...res.importantFindings.map((finding) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 6.0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        color: AppColors.success,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          finding,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondaryColor(context),
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-
-            // Conclusion
-            if (res.conclusion.isNotEmpty) ...[
-              const SizedBox(height: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: AppColors.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
-                child: Row(
+                child: const Icon(
+                  Icons.picture_as_pdf_rounded,
+                  color: AppColors.primary,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.lightbulb_rounded,
-                      color: Color(0xFF2563EB),
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Strategic Conclusion',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                              color: Color(0xFF1E40AF),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            res.conclusion,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF1E3A8A),
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
+                    Text(
+                      hasFile ? _fileName! : 'Select a PDF document',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textColor(context),
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    if (hasFile)
+                      Text(
+                        '${_formatBytes(_fileSizeBytes)}${_pageCount != null ? ' • $_pageCount page(s)' : ''}',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
+                      )
+                    else
+                      Text(
+                        'Supports text, scanned, mixed, and multi-page PDFs',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondaryColor(context),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ],
-
-            // Page References
-            if (res.pageReferences.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: res.pageReferences.map((ref) {
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.secondaryCardColor(context),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
-                    ),
-                    child: Text(
-                      'Page ${ref.page}: ${ref.topic}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF475569),
-                      ),
-                    ),
-                  );
-                }).toList(),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  _extractionStatusLabel(),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _pickFile,
+                icon: const Icon(Icons.folder_open_rounded, size: 18),
+                label: Text(hasFile ? 'Change File' : 'Choose PDF'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.primary),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
 
-            const SizedBox(height: 20),
-
-            // Action Toolbar
+  Widget _buildOptionsCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCardColor(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderColor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Summary Length',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textColor(context),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: SummaryLength.values.map((len) {
+              final selected = _selectedLength == len;
+              return ChoiceChip(
+                label: Text(len.label),
+                selected: selected,
+                selectedColor: AppColors.primary.withValues(alpha: 0.18),
+                labelStyle: TextStyle(
+                  color: selected
+                      ? AppColors.primary
+                      : AppColors.textColor(context),
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                onSelected: (_) => setState(() => _selectedLength = len),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Summary Type',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textColor(context),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: SummaryType.values.map((type) {
+              final selected = _selectedType == type;
+              return ChoiceChip(
+                label: Text(type.label),
+                selected: selected,
+                selectedColor: AppColors.primary.withValues(alpha: 0.18),
+                labelStyle: TextStyle(
+                  color: selected
+                      ? AppColors.primary
+                      : AppColors.textColor(context),
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                onSelected: (_) => setState(() => _selectedType = type),
+              );
+            }).toList(),
+          ),
+          if (_selectedType == SummaryType.custom) ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: _customInstructionController,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Custom Instruction',
+                hintText: 'e.g., Explain this document in simple English.',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _copyToClipboard,
-                  icon: const Icon(Icons.copy_rounded, size: 16),
-                  label: const Text('Copy'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textColor(context),
-                    side: const BorderSide(color: Color(0xFFCBD5E1)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+              spacing: 6,
+              runSpacing: 6,
+              children: _customPromptPresets
+                  .map(
+                    (preset) => ActionChip(
+                      label: Text(
+                        preset,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      onPressed: () {
+                        _customInstructionController.text = preset;
+                      },
                     ),
-                  ),
-                ),
-                ElevatedButton.icon(
-                  onPressed: _exportToPdf,
-                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                  label: const Text('Export PDF'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _exportToMarkdown,
-                  icon: const Icon(Icons.code_rounded, size: 16),
-                  label: const Text('Export .md'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: _shareSummary,
-                  icon: Icon(
-                    Icons.share_rounded,
+                  )
+                  .toList(),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Output Language',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.textColor(context),
-                    size: 20,
                   ),
-                  tooltip: 'Share Summary',
+                ),
+              ),
+              DropdownButton<String>(
+                value: _selectedLanguage,
+                underline: const SizedBox.shrink(),
+                items: _languages
+                    .map((l) => DropdownMenuItem(value: l, child: Text(l)))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedLanguage = val);
+                },
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          Material(
+            color: Colors.transparent,
+            child: Column(
+              children: [
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Include key definitions',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textColor(context),
+                    ),
+                  ),
+                  activeTrackColor: AppColors.primary,
+                  value: _includeKeyDefinitions,
+                  onChanged: (v) => setState(() => _includeKeyDefinitions = v),
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Include important questions',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textColor(context),
+                    ),
+                  ),
+                  activeTrackColor: AppColors.primary,
+                  value: _includeImportantQuestions,
+                  onChanged: (v) =>
+                      setState(() => _includeImportantQuestions = v),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFailureDiagnosisCard(PdfFailureDiagnosis d) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.error_outline_rounded, color: AppColors.error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  d.whatHappened,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.error,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Why: ${d.whyItHappened}',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textColor(context),
+            ),
+          ),
+          if (d.affectedPages.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Affected pages: ${d.affectedPages.join(', ')}',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondaryColor(context),
+              ),
+            ),
           ],
-        ),
+          const SizedBox(height: 4),
+          Text(
+            'Recovery attempted: ${d.ocrAttempted ? 'OCR fallback was attempted' : 'Standard text extraction'}',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondaryColor(context),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Next step: ${d.recommendedAction}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textColor(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: () => _generateSummary(forceReextract: false),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Retry'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

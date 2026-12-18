@@ -6,14 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vertexdoxs/core/theme/app_theme.dart';
-import 'package:vertexdoxs/core/theme/jm_editor_theme.dart';
 import 'package:vertexdoxs/features/auth/providers/auth_provider.dart';
 import 'package:vertexdoxs/features/documents/providers/document_provider.dart';
 import 'package:vertexdoxs/features/editor/screens/word_editor_screen.dart';
 import 'package:vertexdoxs/features/editor/services/docx_export_service.dart';
 import 'package:vertexdoxs/features/editor/services/pdf_export_service.dart';
-import 'package:vertexdoxs/features/editor/widgets/a4_document_canvas.dart';
-import 'package:vertexdoxs/features/editor/widgets/advanced_formatting_bar.dart';
+import 'package:vertexdoxs/features/editor/widgets/word_document_canvas.dart';
+import 'package:vertexdoxs/features/editor/widgets/word_ribbon_bar.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -62,14 +61,12 @@ void main() {
       await tester.pumpWidget(createWordEditorApp());
       await tester.pumpAndSettle();
 
-      // Verify A4 Document Canvas exists
-      expect(find.byType(A4DocumentCanvas), findsOneWidget);
+      // Verify Word Document Canvas exists
+      expect(find.byType(WordDocumentCanvas), findsOneWidget);
 
-      // Verify desktop canvas background (#F7FAF8)
-      final desktopContainerFinder = find.byWidgetPredicate((widget) {
-        return widget is Container && widget.color == JmEditorTheme.lightBg;
-      });
-      expect(desktopContainerFinder, findsOneWidget);
+      // Verify desktop canvas Scaffold background (#E5E7EB)
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
+      expect(scaffold.backgroundColor, equals(const Color(0xFFE5E7EB)));
 
       // Verify white A4 paper sheet container with realistic drop shadow
       final a4SheetFinder = find.byWidgetPredicate((widget) {
@@ -83,20 +80,10 @@ void main() {
       });
       expect(a4SheetFinder, findsWidgets);
 
-      // Verify Page 1 Title typography (JM Doxs branding)
-      final titleFinder = find.byWidgetPredicate((widget) {
-        if (widget is Text && widget.data == 'Project Proposal') {
-          return widget.style?.color == JmEditorTheme.forestGreen;
-        }
-        return false;
-      });
-      expect(titleFinder, findsWidgets);
-
-      // Verify Header & Footer rules
-      expect(find.text('PROJECT PROPOSAL'), findsOneWidget);
-      expect(find.text('JM DOXS DOCUMENT'), findsOneWidget);
-      expect(find.text('Page 1 of 1'), findsOneWidget);
-      expect(find.text('Created with JM Doxs'), findsOneWidget);
+      // Verify initial template content and branding
+      expect(find.textContaining('Executive Summary'), findsWidgets);
+      expect(find.text('Project Proposal'), findsWidgets);
+      expect(find.text('VERTEX'), findsOneWidget);
     });
 
     testWidgets('Text selection and cursor use subtle Word styling (no bright neon green, no green borders)', (tester) async {
@@ -133,11 +120,19 @@ void main() {
       await tester.pumpWidget(createWordEditorApp(initialContent: longContent));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Pages'), findsWidgets);
-      expect(find.textContaining('Page 1 of'), findsOneWidget);
+      final pageSheetFinder = find.byWidgetPredicate((widget) {
+        if (widget is Container && widget.decoration is BoxDecoration) {
+          final box = widget.decoration as BoxDecoration;
+          return box.color == Colors.white &&
+              box.boxShadow != null &&
+              box.boxShadow!.isNotEmpty;
+        }
+        return false;
+      });
+      expect(pageSheetFinder.evaluate().length, greaterThanOrEqualTo(2));
     });
 
-    testWidgets('AdvancedFormattingBar renders undo, redo, styles, fonts, alignments, and lists', (tester) async {
+    testWidgets('WordRibbonBar renders undo, redo, styles, fonts, alignments, and lists', (tester) async {
       tester.view.physicalSize = const Size(1200, 1920);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -150,11 +145,9 @@ void main() {
       expect(find.byTooltip('Undo'), findsOneWidget);
       expect(find.byTooltip('Redo'), findsOneWidget);
 
-      // Switch to Format tab
-      await tester.tap(find.text('Format'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AdvancedFormattingBar), findsOneWidget);
+      // Home tab displays inline formatting controls directly in WordRibbonBar
+      expect(find.byType(WordRibbonBar), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
 
       // Verify Bold, Italic, Underline, Strikethrough
       expect(find.byTooltip('Bold'), findsOneWidget);
@@ -169,8 +162,8 @@ void main() {
       expect(find.byTooltip('Justify'), findsOneWidget);
 
       // Verify Lists
-      expect(find.byTooltip('Bullet List'), findsOneWidget);
-      expect(find.byTooltip('Numbered List'), findsOneWidget);
+      expect(find.byTooltip('Bullets'), findsOneWidget);
+      expect(find.byTooltip('Numbering'), findsOneWidget);
 
       // Tap Bold and verify active state
       await tester.tap(find.byTooltip('Bold'));

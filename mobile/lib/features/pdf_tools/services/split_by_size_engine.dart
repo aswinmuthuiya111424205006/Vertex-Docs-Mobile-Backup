@@ -4,6 +4,7 @@ import 'dart:ui' show Offset;
 import 'package:archive/archive.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
+import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../documents/models/document_model.dart';
 import 'local_pdf_service.dart';
@@ -367,9 +368,10 @@ class SplitBySizeEngine {
         .split(RegExp(r'[\\/]'))
         .last
         .replaceAll('.pdf', '');
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : cleanFileName;
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback: cleanFileName,
+    );
 
     onProgress?.call(0.15, 'Evaluating page boundaries and sizes...');
 

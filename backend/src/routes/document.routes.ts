@@ -24,11 +24,34 @@ documentRouter.post(
   DocumentController.merge
 );
 
-// GET /api/documents - List all user documents
+// GET /api/documents - List all user documents (owned + shared)
 documentRouter.get("/", DocumentController.list);
+
+// GET /api/documents/shared/:shareToken - Resolve shared link token
+documentRouter.get("/shared/:shareToken", DocumentController.resolveShareToken);
 
 // GET /api/documents/:id - Get metadata of a single document
 documentRouter.get("/:id", DocumentController.getById);
+
+// PUT /api/documents/:id/content - Update document file bytes (OWNER or EDITOR)
+documentRouter.put(
+  "/:id/content",
+  documentUpload.single("file"),
+  DocumentController.updateContent
+);
+
+// Permission management routes
+documentRouter.get("/:id/permissions", DocumentController.getPermissions);
+documentRouter.post("/:id/permissions", DocumentController.grantPermission);
+documentRouter.patch(
+  "/:id/permissions/:permissionId",
+  DocumentController.updatePermission
+);
+documentRouter.delete(
+  "/:id/permissions/:permissionId",
+  DocumentController.revokePermission
+);
+documentRouter.patch("/:id/general-access", DocumentController.updateGeneralAccess);
 
 // GET /api/documents/:id/download - Securely stream / download document
 documentRouter.get("/:id/download", DocumentController.download);
@@ -36,5 +59,5 @@ documentRouter.get("/:id/download", DocumentController.download);
 // GET /api/documents/:id/presigned-url - Generate temporary S3 presigned URL
 documentRouter.get("/:id/presigned-url", DocumentController.getPresignedUrl);
 
-// DELETE /api/documents/:id - Delete document and underlying file
+// DELETE /api/documents/:id - Delete document and underlying file (OWNER only)
 documentRouter.delete("/:id", DocumentController.delete);

@@ -353,6 +353,7 @@ class PdfEditElement {
   final List<String>? options;
   final bool isChecked;
   final String? fieldName;
+  final String? replacedOriginalText;
 
   const PdfEditElement({
     required this.type,
@@ -382,6 +383,7 @@ class PdfEditElement {
     this.options,
     this.isChecked = false,
     this.fieldName,
+    this.replacedOriginalText,
   });
 
   PdfEditElement copyWith({
@@ -412,6 +414,7 @@ class PdfEditElement {
     List<String>? options,
     bool? isChecked,
     String? fieldName,
+    String? replacedOriginalText,
   }) {
     return PdfEditElement(
       id: id ?? this.id,
@@ -441,12 +444,23 @@ class PdfEditElement {
       options: options ?? this.options,
       isChecked: isChecked ?? this.isChecked,
       fieldName: fieldName ?? this.fieldName,
+      replacedOriginalText: replacedOriginalText ?? this.replacedOriginalText,
     );
   }
 }
 
 /// PDF Form Field Types
-enum PdfFormFieldType { text, checkbox, radio, dropdown, button, unknown }
+enum PdfFormFieldType {
+  text,
+  multilineText,
+  checkbox,
+  radio,
+  dropdown,
+  date,
+  signature,
+  button,
+  unknown,
+}
 
 /// PDF Form Field Model
 class PdfFormFieldModel {
@@ -456,6 +470,9 @@ class PdfFormFieldModel {
   final bool isRequired;
   final bool isReadOnly;
   final List<String>? options;
+  final int pageNumber;
+  final Rect? bounds;
+  final bool isNewlyAdded;
 
   PdfFormFieldModel({
     required this.name,
@@ -464,7 +481,34 @@ class PdfFormFieldModel {
     this.isRequired = false,
     this.isReadOnly = false,
     this.options,
+    this.pageNumber = 1,
+    this.bounds,
+    this.isNewlyAdded = false,
   });
+
+  PdfFormFieldModel copyWith({
+    String? name,
+    PdfFormFieldType? type,
+    dynamic value,
+    bool? isRequired,
+    bool? isReadOnly,
+    List<String>? options,
+    int? pageNumber,
+    Rect? bounds,
+    bool? isNewlyAdded,
+  }) {
+    return PdfFormFieldModel(
+      name: name ?? this.name,
+      type: type ?? this.type,
+      value: value ?? this.value,
+      isRequired: isRequired ?? this.isRequired,
+      isReadOnly: isReadOnly ?? this.isReadOnly,
+      options: options ?? this.options,
+      pageNumber: pageNumber ?? this.pageNumber,
+      bounds: bounds ?? this.bounds,
+      isNewlyAdded: isNewlyAdded ?? this.isNewlyAdded,
+    );
+  }
 }
 
 /// PDF Form Inspection Result
@@ -637,6 +681,10 @@ class LocalPdfService {
   static Future<Directory> getLocalVaultDirectory([String? userId]) =>
       LocalStorageService.getLocalVaultDirectory(userId);
 
+  /// Sanitizes user-provided output titles via shared storage utility so path traversal is blocked.
+  static String sanitizeOutputTitle(String? outputTitle, String fallback) =>
+      LocalStorageService.sanitizeTitle(outputTitle, fallback: fallback);
+
   /// Inspects a PDF file and returns its exact page count and validity.
   static Future<int> getPageCount(File file) async {
     try {
@@ -794,7 +842,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final baseName = outputTitle ?? fileName.replaceAll('.pdf', '');
+    final baseName = sanitizeOutputTitle(
+      outputTitle,
+      fileName.replaceAll('.pdf', ''),
+    );
     final results = <DocumentModel>[];
 
     int partIndex = 1;
@@ -901,7 +952,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? '${fileName.replaceAll('.pdf', '')}_trimmed';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      '${fileName.replaceAll('.pdf', '')}_trimmed',
+    );
     final safeFileName =
         '${title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\.]'), '_')}.pdf';
     final targetFile = File('${vaultDir.path}/$safeFileName');
@@ -983,7 +1037,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? '${fileName.replaceAll('.pdf', '')}_extracted';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      '${fileName.replaceAll('.pdf', '')}_extracted',
+    );
     final safeFileName =
         '${title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\.]'), '_')}.pdf';
     final targetFile = File('${vaultDir.path}/$safeFileName');
@@ -1118,7 +1175,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? '${fileName.replaceAll('.pdf', '')}_organized';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      '${fileName.replaceAll('.pdf', '')}_organized',
+    );
     final safeFileName =
         '${title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\.]'), '_')}.pdf';
     final targetFile = File('${vaultDir.path}/$safeFileName');
@@ -1300,7 +1360,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Rotated_${degrees}deg_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Rotated_${degrees}deg_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -1346,7 +1409,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Compressed_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Compressed_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(compressedBytes, flush: true);
 
@@ -1422,7 +1488,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Watermarked_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Watermarked_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -1482,7 +1551,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Numbered_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Numbered_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -1579,7 +1651,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Protected_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Protected_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -1658,7 +1733,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Unlocked_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Unlocked_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -1720,7 +1798,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Compressed_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Compressed_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(finalBytes, flush: true);
 
@@ -1804,7 +1885,10 @@ class LocalPdfService {
 
       final vaultDir = await getLocalVaultDirectory();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final title = outputTitle ?? 'Repaired_${timestamp % 10000}';
+      final title = sanitizeOutputTitle(
+        outputTitle,
+        'Repaired_${timestamp % 10000}',
+      );
       final targetFile = File('${vaultDir.path}/$title.pdf');
       await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -2074,7 +2158,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'HTML_to_PDF_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'HTML_to_PDF_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -2319,7 +2406,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'PDF_A_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'PDF_A_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -2412,7 +2502,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Rotated_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Rotated_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -2520,7 +2613,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Numbered_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Numbered_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -2723,7 +2819,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Watermarked_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Watermarked_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -2812,7 +2911,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Cropped_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Cropped_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -3253,17 +3355,32 @@ class LocalPdfService {
     doc.dispose();
 
     var finalBytes = Uint8List.fromList(savedBytes);
-    final redactionTexts = elements
-        .where(
-          (e) =>
-              e.type == PdfEditElementType.redaction &&
-              e.text != null &&
-              e.text!.trim().isNotEmpty,
-        )
-        .map((e) => e.text!.trim())
-        .toSet();
+    final textsToPurge = <String>{
+      ...elements
+          .where(
+            (e) =>
+                e.type == PdfEditElementType.redaction &&
+                e.text != null &&
+                e.text!.trim().isNotEmpty,
+          )
+          .map((e) => e.text!.trim()),
+      ...elements
+          .where(
+            (e) =>
+                e.replacedOriginalText != null &&
+                e.replacedOriginalText!.trim().isNotEmpty,
+          )
+          .expand((e) {
+            final full = e.replacedOriginalText!.trim();
+            final lines = full
+                .split(RegExp(r'\r?\n'))
+                .map((line) => line.trim())
+                .where((line) => line.isNotEmpty);
+            return <String>{full, ...lines};
+          }),
+    };
 
-    for (final text in redactionTexts) {
+    for (final text in textsToPurge) {
       finalBytes = purgeTextFromPdfBytes(finalBytes, text);
     }
 
@@ -3277,9 +3394,26 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Edited_${timestamp % 10000}';
-    final targetFile =
-        overwriteTargetFile ?? File('${vaultDir.path}/$title.pdf');
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Edited_${timestamp % 10000}',
+    );
+    final File targetFile;
+    if (overwriteTargetFile != null) {
+      targetFile = overwriteTargetFile;
+    } else {
+      var candidateFile = LocalStorageService.resolveUniqueVaultFile(
+        vaultDir,
+        '$title.pdf',
+      );
+      if (_isSameFilePath(candidateFile, file)) {
+        candidateFile = LocalStorageService.resolveUniqueVaultFile(
+          vaultDir,
+          '${title}_copy.pdf',
+        );
+      }
+      targetFile = candidateFile;
+    }
     final tmpFile = File('${targetFile.path}.tmp');
     try {
       await tmpFile.writeAsBytes(finalBytes, flush: true);
@@ -3305,12 +3439,29 @@ class LocalPdfService {
       rethrow;
     }
 
+    final savedSizeBytes = await targetFile.length();
+    if (overwriteTargetFile == null && await file.exists()) {
+      final afterSourceBytes = await file.readAsBytes();
+      if (!_bytesEqual(bytes, afterSourceBytes)) {
+        throw StateError(
+          'Original source PDF was modified unexpectedly during non-destructive save.',
+        );
+      }
+    }
+    final actualFileName = targetFile.uri.pathSegments.isNotEmpty
+        ? targetFile.uri.pathSegments.last
+        : '$title.pdf';
+    final actualTitle = actualFileName.replaceFirst(
+      RegExp(r'\.pdf$', caseSensitive: false),
+      '',
+    );
+
     final docModel = DocumentModel(
       id: 'local-edited-$timestamp',
-      title: title,
-      fileName: '$title.pdf',
+      title: actualTitle,
+      fileName: actualFileName,
       mimeType: 'application/pdf',
-      fileSizeBytes: await targetFile.length(),
+      fileSizeBytes: savedSizeBytes,
       storagePath: targetFile.path,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
@@ -3319,16 +3470,36 @@ class LocalPdfService {
 
     return LocalPdfResult(
       document: docModel,
-      pageCount: count,
-      sizeBytes: await targetFile.length(),
+      pageCount: verifiedCount,
+      sizeBytes: savedSizeBytes,
     );
+  }
+
+  /// Checks whether two [File] handles resolve to the same canonical path.
+  static bool _isSameFilePath(File a, File b) {
+    final pathA = a.absolute.path;
+    final pathB = b.absolute.path;
+    if (Platform.isWindows) {
+      return pathA.toLowerCase() == pathB.toLowerCase();
+    }
+    return pathA == pathB;
+  }
+
+  static bool _bytesEqual(Uint8List a, Uint8List b) {
+    if (a.lengthInBytes != b.lengthInBytes) return false;
+    for (int i = 0; i < a.lengthInBytes; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// TOOL 6: INSPECT PDF FORM FIELDS
   /// Detects interactive form fields (text boxes, check boxes, dropdowns, radio groups).
   static Future<PdfFormInspectResult> inspectFormFields(File file) async {
     final fileName = file.path.split(RegExp(r'[\\/]')).last;
-    final bytes = await file.readAsBytes();
+    final bytes = file.existsSync()
+        ? file.readAsBytesSync()
+        : await file.readAsBytes();
     final doc = _loadPdf(bytes, fileName);
 
     final fields = <PdfFormFieldModel>[];
@@ -3338,14 +3509,27 @@ class LocalPdfService {
         final f = doc.form.fields[i];
         final name = f.name ?? 'field_$i';
         final isReadOnly = f.readOnly;
+        int pageNum = 1;
+        Rect? fieldBounds;
+        try {
+          if (f.page != null) {
+            final idx = doc.pages.indexOf(f.page!);
+            if (idx >= 0) pageNum = idx + 1;
+          }
+          fieldBounds = f.bounds;
+        } catch (_) {}
 
         if (f is sf.PdfTextBoxField) {
           fields.add(
             PdfFormFieldModel(
               name: name,
-              type: PdfFormFieldType.text,
+              type: f.multiline
+                  ? PdfFormFieldType.multilineText
+                  : PdfFormFieldType.text,
               value: f.text,
               isReadOnly: isReadOnly,
+              pageNumber: pageNum,
+              bounds: fieldBounds,
             ),
           );
         } else if (f is sf.PdfCheckBoxField) {
@@ -3355,6 +3539,8 @@ class LocalPdfService {
               type: PdfFormFieldType.checkbox,
               value: f.isChecked,
               isReadOnly: isReadOnly,
+              pageNumber: pageNum,
+              bounds: fieldBounds,
             ),
           );
         } else if (f is sf.PdfComboBoxField) {
@@ -3369,6 +3555,8 @@ class LocalPdfService {
               value: f.selectedValue,
               options: options,
               isReadOnly: isReadOnly,
+              pageNumber: pageNum,
+              bounds: fieldBounds,
             ),
           );
         } else if (f is sf.PdfRadioButtonListField) {
@@ -3383,6 +3571,19 @@ class LocalPdfService {
               value: f.selectedValue,
               options: options,
               isReadOnly: isReadOnly,
+              pageNumber: pageNum,
+              bounds: fieldBounds,
+            ),
+          );
+        } else if (f is sf.PdfSignatureField) {
+          fields.add(
+            PdfFormFieldModel(
+              name: name,
+              type: PdfFormFieldType.signature,
+              value: '',
+              isReadOnly: isReadOnly,
+              pageNumber: pageNum,
+              bounds: fieldBounds,
             ),
           );
         } else {
@@ -3392,6 +3593,8 @@ class LocalPdfService {
               type: PdfFormFieldType.unknown,
               value: '',
               isReadOnly: isReadOnly,
+              pageNumber: pageNum,
+              bounds: fieldBounds,
             ),
           );
         }
@@ -3402,11 +3605,12 @@ class LocalPdfService {
     return PdfFormInspectResult(totalFields: fields.length, fields: fields);
   }
 
-  /// TOOL 6b: FILL PDF FORM
-  /// Populates form fields with provided values and optionally flattens form to permanent non-editable graphics.
+  /// TOOL 6b: FILL & DESIGN PDF FORM
+  /// Creates newly designed AcroForm fields, populates field values, and optionally flattens form to graphics.
   static Future<LocalPdfResult> fillPdfForm({
     required File file,
     required Map<String, dynamic> fieldValues,
+    List<PdfFormFieldModel> newFields = const [],
     bool flatten = false,
     String? outputTitle,
   }) async {
@@ -3415,6 +3619,100 @@ class LocalPdfService {
     final doc = _loadPdf(bytes, fileName);
     final count = doc.pages.count;
 
+    // 1. Add any newly designed AcroForm fields
+    for (int i = 0; i < newFields.length; i++) {
+      final nf = newFields[i];
+      final targetPageIndex = (nf.pageNumber - 1).clamp(0, count - 1);
+      final targetPage = doc.pages[targetPageIndex];
+      final pageSize = targetPage.getClientSize();
+      final rawBounds =
+          nf.bounds ?? Rect.fromLTWH(60, 100.0 + (i * 42.0), 220, 28);
+      final clampedRect = Rect.fromLTWH(
+        rawBounds.left.clamp(0.0, (pageSize.width - 24).clamp(0.0, 9999.0)),
+        rawBounds.top.clamp(0.0, (pageSize.height - 20).clamp(0.0, 9999.0)),
+        rawBounds.width.clamp(16.0, pageSize.width),
+        rawBounds.height.clamp(16.0, pageSize.height),
+      );
+
+      final dynamic initVal = fieldValues.containsKey(nf.name)
+          ? fieldValues[nf.name]
+          : nf.value;
+
+      switch (nf.type) {
+        case PdfFormFieldType.text:
+        case PdfFormFieldType.date:
+          final tb = sf.PdfTextBoxField(targetPage, nf.name, clampedRect);
+          tb.text = initVal?.toString() ?? '';
+          tb.borderWidth = 1;
+          doc.form.fields.add(tb);
+          break;
+        case PdfFormFieldType.multilineText:
+          final tb = sf.PdfTextBoxField(targetPage, nf.name, clampedRect);
+          tb.multiline = true;
+          tb.text = initVal?.toString() ?? '';
+          tb.borderWidth = 1;
+          doc.form.fields.add(tb);
+          break;
+        case PdfFormFieldType.checkbox:
+          final cb = sf.PdfCheckBoxField(targetPage, nf.name, clampedRect);
+          cb.isChecked = initVal == true || initVal == 'true';
+          doc.form.fields.add(cb);
+          break;
+        case PdfFormFieldType.dropdown:
+          final combo = sf.PdfComboBoxField(targetPage, nf.name, clampedRect);
+          final opts = (nf.options != null && nf.options!.isNotEmpty)
+              ? nf.options!
+              : const ['Option 1', 'Option 2', 'Option 3'];
+          for (final opt in opts) {
+            combo.items.add(sf.PdfListFieldItem(opt, opt));
+          }
+          final sel = initVal?.toString();
+          combo.selectedValue = (sel != null && opts.contains(sel))
+              ? sel
+              : opts.first;
+          doc.form.fields.add(combo);
+          break;
+        case PdfFormFieldType.signature:
+          final sig = sf.PdfSignatureField(
+            targetPage,
+            nf.name,
+            bounds: clampedRect,
+          );
+          doc.form.fields.add(sig);
+          break;
+        case PdfFormFieldType.radio:
+          final radio = sf.PdfRadioButtonListField(targetPage, nf.name);
+          final opts = (nf.options != null && nf.options!.isNotEmpty)
+              ? nf.options!
+              : const ['Option 1', 'Option 2'];
+          for (int k = 0; k < opts.length; k++) {
+            radio.items.add(
+              sf.PdfRadioButtonListItem(
+                opts[k],
+                Rect.fromLTWH(
+                  clampedRect.left + (k * 70),
+                  clampedRect.top,
+                  20,
+                  20,
+                ),
+              ),
+            );
+          }
+          final sel = initVal?.toString();
+          radio.selectedValue = (sel != null && opts.contains(sel))
+              ? sel
+              : opts.first;
+          doc.form.fields.add(radio);
+          break;
+        default:
+          final tb = sf.PdfTextBoxField(targetPage, nf.name, clampedRect);
+          tb.text = initVal?.toString() ?? '';
+          doc.form.fields.add(tb);
+          break;
+      }
+    }
+
+    // 2. Populate all form field values
     if (doc.form.fields.count > 0) {
       for (int i = 0; i < doc.form.fields.count; i++) {
         final f = doc.form.fields[i];
@@ -3443,7 +3741,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'FilledForm_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'FilledForm_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -3624,7 +3925,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Signed_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Signed_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -3722,7 +4026,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'ImageStamped_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'ImageStamped_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -3854,7 +4161,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'ShapesAdded_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'ShapesAdded_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -4025,7 +4335,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'Redacted_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'Redacted_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 
@@ -4273,7 +4586,10 @@ class LocalPdfService {
 
     final vaultDir = await getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final title = outputTitle ?? 'CompareReport_${timestamp % 10000}';
+    final title = sanitizeOutputTitle(
+      outputTitle,
+      'CompareReport_${timestamp % 10000}',
+    );
     final targetFile = File('${vaultDir.path}/$title.pdf');
     await targetFile.writeAsBytes(savedBytes, flush: true);
 

@@ -44,6 +44,8 @@ async function runAiTestSuite() {
         email: userAEmail,
         password: "Password123!",
         fullName: "AI User A",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regBodyA: any = await regResA.json();
@@ -58,6 +60,8 @@ async function runAiTestSuite() {
         email: userBEmail,
         password: "Password123!",
         fullName: "AI User B",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regBodyB: any = await regResB.json();

@@ -13,7 +13,7 @@ import 'package:vertexdoxs/features/documents/providers/document_provider.dart';
 import 'package:vertexdoxs/features/editor/screens/word_editor_screen.dart';
 import 'package:vertexdoxs/features/editor/services/docx_export_service.dart';
 import 'package:vertexdoxs/features/editor/services/docx_import_service.dart';
-import 'package:vertexdoxs/features/editor/widgets/a4_document_canvas.dart';
+import 'package:vertexdoxs/features/editor/widgets/word_document_canvas.dart';
 import 'package:vertexdoxs/features/preview/screens/word_preview_screen.dart';
 
 /// Helper to generate a realistic test DOCX file with headings, styled paragraphs, and tables.
@@ -318,8 +318,12 @@ void main() {
 
       // Bounded pumps for async doc parsing
       for (int i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
       }
+      await tester.pumpAndSettle();
 
       // 1. Verify "No content available" is NOT displayed
       expect(find.text('No content available for this document.'), findsNothing);
@@ -329,12 +333,9 @@ void main() {
       expect(find.text('Overview of Deliverables'), findsWidgets);
       expect(find.textContaining('This document contains the verified project scope'), findsWidgets);
 
-      // 3. Verify Open in Word-Style Editor button exists with JM Doxs branding
-      final openEditorButton = find.text('Open in Word-Style Editor');
-      expect(openEditorButton, findsOneWidget);
-
-      // 4. Verify secondary "Open with another app" exists
-      expect(find.text('Open with another app'), findsOneWidget);
+      // 3. Verify unified Reading Mode Edit & Share controls exist
+      expect(find.byKey(const ValueKey('word_editor_enter_edit_btn')), findsOneWidget);
+      expect(find.byTooltip('Share'), findsOneWidget);
     });
   });
 
@@ -379,29 +380,46 @@ void main() {
 
       // Bounded pump cycle for file loading and text population
       for (int i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
       }
+      await tester.pumpAndSettle();
 
-      // 1. Verify title is populated in header
+      // 1. Verify title is rendered
       expect(find.text('Architecture Blueprint'), findsWidgets);
 
       // 2. Verify content is loaded onto canvas
       expect(find.textContaining('Core architectural specifications'), findsWidgets);
 
-      // 3. Verify content controller is populated and not blank
-      final contentField = tester.widget<TextField>(
-        find.descendant(
-          of: find.byType(A4DocumentCanvas),
-          matching: find.byType(TextField),
-        ).first,
-      );
-      expect(contentField.controller?.text.isNotEmpty, isTrue);
-      expect(contentField.controller?.text, contains('Core architectural specifications'));
+      // 3. Switch from Reading Mode to Editing Mode so paragraph controllers are active
+      await tester.tap(find.byKey(const ValueKey('word_editor_enter_edit_btn')));
+      await tester.pumpAndSettle();
 
-      // 4. Verify Home, Format, and Insert tabs are functional
+      // 4. Verify content controller is populated and not blank
+      final textFields = tester.widgetList<TextField>(
+        find.descendant(
+          of: find.byType(WordDocumentCanvas),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(textFields.isNotEmpty, isTrue);
+      expect(
+        textFields.any(
+          (tf) =>
+              tf.controller?.text.contains('Core architectural specifications') ??
+              false,
+        ),
+        isTrue,
+      );
+
+      // 4. Verify Word Ribbon tabs are functional
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Format'), findsOneWidget);
       expect(find.text('Insert'), findsOneWidget);
+      expect(find.text('Layout'), findsOneWidget);
+      expect(find.text('Review'), findsOneWidget);
+      expect(find.text('View'), findsOneWidget);
     });
 
     testWidgets('Fresh blank document opens with placeholder and default title', (tester) async {

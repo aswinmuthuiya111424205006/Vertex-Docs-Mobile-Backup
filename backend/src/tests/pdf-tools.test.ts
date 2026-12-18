@@ -66,7 +66,7 @@ async function runPhase2PdfTestSuite() {
     const regRes = await fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: testUserEmail, password: testPassword, fullName: "Phase 2 Tester" }),
+      body: JSON.stringify({ email: testUserEmail, password: testPassword, fullName: "Phase 2 Tester", termsAccepted: true, privacyNoticeAcknowledged: true }),
     });
     const regData = (await regRes.json()) as any;
     token = regData.accessToken;

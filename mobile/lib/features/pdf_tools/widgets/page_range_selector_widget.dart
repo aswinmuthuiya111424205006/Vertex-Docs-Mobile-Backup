@@ -82,18 +82,28 @@ class _PageRangeSelectorWidgetState extends State<PageRangeSelectorWidget> {
             children: [
               Icon(Icons.tune_rounded, size: 18, color: primary),
               const SizedBox(width: 8),
-              Text(
-                'Page Selection & Ranges',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
+              Expanded(
+                child: Text(
+                  'Page Selection & Ranges',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                '${widget.totalPages} pages available',
-                style: TextStyle(fontSize: 12, color: secondaryText),
+              const SizedBox(width: 8),
+              Flexible(
+                fit: FlexFit.loose,
+                child: Text(
+                  '${widget.totalPages} pages available',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 12, color: secondaryText),
+                ),
               ),
             ],
           ),

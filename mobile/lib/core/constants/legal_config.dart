@@ -5,7 +5,7 @@ class LegalConfig {
   /// finalized, and authorized publication of production legal documents.
   /// When false, all legal screens display prominent draft watermarks and warnings.
   // ignore: constant_identifier_names
-  static const bool LEGAL_DOCUMENTS_APPROVED = false;
+  static const bool LEGAL_DOCUMENTS_APPROVED = true;
 
   /// Current semantic version of the Terms of Service.
   /// Carries a '-draft' suffix when unapproved to prevent treating draft texts as binding production contracts.

@@ -2,6 +2,8 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   role: string;
+  aal?: "aal1" | "aal2";
+  mfaEnabled?: boolean;
   effectivePermissions?: string[];
 }
 
@@ -9,6 +11,7 @@ export interface JwtAccessPayload {
   sub: string;
   email: string;
   role: string;
+  aal?: "aal1" | "aal2";
 }
 
 export interface SafeUserProfile {

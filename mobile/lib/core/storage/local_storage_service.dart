@@ -192,13 +192,21 @@ class LocalStorageService {
   static String sanitizeFileName(String rawName) {
     final base = rawName.split(RegExp(r'[\\/]')).last.trim();
     final cleaned = base
+        .replaceAll('..', '_')
         .replaceAll(RegExp(r'[:*?"<>|]'), '_')
         .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceFirst(RegExp(r'^\.+'), '')
         .trim();
     if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') {
       return 'document_${DateTime.now().millisecondsSinceEpoch}';
     }
     return cleaned;
+  }
+
+  /// Sanitizes an optional user-supplied output title with a deterministic fallback.
+  static String sanitizeTitle(String? rawTitle, {required String fallback}) {
+    final trimmed = rawTitle?.trim() ?? '';
+    return sanitizeFileName(trimmed.isEmpty ? fallback : trimmed);
   }
 
   /// Resolves a collision-safe [File] path inside [vaultDir] for [rawFileName],

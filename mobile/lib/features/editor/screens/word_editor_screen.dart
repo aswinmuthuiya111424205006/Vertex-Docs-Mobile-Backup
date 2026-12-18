@@ -588,6 +588,26 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
   // Saving, Autosave, Cloud Sync, Save As, Export PDF, Share
   // ---------------------------------------------------------------------------
 
+  void _enterEditMode() {
+    final firstPara = _document.blocks
+        .whereType<DocxParagraphBlock>()
+        .firstOrNull;
+    final targetId = _activeBlockId ?? firstPara?.id;
+    setState(() {
+      _mode = WordEditorMode.editing;
+      if (targetId != null) {
+        _activeBlockId = targetId;
+      }
+    });
+    if (targetId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _focusNodes[targetId]?.requestFocus();
+        }
+      });
+    }
+  }
+
   void _scheduleAutosave() {
     if (_mode != WordEditorMode.editing) return;
     _autosaveTimer?.cancel();
@@ -1486,6 +1506,7 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
         if (!didPop) _handleBack();
       },
       child: Scaffold(
+        resizeToAvoidBottomInset: true,
         backgroundColor: const Color(0xFFE5E7EB),
         appBar: _isFullScreen
             ? null
@@ -1495,8 +1516,10 @@ class _WordEditorScreenState extends State<WordEditorScreen> {
                     '${pages.length} ${pages.length == 1 ? 'page' : 'pages'}',
                 showBrandBadge: true,
                 isReadingMode: _mode == WordEditorMode.reading,
-                onEnterEditMode: () =>
-                    setState(() => _mode = WordEditorMode.editing),
+                onEnterEditMode: _enterEditMode,
+                onSearch: () =>
+                    setState(() => _showFindReplace = !_showFindReplace),
+                isSearching: _showFindReplace,
                 onShare: _shareDocx,
                 onTitleChanged: (newTitle) {
                   setState(() {

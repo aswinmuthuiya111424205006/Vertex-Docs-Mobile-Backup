@@ -75,6 +75,8 @@ async function runMasterAudit() {
           email: userEmailA,
           password: initialPassword,
           fullName: "Primary Audit User",
+          termsAccepted: true,
+          privacyNoticeAcknowledged: true,
         }),
       });
       assert(regResA.status === 201, `Expected 201, got ${regResA.status}`);
@@ -92,6 +94,8 @@ async function runMasterAudit() {
           email: userEmailB,
           password: initialPassword,
           fullName: "Secondary Audit User",
+          termsAccepted: true,
+          privacyNoticeAcknowledged: true,
         }),
       });
       assert(regResB.status === 201, `User B register failed`);

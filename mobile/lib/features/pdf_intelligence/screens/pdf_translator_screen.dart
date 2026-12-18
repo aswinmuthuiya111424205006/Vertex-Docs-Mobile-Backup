@@ -14,8 +14,10 @@ import '../../preview/screens/pdf_preview_screen.dart';
 import '../models/pdf_translation_model.dart';
 import '../services/local_pdf_intelligence_service.dart';
 import '../services/translation/pdf_translation_service.dart';
+import '../services/translation/translated_pdf_generator.dart';
 import '../services/translation/translation_model_manager.dart';
 import '../services/translation/translation_provider.dart';
+import '../widgets/pdf_translation_preview_panel.dart';
 import 'ai_document_history_screen.dart';
 
 class PdfTranslatorScreen extends StatefulWidget {
@@ -284,13 +286,10 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
 
   Future<void> _exportTranslatedPdf() async {
     if (_translatedDocModel == null && _translationResult != null) {
-      final docModel = await LocalPdfIntelligenceService.exportTextToPdf(
-        title:
-            '${_translationResult!.documentTitle} - ${_translationResult!.targetLanguage}',
-        subtitle:
-            'JM Doxs Multilingual Translation (${_translationResult!.sourceLanguage} → ${_translationResult!.targetLanguage})',
-        textContent: _translationResult!.translatedText,
-        keyTopics: [_translationResult!.targetLanguage, _selectedMode.label],
+      final docModel = await TranslatedPdfGenerator.generateAndSave(
+        result: _translationResult!,
+        targetLanguage: _targetLanguage,
+        mode: _selectedMode,
       );
       setState(() {
         _translatedDocModel = docModel;
@@ -351,6 +350,19 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
 
   void _shareTranslation() {
     if (_translationResult == null) return;
+    final pdfPath = _translatedDocModel?.storagePath;
+    if (pdfPath != null && File(pdfPath).existsSync()) {
+      SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(pdfPath)],
+          subject:
+              '${_translationResult!.documentTitle} - ${_translationResult!.targetLanguage}',
+          text:
+              '${_translationResult!.documentTitle} (${_translationResult!.targetLanguage} Translation)',
+        ),
+      );
+      return;
+    }
     SharePlus.instance.share(
       ShareParams(
         text:
@@ -1318,28 +1330,21 @@ class _PdfTranslatorScreenState extends State<PdfTranslatorScreen>
             ),
             const SizedBox(height: 14),
 
-            TabBar(
-              controller: _tabController,
-              labelColor: AppColors.forestGreen,
-              unselectedLabelColor: Colors.grey.shade600,
-              indicatorColor: AppColors.emeraldGreen,
-              indicatorWeight: 3,
-              tabs: const [
-                Tab(text: 'Side-by-side'),
-                Tab(text: 'Translated'),
-                Tab(text: 'Original'),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 280,
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildSideBySideTab(res, isRtl),
-                  _buildTextScrollable(res.translatedText, isRtl: isRtl),
-                  _buildTextScrollable(res.originalText, isRtl: false),
-                ],
+            PdfTranslationPreviewPanel(
+              originalPdfBytes: _fileBytes,
+              translatedPdfBytes: res.translatedPdfBytes,
+              translatedPdfPath: _translatedDocModel?.storagePath,
+              totalPages: res.pageReferences.isNotEmpty
+                  ? res.pageReferences.length
+                  : 1,
+              textSideBySideFallback: _buildSideBySideTab(res, isRtl),
+              translatedTextFallback: _buildTextScrollable(
+                res.translatedText,
+                isRtl: isRtl,
+              ),
+              originalTextFallback: _buildTextScrollable(
+                res.originalText,
+                isRtl: false,
               ),
             ),
             const SizedBox(height: 16),

@@ -13,6 +13,10 @@ import '../../../core/utils/print_utils.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../editor/screens/word_editor_screen.dart';
 import '../../office/screens/office_editor_screen.dart';
+import '../../presentation/screens/presentation_editor_screen.dart';
+import '../../spreadsheet/screens/spreadsheet_editor_screen.dart';
+import '../../text_editor/models/text_file_model.dart';
+import '../../text_editor/screens/text_viewer_screen.dart';
 import '../../pdf_intelligence/services/ocr_service.dart';
 import '../../pdf_tools/screens/edit_pdf_screen.dart';
 import '../../pdf_tools/screens/request_signatures_screen.dart';
@@ -525,14 +529,52 @@ class DocumentDetailSheet extends StatelessWidget {
                       nav.pop();
                       await nav.push(
                         MaterialPageRoute(
-                          builder: (_) => OfficeEditorScreen(
-                            document: document,
-                            file: File(
-                              document.storagePath ?? document.fileName,
-                            ),
-                            cloudDocumentId: hasLocal ? null : document.id,
-                            uploadConsentGranted: hasLocal,
-                          ),
+                          builder: (_) => (document.isExcel && hasLocal)
+                              ? SpreadsheetEditorScreen(
+                                  document: document,
+                                  file: File(
+                                    document.storagePath ?? document.fileName,
+                                  ),
+                                  title: document.fileName,
+                                )
+                              : ((FileTypeRegistry.extractExtension(
+                                            document.fileName,
+                                          ) ==
+                                          'ppt' ||
+                                      FileTypeRegistry.extractExtension(
+                                            document.fileName,
+                                          ) ==
+                                          'pptx') &&
+                                  hasLocal)
+                              ? PresentationEditorScreen(
+                                  document: document,
+                                  file: File(
+                                    document.storagePath ?? document.fileName,
+                                  ),
+                                  title: document.fileName,
+                                )
+                              : (TextFormatRegistry.isSupportedExtension(
+                                      document.fileName,
+                                    ) &&
+                                    !document.isExcel &&
+                                    hasLocal)
+                              ? TextViewerScreen(
+                                  document: document,
+                                  file: File(
+                                    document.storagePath ?? document.fileName,
+                                  ),
+                                  title: document.fileName,
+                                )
+                              : OfficeEditorScreen(
+                                  document: document,
+                                  file: File(
+                                    document.storagePath ?? document.fileName,
+                                  ),
+                                  cloudDocumentId: hasLocal
+                                      ? null
+                                      : document.id,
+                                  uploadConsentGranted: hasLocal,
+                                ),
                         ),
                       );
                     },

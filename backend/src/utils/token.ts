@@ -6,16 +6,56 @@ import { JwtAccessPayload } from "../types/auth.types";
 /**
  * Signs a short-lived JWT access token containing the authenticated user's identity.
  */
-export function signAccessToken(payload: { id: string; email: string; role: string }): string {
+export function signAccessToken(payload: {
+  id: string;
+  email: string;
+  role: string;
+  aal?: "aal1" | "aal2";
+}): string {
   const jwtPayload: JwtAccessPayload = {
     sub: payload.id,
     email: payload.email,
     role: payload.role,
+    aal: payload.aal ?? "aal1",
   };
 
   return jwt.sign(jwtPayload, env.JWT_ACCESS_SECRET, {
     expiresIn: env.JWT_ACCESS_EXPIRATION as jwt.SignOptions["expiresIn"],
   });
+}
+
+/**
+ * Signs a short-lived (5 minute) MFA login challenge token after password verification.
+ */
+export function signMfaChallengeToken(payload: { id: string; email: string }): string {
+  return jwt.sign(
+    {
+      sub: payload.id,
+      email: payload.email,
+      purpose: "mfa_login",
+    },
+    env.JWT_ACCESS_SECRET,
+    { expiresIn: "5m" }
+  );
+}
+
+/**
+ * Verifies an incoming MFA login challenge token.
+ */
+export function verifyMfaChallengeToken(token: string): {
+  sub: string;
+  email: string;
+  purpose: string;
+} {
+  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
+    sub: string;
+    email: string;
+    purpose: string;
+  };
+  if (decoded.purpose !== "mfa_login" || !decoded.sub) {
+    throw new Error("Invalid MFA challenge token");
+  }
+  return decoded;
 }
 
 /**

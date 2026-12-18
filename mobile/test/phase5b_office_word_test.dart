@@ -252,7 +252,7 @@ void main() {
         await tester.pump();
 
         expect(find.text('UI Test Doc'), findsOneWidget);
-        expect(find.text('Collabora CODE (Local Dev)'), findsOneWidget);
+        expect(find.text('Collabora Writer (Word)'), findsOneWidget);
         expect(find.text('Save'), findsOneWidget);
 
         await tester.tap(find.text('Save'));

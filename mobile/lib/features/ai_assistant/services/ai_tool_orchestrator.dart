@@ -7,6 +7,7 @@ import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../pdf_intelligence/models/pdf_translation_model.dart';
 import '../../pdf_intelligence/services/local_pdf_intelligence_service.dart';
+import '../../pdf_intelligence/services/translation/pdf_translation_service.dart';
 import '../../pdf_tools/services/document_conversion_engine.dart';
 import '../../pdf_tools/services/extraction_format_engine.dart';
 import '../../pdf_tools/services/local_pdf_service.dart';
@@ -1075,14 +1076,24 @@ class AiToolOrchestrator {
         case 'pdf_translate':
           final targetLangCode = params['targetLanguage']?.toString() ?? 'ta';
           final langName = params['languageName']?.toString() ?? 'Tamil';
+          final modeParam = params['hybridMode']?.toString().toLowerCase();
+          final hybridMode = switch (modeParam) {
+            'offline' => HybridTranslationMode.offline,
+            'online' => HybridTranslationMode.online,
+            _ => HybridTranslationMode.automatic,
+          };
           onStageChange?.call('Translating document to $langName');
           final targetLang = findLanguageByCode(targetLangCode);
-          final bytes = await inputFile.readAsBytes();
-          final transRes = await LocalPdfIntelligenceService.translateOnDevice(
-            pdfBytes: bytes,
+          final bytes = Uint8List.fromList(await inputFile.readAsBytes());
+          final translationService = PdfTranslationService();
+          final hybridOutput = await translationService.translateDocument(
+            fileBytes: bytes,
             fileName: originalName,
             targetLanguage: targetLang,
+            hybridMode: hybridMode,
+            onProgress: (_, detail, _) => onStageChange?.call(detail),
           );
+          final transRes = hybridOutput.result;
           final dir = await LocalStorageService.getLocalVaultDirectory();
           final outFile = File(
             '${dir.path}${Platform.pathSeparator}${cleanBaseName}_$targetLangCode.txt',

@@ -1,9 +1,29 @@
 import { Request, Response, NextFunction } from "express";
 import { AuthService } from "../services/auth.service";
 import { PresenceService } from "../services/presence.service";
+import { TotpService } from "../services/totp.service";
+import { verifyAccessToken } from "../utils/token";
 import { resetAccountLoginAttempts } from "../middlewares/rate-limiter";
 
 export class AuthController {
+  public static async sendRegistrationEmailOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await AuthService.sendRegistrationEmailOtp(req.body.email);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async verifyRegistrationEmailOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await AuthService.verifyRegistrationEmailOtp(req.body.email, req.body.otp);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   public static async register(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await AuthService.register(req.body);
@@ -24,6 +44,23 @@ export class AuthController {
       if (req.body?.email && typeof req.body.email === "string") {
         resetAccountLoginAttempts(req.body.email);
       }
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async googleAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const deviceInfo =
+        typeof req.body?.deviceInfo === "string" && req.body.deviceInfo.trim().length > 0
+          ? req.body.deviceInfo.trim()
+          : req.get("user-agent");
+      const result = await AuthService.googleAuth({
+        ...req.body,
+        deviceInfo,
+        ipAddress: req.ip,
+      });
       res.status(200).json(result);
     } catch (err) {
       next(err);
@@ -132,6 +169,82 @@ export class AuthController {
     try {
       const userId = req.user!.id;
       const result = await AuthService.logoutAll(userId);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async getSecurityStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await TotpService.getSecurityStatus(
+        req.user!.id,
+        req.user!.aal || "aal1"
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async enrollMfa(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await TotpService.enrollTotp({
+        userId: req.user!.id,
+        email: req.user!.email,
+        friendlyName: req.body?.friendlyName,
+        ipAddress: req.ip,
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async verifyMfa(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { factorId, mfaChallengeToken, code } = req.body;
+      if (mfaChallengeToken) {
+        const result = await TotpService.verifyTotpLogin({
+          mfaChallengeToken,
+          code,
+          ipAddress: req.ip,
+          userAgent: req.get("user-agent"),
+        });
+        res.status(200).json(result);
+        return;
+      }
+
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        res.status(401).json({
+          error: "Unauthorized",
+          message: "Authentication token required to verify enrollment.",
+        });
+        return;
+      }
+      const payload = verifyAccessToken(authHeader.substring(7).trim());
+      const result = await TotpService.verifyTotpEnrollment({
+        userId: payload.sub,
+        factorId,
+        code,
+        ipAddress: req.ip,
+      });
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async unenrollMfa(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await TotpService.unenrollTotp({
+        userId: req.user!.id,
+        factorId: req.body.factorId,
+        password: req.body.password,
+        code: req.body.code,
+        ipAddress: req.ip,
+      });
       res.status(200).json(result);
     } catch (err) {
       next(err);

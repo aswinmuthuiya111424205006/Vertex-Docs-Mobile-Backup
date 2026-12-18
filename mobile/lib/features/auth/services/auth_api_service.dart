@@ -58,10 +58,34 @@ class ServerHealthResult {
 }
 
 class AuthApiService {
+  static Future<Map<String, dynamic>> sendRegistrationEmailOtp({
+    required String email,
+  }) async {
+    final response = await ApiClient.post(
+      ApiEndpoints.sendRegistrationOtp,
+      requiresAuth: false,
+      body: {'email': email.trim().toLowerCase()},
+    );
+    return response as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> verifyRegistrationEmailOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final response = await ApiClient.post(
+      ApiEndpoints.verifyRegistrationOtp,
+      requiresAuth: false,
+      body: {'email': email.trim().toLowerCase(), 'otp': otp.trim()},
+    );
+    return response as Map<String, dynamic>;
+  }
+
   static Future<Map<String, dynamic>> register({
     required String email,
     required String password,
     String? fullName,
+    required String verificationTicket,
     required bool termsAccepted,
     required bool privacyNoticeAcknowledged,
     String? termsVersion,
@@ -77,7 +101,9 @@ class AuthApiService {
         'password': password,
         if (fullName != null && fullName.trim().isNotEmpty)
           'fullName': fullName.trim(),
+        'verificationTicket': verificationTicket,
         'termsAccepted': termsAccepted,
+        'privacyAccepted': privacyNoticeAcknowledged,
         'privacyNoticeAcknowledged': privacyNoticeAcknowledged,
         if (termsVersion != null && termsVersion.isNotEmpty)
           'termsVersion': termsVersion,
@@ -94,11 +120,29 @@ class AuthApiService {
     required String email,
     required String password,
   }) async {
-    final response = await ApiClient.post(
+    Future<dynamic> sendLogin() => ApiClient.post(
       ApiEndpoints.login,
       requiresAuth: false,
       body: {'email': email.trim().toLowerCase(), 'password': password},
     );
+
+    dynamic response;
+    try {
+      response = await sendLogin();
+    } on NetworkException catch (e) {
+      final msg = e.message.toLowerCase();
+      final isColdStartTimeout =
+          msg.contains('timed out') || msg.contains('waking up');
+      if (!isColdStartTimeout) rethrow;
+      await _wakeBackendBeforeRetry();
+      response = await sendLogin();
+    } on ApiException catch (e) {
+      if (e.statusCode != 502 && e.statusCode != 503 && e.statusCode != 504) {
+        rethrow;
+      }
+      await _wakeBackendBeforeRetry();
+      response = await sendLogin();
+    }
 
     final data = response as Map<String, dynamic>;
     final accessToken = data['accessToken']?.toString() ?? '';
@@ -112,6 +156,93 @@ class AuthApiService {
     }
 
     return data;
+  }
+
+  static Future<Map<String, dynamic>> getSecurityStatus() async {
+    final response = await ApiClient.get(
+      ApiEndpoints.securityStatus,
+      requiresAuth: true,
+    );
+    return response as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> enrollTotp({String? friendlyName}) async {
+    final response = await ApiClient.post(
+      ApiEndpoints.mfaEnroll,
+      requiresAuth: true,
+      body: {
+        if (friendlyName != null && friendlyName.trim().isNotEmpty)
+          'friendlyName': friendlyName.trim(),
+      },
+    );
+    return response as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> verifyTotpEnrollment({
+    required String factorId,
+    required String code,
+  }) async {
+    final response = await ApiClient.post(
+      ApiEndpoints.mfaVerify,
+      requiresAuth: true,
+      body: {'factorId': factorId, 'code': code.trim()},
+    );
+    final data = response as Map<String, dynamic>;
+    final newAccessToken = data['accessToken']?.toString() ?? '';
+    if (newAccessToken.isNotEmpty) {
+      final currentRefresh = await TokenStorage.getRefreshToken() ?? '';
+      await TokenStorage.saveTokens(
+        accessToken: newAccessToken,
+        refreshToken: currentRefresh,
+      );
+    }
+    return data;
+  }
+
+  static Future<Map<String, dynamic>> verifyTotpLogin({
+    required String mfaChallengeToken,
+    required String code,
+  }) async {
+    final response = await ApiClient.post(
+      ApiEndpoints.mfaVerify,
+      requiresAuth: false,
+      body: {'mfaChallengeToken': mfaChallengeToken, 'code': code.trim()},
+    );
+    final data = response as Map<String, dynamic>;
+    final accessToken = data['accessToken']?.toString() ?? '';
+    final refreshToken = data['refreshToken']?.toString() ?? '';
+    if (accessToken.isNotEmpty && refreshToken.isNotEmpty) {
+      await TokenStorage.saveTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+      );
+    }
+    return data;
+  }
+
+  static Future<Map<String, dynamic>> unenrollTotp({
+    required String factorId,
+    String? password,
+    String? code,
+  }) async {
+    final response = await ApiClient.post(
+      ApiEndpoints.mfaUnenroll,
+      requiresAuth: true,
+      body: {
+        'factorId': factorId,
+        if (password != null && password.isNotEmpty) 'password': password,
+        if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
+      },
+    );
+    return response as Map<String, dynamic>;
+  }
+
+  static Future<void> _wakeBackendBeforeRetry() async {
+    try {
+      await ApiClient.checkHealthDirect(timeout: const Duration(seconds: 45));
+    } catch (_) {
+      // Proceed to bounded single retry; any persistent failure surfaces cleanly
+    }
   }
 
   static Future<Map<String, dynamic>> googleAuth({

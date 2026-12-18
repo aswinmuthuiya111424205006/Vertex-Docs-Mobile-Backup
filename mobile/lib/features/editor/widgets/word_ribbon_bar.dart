@@ -237,42 +237,45 @@ class WordRibbonBar extends StatelessWidget {
               color: isDark ? AppColors.darkSurface : const Color(0xFFF6F9F7),
               border: Border(bottom: BorderSide(color: border)),
             ),
-            child: Row(
-              children: WordRibbonTab.values.map((tab) {
-                final selected = tab == activeTab;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: InkWell(
-                    key: ValueKey('word_ribbon_tab_${tab.name}'),
-                    onTap: () => onTabChanged(tab),
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? JmEditorTheme.forestGreen
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        tab.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: WordRibbonTab.values.map((tab) {
+                  final selected = tab == activeTab;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: InkWell(
+                      key: ValueKey('word_ribbon_tab_${tab.name}'),
+                      onTap: () => onTabChanged(tab),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
                           color: selected
-                              ? Colors.white
-                              : AppColors.textColor(context),
+                              ? JmEditorTheme.forestGreen
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          tab.label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: selected
+                                ? Colors.white
+                                : AppColors.textColor(context),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
           ),
           // Active Tab Ribbon Strip

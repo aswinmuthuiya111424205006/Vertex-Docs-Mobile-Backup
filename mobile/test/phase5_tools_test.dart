@@ -368,8 +368,9 @@ void main() {
 
       expect(find.text('Redact PDF'), findsWidgets);
       expect(find.text('Irreversible Confidential Redaction'), findsOneWidget);
-      expect(find.text('Search & Redact Query'), findsOneWidget);
-      expect(find.text('Coordinate Box Area'), findsOneWidget);
+      expect(find.text('Search & Redact'), findsOneWidget);
+      expect(find.text('Coordinate Box'), findsOneWidget);
+      expect(find.text('Target Text Search Query'), findsOneWidget);
       expect(find.text('Sanitize Document Metadata'), findsOneWidget);
       expect(find.text('Apply Permanent Redaction'), findsOneWidget);
     });

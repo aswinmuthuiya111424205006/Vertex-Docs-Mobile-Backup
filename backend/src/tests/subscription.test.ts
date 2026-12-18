@@ -73,6 +73,8 @@ async function runSubscriptionTestSuite() {
         email: testUserEmail,
         password: testPassword,
         fullName: "Subscription Test User",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regBody = (await regRes.json()) as any;

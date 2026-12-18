@@ -13,6 +13,8 @@ import '../../../core/theme/jm_editor_theme.dart';
 import '../../../shared/widgets/smart_share_export_sheet.dart';
 import '../../documents/models/document_model.dart';
 import '../../office/screens/office_editor_screen.dart';
+import '../../presentation/screens/presentation_editor_screen.dart';
+import '../../spreadsheet/screens/spreadsheet_editor_screen.dart';
 
 /// In-app Spreadsheet, Presentation, and Plain Text/ODT/RTF Viewer with
 /// integrated Smart Share & Export controls.
@@ -250,13 +252,30 @@ class _OfficeDocumentViewerScreenState
           updatedAt: now,
         );
 
+    final sheetExt =
+        (_detected?.detectedExtension ??
+                FileTypeRegistry.extractExtension(widget.file.path))
+            .toLowerCase();
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => OfficeEditorScreen(
-          document: docModel,
-          file: widget.file,
-          uploadConsentGranted: true,
-        ),
+        builder: (_) =>
+            (sheetExt == 'xlsx' || sheetExt == 'xls' || sheetExt == 'csv')
+            ? SpreadsheetEditorScreen(
+                document: docModel,
+                file: widget.file,
+                title: docModel.fileName,
+              )
+            : (sheetExt == 'ppt' || sheetExt == 'pptx')
+            ? PresentationEditorScreen(
+                document: docModel,
+                file: widget.file,
+                title: docModel.fileName,
+              )
+            : OfficeEditorScreen(
+                document: docModel,
+                file: widget.file,
+                uploadConsentGranted: true,
+              ),
       ),
     );
   }

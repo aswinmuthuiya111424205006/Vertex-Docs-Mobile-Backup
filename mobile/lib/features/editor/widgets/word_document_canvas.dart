@@ -805,13 +805,16 @@ class _WordDocumentCanvasState extends State<WordDocumentCanvas>
     final bottomBorderCol = DocxRun.parseHexColor(block.bottomBorderColorHex);
 
     if (widget.mode == WordEditorMode.reading) {
-      final fallbackHeadingSize = switch (block.headingLevel) {
-        1 => 20.0,
-        2 => 16.0,
-        3 => 13.5,
-        4 => 12.0,
-        _ => widget.document.defaultFontSize,
-      };
+      final isTitlePara = (block.styleId ?? '').toLowerCase() == 'title';
+      final fallbackHeadingSize = isTitlePara
+          ? 22.0
+          : switch (block.headingLevel) {
+              1 => 20.0,
+              2 => 16.0,
+              3 => 13.5,
+              4 => 12.0,
+              _ => widget.document.defaultFontSize,
+            };
       final baseSize = block.hasResolvedHeadingStyle
           ? widget.document.defaultFontSize
           : fallbackHeadingSize;
@@ -910,13 +913,16 @@ class _WordDocumentCanvasState extends State<WordDocumentCanvas>
     final focusNode = widget.focusNodeForBlock(block.id);
     final isFocused = widget.activeBlockId == block.id;
     final firstRun = block.runs.isNotEmpty ? block.runs.first : null;
-    final fallbackHeadingSize = switch (block.headingLevel) {
-      1 => 20.0,
-      2 => 16.0,
-      3 => 13.5,
-      4 => 12.0,
-      _ => widget.document.defaultFontSize,
-    };
+    final isTitlePara = (block.styleId ?? '').toLowerCase() == 'title';
+    final fallbackHeadingSize = isTitlePara
+        ? 22.0
+        : switch (block.headingLevel) {
+            1 => 20.0,
+            2 => 16.0,
+            3 => 13.5,
+            4 => 12.0,
+            _ => widget.document.defaultFontSize,
+          };
     final baseSize = block.hasResolvedHeadingStyle
         ? widget.document.defaultFontSize
         : fallbackHeadingSize;
@@ -1004,7 +1010,7 @@ class _WordDocumentCanvasState extends State<WordDocumentCanvas>
                     color: const Color(0xFF111827),
                     height: block.lineSpacing * 1.15,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     filled: false,
                     border: InputBorder.none,
@@ -1014,7 +1020,13 @@ class _WordDocumentCanvasState extends State<WordDocumentCanvas>
                     errorBorder: InputBorder.none,
                     focusedErrorBorder: InputBorder.none,
                     contentPadding: EdgeInsets.zero,
-                    hintText: '',
+                    hintText:
+                        (widget.document.blocks.length == 1 &&
+                            block.id == widget.document.blocks.first.id &&
+                            block.plainText.isEmpty)
+                        ? 'Tap here to begin drafting your document...'
+                        : '',
+                    hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
                   ),
                   onTap: () => widget.onBlockFocused(block.id),
                   onChanged: (_) {
@@ -1036,8 +1048,10 @@ class _WordDocumentCanvasState extends State<WordDocumentCanvas>
     DocxParagraphBlock block, {
     required double baseSize,
   }) {
+    final isTitlePara = (block.styleId ?? '').toLowerCase() == 'title';
     final bool forceFallbackBold =
-        block.headingLevel > 0 && !block.hasResolvedHeadingStyle;
+        isTitlePara ||
+        (block.headingLevel > 0 && !block.hasResolvedHeadingStyle);
     return block.runs.map((run) {
       final decs = <TextDecoration>[];
       if (run.underline || run.hyperlinkUrl != null) {

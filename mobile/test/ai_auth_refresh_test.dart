@@ -381,9 +381,9 @@ void main() {
   });
 
   testWidgets(
-    '10. Login uses 30s timeout, returns wake-up NetworkException on timeout, and skips refresh on 401',
+    '10. Login uses 55s timeout, returns wake-up NetworkException on timeout, and skips refresh on 401',
     (tester) async {
-      expect(ApiClient.loginTimeout, const Duration(seconds: 30));
+      expect(ApiClient.loginTimeout, const Duration(seconds: 55));
 
       var loginCalls = 0;
       var refreshCalls = 0;
@@ -396,7 +396,7 @@ void main() {
           if (request.url.path.endsWith('/auth/login')) {
             loginCalls++;
             if (loginCalls == 1) {
-              await Future.delayed(const Duration(seconds: 35));
+              await Future.delayed(const Duration(seconds: 60));
               return http.Response(jsonEncode({'status': 'too-late'}), 200);
             }
             return http.Response(
@@ -421,12 +421,12 @@ void main() {
             },
           );
 
-      // Verify request stays pending past the old 15s default timeout.
-      await tester.pump(const Duration(seconds: 20));
+      // Verify request stays pending past the old 30s timeout.
+      await tester.pump(const Duration(seconds: 30));
       expect(timeoutError, isNull);
 
-      // Pump past 30s login timeout.
-      await tester.pump(const Duration(seconds: 11));
+      // Pump past 55s login timeout.
+      await tester.pump(const Duration(seconds: 26));
       await slowLogin;
       expect(timeoutError, isA<NetworkException>());
       final msg = timeoutError.toString().toLowerCase();

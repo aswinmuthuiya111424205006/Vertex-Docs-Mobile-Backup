@@ -75,12 +75,17 @@ void main() {
   }
 
   Future<void> pumpUntilPdfLoaded(WidgetTester tester) async {
-    for (int i = 0; i < 20; i++) {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    for (int i = 0; i < 100; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 40)),
       );
       await tester.pump();
-      if (find.textContaining('Page ').evaluate().isNotEmpty) break;
+      if (find.textContaining('Page ').evaluate().isNotEmpty &&
+          find.byIcon(Icons.chevron_right_rounded).evaluate().isNotEmpty) {
+        break;
+      }
     }
   }
 

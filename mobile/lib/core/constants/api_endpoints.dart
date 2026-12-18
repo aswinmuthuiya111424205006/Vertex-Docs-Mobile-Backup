@@ -5,6 +5,8 @@ class ApiEndpoints {
   static String getDefaultBaseUrl() => ApiConfig.baseUrl;
 
   // Authentication endpoints implemented in backend
+  static const String sendRegistrationOtp = '/auth/email-otp/send';
+  static const String verifyRegistrationOtp = '/auth/email-otp/verify';
   static const String register = '/auth/register';
   static const String login = '/auth/login';
   static const String googleAuth = '/auth/google';
@@ -15,6 +17,10 @@ class ApiEndpoints {
   static const String forgotPassword = '/auth/forgot-password';
   static const String verifyResetOtp = '/auth/verify-reset-otp';
   static const String resetPassword = '/auth/reset-password';
+  static const String securityStatus = '/auth/security/status';
+  static const String mfaEnroll = '/auth/mfa/enroll';
+  static const String mfaVerify = '/auth/mfa/verify';
+  static const String mfaUnenroll = '/auth/mfa/unenroll';
   static const String cloudAiConsent = '/auth/consent/cloud-ai';
 
   // System Health & Storage Quota
@@ -54,6 +60,15 @@ class ApiEndpoints {
 
   // Phase 6: AI PDF Intelligence Engine
   static const String pdfAiSummarize = '/pdf/ai/summarize';
+  static const String aiPdfExtract = '/ai/pdf/extract';
+  static const String aiPdfSummarize = '/ai/pdf/summarize';
+  static const String aiPdfHistory = '/ai/pdf/history';
+  static String aiPdfHistoryItem(String id) => '/ai/pdf/history/$id';
+  static const String aiPdfAsk = '/ai/pdf/ask';
+  static const String aiPdfExport = '/ai/pdf/export';
+  static const String aiPdfTranslateLayout = '/ai/pdf/translate-layout';
+  static const String aiPdfQuestions = '/ai/pdf/questions';
+  static const String aiPdfQuestionsExport = '/ai/pdf/questions/export';
   static const String pdfAiTranslate = '/pdf/ai/translate';
   static const String pdfAiMarkdown = '/pdf/ai/markdown';
   static const String pdfAiQuestions = '/pdf/ai/questions';
@@ -125,6 +140,13 @@ class ApiEndpoints {
       '/notifications/user/mark-all-read';
   static const String supportTickets = '/notifications/support-tickets';
   static const String mySupportTickets = '/notifications/support-tickets/my';
+
+  // Office Collabora WOPI Sessions
+  static const String officeSessions = '/office/sessions';
+  static String officeSession(String id) => '/office/sessions/$id';
+  static String officeSessionRenew(String id) => '/office/sessions/$id/renew';
+  static String officeSessionDownload(String id) =>
+      '/office/sessions/$id/download';
 
   // Workflows Automation
   static const String workflows = '/workflows';

@@ -12,8 +12,8 @@ import '../storage/token_storage.dart';
 import 'api_exceptions.dart';
 
 class ApiClient {
-  static const Duration loginTimeout = Duration(seconds: 30);
-  static const Duration defaultTimeout = Duration(seconds: 15);
+  static const Duration loginTimeout = Duration(seconds: 55);
+  static const Duration defaultTimeout = Duration(seconds: 20);
   static const Duration aiTimeout = Duration(seconds: 60);
 
   static http.Client _client = http.Client();
@@ -326,6 +326,7 @@ class ApiClient {
     dynamic body,
     bool requiresAuth = true,
     Map<String, String>? headers,
+    Duration? timeout,
   }) async {
     String? resolvedUrl;
     try {
@@ -338,11 +339,18 @@ class ApiClient {
           ? (body is String ? body : jsonEncode(body))
           : null;
       final timeoutDuration =
-          path.contains('/ollama/') || path.contains('/assistant/')
-          ? aiTimeout
-          : (path == ApiEndpoints.login || path == ApiEndpoints.googleAuth)
-          ? loginTimeout
-          : defaultTimeout;
+          timeout ??
+          ((path.contains('/ollama/') ||
+                  path.contains('/assistant/') ||
+                  path.contains('/ai/'))
+              ? aiTimeout
+              : (path == ApiEndpoints.login ||
+                    path == ApiEndpoints.googleAuth ||
+                    path == ApiEndpoints.forgotPassword ||
+                    path == ApiEndpoints.verifyResetOtp ||
+                    path == ApiEndpoints.resetPassword)
+              ? loginTimeout
+              : defaultTimeout);
       final response = await _client
           .post(
             Uri.parse(resolvedUrl),
@@ -373,6 +381,61 @@ class ApiClient {
       }
 
       return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      _handleNetworkError(e, resolvedUrl ?? path);
+    }
+  }
+
+  /// Sends a POST request and returns raw binary response bytes (e.g., PDF/DOCX export).
+  static Future<Uint8List> postRaw(
+    String path, {
+    dynamic body,
+    bool requiresAuth = true,
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) async {
+    String? resolvedUrl;
+    try {
+      resolvedUrl = await _resolveUrl(path);
+      final finalHeaders = await _getHeaders(
+        requiresAuth: requiresAuth,
+        extraHeaders: headers,
+      );
+      final encodedBody = body != null
+          ? (body is String ? body : jsonEncode(body))
+          : null;
+      final timeoutDuration = timeout ?? aiTimeout;
+      var response = await _client
+          .post(
+            Uri.parse(resolvedUrl),
+            headers: finalHeaders,
+            body: encodedBody,
+          )
+          .timeout(timeoutDuration);
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          final retriedHeaders = await _getHeaders(
+            requiresAuth: true,
+            extraHeaders: headers,
+          );
+          response = await _client
+              .post(
+                Uri.parse(resolvedUrl),
+                headers: retriedHeaders,
+                body: encodedBody,
+              )
+              .timeout(timeoutDuration);
+        }
+      }
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.bodyBytes;
+      }
+      _handleResponse(response);
+      return response.bodyBytes;
     } catch (e) {
       if (e is ApiException) rethrow;
       _handleNetworkError(e, resolvedUrl ?? path);

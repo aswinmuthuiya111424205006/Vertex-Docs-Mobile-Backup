@@ -729,9 +729,10 @@ class CompressPdfEngine {
     }
 
     final originalSize = val.fileSizeBytes;
-    final title =
-        outputTitle ??
-        '${file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '')}_compressed';
+    final title = LocalPdfService.sanitizeOutputTitle(
+      outputTitle,
+      '${file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '')}_compressed',
+    );
 
     // Step 2: Target Size Pre-Check
     if (config.targetSizeBytes != null &&
@@ -848,9 +849,10 @@ class CompressPdfEngine {
 
     final bytes = await file.readAsBytes();
     final originalSize = bytes.length;
-    final title =
-        outputTitle ??
-        '${file.path.split(RegExp(r'[\\/]')).last.split('.').first}_compressed';
+    final title = LocalPdfService.sanitizeOutputTitle(
+      outputTitle,
+      '${file.path.split(RegExp(r'[\\/]')).last.split('.').first}_compressed',
+    );
 
     final decoded = img.decodeImage(bytes);
     if (decoded == null) {
@@ -981,9 +983,10 @@ class CompressPdfEngine {
     String? outputTitle,
     void Function(double progress, String step)? onProgress,
   }) async {
-    final title =
-        outputTitle ??
-        '${file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '')}_compressed';
+    final title = LocalPdfService.sanitizeOutputTitle(
+      outputTitle,
+      '${file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '')}_compressed',
+    );
 
     // 1. Try Backend Adaptive Compression (Tier 2/3) if authenticated & online
     try {

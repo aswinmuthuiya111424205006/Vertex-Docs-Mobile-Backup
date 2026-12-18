@@ -5,6 +5,7 @@ import 'dart:ui' show Offset, Size;
 import 'package:flutter/foundation.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
+import '../../../core/storage/local_storage_service.dart';
 import '../../documents/models/document_model.dart';
 import 'local_pdf_service.dart';
 import 'split_pdf_engine.dart';
@@ -162,9 +163,10 @@ class AlternateMixEngine {
     docB.dispose();
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : 'Alternate_Mixed_${DateTime.now().millisecondsSinceEpoch}';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback: 'Alternate_Mixed_${DateTime.now().millisecondsSinceEpoch}',
+    );
     final outFile = File('${vaultDir.path}/$baseName.pdf');
     await outFile.writeAsBytes(outBytes);
 
@@ -396,9 +398,10 @@ class SplitInHalfEngine {
 
     final mid = (count / 2).ceil();
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback: file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', ''),
+    );
 
     onProgress?.call(0.30, 'Generating Part 1 (Pages 1–$mid)...');
     final doc1 = sf.PdfDocument();
@@ -547,9 +550,11 @@ class SplitInHalfEngine {
     doc.dispose();
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_page_halves';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_page_halves',
+    );
 
     final outFile = File('${vaultDir.path}/$baseName.pdf');
     await outFile.writeAsBytes(outBytes);
@@ -681,9 +686,10 @@ class SplitByTextEngine {
     final chunkDescriptions = <String>[];
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
 
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', '');
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback: file.path.split(RegExp(r'[\\/]')).last.replaceAll('.pdf', ''),
+    );
 
     for (int i = 0; i < splitPoints.length; i++) {
       final startPage = splitPoints[i];

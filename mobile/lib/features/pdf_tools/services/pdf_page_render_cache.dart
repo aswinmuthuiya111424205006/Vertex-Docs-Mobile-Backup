@@ -144,6 +144,11 @@ class PdfPageRenderCache {
     }
   }
 
+  /// Seeds a pre-rendered PNG into the full-page cache.
+  void seedPage(int pageNumber, Uint8List bytes) {
+    _putFullPage(pageNumber, bytes);
+  }
+
   void _putFullPage(int pageNumber, Uint8List bytes) {
     _fullPageCache.remove(pageNumber);
     _fullPageCache[pageNumber] = bytes;

@@ -290,6 +290,12 @@ pdfRouter.post(
   PdfAiController.translate
 );
 
+pdfRouter.post(
+  "/ai/translate-layout",
+  pdfUpload.single("file"),
+  PdfAiController.translateLayout
+);
+
 // 34. POST /api/pdf/ai/markdown - Layout-aware PDF to Markdown conversion
 pdfRouter.post(
   "/ai/markdown",

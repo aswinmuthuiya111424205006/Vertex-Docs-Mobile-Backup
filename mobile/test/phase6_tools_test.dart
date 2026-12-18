@@ -275,7 +275,7 @@ void main() {
       expect(find.text('Source Language'), findsOneWidget);
       expect(find.text('Auto Detect'), findsOneWidget);
       expect(find.text('Target Language'), findsOneWidget);
-      expect(find.text('Translate to Tamil'), findsOneWidget);
+      expect(find.text('Translate to Tamil (தமிழ்)'), findsOneWidget);
     });
 
     testWidgets('PdfToMarkdownScreen renders correctly with markdown switches', (tester) async {

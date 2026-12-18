@@ -6,6 +6,10 @@ import { env } from "../config/environment";
 import { AppError } from "../errors/app-error";
 import { PdfService } from "./pdf.service";
 import { S3Service } from "./s3.service";
+import {
+  DocumentPermissionService,
+  DocumentRole,
+} from "./document-permission.service";
 
 export interface SerializedDocument {
   id: string;
@@ -19,6 +23,7 @@ export interface SerializedDocument {
   fileExtension: string | null;
   checksumSha256: string | null;
   description: string | null;
+  permissionRole?: DocumentRole;
   createdAt: string;
   updatedAt: string;
 }
@@ -36,7 +41,10 @@ export class DocumentService {
    * Helper to format Prisma BigInt and Dates into JSON-safe types.
    * Strips internal absolute disk paths to preserve storage privacy.
    */
-  public static formatDocument(doc: any): SerializedDocument {
+  public static formatDocument(
+    doc: any,
+    permissionRole?: DocumentRole
+  ): SerializedDocument {
     return {
       id: doc.id,
       userId: doc.userId,
@@ -49,6 +57,7 @@ export class DocumentService {
       fileExtension: doc.fileExtension || null,
       checksumSha256: doc.checksumSha256 || null,
       description: doc.description || null,
+      ...(permissionRole ? { permissionRole } : {}),
       createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : doc.createdAt,
       updatedAt: doc.updatedAt instanceof Date ? doc.updatedAt.toISOString() : doc.updatedAt,
     };
@@ -372,65 +381,95 @@ export class DocumentService {
     query?: string
   ): Promise<SerializedDocument[]> {
     const cleanQuery = query?.trim();
-    const docs = await prisma.document.findMany({
-      where: cleanQuery
-        ? {
-            userId,
-            OR: [
-              { title: { contains: cleanQuery, mode: "insensitive" } },
-              { fileName: { contains: cleanQuery, mode: "insensitive" } },
-              { originalName: { contains: cleanQuery, mode: "insensitive" } },
-              { fileExtension: { contains: cleanQuery, mode: "insensitive" } },
-              { description: { contains: cleanQuery, mode: "insensitive" } },
-            ],
-          }
-        : { userId },
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    });
+    const normalizedEmail = user?.email?.trim().toLowerCase();
+
+    const searchFilter = cleanQuery
+      ? {
+          OR: [
+            { title: { contains: cleanQuery, mode: "insensitive" as const } },
+            { fileName: { contains: cleanQuery, mode: "insensitive" as const } },
+            { originalName: { contains: cleanQuery, mode: "insensitive" as const } },
+            { fileExtension: { contains: cleanQuery, mode: "insensitive" as const } },
+            { description: { contains: cleanQuery, mode: "insensitive" as const } },
+          ],
+        }
+      : {};
+
+    const ownedDocs = await prisma.document.findMany({
+      where: {
+        userId,
+        ...searchFilter,
+      },
       orderBy: { createdAt: "desc" },
     });
 
-    return docs.map((doc) => this.formatDocument(doc));
-  }
-
-  /**
-   * Retrieves single document metadata by ID, ensuring user ownership.
-   */
-  public static async getDocumentById(id: string, userId: string): Promise<SerializedDocument> {
-    const doc = await prisma.document.findFirst({
+    const sharedPerms = await prisma.documentPermission.findMany({
       where: {
-        id,
-        userId,
+        accessStatus: "ACTIVE",
+        OR: [
+          { userId },
+          ...(normalizedEmail ? [{ invitedEmail: normalizedEmail }] : []),
+        ],
+        document: searchFilter,
+      },
+      include: {
+        document: true,
       },
     });
 
-    if (!doc) {
-      throw new AppError(404, "NotFound", "Document not found or access denied");
+    const resultMap = new Map<string, SerializedDocument>();
+    for (const doc of ownedDocs) {
+      resultMap.set(doc.id, this.formatDocument(doc, "OWNER"));
+    }
+    for (const perm of sharedPerms) {
+      if (!perm.document || resultMap.has(perm.document.id)) continue;
+      const role: DocumentRole =
+        perm.permissionRole === "EDITOR" ? "EDITOR" : "VIEWER";
+      resultMap.set(perm.document.id, this.formatDocument(perm.document, role));
     }
 
-    return this.formatDocument(doc);
+    return Array.from(resultMap.values());
   }
 
   /**
-   * Retrieves document metadata and storage path/stream descriptor for download, verifying ownership.
+   * Retrieves single document metadata by ID, verifying read access (Owner/Editor/Viewer/Link).
+   */
+  public static async getDocumentById(
+    id: string,
+    userId: string,
+    shareToken?: string
+  ): Promise<SerializedDocument> {
+    const resolved = await DocumentPermissionService.requireReadAccess(
+      id,
+      userId,
+      shareToken
+    );
+    return this.formatDocument(resolved.document, resolved.role);
+  }
+
+  /**
+   * Retrieves document metadata and storage path/stream descriptor for download, verifying read access.
    */
   public static async getDocumentForDownload(
     id: string,
-    userId: string
+    userId: string,
+    shareToken?: string
   ): Promise<{
     document: SerializedDocument;
     isS3: boolean;
     s3Key?: string;
     absoluteFilePath?: string;
   }> {
-    const doc = await prisma.document.findFirst({
-      where: {
-        id,
-        userId,
-      },
-    });
-
-    if (!doc) {
-      throw new AppError(404, "NotFound", "Document not found or access denied");
-    }
+    const resolved = await DocumentPermissionService.requireReadAccess(
+      id,
+      userId,
+      shareToken
+    );
+    const doc = resolved.document;
 
     if (doc.storagePath.startsWith("s3://")) {
       const parts = doc.storagePath.replace(/^s3:\/\//, "").split("/");
@@ -461,15 +500,15 @@ export class DocumentService {
    */
   public static async generatePresignedDownloadUrl(
     id: string,
-    userId: string
+    userId: string,
+    shareToken?: string
   ): Promise<{ downloadUrl: string; expiresInSeconds: number; document: SerializedDocument }> {
-    const doc = await prisma.document.findFirst({
-      where: { id, userId },
-    });
-
-    if (!doc) {
-      throw new AppError(404, "NotFound", "Document not found or access denied");
-    }
+    const resolved = await DocumentPermissionService.requireReadAccess(
+      id,
+      userId,
+      shareToken
+    );
+    const doc = resolved.document;
 
     if (!doc.storagePath.startsWith("s3://")) {
       return {
@@ -496,16 +535,8 @@ export class DocumentService {
    * Deletes a document record, adjusts user quota atomically, and unlinks file from S3 or local disk.
    */
   public static async deleteDocument(id: string, userId: string): Promise<void> {
-    const doc = await prisma.document.findFirst({
-      where: {
-        id,
-        userId,
-      },
-    });
-
-    if (!doc) {
-      throw new AppError(404, "NotFound", "Document not found or access denied");
-    }
+    const resolved = await DocumentPermissionService.requireOwnerAccess(id, userId);
+    const doc = resolved.document;
 
     // Atomic database transaction: delete record and decrement quota
     await prisma.$transaction([
@@ -540,22 +571,77 @@ export class DocumentService {
   }
 
   /**
-   * Retrieves a document's binary buffer, verifying user ownership.
+   * Updates an existing document's binary content. Requires OWNER or EDITOR permission.
+   */
+  public static async updateDocumentContent(
+    documentId: string,
+    userId: string,
+    file: Express.Multer.File,
+    shareToken?: string
+  ): Promise<SerializedDocument> {
+    if (!file) {
+      throw new AppError(400, "BadRequest", "No file provided for update.");
+    }
+
+    try {
+      const resolved = await DocumentPermissionService.requireWriteAccess(
+        documentId,
+        userId,
+        shareToken
+      );
+      const doc = resolved.document;
+      const newBuffer = await fs.promises.readFile(file.path);
+      const checksumSha256 = crypto
+        .createHash("sha256")
+        .update(newBuffer)
+        .digest("hex");
+      const newSize = BigInt(newBuffer.byteLength);
+
+      if (doc.storagePath.startsWith("s3://")) {
+        const parts = doc.storagePath.replace(/^s3:\/\//, "").split("/");
+        parts.shift();
+        const s3Key = parts.join("/");
+        await S3Service.uploadObject({
+          key: s3Key,
+          buffer: newBuffer,
+          contentType: doc.mimeType,
+          originalFileName: doc.originalName,
+          metadata: { "checksum-sha256": checksumSha256 },
+        });
+      } else {
+        const absPath = path.resolve(doc.storagePath);
+        await fs.promises.mkdir(path.dirname(absPath), { recursive: true });
+        await fs.promises.writeFile(absPath, newBuffer);
+      }
+
+      const updatedDoc = await prisma.document.update({
+        where: { id: doc.id },
+        data: {
+          fileSizeBytes: newSize,
+          checksumSha256,
+        },
+      });
+
+      return this.formatDocument(updatedDoc, resolved.role);
+    } finally {
+      await this.cleanupTempFiles([file]);
+    }
+  }
+
+  /**
+   * Retrieves a document's binary buffer, verifying read access.
    */
   public static async getDocumentBuffer(
     documentId: string,
-    userId: string
+    userId: string,
+    shareToken?: string
   ): Promise<{ buffer: Buffer; fileName: string; title: string; originalName: string }> {
-    const doc = await prisma.document.findFirst({
-      where: {
-        id: documentId,
-        userId,
-      },
-    });
-
-    if (!doc) {
-      throw new AppError(404, "NotFound", `Document ${documentId} not found or access denied.`);
-    }
+    const resolved = await DocumentPermissionService.requireReadAccess(
+      documentId,
+      userId,
+      shareToken
+    );
+    const doc = resolved.document;
 
     let buffer: Buffer;
     if (doc.storagePath.startsWith("s3://")) {

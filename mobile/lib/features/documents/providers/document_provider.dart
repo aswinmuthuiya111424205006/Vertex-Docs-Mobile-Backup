@@ -13,6 +13,7 @@ import '../services/document_api_service.dart';
 
 enum DocumentFilter {
   all,
+  favorites,
   recentlyImported,
   pdf,
   word,
@@ -197,6 +198,9 @@ class DocumentProvider extends ChangeNotifier {
       // Type and Sync Filters
       switch (_activeFilter) {
         case DocumentFilter.all:
+          break;
+        case DocumentFilter.favorites:
+          if (!_favoriteDocumentIds.contains(doc.id)) return false;
           break;
         case DocumentFilter.recentlyImported:
           if (!(doc.importedAt ?? doc.createdAt).isAfter(recentCutoff)) {

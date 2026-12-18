@@ -4,7 +4,9 @@ import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../models/ai_document_history_model.dart';
+import '../models/ai_summary_model.dart';
 import '../services/ai_intelligence_api_service.dart';
+import 'ai_summary_results_screen.dart';
 
 class AiDocumentHistoryScreen extends StatefulWidget {
   final String? initialFilter;
@@ -215,6 +217,38 @@ class _AiDocumentHistoryScreenState extends State<AiDocumentHistoryScreen> {
                 ),
               ),
               const SizedBox(height: 20),
+              if (entry.jobType == 'SUMMARIZATION') ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => AiSummaryResultsScreen(
+                            result: AiSummaryResult.fromJson({
+                              ...entry.metadata,
+                              'documentTitle': entry.title,
+                              'jobId': entry.id,
+                            }),
+                            extractedPages: const [],
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: const Text('Reopen in Summarizer'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               Row(
                 children: [
                   Expanded(

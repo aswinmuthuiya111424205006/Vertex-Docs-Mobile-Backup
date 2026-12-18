@@ -5,6 +5,7 @@ import 'dart:ui' show Offset;
 import 'package:flutter/foundation.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
+import '../../../core/storage/local_storage_service.dart';
 import '../../documents/models/document_model.dart';
 import '../models/pdf_annotation_model.dart';
 import 'local_pdf_service.dart';
@@ -87,12 +88,20 @@ class PdfAnnotatorEngine {
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_annotated';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(RegExp(r"\.pdf$", caseSensitive: false), "")}_annotated',
+    );
 
-    final safeFileName = '$timestamp-$baseName.pdf';
-    final outFile = File('${vaultDir.path}/$safeFileName');
+    var safeFileName = '$timestamp-$baseName.pdf';
+    var outFile = File('${vaultDir.path}/$safeFileName');
+    var suffix = 1;
+    while (outFile.existsSync()) {
+      safeFileName = '$timestamp-${suffix}_$baseName.pdf';
+      outFile = File('${vaultDir.path}/$safeFileName');
+      suffix++;
+    }
     await outFile.writeAsBytes(outBytes);
 
     onProgress?.call(0.95, 'Registering annotated copy in Vault...');
@@ -197,6 +206,7 @@ class PdfAnnotatorEngine {
           lineAnn.border.width = item.strokeWidth.clamp(1.0, 10.0);
           if (item.type == PdfAnnotationType.arrow) {
             lineAnn.lineIntent = sf.PdfLineIntent.lineArrow;
+            lineAnn.endLineStyle = sf.PdfLineEndingStyle.closedArrow;
           }
           if (item.author != null) lineAnn.author = item.author!;
           page.annotations.add(lineAnn);
@@ -218,6 +228,8 @@ class PdfAnnotatorEngine {
           item.rect,
           item.text ?? 'Sticky Note',
         );
+        popup.color = pdfColor;
+        popup.icon = sf.PdfPopupIcon.note;
         if (item.author != null) popup.author = item.author!;
         page.annotations.add(popup);
         break;

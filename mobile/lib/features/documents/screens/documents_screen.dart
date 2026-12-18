@@ -458,6 +458,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           DocumentFilterChips(
             activeFilter: docProvider.activeFilter,
             totalCount: docProvider.totalDocumentCount,
+            favoriteCount: docProvider.favoriteDocumentIds.length,
             recentlyImportedCount: docProvider.recentlyImportedCount,
             pdfCount: docProvider.pdfDocumentCount,
             wordCount: docProvider.wordDocumentCount,

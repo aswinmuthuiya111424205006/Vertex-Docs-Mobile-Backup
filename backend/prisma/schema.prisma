@@ -16,6 +16,8 @@ model User {
   googleId              String?   @unique @map("google_id")
   authProvider          String    @default("EMAIL") @map("auth_provider")
   fullName              String?   @map("full_name")
+  emailVerified         Boolean   @default(false) @map("email_verified")
+  emailVerifiedAt       DateTime? @map("email_verified_at")
   role                  String    @default("USER")
   isActive              Boolean   @default(true) @map("is_active")
   storageQuotaBytes     BigInt    @default(104857600) @map("storage_quota_bytes")
@@ -83,6 +85,10 @@ model User {
   userPresence             UserPresence?
   signatureEvents          SignatureEvent[]
   userNotifications        UserNotification[]
+  ownedDocumentPermissions DocumentPermission[]      @relation("DocumentPermissionOwner")
+  sharedDocumentPermissions DocumentPermission[]     @relation("DocumentPermissionUser")
+  totpFactors              TotpFactor[]
+  securityAuditEvents      SecurityAuditEvent[]
 
   @@map("users")
 }
@@ -101,12 +107,16 @@ model Document {
   fileExtension  String?  @map("file_extension")
   checksumSha256 String?  @map("checksum_sha256")
   description    String?
+  generalAccess  String   @default("RESTRICTED") @map("general_access")
+  linkPermission String   @default("VIEWER") @map("link_permission")
+  shareToken     String?  @unique @map("share_token")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   aiConversations AiConversation[]
   documentChunks  DocumentChunk[]
   aiJobs          AiJob[]
+  permissions     DocumentPermission[]
 
   @@index([userId])
   @@index([storageKey])
@@ -172,6 +182,70 @@ model PasswordResetToken {
   @@index([tokenHash])
   @@index([expiresAt])
   @@map("password_reset_tokens")
+}
+
+model EmailVerificationOtp {
+  id              String    @id @default(uuid())
+  normalizedEmail String    @map("normalized_email")
+  purpose         String    @default("REGISTRATION")
+  codeHash        String    @map("code_hash")
+  attempts        Int       @default(0)
+  maxAttempts     Int       @default(5) @map("max_attempts")
+  expiresAt       DateTime  @map("expires_at")
+  cooldownUntil   DateTime  @map("cooldown_until")
+  verifiedAt      DateTime? @map("verified_at")
+  consumedAt      DateTime? @map("consumed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([normalizedEmail, purpose, consumedAt, createdAt])
+  @@index([expiresAt])
+  @@map("email_verification_otps")
+}
+
+model EmailVerificationTicket {
+  id              String    @id @default(uuid())
+  normalizedEmail String    @map("normalized_email")
+  purpose         String    @default("REGISTRATION")
+  ticketHash      String    @unique @map("ticket_hash")
+  expiresAt       DateTime  @map("expires_at")
+  used            Boolean   @default(false)
+  usedAt          DateTime? @map("used_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([normalizedEmail, purpose, used])
+  @@index([expiresAt])
+  @@map("email_verification_tickets")
+}
+
+model TotpFactor {
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friendlyName     String    @default("Vertex Docs Authenticator") @map("friendly_name")
+  issuer           String    @default("JM Vertex Docs")
+  secretCiphertext String    @map("secret_ciphertext")
+  status           String    @default("UNVERIFIED")
+  verifiedAt       DateTime? @map("verified_at")
+  lastUsedAt       DateTime? @map("last_used_at")
+  lastUsedStep     BigInt?   @map("last_used_step")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId, status])
+  @@map("totp_factors")
+}
+
+model SecurityAuditEvent {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventType String   @map("event_type")
+  metadata  Json?
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("security_audit_events")
 }
 
 model SubscriptionTransaction {
@@ -880,4 +954,25 @@ model UserNotification {
   @@index([isRead])
   @@index([createdAt])
   @@map("user_notifications")
+}
+
+model DocumentPermission {
+  id             String   @id @default(uuid())
+  documentId     String   @map("document_id")
+  document       Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  ownerId        String   @map("owner_id")
+  owner          User     @relation("DocumentPermissionOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  userId         String?  @map("user_id")
+  user           User?    @relation("DocumentPermissionUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedEmail   String   @map("invited_email")
+  permissionRole String   @default("VIEWER") @map("permission_role")
+  accessStatus   String   @default("ACTIVE") @map("access_status")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([documentId, invitedEmail])
+  @@index([documentId])
+  @@index([userId])
+  @@index([ownerId])
+  @@map("document_permissions")
 }

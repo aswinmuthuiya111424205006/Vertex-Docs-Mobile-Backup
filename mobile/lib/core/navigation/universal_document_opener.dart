@@ -5,7 +5,6 @@ import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../constants/app_colors.dart';
 import '../constants/file_type_registry.dart';
 import '../services/external_pdf_intent_service.dart';
 import '../storage/preference_storage.dart';
@@ -15,8 +14,12 @@ import '../../features/documents/providers/document_provider.dart';
 import '../../features/editor/models/docx_document_model.dart';
 import '../../features/editor/screens/word_editor_screen.dart';
 import '../../features/pdf_tools/screens/full_screen_pdf_viewer_screen.dart';
+import '../../features/presentation/screens/presentation_editor_screen.dart';
+import '../../features/preview/screens/image_editor_screen.dart';
 import '../../features/preview/screens/office_document_viewer_screen.dart';
-import '../../shared/widgets/smart_share_export_sheet.dart';
+import '../../features/spreadsheet/screens/spreadsheet_editor_screen.dart';
+import '../../features/text_editor/models/text_file_model.dart';
+import '../../features/text_editor/screens/text_viewer_screen.dart';
 
 /// Universal Document Opener Service
 ///
@@ -106,7 +109,40 @@ class UniversalDocumentOpener {
       return;
     }
 
-    // 2. Images & Interactive Office Workbooks/Decks (XLS, XLSX, PPT, PPTX)
+    // 2a. Spreadsheets (XLSX, XLS, CSV) -> Native Google Sheets-style Editor
+    final ext = FileTypeRegistry.extractExtension(file.path);
+    if (ext == 'xlsx' || ext == 'xls' || ext == 'csv') {
+      if (context.mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (ctx) => SpreadsheetEditorScreen(
+              file: file,
+              document: document,
+              title: fileName,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 2b. Presentations (PPT, PPTX) -> Native PowerPoint Viewer / Editor / Slideshow
+    if (ext == 'ppt' || ext == 'pptx') {
+      if (context.mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (ctx) => PresentationEditorScreen(
+              file: file,
+              document: document,
+              title: fileName,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 2c. Images & Interactive Workspace Tabs
     // -> Multi-Document Tab Workspace (up to 10 tabs, WebView concurrency capped)
     if (FileTypeRegistry.isImage(file.path) ||
         FileTypeRegistry.isSpreadsheetOrPresentation(file.path)) {
@@ -119,9 +155,24 @@ class UniversalDocumentOpener {
       return;
     }
 
-    // 3. Plain Text / CSV / RTF / ODT / ODS -> Office Document Viewer
-    final ext = FileTypeRegistry.extractExtension(file.path);
-    if (const {'csv', 'ods', 'txt', 'rtf', 'odt'}.contains(ext)) {
+    // 3. Text, Markdown, RTF, Source Code & Config -> Dedicated Text Viewer / Editor
+    if (ext != 'csv' && TextFormatRegistry.isSupportedExtension(file.path)) {
+      if (context.mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (ctx) => TextViewerScreen(
+              file: file,
+              document: document,
+              title: fileName,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 4. ODT / ODS -> Office Document Viewer
+    if (const {'ods', 'odt'}.contains(ext)) {
       if (context.mounted) {
         await Navigator.of(context).push(
           MaterialPageRoute(
@@ -367,7 +418,7 @@ class UniversalDocumentOpener {
   }
 }
 
-/// Simple, high-fidelity in-app image preview screen
+/// In-app image viewer & editor wrapper.
 class InAppImageViewerScreen extends StatelessWidget {
   final File imageFile;
   final String title;
@@ -380,64 +431,9 @@ class InAppImageViewerScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.text,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.border),
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontSize: 16,
-            color: AppColors.text,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.text),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.share_outlined, color: AppColors.text),
-            tooltip: 'Share & Export',
-            onPressed: () {
-              SmartShareExportSheet.show(
-                context,
-                file: imageFile,
-                title: title,
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(
-              Icons.open_in_browser_rounded,
-              color: AppColors.text,
-            ),
-            tooltip: 'Open with Another App',
-            onPressed: () {
-              UniversalDocumentOpener.openWithAnotherApp(
-                context,
-                file: imageFile,
-                title: title,
-              );
-            },
-          ),
-        ],
-      ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 0.5,
-          maxScale: 4.0,
-          child: Image.file(imageFile, fit: BoxFit.contain),
-        ),
-      ),
+    return ImageEditorScreen(
+      imageFile: imageFile,
+      title: title,
     );
   }
 }

@@ -61,11 +61,19 @@ class _PdfToPngScreenState extends State<PdfToPngScreen> {
   void initState() {
     super.initState();
     if (widget.initialFile != null) {
-      _loadFile(
-        widget.initialFile!,
-        widget.initialFileName ?? 'Document.pdf',
-        'Local Vault',
-      );
+      final file = widget.initialFile!;
+      final name = widget.initialFileName ?? 'Document.pdf';
+      _selectedFile = file;
+      _fileName = name;
+      _sourceLabel = 'Local Vault';
+      _fileSize = file.existsSync() ? file.lengthSync() : 0;
+      _outputTitleController.text =
+          '${name.replaceAll('.pdf', '')}_png_${_selectedDpi}dpi';
+      try {
+        final doc = sf.PdfDocument(inputBytes: file.readAsBytesSync());
+        _pageCount = doc.pages.count;
+        doc.dispose();
+      } catch (_) {}
     }
   }
 

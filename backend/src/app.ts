@@ -201,6 +201,8 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
       error: err.errorType,
       code: (err as any).code || err.errorType,
       message: err.message,
+      ...(err.details ? { details: err.details } : {}),
+      ...((err as any).diagnosis ? { diagnosis: (err as any).diagnosis } : {}),
     });
     return;
   }

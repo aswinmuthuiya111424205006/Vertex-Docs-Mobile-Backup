@@ -1,25 +1,30 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
-import 'package:http/http.dart' as http;
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../models/ai_question_model.dart';
-import 'local_pdf_intelligence_service.dart';
+import '../models/ai_summary_model.dart';
+import 'pdf_smart_extraction_service.dart';
 
 class AiQuestionService {
-  /// Generates grounded questions using backend AI or on-device fallback.
+  /// Generates verified, source-grounded questions using on-device smart extraction
+  /// (with OCR fallback for scanned PDFs) + backend AI quality control.
+  /// Never fabricates placeholder distractors on failure.
   static Future<QuestionSetResult> generateQuestions({
     Uint8List? fileBytes,
     String? fileName,
     String? documentId,
+    List<ExtractedPdfPage>? preExtractedPages,
     List<QuestionType>? questionTypes,
     QuestionDifficulty difficulty = QuestionDifficulty.medium,
     int count = 5,
+    String language = 'English',
+    String? topic,
     String? pageRange,
+    void Function(String status)? onStatus,
   }) async {
     final types =
         questionTypes ??
@@ -29,208 +34,59 @@ class AiQuestionService {
           QuestionType.shortAnswer,
         ];
 
-    // Try backend AI endpoint
-    try {
-      final fields = <String, String>{
-        'count': count.toString(),
-        'difficulty': difficulty.apiValue,
-        'questionTypes': jsonEncode(types.map((t) => t.apiValue).toList()),
-      };
-      if (documentId != null) {
-        fields['documentId'] = documentId;
-      }
-      if (pageRange != null && pageRange.trim().isNotEmpty) {
-        fields['pageRange'] = pageRange.trim();
-      }
-
-      final List<http.MultipartFile> files = [];
-      if (fileBytes != null && fileBytes.isNotEmpty) {
-        files.add(
-          http.MultipartFile.fromBytes(
-            'file',
-            fileBytes,
-            filename: fileName ?? 'document.pdf',
-          ),
-        );
-      }
-
-      final response = await ApiClient.multipartPost(
-        ApiEndpoints.pdfAiQuestions,
-        files: files,
-        fields: fields,
-        requiresAuth: true,
-      );
-
-      final data = response['data'] as Map<String, dynamic>;
-      return QuestionSetResult.fromJson(data);
-    } catch (e) {
-      // On-device deterministic fallback
-      if (fileBytes == null || fileBytes.isEmpty) {
-        rethrow;
-      }
-      return generateLocalQuestions(
-        fileBytes: fileBytes,
+    List<ExtractedPdfPage>? pages = preExtractedPages;
+    if ((pages == null || pages.isEmpty) &&
+        fileBytes != null &&
+        fileBytes.isNotEmpty) {
+      onStatus?.call('Extracting text & running OCR fallback if needed...');
+      final extracted = await PdfSmartExtractionService.extract(
+        pdfBytes: fileBytes,
         fileName: fileName ?? 'document.pdf',
-        questionTypes: types,
-        difficulty: difficulty,
-        count: count,
       );
+      pages = extracted.pages;
     }
+
+    onStatus?.call('Generating & validating grounded AI questions...');
+    final response = await ApiClient.post(
+      ApiEndpoints.aiPdfQuestions,
+      body: {
+        'fileName': fileName ?? 'document.pdf',
+        'documentId': ?documentId,
+        if (pages != null && pages.isNotEmpty)
+          'pages': pages.map((p) => p.toApiJson()).toList(),
+        'count': count,
+        'difficulty': difficulty.apiValue,
+        'questionTypes': types.map((t) => t.apiValue).toList(),
+        'language': language,
+        if (topic != null && topic.trim().isNotEmpty) 'topic': topic.trim(),
+        if (pageRange != null && pageRange.trim().isNotEmpty)
+          'pageRange': pageRange.trim(),
+      },
+      requiresAuth: true,
+      timeout: const Duration(seconds: 120),
+    );
+
+    final data = response['data'] as Map<String, dynamic>;
+    return QuestionSetResult.fromJson(data);
   }
 
-  /// On-device deterministic NLP question generation when offline.
-  static Future<QuestionSetResult> generateLocalQuestions({
-    required Uint8List fileBytes,
-    required String fileName,
-    required List<QuestionType> questionTypes,
-    required QuestionDifficulty difficulty,
-    required int count,
+  /// Exports selected questions via /api/ai/pdf/questions/export in PDF or DOCX
+  /// supporting WITH_EXPLANATIONS, QUESTIONS_ONLY, or ANSWER_KEY_ONLY.
+  static Future<Uint8List> exportQuestionsBytes({
+    required String documentTitle,
+    required List<GeneratedQuestion> questions,
+    required String format, // 'PDF' | 'DOCX'
+    required QuestionExportVariant variant,
   }) async {
-    final startTime = DateTime.now();
-    final pagesMap = await LocalPdfIntelligenceService.extractPagesText(
-      fileBytes,
-    );
-    final totalPages = pagesMap.length;
-
-    final List<MapEntry<int, String>> sentenceCandidates = [];
-
-    for (final entry in pagesMap.entries) {
-      final pageNum = entry.key;
-      final text = entry.value;
-
-      final rawSentences = text
-          .replaceAll('\r\n', '\n')
-          .split(RegExp(r'(?<=[.?!])\s+'))
-          .map((s) => s.trim())
-          .filterLength(35, 250);
-
-      for (final s in rawSentences) {
-        sentenceCandidates.add(MapEntry(pageNum, s));
-      }
-    }
-
-    if (sentenceCandidates.isEmpty) {
-      sentenceCandidates.add(
-        MapEntry(1, 'General document principles and fundamental operations.'),
-      );
-    }
-
-    final List<GeneratedQuestion> questions = [];
-    int candIdx = 0;
-
-    while (questions.length < count) {
-      final qType = questionTypes[questions.length % questionTypes.length];
-      final cand = sentenceCandidates[candIdx % sentenceCandidates.length];
-      candIdx++;
-
-      final qId = 'local_q_${questions.length + 1}';
-      final pageNum = cand.key;
-      final snippet = cand.value;
-
-      if (qType == QuestionType.multipleChoice) {
-        final words = snippet.split(RegExp(r'\s+'));
-        final keyPhrase = words.take(6).join(' ');
-        final correct = snippet;
-        final distractors = [
-          'This condition is deprecated in the primary document specifications.',
-          'Applies exclusively to auxiliary system modules not active here.',
-          'Document analysis explicitly negates this procedural claim.',
-        ];
-        final allOptions = [correct, ...distractors]..shuffle();
-
-        questions.add(
-          GeneratedQuestion(
-            id: qId,
-            question:
-                'Which statement accurately describes "$keyPhrase" based on page $pageNum?',
-            type: QuestionType.multipleChoice,
-            difficulty: difficulty,
-            options: allOptions,
-            correctAnswer: correct,
-            explanation:
-                'Grounded directly in the verbatim statement on page $pageNum.',
-            pageReference: pageNum,
-            groundedSnippet: snippet,
-          ),
-        );
-      } else if (qType == QuestionType.trueFalse) {
-        questions.add(
-          GeneratedQuestion(
-            id: qId,
-            question: 'True or False: "$snippet"',
-            type: QuestionType.trueFalse,
-            difficulty: difficulty,
-            options: const ['True', 'False'],
-            correctAnswer: 'True',
-            explanation:
-                'This assertion is confirmed on page $pageNum of the document.',
-            pageReference: pageNum,
-            groundedSnippet: snippet,
-          ),
-        );
-      } else if (qType == QuestionType.shortAnswer) {
-        final words = snippet.split(RegExp(r'\s+'));
-        final concept = words.take(5).join(' ');
-        questions.add(
-          GeneratedQuestion(
-            id: qId,
-            question:
-                'Briefly summarize the document\'s key assertion regarding "$concept".',
-            type: QuestionType.shortAnswer,
-            difficulty: difficulty,
-            options: const [],
-            correctAnswer: snippet,
-            explanation:
-                'Document establishes this core concept on page $pageNum.',
-            pageReference: pageNum,
-            groundedSnippet: snippet,
-          ),
-        );
-      } else if (qType == QuestionType.interview) {
-        questions.add(
-          GeneratedQuestion(
-            id: qId,
-            question:
-                'Interview scenario: Explain the significance of the following principle:\n"$snippet"',
-            type: QuestionType.interview,
-            difficulty: difficulty,
-            options: const [],
-            correctAnswer:
-                'Demonstrate architectural understanding of: "$snippet" and its real-world implementation.',
-            explanation: 'Contextually rooted in page $pageNum.',
-            pageReference: pageNum,
-            groundedSnippet: snippet,
-          ),
-        );
-      } else {
-        // longAnswer or examPrep
-        questions.add(
-          GeneratedQuestion(
-            id: qId,
-            question:
-                'Exam Question: Critically evaluate the following statement from the text:\n"$snippet"',
-            type: qType,
-            difficulty: difficulty,
-            options: const [],
-            correctAnswer:
-                'A comprehensive evaluation must reference the assertion ("$snippet"), noting parameters from page $pageNum.',
-            explanation: 'Detailed context located on page $pageNum.',
-            pageReference: pageNum,
-            groundedSnippet: snippet,
-          ),
-        );
-      }
-    }
-
-    final durationMs = DateTime.now().difference(startTime).inMilliseconds;
-
-    return QuestionSetResult(
-      documentTitle: fileName,
-      totalPages: totalPages,
-      questions: questions,
-      durationMs: durationMs,
-      jobId: 'local_job_${DateTime.now().millisecondsSinceEpoch}',
-      generatedAt: DateTime.now(),
+    return ApiClient.postRaw(
+      ApiEndpoints.aiPdfQuestionsExport,
+      body: {
+        'documentTitle': documentTitle,
+        'questions': questions.map((q) => q.toJson()).toList(),
+        'format': format,
+        'variant': variant.apiValue,
+      },
+      requiresAuth: true,
     );
   }
 
@@ -441,11 +297,5 @@ class AiQuestionService {
     }
 
     return buffer.toString();
-  }
-}
-
-extension on Iterable<String> {
-  Iterable<String> filterLength(int min, int max) {
-    return where((s) => s.length >= min && s.length <= max);
   }
 }

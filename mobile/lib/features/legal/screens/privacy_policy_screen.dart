@@ -49,7 +49,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  'Version ${LegalConfig.privacyPolicyVersion} (DRAFT AUDIT COPY)',
+                  LegalConfig.LEGAL_DOCUMENTS_APPROVED
+                      ? 'Version ${LegalConfig.privacyPolicyVersion}'
+                      : 'Version ${LegalConfig.privacyPolicyVersion} (DRAFT AUDIT COPY)',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

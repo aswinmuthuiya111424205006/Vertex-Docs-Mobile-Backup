@@ -273,8 +273,10 @@ void main() {
       expect(find.text('Untitled Document'), findsWidgets);
       expect(find.widgetWithText(EditorHeaderBar, 'Untitled Document'), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Format'), findsOneWidget);
       expect(find.text('Insert'), findsOneWidget);
+      expect(find.text('Layout'), findsOneWidget);
+      expect(find.text('Review'), findsOneWidget);
+      expect(find.text('View'), findsOneWidget);
       expect(find.byType(WordEditorScreen), findsOneWidget);
     });
 

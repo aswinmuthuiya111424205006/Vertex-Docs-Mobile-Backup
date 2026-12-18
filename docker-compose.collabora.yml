@@ -1,0 +1,64 @@
+version: '3.8'
+
+# Standalone Production Collabora CODE + Caddy TLS Reverse Proxy
+# Deploy on a Docker host / VM with >= 2 vCPU, >= 2 GB RAM and ports 80/443 open.
+# Required environment variables:
+#   COLLABORA_DOMAIN=collabora.yourdomain.com
+#   WOPI_BACKEND_URL=https://vertex-docs-mobile-app-development.onrender.com
+#   COLLABORA_ADMIN_USER=admin
+#   COLLABORA_ADMIN_PASSWORD=<strong-password>
+
+services:
+  collabora:
+    image: collabora/code:latest
+    container_name: vertex_docs_collabora
+    restart: unless-stopped
+    cap_add:
+      - MKNOD
+    ports:
+      - "127.0.0.1:9980:9980"
+    environment:
+      # Allowlist the public HTTPS backend serving /wopi/files/*
+      aliasgroup1: ${WOPI_BACKEND_URL:-https://vertex-docs-mobile-app-development.onrender.com}:443
+      username: ${COLLABORA_ADMIN_USER:-admin}
+      password: ${COLLABORA_ADMIN_PASSWORD}
+      dictionaries: en_US en_GB
+      extra_params: >-
+        --o:ssl.enable=false
+        --o:ssl.termination=true
+        --o:user_interface.mode=compact
+        --o:net.frame_ancestors=${WOPI_BACKEND_URL:-https://vertex-docs-mobile-app-development.onrender.com}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9980/hosting/discovery >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - collabora_net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: vertex_docs_collabora_proxy
+    restart: unless-stopped
+    depends_on:
+      collabora:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      COLLABORA_DOMAIN: ${COLLABORA_DOMAIN}
+    volumes:
+      - ./Caddyfile.collabora:/etc/caddy/Caddyfile:ro
+      - collabora_caddy_data:/data
+      - collabora_caddy_config:/config
+    networks:
+      - collabora_net
+
+volumes:
+  collabora_caddy_data:
+  collabora_caddy_config:
+
+networks:
+  collabora_net:
+    driver: bridge

@@ -55,6 +55,27 @@ class CloudTranslationProvider implements PdfTranslationProvider {
       throw const NetworkUnavailableException();
     }
 
+    if (mode != TranslationMode.selectedText &&
+        ((fileBytes != null && fileBytes.isNotEmpty) || documentId != null)) {
+      try {
+        final layoutResult = await AiIntelligenceApiService.translateLayout(
+          fileBytes: fileBytes,
+          fileName: fileName,
+          documentId: documentId,
+          targetLanguage: targetLanguage.name,
+          sourceLanguage: sourceLanguage.code,
+          selectedPages: selectedPages,
+          isRtl: targetLanguage.isRtl,
+        );
+        if (layoutResult.translatedPdfBytes != null &&
+            layoutResult.translatedPdfBytes!.isNotEmpty) {
+          return layoutResult.copyWith(providerUsed: 'Layout AI (Backend)');
+        }
+      } catch (_) {
+        // Fall through to standard cloud translation if layout endpoint is unavailable
+      }
+    }
+
     final result = await AiIntelligenceApiService.translate(
       fileBytes: fileBytes,
       fileName: fileName,

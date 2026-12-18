@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
@@ -30,6 +30,7 @@ import '../../editor/widgets/editor_more_options_sheet.dart';
 import '../../editor/widgets/editor_tab_panel_bar.dart';
 import '../../profile/models/saved_signature_model.dart';
 import '../../profile/services/signature_api_service.dart';
+import '../models/pdf_inline_text_model.dart';
 import '../services/local_pdf_service.dart';
 import '../services/pdf_reader_service.dart';
 import '../services/pdf_sync_recovery_service.dart';
@@ -38,6 +39,7 @@ import 'crop_pdf_screen.dart';
 import 'extract_pages_screen.dart';
 import 'flatten_pdf_screen.dart';
 import 'merge_pdf_screen.dart';
+import 'ocr_pdf_screen.dart';
 import 'organize_pdf_screen.dart';
 import 'page_numbers_screen.dart';
 import 'pdf_to_word_screen.dart';
@@ -210,8 +212,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
   final List<int> _deletedPages = []; // 1-based page indices
 
   // Active Tool Selection & Configuration
-  EditorTab _activeTab = EditorTab.home;
+  EditorTab _activeTab = EditorTab.format;
   EditorSaveStatus _saveStatus = EditorSaveStatus.saved;
+  final Map<int, List<sf.TextLine>> _extractedPageLinesCache = {};
 
   // Search in Document state
   bool _isSearching = false;
@@ -257,6 +260,16 @@ class _EditPdfScreenState extends State<EditPdfScreen>
 
   // Selected element for manipulation
   String? _selectedElementId;
+
+  // Word-style inline on-page text editing state
+  final Map<int, List<PdfTextBlockModel>> _extractedPageBlocksCache = {};
+  final TextEditingController _inlineTextController = TextEditingController();
+  final FocusNode _inlineTextFocusNode = FocusNode();
+  final GlobalKey _inlineEditorKey = GlobalKey();
+  PdfTextBlockModel? _activeInlineBlock;
+  String? _activeInlineElementId;
+  bool _isInlineEditingActive = false;
+  String? _inlineLayoutWarning;
 
   // Form Fields inspection & editing
   PdfFormInspectResult? _inspectedForm;
@@ -337,6 +350,8 @@ class _EditPdfScreenState extends State<EditPdfScreen>
     _transformController.dispose();
     _searchController.dispose();
     _textInputController.dispose();
+    _inlineTextController.dispose();
+    _inlineTextFocusNode.dispose();
     _linkUrlController.dispose();
     _linkTextController.dispose();
     _noteController.dispose();
@@ -358,9 +373,15 @@ class _EditPdfScreenState extends State<EditPdfScreen>
       _insertedBlankPages.clear();
       _deletedPages.clear();
       _pageRasterCache.clear();
+      _extractedPageLinesCache.clear();
+      _extractedPageBlocksCache.clear();
       _pageSizes.clear();
       _currentPage = 1;
       _selectedElementId = null;
+      _activeInlineBlock = null;
+      _activeInlineElementId = null;
+      _isInlineEditingActive = false;
+      _inlineLayoutWarning = null;
     });
 
     try {
@@ -429,10 +450,8 @@ class _EditPdfScreenState extends State<EditPdfScreen>
         }
       } catch (_) {}
 
-      final targetStartPage = widget.initialPage.clamp(
-        1,
-        realPageCount > 0 ? realPageCount : 1,
-      );
+      _pageCount = realPageCount > 0 ? realPageCount : 1;
+      final targetStartPage = widget.initialPage.clamp(1, _pageCount);
       _currentPage = targetStartPage;
 
       await _renderCurrentPage(force: true);
@@ -440,7 +459,6 @@ class _EditPdfScreenState extends State<EditPdfScreen>
       if (mounted) {
         setState(() {
           _fileSize = size;
-          _pageCount = realPageCount > 0 ? realPageCount : 1;
           _isLoadingDocument = false;
         });
         if (targetStartPage > 1) {
@@ -938,6 +956,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
   }
 
   void _undo() {
+    if (_isInlineEditingActive) {
+      _commitInlineEdit();
+    }
     if (_undoStack.isEmpty) return;
     setState(() {
       _redoStack.add(List.from(_elements));
@@ -949,6 +970,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
   }
 
   void _redo() {
+    if (_isInlineEditingActive) {
+      _commitInlineEdit();
+    }
     if (_redoStack.isEmpty) return;
     setState(() {
       _undoStack.add(List.from(_elements));
@@ -978,8 +1002,11 @@ class _EditPdfScreenState extends State<EditPdfScreen>
     final idx = _elements.indexWhere((e) => e.id == _selectedElementId);
     if (idx == -1) return;
     final elem = _elements[idx];
-    if (elem.type != PdfEditElementType.text &&
-        elem.type != PdfEditElementType.stickyNote &&
+    if (elem.type == PdfEditElementType.text) {
+      _startInlineElementEdit(elem);
+      return;
+    }
+    if (elem.type != PdfEditElementType.stickyNote &&
         elem.type != PdfEditElementType.link) {
       return;
     }
@@ -1047,8 +1074,393 @@ class _EditPdfScreenState extends State<EditPdfScreen>
     }
   }
 
+  void _showMoreToolsSheet() {
+    Widget buildCategory(
+      String heading,
+      List<({IconData icon, String label, VoidCallback onTap})> items,
+    ) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            child: Text(
+              heading,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: JmEditorTheme.forestGreen,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: items
+                .map(
+                  (item) => ActionChip(
+                    avatar: Icon(
+                      item.icon,
+                      size: 16,
+                      color: JmEditorTheme.forestGreen,
+                    ),
+                    label: Text(
+                      item.label,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: JmEditorTheme.forestGreen,
+                      ),
+                    ),
+                    backgroundColor: const Color(0xFFF0FDF4),
+                    side: const BorderSide(color: Color(0xFFBBF7D0)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    onPressed: item.onTap,
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      );
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: DraggableScrollableSheet(
+          initialChildSize: 0.72,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (_, scrollCtrl) => ListView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const Text(
+                'More PDF Tools',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: JmEditorTheme.forestGreen,
+                ),
+              ),
+              buildCategory('Edit & Modify', [
+                (
+                  icon: Icons.text_fields_rounded,
+                  label: 'Edit Existing Text',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _editExistingPdfText();
+                  },
+                ),
+                (
+                  icon: Icons.add_box_outlined,
+                  label: 'Add Text',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addTextOverlay();
+                  },
+                ),
+                (
+                  icon: Icons.image_outlined,
+                  label: 'Insert Image',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addImageOverlay(ImageSource.gallery);
+                  },
+                ),
+                (
+                  icon: Icons.category_outlined,
+                  label: 'Insert Shape',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    setState(() => _activeTab = EditorTab.insert);
+                  },
+                ),
+                (
+                  icon: Icons.link_rounded,
+                  label: 'Add Hyperlink',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addHyperlink();
+                  },
+                ),
+              ]),
+              buildCategory('Annotate & Review', [
+                (
+                  icon: Icons.highlight_rounded,
+                  label: 'Highlight',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addAnnotation(PdfEditElementType.highlight);
+                  },
+                ),
+                (
+                  icon: Icons.format_underline_rounded,
+                  label: 'Underline',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addAnnotation(PdfEditElementType.underline);
+                  },
+                ),
+                (
+                  icon: Icons.strikethrough_s_rounded,
+                  label: 'Strikethrough',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addAnnotation(PdfEditElementType.strikethrough);
+                  },
+                ),
+                (
+                  icon: Icons.draw_rounded,
+                  label: 'Pen',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    setState(() {
+                      _activeTab = EditorTab.annotate;
+                      _isDrawingMode = true;
+                      _isEraserMode = false;
+                    });
+                  },
+                ),
+                (
+                  icon: Icons.cleaning_services_rounded,
+                  label: 'Eraser',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    setState(() {
+                      _activeTab = EditorTab.annotate;
+                      _isEraserMode = true;
+                      _isDrawingMode = false;
+                    });
+                  },
+                ),
+                (
+                  icon: Icons.sticky_note_2_outlined,
+                  label: 'Sticky Note',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addAnnotation(PdfEditElementType.stickyNote);
+                  },
+                ),
+              ]),
+              buildCategory('Fill & Sign', [
+                (
+                  icon: Icons.gesture_rounded,
+                  label: 'Add Signature',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    setState(() => _activeTab = EditorTab.sign);
+                  },
+                ),
+                (
+                  icon: Icons.badge_outlined,
+                  label: 'Add Initials',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addInitials();
+                  },
+                ),
+                (
+                  icon: Icons.calendar_today_rounded,
+                  label: 'Date Stamp',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addDateStamp();
+                  },
+                ),
+                (
+                  icon: Icons.approval_rounded,
+                  label: 'Approved Stamp',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _addStamp('APPROVED', const Color(0xFF00A844));
+                  },
+                ),
+                (
+                  icon: Icons.dynamic_form_outlined,
+                  label: 'Fill PDF Forms',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    setState(() => _activeTab = EditorTab.sign);
+                  },
+                ),
+              ]),
+              buildCategory('Organize Pages', [
+                (
+                  icon: Icons.swap_vert_rounded,
+                  label: 'Reorder Pages',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _showDragReorderPagesSheet();
+                  },
+                ),
+                (
+                  icon: Icons.rotate_right_rounded,
+                  label: 'Rotate Page',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _rotateCurrentPage();
+                  },
+                ),
+                (
+                  icon: Icons.delete_outline_rounded,
+                  label: 'Delete Page',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _deleteCurrentPage();
+                  },
+                ),
+                (
+                  icon: Icons.note_add_outlined,
+                  label: 'Insert Blank Page',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _insertBlankPage();
+                  },
+                ),
+                (
+                  icon: Icons.control_point_duplicate_rounded,
+                  label: 'Duplicate Page',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _duplicateCurrentPage();
+                  },
+                ),
+                (
+                  icon: Icons.layers_outlined,
+                  label: 'Extract Pages',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    if (_selectedFile != null) {
+                      _openPdfToolScreen(
+                        ExtractPagesScreen(
+                          initialFile: _selectedFile,
+                          initialFileName: _fileName,
+                        ),
+                      );
+                    }
+                  },
+                ),
+                (
+                  icon: Icons.merge_type_rounded,
+                  label: 'Merge PDFs',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _openPdfToolScreen(
+                      MergePdfScreen(
+                        initialFiles: _selectedFile != null
+                            ? [_selectedFile!]
+                            : const [],
+                      ),
+                    );
+                  },
+                ),
+                (
+                  icon: Icons.crop_rounded,
+                  label: 'Crop Pages',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    if (_selectedFile != null) {
+                      _openPdfToolScreen(
+                        CropPdfScreen(
+                          initialFile: _selectedFile,
+                          initialFileName: _fileName,
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ]),
+              buildCategory('Convert & Share', [
+                (
+                  icon: Icons.transform_rounded,
+                  label: 'Convert PDF',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _openConvertPickerSheet();
+                  },
+                ),
+                (
+                  icon: Icons.compress_rounded,
+                  label: 'Compress PDF',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    if (_selectedFile != null) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => CompressPdfScreen(
+                            initialFile: _selectedFile,
+                            initialFileName: _fileName,
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                (
+                  icon: Icons.lock_outline_rounded,
+                  label: 'Protect PDF',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    if (_selectedFile != null) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ProtectPdfScreen(
+                            initialFile: _selectedFile,
+                            initialFileName: _fileName,
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                (
+                  icon: Icons.save_alt_rounded,
+                  label: 'Save & Export',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _executeSave(
+                      (_fileName ?? 'edited_document').replaceAll(
+                        RegExp(r'\.pdf$', caseSensitive: false),
+                        '',
+                      ),
+                      overwriteOriginal: false,
+                    );
+                  },
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openConvertPickerSheet() {
     if (_selectedFile == null) return;
+    if (_isInlineEditingActive) {
+      _commitInlineEdit();
+    }
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -1447,35 +1859,422 @@ class _EditPdfScreenState extends State<EditPdfScreen>
     _renderCurrentPage(force: true);
   }
 
-  Future<void> _editExistingPdfText() async {
-    if (_pdfBytes == null) return;
-    final pageIdx = _currentPage - 1;
-    List<sf.TextLine> lines = [];
+  List<sf.TextLine> _getLinesForPage(int pageNumber) {
+    if (_pdfBytes == null || pageNumber < 1) return const [];
+    final cached = _extractedPageLinesCache[pageNumber];
+    if (cached != null) return cached;
     try {
       final sfDoc = sf.PdfDocument(inputBytes: _pdfBytes!);
-      if (pageIdx >= 0 && pageIdx < sfDoc.pages.count) {
-        lines = sf.PdfTextExtractor(sfDoc)
-            .extractTextLines(startPageIndex: pageIdx, endPageIndex: pageIdx);
-      }
+      final idx = pageNumber - 1;
+      final lines = (idx >= 0 && idx < sfDoc.pages.count)
+          ? sf.PdfTextExtractor(sfDoc)
+                .extractTextLines(startPageIndex: idx, endPageIndex: idx)
+                .where((l) => l.text.trim().isNotEmpty)
+                .toList()
+          : <sf.TextLine>[];
       sfDoc.dispose();
+      _extractedPageLinesCache[pageNumber] = lines;
+      return lines;
     } catch (_) {
-      lines = [];
+      return const [];
+    }
+  }
+
+  List<PdfTextBlockModel> _getBlocksForPage(int pageNumber) {
+    if (_pdfBytes == null || pageNumber < 1) return const [];
+    final cached = _extractedPageBlocksCache[pageNumber];
+    if (cached != null) return cached;
+    final rawLines = _getLinesForPage(pageNumber);
+    final blocks = PdfInlineTextBuilder.buildBlocks(
+      documentId: _selectedFile?.path.hashCode ?? 0,
+      pageNumber: pageNumber,
+      rawLines: rawLines,
+    );
+    _extractedPageBlocksCache[pageNumber] = blocks;
+    return blocks;
+  }
+
+  PdfPageContentType _classifyPageContent(int pageNumber) {
+    final lines = _getLinesForPage(pageNumber);
+    if (lines.isEmpty) {
+      return PdfPageContentType.scannedOrImage;
+    }
+    return PdfPageContentType.textBased;
+  }
+
+  void _commitInlineEdit({bool unfocus = true}) {
+    if (!_isInlineEditingActive && _activeInlineElementId == null) return;
+    final activeId = _activeInlineElementId;
+    final currentText = _inlineTextController.text;
+    if (activeId != null) {
+      final idx = _elements.indexWhere((e) => e.id == activeId);
+      if (idx != -1) {
+        final elem = _elements[idx];
+        if (currentText.trim().isEmpty &&
+            elem.replacedOriginalText != null &&
+            elem.replacedOriginalText!.trim().isNotEmpty) {
+          // User deleted all text of an original block -> keep whiteout, remove empty text overlay.
+          _elements.removeAt(idx);
+          if (_selectedElementId == activeId) {
+            _selectedElementId = null;
+          }
+        } else {
+          _elements[idx] = elem.copyWith(text: currentText);
+        }
+      }
+    }
+    if (unfocus) {
+      _inlineTextFocusNode.unfocus();
+    }
+    setState(() {
+      _isInlineEditingActive = false;
+      _activeInlineElementId = null;
+      _activeInlineBlock = null;
+      _inlineLayoutWarning = null;
+    });
+  }
+
+  void _startInlineBlockEdit(
+    PdfTextBlockModel block, {
+    int? initialCursorOffset,
+    TextSelection? initialSelection,
+  }) {
+    if (_isInlineEditingActive) {
+      _commitInlineEdit(unfocus: false);
     }
 
+    final pageSize =
+        (_pageSizes.isNotEmpty && block.pageNumber <= _pageSizes.length)
+        ? _pageSizes[block.pageNumber - 1]
+        : const Size(595.0, 842.0);
+    final canvasSize = _pageCanvasSize(block.pageNumber);
+    final scaleX =
+        canvasSize.width / (pageSize.width > 0 ? pageSize.width : 595.0);
+    final scaleY =
+        canvasSize.height / (pageSize.height > 0 ? pageSize.height : 842.0);
+    final b = block.bounds;
+    final expectedX = (b.left * scaleX).clamp(0.0, canvasSize.width - 24);
+    final expectedY = (b.top * scaleY).clamp(0.0, canvasSize.height - 16);
+
+    // Reuse an existing edited text element only if it matches both text AND position.
+    final blockTrimmed = block.text.trim();
+    final existingIdx = _elements.indexWhere(
+      (e) =>
+          e.pageNumber == block.pageNumber &&
+          e.type == PdfEditElementType.text &&
+          e.replacedOriginalText?.trim() == blockTrimmed &&
+          (e.x - expectedX).abs() < 12.0 &&
+          (e.y - expectedY).abs() < 12.0,
+    );
+    if (existingIdx != -1) {
+      _startInlineElementEdit(
+        _elements[existingIdx],
+        initialCursorOffset: initialCursorOffset,
+        initialSelection: initialSelection,
+      );
+      return;
+    }
+
+    _recordHistory();
+    final ts = DateTime.now().microsecondsSinceEpoch;
+    final newId = 'txt_inline_$ts';
+    final uiFontSize = (block.fontSize * scaleX).clamp(7.0, 48.0);
+    final uiWidth = (b.width * scaleX + 2).clamp(
+      24.0,
+      canvasSize.width - expectedX,
+    );
+    final uiHeight = (b.height * scaleY + 2).clamp(
+      14.0,
+      canvasSize.height - expectedY,
+    );
+
+    final newElem = PdfEditElement(
+      id: newId,
+      type: PdfEditElementType.text,
+      pageNumber: block.pageNumber,
+      x: expectedX,
+      y: expectedY,
+      width: uiWidth,
+      height: uiHeight,
+      text: block.text,
+      fontSize: uiFontSize,
+      color: _selectedColor,
+      isBold: block.isBold,
+      isItalic: block.isItalic,
+      isUnderline: block.isUnderline,
+      fontFamily: block.fontFamily,
+      textAlign: block.textAlign,
+      replacedOriginalText: blockTrimmed,
+    );
+
+    setState(() {
+      _currentPage = block.pageNumber;
+      _activeTab = EditorTab.format;
+      _elements.add(
+        PdfEditElement(
+          id: 'wo_inline_$ts',
+          type: PdfEditElementType.whiteout,
+          pageNumber: block.pageNumber,
+          x: expectedX,
+          y: expectedY,
+          width: (b.width * scaleX + 1).clamp(
+            12.0,
+            canvasSize.width - expectedX,
+          ),
+          height: (b.height * scaleY + 1).clamp(
+            10.0,
+            canvasSize.height - expectedY,
+          ),
+          color: Colors.white,
+          replacedOriginalText: blockTrimmed,
+        ),
+      );
+      _elements.add(newElem);
+      _selectedElementId = newId;
+      _activeInlineBlock = block;
+      _activeInlineElementId = newId;
+      _isInlineEditingActive = true;
+      _fontFamily = block.fontFamily;
+      _fontSize = uiFontSize;
+      _isBold = block.isBold;
+      _isItalic = block.isItalic;
+      _isUnderline = block.isUnderline;
+      _textAlign = block.textAlign;
+      _inlineLayoutWarning = null;
+      _saveStatus = EditorSaveStatus.unsaved;
+    });
+
+    _inlineTextController.text = block.text;
+    final targetSelection =
+        initialSelection ??
+        TextSelection.collapsed(
+          offset: (initialCursorOffset ?? block.text.length).clamp(
+            0,
+            block.text.length,
+          ),
+        );
+    _inlineTextController.selection = targetSelection;
+    _focusInlineEditor();
+  }
+
+  void _startInlineElementEdit(
+    PdfEditElement elem, {
+    int? initialCursorOffset,
+    TextSelection? initialSelection,
+  }) {
+    if (elem.type != PdfEditElementType.text) return;
+    if (_isInlineEditingActive && _activeInlineElementId != elem.id) {
+      _commitInlineEdit(unfocus: false);
+    }
+
+    final text = elem.text ?? '';
+    setState(() {
+      _currentPage = elem.pageNumber;
+      _activeTab = EditorTab.format;
+      _selectedElementId = elem.id;
+      _activeInlineElementId = elem.id;
+      _isInlineEditingActive = true;
+      _fontFamily = elem.fontFamily;
+      _fontSize = elem.fontSize ?? _fontSize;
+      _isBold = elem.isBold;
+      _isItalic = elem.isItalic;
+      _isUnderline = elem.isUnderline;
+      _textAlign = elem.textAlign;
+      _inlineLayoutWarning = null;
+    });
+
+    _inlineTextController.text = text;
+    _inlineTextController.selection =
+        initialSelection ??
+        TextSelection.collapsed(
+          offset: (initialCursorOffset ?? text.length).clamp(0, text.length),
+        );
+    _focusInlineEditor();
+  }
+
+  void _focusInlineEditor() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _inlineTextFocusNode.requestFocus();
+      final ctx = _inlineEditorKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          alignment: 0.35,
+          duration: const Duration(milliseconds: 180),
+        );
+      }
+    });
+  }
+
+  void _onInlineTextChanged(String newText) {
+    final activeId = _activeInlineElementId;
+    if (activeId == null) return;
+    final idx = _elements.indexWhere((e) => e.id == activeId);
+    if (idx == -1) return;
+
+    final elem = _elements[idx];
+    final canvasSize = _pageCanvasSize(elem.pageNumber);
+    final resolvedFamily = switch (elem.fontFamily) {
+      'Times Roman' => 'serif',
+      'Courier' => 'monospace',
+      _ => null,
+    };
+    final tp = TextPainter(
+      text: TextSpan(
+        text: newText.isEmpty ? ' ' : newText,
+        style: TextStyle(
+          fontFamily: resolvedFamily,
+          fontSize: elem.fontSize ?? 12.0,
+          fontWeight: elem.isBold ? FontWeight.bold : FontWeight.normal,
+          fontStyle: elem.isItalic ? FontStyle.italic : FontStyle.normal,
+          height: 1.2,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textAlign: elem.textAlign,
+    )..layout(maxWidth: (elem.width ?? 140.0).clamp(24.0, canvasSize.width));
+    final measuredHeight = (tp.height + 4.0).clamp(
+      14.0,
+      canvasSize.height - elem.y,
+    );
+    tp.dispose();
+
+    String? collisionWarning;
+    double maxAllowedHeight = canvasSize.height - elem.y;
+    final block = _activeInlineBlock;
+    if (block != null) {
+      final pageSize =
+          (_pageSizes.isNotEmpty && elem.pageNumber <= _pageSizes.length)
+          ? _pageSizes[elem.pageNumber - 1]
+          : const Size(595.0, 842.0);
+      final scaleY =
+          canvasSize.height / (pageSize.height > 0 ? pageSize.height : 842.0);
+      final newBottom = elem.y + measuredHeight;
+      final otherBlocks = _getBlocksForPage(elem.pageNumber);
+      for (final other in otherBlocks) {
+        if (other.blockId == block.blockId) continue;
+        final otherTop = other.bounds.top * scaleY;
+        final horizontalOverlap =
+            math.min(block.bounds.right, other.bounds.right) -
+            math.max(block.bounds.left, other.bounds.left);
+        if (horizontalOverlap > 0 && otherTop >= elem.y + 4) {
+          final gapAboveNext = (otherTop - elem.y - 2.0).clamp(
+            elem.height ?? 14.0,
+            canvasSize.height - elem.y,
+          );
+          if (gapAboveNext < maxAllowedHeight) {
+            maxAllowedHeight = gapAboveNext;
+          }
+          if (newBottom > otherTop + 1.0) {
+            collisionWarning = 'Text exceeds original paragraph bounds and would overlap the section below.';
+          }
+        }
+      }
+    }
+
+    final clampedHeight = math.min(
+      math.max(elem.height ?? 14.0, measuredHeight),
+      maxAllowedHeight,
+    );
+
+    setState(() {
+      _elements[idx] = elem.copyWith(text: newText, height: clampedHeight);
+      _inlineLayoutWarning = collisionWarning;
+      _saveStatus = EditorSaveStatus.unsaved;
+    });
+  }
+
+  Future<void> _inlineClipboardAction(String action) async {
+    final sel = _inlineTextController.selection;
+    final text = _inlineTextController.text;
+    if (action == 'select_all') {
+      _inlineTextController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: text.length,
+      );
+      _inlineTextFocusNode.requestFocus();
+      return;
+    }
+    if (action == 'copy' || action == 'cut') {
+      if (!sel.isValid || sel.isCollapsed) return;
+      final selected = sel.textInside(text);
+      await Clipboard.setData(ClipboardData(text: selected));
+      if (action == 'cut') {
+        final updated = text.replaceRange(sel.start, sel.end, '');
+        _inlineTextController.value = TextEditingValue(
+          text: updated,
+          selection: TextSelection.collapsed(offset: sel.start),
+        );
+        _onInlineTextChanged(updated);
+      }
+      _inlineTextFocusNode.requestFocus();
+      return;
+    }
+    if (action == 'paste') {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final clip = data?.text;
+      if (clip == null || clip.isEmpty) return;
+      final start = sel.isValid ? sel.start : text.length;
+      final end = sel.isValid ? sel.end : text.length;
+      final updated = text.replaceRange(start, end, clip);
+      _inlineTextController.value = TextEditingValue(
+        text: updated,
+        selection: TextSelection.collapsed(offset: start + clip.length),
+      );
+      _onInlineTextChanged(updated);
+      _inlineTextFocusNode.requestFocus();
+    }
+  }
+
+  Future<void> _editExistingPdfText({sf.TextLine? preselectedLine}) async {
+    if (_pdfBytes == null) return;
+    if (preselectedLine != null) {
+      await _openAdvancedLineReplaceDialog(preselectedLine);
+      return;
+    }
+
+    final contentType = _classifyPageContent(_currentPage);
     if (!mounted) return;
-    final nonEmpty = lines.where((l) => l.text.trim().isNotEmpty).toList();
-    if (nonEmpty.isEmpty) {
+    if (contentType == PdfPageContentType.scannedOrImage) {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Direct Text Editing Unavailable'),
+          title: const Text('Scanned or Image-Based Page'),
           content: const Text(
-            'No selectable text was found on this page. Scanned, image-based, or outlined/flattened PDFs cannot edit embedded text directly. You can use "+ Text" or "Whiteout" to add new text over the page.',
+            'No selectable text was found on this page. Run OCR to recognize text for editing, or use "+ Add Text" to place new text over the page.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('OK'),
+              child: const Text('Cancel'),
+            ),
+            if (_selectedFile != null)
+              TextButton.icon(
+                icon: const Icon(Icons.document_scanner_rounded, size: 18),
+                label: const Text('Run OCR'),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => OcrPdfScreen(
+                        initialFile: _selectedFile,
+                        initialFileName: _fileName,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: JmEditorTheme.forestGreen,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _addTextOverlay();
+              },
+              child: const Text('+ Add Text'),
             ),
           ],
         ),
@@ -1483,63 +2282,32 @@ class _EditPdfScreenState extends State<EditPdfScreen>
       return;
     }
 
-    final selectedLine = await showModalBottomSheet<sf.TextLine>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(ctx).size.height * 0.65,
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Select Text on Page $_currentPage to Edit',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: JmEditorTheme.forestGreen,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: nonEmpty.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (_, i) {
-                    final line = nonEmpty[i];
-                    return ListTile(
-                      dense: true,
-                      title: Text(
-                        line.text.trim(),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: const Icon(Icons.edit_outlined, size: 18),
-                      onTap: () => Navigator.of(ctx).pop(line),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+    setState(() {
+      _activeTab = EditorTab.format;
+      _selectedElementId = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tap any text on the page to edit inline.'),
+        backgroundColor: JmEditorTheme.forestGreen,
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 2),
       ),
     );
-    if (selectedLine == null || !mounted) return;
+  }
 
+  Future<void> _openAdvancedLineReplaceDialog(sf.TextLine selectedLine) async {
+    final originalTrimmed = selectedLine.text.trim();
     final updated = await showDialog<String>(
       context: context,
       builder: (_) => _PromptTextDialog(
-        title: 'Replace PDF Text Region',
-        initialValue: selectedLine.text.trim(),
-        hintText: 'Updated text',
+        title: 'Edit PDF Text',
+        initialValue: originalTrimmed,
+        hintText: 'Edit words, replace line, or delete',
         confirmLabel: 'Apply',
-        maxLines: 3,
-        warningBanner: 'Note: Existing PDF text uses fixed positioning & embedded font subsets that cannot be reflowed in-place. Applying covers the selected text box and writes replacement vector text cleanly.',
+        maxLines: 6,
+        showDeleteButton: true,
+        warningBanner: 'Edit words or replace the line directly. Original text is purged from the stream where supported and cleanly replaced with vector text.',
       ),
     );
     if (updated == null || !mounted) return;
@@ -1554,13 +2322,14 @@ class _EditPdfScreenState extends State<EditPdfScreen>
     final scaleY =
         canvasSize.height / (pageSize.height > 0 ? pageSize.height : 842.0);
     final b = selectedLine.bounds;
+    final isDelete = updated == _PromptTextDialog.deleteSentinel;
 
     _recordHistory();
     final ts = DateTime.now().microsecondsSinceEpoch;
     setState(() {
       _elements.add(
         PdfEditElement(
-          id: 'wo_edit_$ts',
+          id: isDelete ? 'wo_del_$ts' : 'wo_edit_$ts',
           type: PdfEditElementType.whiteout,
           pageNumber: _currentPage,
           x: (b.left * scaleX).clamp(0, canvasSize.width - 20),
@@ -1568,30 +2337,100 @@ class _EditPdfScreenState extends State<EditPdfScreen>
           width: (b.width * scaleX + 8).clamp(24, canvasSize.width),
           height: (b.height * scaleY + 4).clamp(16, canvasSize.height),
           color: Colors.white,
+          replacedOriginalText: originalTrimmed,
         ),
       );
-      _elements.add(
-        PdfEditElement(
-          id: 'txt_edit_$ts',
-          type: PdfEditElementType.text,
-          pageNumber: _currentPage,
-          x: (b.left * scaleX).clamp(0, canvasSize.width - 20),
-          y: (b.top * scaleY).clamp(0, canvasSize.height - 14),
-          width: (b.width * scaleX + 20).clamp(40, canvasSize.width),
-          height: (b.height * scaleY + 8).clamp(20, canvasSize.height),
-          text: updated,
-          fontSize: _fontSize,
-          color: _selectedColor,
-          fillColor: _textHighlightColor,
-          isBold: _isBold,
-          isItalic: _isItalic,
-          isUnderline: _isUnderline,
-          fontFamily: _fontFamily,
-          textAlign: _textAlign,
-        ),
-      );
+      if (!isDelete) {
+        final newId = 'txt_edit_$ts';
+        _elements.add(
+          PdfEditElement(
+            id: newId,
+            type: PdfEditElementType.text,
+            pageNumber: _currentPage,
+            x: (b.left * scaleX).clamp(0, canvasSize.width - 20),
+            y: (b.top * scaleY).clamp(0, canvasSize.height - 14),
+            width: (b.width * scaleX + 24).clamp(40, canvasSize.width),
+            height: (b.height * scaleY + 10).clamp(20, canvasSize.height),
+            text: updated,
+            fontSize: _fontSize,
+            color: _selectedColor,
+            fillColor: _textHighlightColor,
+            isBold: _isBold,
+            isItalic: _isItalic,
+            isUnderline: _isUnderline,
+            fontFamily: _fontFamily,
+            textAlign: _textAlign,
+            replacedOriginalText: originalTrimmed,
+          ),
+        );
+        _selectedElementId = newId;
+      }
       _saveStatus = EditorSaveStatus.unsaved;
     });
+  }
+
+  Future<void> _handleCanvasTap(
+    int pageNumber,
+    Offset localPosition,
+    double canvasWidth,
+    double canvasHeight,
+  ) async {
+    if (_isInlineEditingActive) {
+      _commitInlineEdit();
+    }
+    setState(() {
+      _selectedElementId = null;
+      _currentPage = pageNumber;
+    });
+    if (_pdfBytes == null || canvasWidth <= 0 || canvasHeight <= 0) return;
+
+    final pageSize = (_pageSizes.isNotEmpty && pageNumber <= _pageSizes.length)
+        ? _pageSizes[pageNumber - 1]
+        : const Size(595.0, 842.0);
+    final pdfX = localPosition.dx * (pageSize.width / canvasWidth);
+    final pdfY = localPosition.dy * (pageSize.height / canvasHeight);
+    final tapPt = Offset(pdfX, pdfY);
+
+    final blocks = _getBlocksForPage(pageNumber);
+    final hitBlock = PdfInlineTextBuilder.hitTestBlock(blocks, tapPt);
+    if (hitBlock != null && mounted) {
+      final charOffset = hitBlock.characterOffsetAtPdfPoint(tapPt);
+      _startInlineBlockEdit(hitBlock, initialCursorOffset: charOffset);
+    }
+  }
+
+  void _handleCanvasLongPress(
+    int pageNumber,
+    Offset localPosition,
+    double canvasWidth,
+    double canvasHeight,
+  ) {
+    if (_pdfBytes == null || canvasWidth <= 0 || canvasHeight <= 0) return;
+    final pageSize = (_pageSizes.isNotEmpty && pageNumber <= _pageSizes.length)
+        ? _pageSizes[pageNumber - 1]
+        : const Size(595.0, 842.0);
+    final pdfX = localPosition.dx * (pageSize.width / canvasWidth);
+    final pdfY = localPosition.dy * (pageSize.height / canvasHeight);
+    final tapPt = Offset(pdfX, pdfY);
+
+    final blocks = _getBlocksForPage(pageNumber);
+    final hitBlock = PdfInlineTextBuilder.hitTestBlock(blocks, tapPt);
+    if (hitBlock == null || !mounted) return;
+
+    final offset = hitBlock.characterOffsetAtPdfPoint(tapPt);
+    final text = hitBlock.text;
+    int start = offset.clamp(0, text.length);
+    int end = start;
+    while (start > 0 && RegExp(r'\S').hasMatch(text[start - 1])) {
+      start--;
+    }
+    while (end < text.length && RegExp(r'\S').hasMatch(text[end])) {
+      end++;
+    }
+    _startInlineBlockEdit(
+      hitBlock,
+      initialSelection: TextSelection(baseOffset: start, extentOffset: end),
+    );
   }
 
   void _addPageNumberOverlays() {
@@ -1960,6 +2799,107 @@ class _EditPdfScreenState extends State<EditPdfScreen>
     });
   }
 
+  Future<void> _duplicateCurrentPage() async {
+    if (_pdfBytes == null || _currentPage < 1 || _currentPage > _pageCount) {
+      return;
+    }
+    try {
+      final srcDoc = sf.PdfDocument(inputBytes: _pdfBytes!);
+      final outDoc = sf.PdfDocument();
+      outDoc.pageSettings.margins.all = 0;
+
+      for (int i = 0; i < srcDoc.pages.count; i++) {
+        final page = srcDoc.pages[i];
+        final template = page.createTemplate();
+        outDoc.pageSettings.size = page.size;
+        outDoc.pages.add().graphics.drawPdfTemplate(
+          template,
+          Offset.zero,
+          page.size,
+        );
+
+        if (i == _currentPage - 1) {
+          outDoc.pages.add().graphics.drawPdfTemplate(
+            template,
+            Offset.zero,
+            page.size,
+          );
+        }
+      }
+
+      final newBytes = Uint8List.fromList(await outDoc.save());
+      outDoc.dispose();
+      srcDoc.dispose();
+
+      final duplicatedPageSize = (_currentPage - 1 < _pageSizes.length)
+          ? _pageSizes[_currentPage - 1]
+          : const Size(595.0, 842.0);
+      _recordHistory();
+      setState(() {
+        _pdfBytes = newBytes;
+        _pageSizes.insert(_currentPage, duplicatedPageSize);
+        _pageCount++;
+        _currentPage++;
+        _saveStatus = EditorSaveStatus.unsaved;
+      });
+      _renderCurrentPage(force: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Duplicated page as Page $_currentPage.'),
+          backgroundColor: JmEditorTheme.forestGreen,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not duplicate page: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _addInitials() async {
+    final initials = await showDialog<String>(
+      context: context,
+      builder: (_) => const _PromptTextDialog(
+        title: 'Add Initials',
+        initialValue: 'JM',
+        labelText: 'Initials',
+        hintText: 'e.g. AS',
+        confirmLabel: 'Insert',
+      ),
+    );
+    if (initials == null || initials.trim().isEmpty || !mounted) return;
+    _recordHistory();
+    final newId = 'initials_${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      _elements.add(
+        PdfEditElement(
+          id: newId,
+          type: PdfEditElementType.text,
+          pageNumber: _currentPage,
+          x: 60,
+          y: 90,
+          width: 90,
+          height: 36,
+          text: initials.trim().toUpperCase(),
+          fontSize: 18,
+          color: JmEditorTheme.forestGreen,
+          isBold: true,
+          isItalic: true,
+          textAlign: TextAlign.center,
+        ),
+      );
+      _selectedElementId = newId;
+      _saveStatus = EditorSaveStatus.unsaved;
+    });
+  }
+
   void _addDateStamp() {
     _recordHistory();
     final now = DateTime.now();
@@ -2256,6 +3196,12 @@ class _EditPdfScreenState extends State<EditPdfScreen>
             return alreadyBulleted ? stripped : '• $stripped';
           })
           .join('\n');
+      if (_isInlineEditingActive && _activeInlineElementId == e.id) {
+        _inlineTextController.value = TextEditingValue(
+          text: updated,
+          selection: TextSelection.collapsed(offset: updated.length),
+        );
+      }
       return e.copyWith(text: updated);
     });
   }
@@ -2281,6 +3227,12 @@ class _EditPdfScreenState extends State<EditPdfScreen>
             return '$prefix$stripped';
           })
           .join('\n');
+      if (_isInlineEditingActive && _activeInlineElementId == e.id) {
+        _inlineTextController.value = TextEditingValue(
+          text: updated,
+          selection: TextSelection.collapsed(offset: updated.length),
+        );
+      }
       return e.copyWith(text: updated);
     });
   }
@@ -2812,6 +3764,21 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                           },
                   ),
                   _MoreToolTile(
+                    icon: Icons.find_replace_rounded,
+                    label: 'Advanced Line Replace',
+                    onTap: _pdfBytes == null
+                        ? null
+                        : () {
+                            Navigator.of(ctx).pop();
+                            final lines = _getLinesForPage(_currentPage);
+                            if (lines.isNotEmpty) {
+                              _openAdvancedLineReplaceDialog(lines.first);
+                            } else {
+                              _editExistingPdfText();
+                            }
+                          },
+                  ),
+                  _MoreToolTile(
                     icon: Icons.print_rounded,
                     label: 'Print',
                     onTap: () {
@@ -2841,6 +3808,14 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                     onTap: () {
                       Navigator.of(ctx).pop();
                       _confirmAndUploadToCloud();
+                    },
+                  ),
+                  _MoreToolTile(
+                    icon: Icons.grid_view_rounded,
+                    label: 'More Tools',
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _showMoreToolsSheet();
                     },
                   ),
                 ],
@@ -2955,6 +3930,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
 
   Future<void> _shareDocument() async {
     if (_selectedFile == null) return;
+    if (_isInlineEditingActive) {
+      _commitInlineEdit();
+    }
     await SmartShareExportSheet.show(
       context,
       file: _selectedFile!,
@@ -2965,6 +3943,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
 
   Future<void> _printDocument() async {
     if (_selectedFile == null) return;
+    if (_isInlineEditingActive) {
+      _commitInlineEdit();
+    }
     try {
       final bytes = await _selectedFile!.readAsBytes();
       await Printing.layoutPdf(
@@ -3308,6 +4289,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
 
   void _showSaveExportDialog() {
     if (_selectedFile == null) return;
+    if (_isInlineEditingActive) {
+      _commitInlineEdit();
+    }
 
     final defaultTitle = '${_fileName?.replaceAll('.pdf', '')}_Edited';
     final titleController = TextEditingController(text: defaultTitle);
@@ -3455,6 +4439,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
 
   Future<void> _promptSaveOptions() async {
     if (_selectedFile == null) return;
+    if (_isInlineEditingActive) {
+      _commitInlineEdit();
+    }
     final defaultTitle = _fileName?.replaceAll('.pdf', '') ?? 'Edited_Document';
     final canReplaceOriginal = widget.externalPdfFile == null;
 
@@ -3585,6 +4572,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
     bool overwriteOriginal = false,
   }) async {
     if (_selectedFile == null) return;
+    if (_isInlineEditingActive) {
+      _commitInlineEdit();
+    }
 
     setState(() {
       _saveStatus = EditorSaveStatus.saving;
@@ -3632,24 +4622,28 @@ class _EditPdfScreenState extends State<EditPdfScreen>
 
       _didSaveFile = true;
       await PdfSyncRecoveryService.clearRecoveryDraft(sourceFile.path);
-      if (result.document.storagePath != null) {
-        _selectedFile = File(result.document.storagePath!);
-        await PdfSyncRecoveryService.markPendingSync(
-          result.document.storagePath!,
-        );
-        if (overwriteOriginal) {
-          _pdfBytes = await _selectedFile!.readAsBytes();
-          _pdfBytesModifiedInMemory = false;
-        }
+      final savedFile = result.document.storagePath != null
+          ? File(result.document.storagePath!)
+          : _selectedFile!;
+      if (savedFile.path != sourceFile.path) {
+        await PdfSyncRecoveryService.clearRecoveryDraft(savedFile.path);
       }
+      await PdfSyncRecoveryService.markPendingSync(savedFile.path);
 
+      // Reload the saved document bytes and clear applied delta state so
+      // consecutive saves never double-bake overlays, rotations, or page ops.
+      await _reloadEditorAfterSave(
+        savedFile,
+        result.document,
+        result.pageCount,
+      );
+
+      if (!mounted) return;
       setState(() {
-        _saveStatus = EditorSaveStatus.saved;
         _processingStep = 'Saving to JM Doxs Local Vault...';
         _processingProgress = 0.95;
       });
 
-      if (!mounted) return;
       context.read<DocumentProvider>().addDocument(result.document);
 
       await PdfSuccessResultSheet.show(
@@ -3678,6 +4672,96 @@ class _EditPdfScreenState extends State<EditPdfScreen>
     }
   }
 
+  /// Opens [bytes] into an [sf.PdfDocument], falling back to [_unlockedPassword] if needed.
+  sf.PdfDocument _openSavedPdfForReload(Uint8List bytes) {
+    try {
+      return sf.PdfDocument(inputBytes: bytes);
+    } catch (_) {
+      if (_unlockedPassword != null && _unlockedPassword!.isNotEmpty) {
+        return sf.PdfDocument(inputBytes: bytes, password: _unlockedPassword);
+      }
+      rethrow;
+    }
+  }
+
+  /// Reloads document state from [savedFile] and clears delta stacks after a successful save.
+  Future<void> _reloadEditorAfterSave(
+    File savedFile,
+    DocumentModel savedDoc,
+    int savedPageCount,
+  ) async {
+    final savedBytes = await savedFile.readAsBytes();
+    _extractedPageLinesCache.clear();
+    _extractedPageBlocksCache.clear();
+    final reloadedSizes = <Size>[];
+    int reloadedCount = savedPageCount > 0 ? savedPageCount : 1;
+
+    sf.PdfDocument? verifyDoc;
+    try {
+      verifyDoc = _openSavedPdfForReload(savedBytes);
+      if (verifyDoc.pages.count > 0) {
+        reloadedCount = verifyDoc.pages.count;
+      }
+      for (int i = 0; i < verifyDoc.pages.count; i++) {
+        final p = verifyDoc.pages[i];
+        reloadedSizes.add(Size(p.size.width, p.size.height));
+      }
+    } catch (_) {
+      // Fallback page geometry below keeps canvas valid if dimension parse fails.
+    } finally {
+      verifyDoc?.dispose();
+    }
+
+    PdfFormInspectResult? refreshedForm;
+    final refreshedFormValues = <String, dynamic>{};
+    try {
+      refreshedForm = await LocalPdfService.inspectFormFields(savedFile);
+      for (final f in refreshedForm.fields) {
+        refreshedFormValues[f.name] = f.value ?? '';
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      _selectedFile = savedFile;
+      _fileName = savedDoc.fileName;
+      _fileSize = savedBytes.length;
+      _sourceLabel = 'Local Vault';
+      _pdfBytes = savedBytes;
+      _pdfBytesModifiedInMemory = false;
+      _saveStatus = EditorSaveStatus.saved;
+      _selectedElementId = null;
+
+      _elements.clear();
+      _undoStack.clear();
+      _redoStack.clear();
+      _pageRotations.clear();
+      _deletedPages.clear();
+      _insertedBlankPages.clear();
+      _pageRasterCache.clear();
+      _renderingPages.clear();
+
+      _pageCount = reloadedCount;
+      _pageSizes
+        ..clear()
+        ..addAll(
+          reloadedSizes.isNotEmpty
+              ? reloadedSizes
+              : List.generate(reloadedCount, (_) => const Size(595.28, 841.89)),
+        );
+      _currentPage = _currentPage.clamp(1, reloadedCount);
+
+      _inspectedForm = (refreshedForm != null && refreshedForm.totalFields > 0)
+          ? refreshedForm
+          : null;
+      _formValues
+        ..clear()
+        ..addAll(refreshedFormValues);
+    });
+
+    await _renderCurrentPage(force: true);
+  }
+
   // ==========================================
   // UI BUILDERS
   // ==========================================
@@ -3701,6 +4785,7 @@ class _EditPdfScreenState extends State<EditPdfScreen>
         _showDiscardConfirmation();
       },
       child: Scaffold(
+        resizeToAvoidBottomInset: true,
         backgroundColor: const Color(0xFFE5E7EB),
         appBar: _isFullScreen ? null : _buildTopAppBar(),
         body: _selectedFile == null
@@ -3761,22 +4846,38 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                             ],
                           ),
                         ),
-                      if (!_isFullScreen)
-                        EditorTabPanelBar(
-                          activeTab: _activeTab,
-                          onTabSelected: (tab) => setState(() {
-                            _activeTab = tab;
-                            if (tab != EditorTab.annotate) {
-                              _isDrawingMode = false;
-                              _isEraserMode = false;
-                            }
-                          }),
-                          isPdfMode: true,
-                          useGroupedPdfCategories: true,
+                      Expanded(child: _buildInteractivePreviewCanvas()),
+                      if (_inlineLayoutWarning != null)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          color: Colors.amber.shade50,
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                size: 15,
+                                color: Colors.amber,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  _inlineLayoutWarning!,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       if (!_isFullScreen) _buildContextualOptionsBar(),
-                      Expanded(child: _buildInteractivePreviewCanvas()),
-                      if (!_isFullScreen) _buildBottomNavigationBar(),
+                      if (!_isFullScreen && !_isInlineEditingActive)
+                        _buildBottomNavigationBar(),
                     ],
                   ),
                   if (_isFullScreen)
@@ -4014,6 +5115,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
   }
 
   Widget _buildContextualOptionsBar() {
+    if (_activeTab == EditorTab.format && _selectedElementId == null) {
+      return const SizedBox.shrink();
+    }
     return Theme(
       data: Theme.of(context).copyWith(
         elevatedButtonTheme: ElevatedButtonThemeData(
@@ -4097,6 +5201,30 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                     ),
                   ),
                   onPressed: _showThumbnailsSheet,
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  key: const ValueKey('pdf_editor_more_tools_btn'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: JmEditorTheme.forestGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.apps_rounded,
+                    size: 16,
+                    color: JmEditorTheme.neonGreen,
+                  ),
+                  label: const Text(
+                    'More Tools',
+                    style: TextStyle(fontSize: 12, color: Colors.white),
+                  ),
+                  onPressed: _showMoreToolsSheet,
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
@@ -4303,37 +5431,106 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: JmEditorTheme.forestGreen,
+                        if (_isInlineEditingActive) ...[
+                          ElevatedButton.icon(
+                            key: const ValueKey('pdf_inline_done_btn'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: JmEditorTheme.forestGreen,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                            ),
+                            icon: const Icon(Icons.check_rounded, size: 16),
+                            label: const Text(
+                              'Done',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            onPressed: _commitInlineEdit,
                           ),
-                          icon: const Icon(
-                            Icons.edit_document,
-                            size: 15,
-                            color: JmEditorTheme.neonGreen,
+                          const SizedBox(width: 4),
+                          IconButton(
+                            key: const ValueKey('pdf_inline_copy_btn'),
+                            icon: const Icon(
+                              Icons.copy_rounded,
+                              size: 18,
+                              color: Colors.black87,
+                            ),
+                            tooltip: 'Copy',
+                            onPressed: () => _inlineClipboardAction('copy'),
                           ),
-                          label: const Text(
-                            'Edit Text',
-                            style: TextStyle(fontSize: 12, color: Colors.white),
+                          IconButton(
+                            key: const ValueKey('pdf_inline_cut_btn'),
+                            icon: const Icon(
+                              Icons.content_cut_rounded,
+                              size: 18,
+                              color: Colors.black87,
+                            ),
+                            tooltip: 'Cut',
+                            onPressed: () => _inlineClipboardAction('cut'),
                           ),
-                          onPressed: _editExistingPdfText,
-                        ),
-                        const SizedBox(width: 6),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: JmEditorTheme.forestGreen,
+                          IconButton(
+                            key: const ValueKey('pdf_inline_paste_btn'),
+                            icon: const Icon(
+                              Icons.paste_rounded,
+                              size: 18,
+                              color: Colors.black87,
+                            ),
+                            tooltip: 'Paste',
+                            onPressed: () => _inlineClipboardAction('paste'),
                           ),
-                          icon: const Icon(
-                            Icons.title_rounded,
-                            size: 16,
-                            color: JmEditorTheme.neonGreen,
+                          IconButton(
+                            key: const ValueKey('pdf_inline_select_all_btn'),
+                            icon: const Icon(
+                              Icons.select_all_rounded,
+                              size: 18,
+                              color: Colors.black87,
+                            ),
+                            tooltip: 'Select All',
+                            onPressed: () =>
+                                _inlineClipboardAction('select_all'),
                           ),
-                          label: const Text(
-                            'Add Text',
-                            style: TextStyle(fontSize: 12, color: Colors.white),
+                          const SizedBox(width: 4),
+                        ] else ...[
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: JmEditorTheme.forestGreen,
+                            ),
+                            icon: const Icon(
+                              Icons.edit_document,
+                              size: 15,
+                              color: JmEditorTheme.neonGreen,
+                            ),
+                            label: const Text(
+                              'Edit Text',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.white,
+                              ),
+                            ),
+                            onPressed: _editExistingPdfText,
                           ),
-                          onPressed: _addTextOverlay,
-                        ),
+                          const SizedBox(width: 6),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: JmEditorTheme.forestGreen,
+                            ),
+                            icon: const Icon(
+                              Icons.title_rounded,
+                              size: 16,
+                              color: JmEditorTheme.neonGreen,
+                            ),
+                            label: const Text(
+                              'Add Text',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.white,
+                              ),
+                            ),
+                            onPressed: _addTextOverlay,
+                          ),
+                        ],
                         const SizedBox(width: 8),
                         ActionChip(
                           key: const ValueKey('pdf_font_family_btn'),
@@ -4521,7 +5718,8 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                         _buildColorSelector(),
                         const SizedBox(width: 6),
                         _buildHighlightColorSelector(),
-                        if (_selectedElementId != null) ...[
+                        if (!_isInlineEditingActive &&
+                            _selectedElementId != null) ...[
                           const SizedBox(width: 8),
                           OutlinedButton.icon(
                             icon: const Icon(Icons.edit_rounded, size: 14),
@@ -5048,6 +6246,18 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                 ),
                 const SizedBox(width: 6),
                 OutlinedButton.icon(
+                  onPressed: _duplicateCurrentPage,
+                  icon: const Icon(
+                    Icons.control_point_duplicate_rounded,
+                    size: 15,
+                  ),
+                  label: const Text(
+                    'Duplicate',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
                   onPressed: _selectedFile == null
                       ? null
                       : () => _openPdfToolScreen(
@@ -5161,6 +6371,22 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                     style: TextStyle(fontSize: 12, color: Colors.white),
                   ),
                   onPressed: _addDateStamp,
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
+                  icon: const Icon(
+                    Icons.badge_outlined,
+                    size: 15,
+                    color: JmEditorTheme.forestGreen,
+                  ),
+                  label: const Text(
+                    'Initials',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: JmEditorTheme.forestGreen,
+                    ),
+                  ),
+                  onPressed: _addInitials,
                 ),
                 const SizedBox(width: 6),
                 PopupMenuButton<String>(
@@ -5302,6 +6528,22 @@ class _EditPdfScreenState extends State<EditPdfScreen>
               // 8. MORE PANEL (Compress, Convert, Protect, Unlock, Security, Print, Share, Export)
               else if (_activeTab == EditorTab.export ||
                   _activeTab == EditorTab.security) ...[
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: JmEditorTheme.forestGreen,
+                  ),
+                  icon: const Icon(
+                    Icons.grid_view_rounded,
+                    size: 16,
+                    color: JmEditorTheme.neonGreen,
+                  ),
+                  label: const Text(
+                    'More Tools',
+                    style: TextStyle(fontSize: 12, color: Colors.white),
+                  ),
+                  onPressed: _showMoreToolsSheet,
+                ),
+                const SizedBox(width: 6),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: JmEditorTheme.forestGreen,
@@ -5720,6 +6962,7 @@ class _EditPdfScreenState extends State<EditPdfScreen>
     Widget cardContent = RotatedBox(
       quarterTurns: (rotationAngle ~/ 90),
       child: Container(
+        key: ValueKey('pdf_editor_page_$pageNumber'),
         width: canvasWidth,
         height: canvasHeight,
         decoration: BoxDecoration(
@@ -5802,6 +7045,7 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                     ),
             ),
 
+            // Clean PDF canvas: no permanent green bounding boxes around lines.
             // Highlight Search Matches on PDF Canvas
             for (final match in _searchMatches.where(
               (m) => m.pageIndex == pageNumber - 1,
@@ -5855,8 +7099,9 @@ class _EditPdfScreenState extends State<EditPdfScreen>
                 ),
               ),
 
-            // Floating Action Bubble for Selected Element
-            if (_selectedElementId != null &&
+            // Floating Action Bubble for Selected Non-Inline Element
+            if (!_isInlineEditingActive &&
+                _selectedElementId != null &&
                 currentPageElements.any((e) => e.id == _selectedElementId))
               _buildSelectedElementToolbar(),
           ],
@@ -5930,12 +7175,18 @@ class _EditPdfScreenState extends State<EditPdfScreen>
       );
     } else {
       cardContent = GestureDetector(
-        onTap: () {
-          setState(() {
-            _selectedElementId = null;
-            _currentPage = pageNumber;
-          });
-        },
+        onTapUp: (details) => _handleCanvasTap(
+          pageNumber,
+          details.localPosition,
+          canvasWidth,
+          canvasHeight,
+        ),
+        onLongPressStart: (details) => _handleCanvasLongPress(
+          pageNumber,
+          details.localPosition,
+          canvasWidth,
+          canvasHeight,
+        ),
         onDoubleTapDown: (details) {
           final box =
               _previewViewportKey.currentContext?.findRenderObject()
@@ -6097,14 +7348,78 @@ class _EditPdfScreenState extends State<EditPdfScreen>
 
   Widget _buildOverlayWidget(PdfEditElement elem) {
     final isSelected = elem.id == _selectedElementId;
+    final isInlineEditing =
+        _isInlineEditingActive &&
+        _activeInlineElementId == elem.id &&
+        elem.type == PdfEditElementType.text;
     final boxW = elem.width ?? 140;
     final boxH = elem.height ?? 36;
+
+    if (isInlineEditing) {
+      final resolvedFamily = switch (elem.fontFamily) {
+        'Times Roman' => 'serif',
+        'Courier' => 'monospace',
+        _ => null,
+      };
+      return Positioned(
+        left: elem.x,
+        top: elem.y,
+        child: Container(
+          key: _inlineEditorKey,
+          width: boxW,
+          constraints: BoxConstraints(minHeight: boxH),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+          decoration: BoxDecoration(
+            color: elem.fillColor ?? Colors.white,
+            border: Border.all(color: JmEditorTheme.emerald, width: 1.2),
+            borderRadius: BorderRadius.circular(2),
+          ),
+          child: TextField(
+            key: const ValueKey('pdf_inline_text_field'),
+            controller: _inlineTextController,
+            focusNode: _inlineTextFocusNode,
+            autofocus: true,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
+            textAlign: elem.textAlign,
+            style: TextStyle(
+              fontFamily: resolvedFamily,
+              fontSize: elem.fontSize ?? 14,
+              color: elem.color,
+              fontWeight: elem.isBold ? FontWeight.bold : FontWeight.normal,
+              fontStyle: elem.isItalic ? FontStyle.italic : FontStyle.normal,
+              decoration: elem.isUnderline ? TextDecoration.underline : null,
+              height: 1.25,
+            ),
+            decoration: const InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
+              border: InputBorder.none,
+            ),
+            onChanged: _onInlineTextChanged,
+          ),
+        ),
+      );
+    }
 
     return Positioned(
       left: elem.x,
       top: elem.y,
       child: GestureDetector(
-        onTap: () => setState(() => _selectedElementId = elem.id),
+        onTap: () {
+          if (elem.type == PdfEditElementType.text) {
+            if (isSelected) {
+              _startInlineElementEdit(elem);
+            } else {
+              setState(() => _selectedElementId = elem.id);
+            }
+          } else {
+            setState(() => _selectedElementId = elem.id);
+          }
+        },
+        onDoubleTap: elem.type == PdfEditElementType.text
+            ? () => _startInlineElementEdit(elem)
+            : null,
         onPanStart: (_) => _recordHistory(),
         onPanUpdate: (details) {
           setState(() {
@@ -6126,7 +7441,10 @@ class _EditPdfScreenState extends State<EditPdfScreen>
               height: elem.height,
               decoration: BoxDecoration(
                 border: isSelected
-                    ? Border.all(color: JmEditorTheme.emerald, width: 1.5)
+                    ? Border.all(
+                        color: JmEditorTheme.emerald.withValues(alpha: 0.55),
+                        width: 1.0,
+                      )
                     : null,
               ),
               child: _renderElementContent(elem),
@@ -6397,9 +7715,14 @@ class _EditPdfScreenState extends State<EditPdfScreen>
         elem.type == PdfEditElementType.stickyNote ||
         elem.type == PdfEditElementType.link;
 
+    final placeAbove = elem.y >= 46.0;
+    final toolbarTop = placeAbove
+        ? (elem.y - 42.0).clamp(4.0, 420.0)
+        : (elem.y + (elem.height ?? 28.0) + 6.0).clamp(4.0, 420.0);
+
     return Positioned(
       left: elem.x.clamp(4.0, 140.0),
-      top: (elem.y - 42).clamp(6.0, 420.0),
+      top: toolbarTop,
       child: Material(
         elevation: 6,
         borderRadius: BorderRadius.circular(8),
@@ -7381,6 +8704,8 @@ class _SaveAsTitleDialogState extends State<_SaveAsTitleDialog> {
 }
 
 class _PromptTextDialog extends StatefulWidget {
+  static const String deleteSentinel = '__JM_DELETE_EXISTING_TEXT__';
+
   final String title;
   final String initialValue;
   final String? labelText;
@@ -7389,6 +8714,7 @@ class _PromptTextDialog extends StatefulWidget {
   final String? warningBanner;
   final String confirmLabel;
   final int maxLines;
+  final bool showDeleteButton;
 
   const _PromptTextDialog({
     required this.title,
@@ -7399,6 +8725,7 @@ class _PromptTextDialog extends StatefulWidget {
     this.warningBanner,
     this.confirmLabel = 'Apply',
     this.maxLines = 1,
+    this.showDeleteButton = false,
   });
 
   @override
@@ -7428,39 +8755,53 @@ class _PromptTextDialogState extends State<_PromptTextDialog> {
         widget.title,
         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.warningBanner != null)
-            Container(
-              padding: const EdgeInsets.all(8),
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
-                borderRadius: BorderRadius.circular(8),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.warningBanner != null)
+              Container(
+                padding: const EdgeInsets.all(8),
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  widget.warningBanner!,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
               ),
-              child: Text(
-                widget.warningBanner!,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF92400E)),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              enableInteractiveSelection: true,
+              maxLines: widget.maxLines,
+              decoration: InputDecoration(
+                labelText: widget.labelText,
+                suffixText: widget.suffixText,
+                hintText: widget.hintText,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            maxLines: widget.maxLines,
-            decoration: InputDecoration(
-              labelText: widget.labelText,
-              suffixText: widget.suffixText,
-              hintText: widget.hintText,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: [
+        if (widget.showDeleteButton)
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text('Delete'),
+            onPressed: () =>
+                Navigator.of(context).pop(_PromptTextDialog.deleteSentinel),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),

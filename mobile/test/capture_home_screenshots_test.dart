@@ -14,6 +14,7 @@ import 'package:vertexdoxs/features/auth/providers/auth_provider.dart';
 import 'package:vertexdoxs/features/dashboard/screens/dashboard_screen.dart';
 import 'package:vertexdoxs/features/documents/providers/document_provider.dart';
 import 'package:vertexdoxs/features/profile/screens/account_settings_screen.dart';
+import 'package:vertexdoxs/features/subscription/providers/subscription_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -28,10 +29,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final outDir = Directory(r'C:\Users\aswin\.gemini\antigravity\brain\0eb76e04-b0b2-4ab6-b382-c03f64ce9ebe');
-    if (!outDir.existsSync()) {
-      outDir.createSync(recursive: true);
-    }
+    final outDir = Directory.systemTemp.createTempSync('vertex_home_screenshots_');
+    addTearDown(() {
+      if (outDir.existsSync()) {
+        outDir.deleteSync(recursive: true);
+      }
+    });
 
     final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
 
@@ -46,6 +49,7 @@ void main() {
           ChangeNotifierProvider.value(value: localeProvider),
           ChangeNotifierProvider(create: (_) => AuthProvider()),
           ChangeNotifierProvider(create: (_) => DocumentProvider()),
+          ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
@@ -81,7 +85,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final outDir = Directory(r'C:\Users\aswin\.gemini\antigravity\brain\0eb76e04-b0b2-4ab6-b382-c03f64ce9ebe');
+    final outDir = Directory.systemTemp.createTempSync('vertex_settings_screenshots_');
+    addTearDown(() {
+      if (outDir.existsSync()) {
+        outDir.deleteSync(recursive: true);
+      }
+    });
     final localeProvider = LocaleProvider(initialLocale: const Locale('en'));
 
     // --- 1. SETTINGS LIGHT MODE ---
@@ -95,6 +104,7 @@ void main() {
           ChangeNotifierProvider.value(value: localeProvider),
           ChangeNotifierProvider(create: (_) => AuthProvider()),
           ChangeNotifierProvider(create: (_) => DocumentProvider()),
+          ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,

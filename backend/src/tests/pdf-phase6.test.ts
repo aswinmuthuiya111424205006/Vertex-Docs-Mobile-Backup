@@ -69,6 +69,8 @@ async function runPhase6AiTestSuite() {
         email: testUserEmail,
         password: testPassword,
         fullName: "Phase6 AI Test User",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regBody: any = await regRes.json();
@@ -92,6 +94,8 @@ async function runPhase6AiTestSuite() {
         email: userBEmail,
         password: testPassword,
         fullName: "Phase6 User B",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regBBody: any = await regBRes.json();

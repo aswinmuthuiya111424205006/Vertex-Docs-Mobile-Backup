@@ -10,7 +10,9 @@ import '../../documents/models/document_model.dart';
 import '../../editor/models/docx_document_model.dart';
 import '../../editor/screens/word_editor_screen.dart';
 import '../../office/screens/office_editor_screen.dart';
-import 'edit_pdf_screen.dart';
+import '../../presentation/screens/presentation_editor_screen.dart';
+import '../../spreadsheet/screens/spreadsheet_editor_screen.dart';
+import 'full_screen_pdf_viewer_screen.dart';
 
 /// Multi-document workspace host supporting up to
 /// [ExternalPdfIntentService.maxOpenTabs] (10) independent document tabs.
@@ -187,11 +189,10 @@ class _MultiPdfViewerScreenState extends State<MultiPdfViewerScreen> {
 
   Widget _buildTabContent(ExternalPdfFile tab) {
     if (tab.isPdf) {
-      return EditPdfScreen(
+      return FullScreenPdfViewerScreen(
         key: ValueKey(tab.eventId),
         initialFile: tab.file,
-        initialFileName: tab.fileName,
-        externalPdfFile: _isExternalIntent(tab) ? tab : null,
+        title: tab.displayTitle,
       );
     }
 
@@ -247,25 +248,60 @@ class _MultiPdfViewerScreenState extends State<MultiPdfViewerScreen> {
         children: [
           if (isExternal) _ExternalNonPdfSaveBar(externalFile: tab),
           Expanded(
-            child: OfficeEditorScreen(
-              key: ValueKey('office_tab_${tab.eventId}'),
-              document: doc,
-              file: tab.file,
-              embeddedInTab: true,
-              suspendedByMemoryLimit: _suspendedWebViewTabIds.contains(
-                tab.eventId,
-              ),
-              onWebViewSessionStarted: () =>
-                  _onWebViewSessionStarted(tab.eventId),
-              onResumeFromMemorySuspension: () => _resumeOfficeTab(tab.eventId),
-              onUnsavedChanged: (unsaved) {
-                if (unsaved) {
-                  _unsavedOfficeTabIds.add(tab.eventId);
-                } else {
-                  _unsavedOfficeTabIds.remove(tab.eventId);
-                }
-              },
-            ),
+            child: FileTypeRegistry.isExcel(tab.file.path)
+                ? SpreadsheetEditorScreen(
+                    key: ValueKey('sheet_tab_${tab.eventId}'),
+                    document: doc,
+                    file: tab.file,
+                    title: tab.fileName,
+                    embeddedInTab: true,
+                    isExternalFile: isExternal,
+                    onUnsavedChanged: (unsaved) {
+                      if (unsaved) {
+                        _unsavedOfficeTabIds.add(tab.eventId);
+                      } else {
+                        _unsavedOfficeTabIds.remove(tab.eventId);
+                      }
+                    },
+                  )
+                : (FileTypeRegistry.extractExtension(tab.file.path) == 'ppt' ||
+                      FileTypeRegistry.extractExtension(tab.file.path) ==
+                          'pptx')
+                ? PresentationEditorScreen(
+                    key: ValueKey('ppt_tab_${tab.eventId}'),
+                    document: doc,
+                    file: tab.file,
+                    title: tab.fileName,
+                    embeddedInTab: true,
+                    isExternalFile: isExternal,
+                    onUnsavedChanged: (unsaved) {
+                      if (unsaved) {
+                        _unsavedOfficeTabIds.add(tab.eventId);
+                      } else {
+                        _unsavedOfficeTabIds.remove(tab.eventId);
+                      }
+                    },
+                  )
+                : OfficeEditorScreen(
+                    key: ValueKey('office_tab_${tab.eventId}'),
+                    document: doc,
+                    file: tab.file,
+                    embeddedInTab: true,
+                    suspendedByMemoryLimit: _suspendedWebViewTabIds.contains(
+                      tab.eventId,
+                    ),
+                    onWebViewSessionStarted: () =>
+                        _onWebViewSessionStarted(tab.eventId),
+                    onResumeFromMemorySuspension: () =>
+                        _resumeOfficeTab(tab.eventId),
+                    onUnsavedChanged: (unsaved) {
+                      if (unsaved) {
+                        _unsavedOfficeTabIds.add(tab.eventId);
+                      } else {
+                        _unsavedOfficeTabIds.remove(tab.eventId);
+                      }
+                    },
+                  ),
           ),
         ],
       );

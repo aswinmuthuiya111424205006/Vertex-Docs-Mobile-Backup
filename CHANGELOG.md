@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.0] - 2026-12-17
+
+### Fixed
+- **PDF Annotator Rendering & Coordinate Pipeline**: Replaced blank canvas background with a 3-layer stack rendering real rasterized PDF pages via `PdfPageRenderCache`, transparent vector overlay, and `PdfCoordinateTransform` page-relative coordinate mapping (`mobile/lib/features/pdf_tools/screens/pdf_annotator_screen.dart`).
+- **PdfPageRenderCache**: Added `seedPage` helper required by `PdfReaderScreen` for release APK builds.
+- **Backend Startup Migrations**: Consolidated Prisma migration execution into fail-closed `backend/src/startup.ts`.
+- **Login & Heartbeat Performance**: Increased Flutter login timeout to 30s with wake-up feedback, removed duplicate document/heartbeat calls, and optimized backend login queries.
+
+### Added
+- Complete monorepo audit, updated `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `web-admin/.env.example`, and `.github/` issue/PR templates.
+- Updated `.gitignore` to exclude `*.tsbuildinfo`.
+
+---
+
 ## [1.2.0] - 2026-11-25
 
 ### Added

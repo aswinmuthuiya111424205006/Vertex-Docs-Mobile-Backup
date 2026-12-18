@@ -5,6 +5,7 @@ import 'dart:ui' show Offset, Rect;
 import 'package:flutter/material.dart' show Color;
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
+import '../../../core/storage/local_storage_service.dart';
 import '../../documents/models/document_model.dart';
 import 'local_pdf_service.dart';
 
@@ -103,9 +104,11 @@ class FlattenPdfEngine {
     doc.dispose();
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_flattened';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_flattened',
+    );
     final outFile = File('${vaultDir.path}/$baseName.pdf');
     await outFile.writeAsBytes(outBytes);
 
@@ -214,9 +217,11 @@ class BatesNumberingEngine {
     doc.dispose();
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_bates';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_bates',
+    );
     final outFile = File('${vaultDir.path}/$baseName.pdf');
     await outFile.writeAsBytes(outBytes);
 
@@ -276,9 +281,11 @@ class BookmarksEditorEngine {
     doc.dispose();
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_bookmarked';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_bookmarked',
+    );
     final outFile = File('${vaultDir.path}/$baseName.pdf');
     await outFile.writeAsBytes(outBytes);
 
@@ -355,9 +362,11 @@ class EditMetadataEngine {
     doc.dispose();
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_metadata';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_metadata',
+    );
     final outFile = File('${vaultDir.path}/$baseName.pdf');
     await outFile.writeAsBytes(outBytes);
 
@@ -531,9 +540,11 @@ class HeaderFooterEngine {
     doc.dispose();
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_header_footer';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_header_footer',
+    );
     final outFile = File('${vaultDir.path}/$baseName.pdf');
     await outFile.writeAsBytes(outBytes);
 
@@ -601,9 +612,11 @@ class RemoveAnnotationsEngine {
     doc.dispose();
 
     final vaultDir = await LocalPdfService.getLocalVaultDirectory();
-    final baseName = outputTitle?.trim().isNotEmpty == true
-        ? outputTitle!.trim()
-        : '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_clean';
+    final baseName = LocalStorageService.sanitizeTitle(
+      outputTitle,
+      fallback:
+          '${file.path.split(RegExp(r"[\\/]")).last.replaceAll(".pdf", "")}_clean',
+    );
     final outFile = File('${vaultDir.path}/$baseName.pdf');
     await outFile.writeAsBytes(outBytes);
 

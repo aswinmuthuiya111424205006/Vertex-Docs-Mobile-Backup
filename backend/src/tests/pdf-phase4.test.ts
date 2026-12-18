@@ -99,6 +99,8 @@ async function runPhase4PdfTestSuite() {
         email: testUserEmail,
         password: testPassword,
         fullName: "Phase 4 Primary Tester",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regData = (await regRes.json()) as any;
@@ -122,6 +124,8 @@ async function runPhase4PdfTestSuite() {
         email: userBEmail,
         password: testPassword,
         fullName: "Phase 4 User B",
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
       }),
     });
     const regDataB = (await regResB.json()) as any;

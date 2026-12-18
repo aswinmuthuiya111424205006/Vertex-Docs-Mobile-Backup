@@ -780,10 +780,14 @@ class _OfficeEditorScreenState extends State<OfficeEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final scaffold = Scaffold(
-      backgroundColor: AppColors.backgroundColor(context),
+      resizeToAvoidBottomInset: true,
+      backgroundColor: Colors.white,
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embeddedInTab,
-        backgroundColor: AppColors.surfaceColor(context),
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF0F172A),
+        elevation: 0,
+        surfaceTintColor: Colors.white,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -791,16 +795,20 @@ class _OfficeEditorScreenState extends State<OfficeEditorScreen> {
               widget.document.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF0F172A),
+              ),
             ),
             Text(
-              'Collabora CODE (Local Dev)',
+              _session?.engineDisplayName ??
+                  OfficeEditorService.engineDisplayNameForPath(
+                    widget.file.path,
+                  ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondaryColor(context),
-              ),
+              style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
             ),
           ],
         ),
